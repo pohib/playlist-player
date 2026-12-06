@@ -48,7 +48,12 @@ function draw(c) {
   const { el, ctx } = c; const r = el.getBoundingClientRect(); const dpr = devicePixelRatio || 1; const w = Math.round(r.width * dpr), hh = Math.round(r.height * dpr);
   if (!w || !hh) return; if (el.width !== w || el.height !== hh) { el.width = w; el.height = hh; }
   ctx.clearRect(0, 0, w, hh);
-  const bars = spectrumSrc.spectrum.bars, peaks = spectrumSrc.spectrum.peaks; const gap = Math.max(1, w / BARS * 0.22), bw = (w - gap * (BARS - 1)) / BARS;
+  const bars = spectrumSrc.spectrum.bars, peaks = spectrumSrc.spectrum.peaks;
+  // Fewer visible bars on narrow canvases prevent negative widths during window resizing.
+  const count = Math.max(1, Math.min(BARS, Math.floor(w / Math.max(2, 2 * dpr))));
+  const gap = Math.min(1.25 * dpr, w / (count * 3));
+  const bw = Math.max(0.5, (w - gap * (count - 1)) / count);
+  const radius = Math.max(0, Math.min(bw / 2, 3 * dpr));
   const styles = getComputedStyle(document.documentElement);
   const a = styles.getPropertyValue('--a-rgb').trim() || '255,77,143';
   const b = styles.getPropertyValue('--b-rgb').trim() || '120,97,255';
@@ -57,13 +62,18 @@ function draw(c) {
   g.addColorStop(.52, 'rgba(' + a + ',.78)');
   g.addColorStop(1, 'rgba(' + a + ',.98)');
   ctx.fillStyle = g;
-  for (let i = 0; i < BARS; i++) {
-    const bh = Math.max(2 * dpr, bars[i] * hh), x = i * (bw + gap);
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, hh - bh, bw, Math.min(bh, Math.min(bw / 2, 3 * dpr))) : ctx.rect(x, hh - bh, bw, bh); ctx.fill();
+  for (let i = 0; i < count; i++) {
+    const source = Math.min(BARS - 1, Math.floor((i + 0.5) * BARS / count));
+    const bh = Math.max(2 * dpr, bars[source] * hh), x = i * (bw + gap);
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, hh - bh, bw, Math.min(radius, Math.max(0, bh / 2)));
+    else ctx.rect(x, hh - bh, bw, bh);
+    ctx.fill();
   }
   ctx.fillStyle = 'rgba(255,255,255,.76)';
-  for (let i = 0; i < BARS; i++) {
-    const x = i * (bw + gap), py = hh - Math.max(2 * dpr, peaks[i] * hh);
+  for (let i = 0; i < count; i++) {
+    const source = Math.min(BARS - 1, Math.floor((i + 0.5) * BARS / count));
+    const x = i * (bw + gap), py = hh - Math.max(2 * dpr, peaks[source] * hh);
     ctx.fillRect(x, py, bw, Math.max(1.25 * dpr, 1));
   }
 }
