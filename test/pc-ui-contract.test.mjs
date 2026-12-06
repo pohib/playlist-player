@@ -41,7 +41,7 @@ assert.ok(read('renderer/style.css').includes('.boot-error[hidden]'), 'startup d
 
 
 assert.ok(playerUi.includes("title: 'Перемешать'") && playerUi.includes("title: p.repeatMode === 'one' ? 'Повтор трека'"), 'mini player must expose shuffle and repeat modes');
-assert.match(playerUi, /ctx\.lib\.isFavorite\(t\).*prefs\.get\('app\.spectrum\.mini\.enabled'\)/, 'mini player state key must match its build key and avoid volume-triggered rebuilds');
+assert.ok(playerUi.includes('const prefsKey = () =>') && playerUi.includes('if (t.id !== lastTrackId || prefsKey() !== lastPrefs) { build(); return; }'), 'mini-player rebuilds must be limited to track and presentation changes');
 assert.ok(equalizer.includes('bands: 8') && equalizer.includes("'lowpass', 'highpass'"), 'desktop equalizer must provide eight bands and multiple filter types');
 assert.ok(sheets.includes("canvas.addEventListener('pointerdown'") && sheets.includes('eq.setFreq(dragBand'), 'equalizer response curve must be directly editable');
 assert.ok(css.includes('grid-template-columns:minmax(0,1.12fr) minmax(420px,.88fr)'), 'full player must use a wide desktop two-column layout');
