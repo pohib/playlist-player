@@ -42,16 +42,18 @@ export function createMini(ctx) {
           h('button.ibtn', { title: 'Предыдущий', onclick: () => p.previous() }, icon('back', 20)),
           h('button.pbtn', { title: playing ? 'Пауза' : 'Играть', onclick: () => p.togglePlay() }, p.isLoading ? h('div.spin') : icon(playing ? 'pause' : 'play', 20)),
           h('button.ibtn', { title: 'Следующий', onclick: () => p.next() }, icon('fwd', 20)),
+          h('button.ibtn' + (p.shuffle ? '.on' : '.off'), { title: 'Перемешать', 'aria-pressed': String(p.shuffle), onclick: () => p.setShuffle(!p.shuffle) }, icon('shuffle', 18)),
+          h('button.ibtn' + (p.repeatMode !== 'off' ? '.on' : '.off'), { title: p.repeatMode === 'one' ? 'Повтор трека' : p.repeatMode === 'all' ? 'Повтор плейлиста' : 'Повтор выключен', 'aria-pressed': String(p.repeatMode !== 'off'), onclick: () => p.cycleRepeat() }, icon(p.repeatMode === 'one' ? 'repeat1' : 'repeat', 18)),
           h('button.ibtn', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)),
           h('div.vol', h('button.ibtn', { style: { width: '28px' }, onclick: () => p.setVolume(p.volume > 0 ? 0 : 1) }, icon(p.volume > 0 ? 'vol' : 'mute', 18)),
             (volSlider = h('input', { type: 'range', min: 0, max: 100, value: Math.round(p.volume * 100), 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 100); paintVolumeRange(volSlider, p.volume); } })))),
       spec ? spectrumCanvas() : h('div.mprog', (prog = h('i')))));
     if (volSlider) paintVolumeRange(volSlider, p.volume);
-    root.replaceChildren(el); lastKey = `${t.id}|${playing}|${p.isLoading}|${p.errorMessage}|${ctx.lib.isFavorite(t)}|${spec}|${anim}`;
+    root.replaceChildren(el); lastKey = `${t.id}|${playing}|${p.isLoading}|${p.errorMessage}|${ctx.lib.isFavorite(t)}|${p.shuffle}|${p.repeatMode}|${spec}|${anim}`;
     time();
   };
   const time = () => { if (prog) { const d = p.duration || 0; prog.style.width = (d > 0 ? clamp(p.currentTime / d, 0, 1) * 100 : 0) + '%'; } };
-  const key = () => { const t = p.currentTrack; return t ? `${t.id}|${p.isPlaying}|${p.isLoading}|${p.errorMessage}|${ctx.lib.isFavorite(t)}|${prefs.get('app.spectrum.mini.enabled')}|${prefs.get('app.coverAnimation.enabled')}` : null; };
+  const key = () => { const t = p.currentTrack; return t ? `${t.id}|${p.isPlaying}|${p.isLoading}|${p.errorMessage}|${p.shuffle}|${p.repeatMode}|${prefs.get('app.spectrum.mini.enabled')}|${prefs.get('app.coverAnimation.enabled')}` : null; };
   const update = () => { if (key() !== lastKey) build(); };
   p.on('state', () => { update(); if (volSlider) paintVolumeRange(volSlider, p.volume); }); p.on('time', time); ctx.lib.on('change', update);
   build(); return { el: root, update, rebuild: build };
