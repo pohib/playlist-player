@@ -176,6 +176,35 @@ export class EqualizerModel {
   deleteUserPreset(name) { this.userPresets = this.userPresets.filter((p) => p.name !== name); if (this.presetName === name) this.presetName = null; this.save(); }
 }
 
+/**
+ * Detects separated local peaks and dips in a logarithmically sampled response.
+ * This is a diagnostic hint, not an automatic EQ correction.
+ */
+export function findResponseIssues(frequencies, responseDb, { thresholdDb = 3, minOctaves = 0.35, maxIssues = 4 } = {}) {
+  const count = Math.min(frequencies?.length || 0, responseDb?.length || 0);
+  if (count < 3) return [];
+  const candidates = [];
+  for (let i = 1; i < count - 1; i++) {
+    const value = Number(responseDb[i]);
+    if (!Number.isFinite(value) || Math.abs(value) < thresholdDb) continue;
+    const before = Number(responseDb[i - 1]), after = Number(responseDb[i + 1]);
+    const peak = value > 0 && value >= before && value >= after && (value > before || value > after);
+    const dip = value < 0 && value <= before && value <= after && (value < before || value < after);
+    if (!peak && !dip) continue;
+    const frequency = Number(frequencies[i]);
+    if (!Number.isFinite(frequency) || frequency <= 0) continue;
+    candidates.push({ index: i, frequency, levelDb: value, kind: peak ? "peak" : "dip", severity: Math.abs(value) });
+  }
+  candidates.sort((a, b) => b.severity - a.severity);
+  const selected = [];
+  for (const candidate of candidates) {
+    if (selected.some((item) => Math.abs(Math.log2(candidate.frequency / item.frequency)) < minOctaves)) continue;
+    selected.push(candidate);
+    if (selected.length >= maxIssues) break;
+  }
+  return selected.sort((a, b) => a.frequency - b.frequency);
+}
+
 export const BARS = 96;
 export class SpectrumModel {
   constructor() {
