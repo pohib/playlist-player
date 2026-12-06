@@ -11,7 +11,8 @@ const api = () => window.api;
 export class Player {
   constructor(library) {
     this.lib = library; this.ev = emitter();
-    this.eq = new EqualizerModel(); this.spectrum = new SpectrumModel(); this.preEqSpectrum = new SpectrumModel();\n    this.inputLevel = new LevelMeterModel(); this.outputLevel = new LevelMeterModel();
+    this.eq = new EqualizerModel(); this.spectrum = new SpectrumModel(); this.preEqSpectrum = new SpectrumModel();
+    this.inputLevel = new LevelMeterModel(); this.outputLevel = new LevelMeterModel();\n    this.inputLevel = new LevelMeterModel(); this.outputLevel = new LevelMeterModel();
     this.queue = []; this.originalQueue = []; this.position = 0; this.currentTrack = null;
     this.isPlaying = false; this.isLoading = false; this.errorMessage = null;
     this.playbackRate = 1; this.shuffle = false; this.repeatMode = 'off';
@@ -49,6 +50,8 @@ export class Player {
     src.connect(preAn); preAn.connect(inp); out.connect(an); an.connect(ctx.destination);
     this.preEqSpectrum.attach(preAn, ctx.sampleRate);
     this.spectrum.attach(an, ctx.sampleRate);
+    this.inputLevel.attach(preAn);
+    this.outputLevel.attach(an);
   }
 
   // ---------- управление ----------
