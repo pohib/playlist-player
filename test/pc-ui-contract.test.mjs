@@ -84,9 +84,11 @@ assert.ok(compactSpectrumContract(), 'mini spectrum must draw gradient bars befo
 function compactSpectrumContract() {
   const renderer = read('renderer/js/components.js');
   return renderer.includes("getPropertyValue('--a-rgb')") &&
-    renderer.indexOf('ctx.fillStyle = g;') < renderer.indexOf("ctx.fillStyle = 'rgba(255,255,255,.76)'");
+    renderer.includes("g.addColorStop(0, 'rgba(' + b + ',.82)')") &&
+    renderer.includes("g.addColorStop(.48, 'rgba(' + a + ',.92)')") &&
+    renderer.indexOf('ctx.fillStyle = g;') < renderer.indexOf("ctx.fillStyle = 'rgba(255,255,255,.9)'");
 }
-assert.ok(css.includes('height:clamp(210px,30vh,340px)') && css.includes('opacity:.48'), 'full-player spectrum must have a larger readable canvas');
+assert.ok(css.includes('height:clamp(210px,30vh,340px)') && css.includes('opacity:.88'), 'full-player spectrum must have a larger readable canvas');
 assert.ok(css.includes('grid-template-columns:repeat(4,minmax(0,1fr))') && css.includes('overflow-x:hidden'), 'EQ bands must fit four compact cards without horizontal scrolling');
 assert.ok(css.includes('.win-control[aria-label="Свернуть окно"]::before') && css.includes('justify-content:center'), 'minimize glyph must be optically centered');
 assert.ok(css.includes('--glass-outline:rgba(255,255,255,.085)') && css.includes('inset 0 1px 0 var(--glass-inner)'), 'app surfaces must use unified soft glass outlines and shadows');
@@ -173,3 +175,5 @@ assert.ok(css.includes('.mini .mini-spectrum { position:relative; flex:1 1 180px
 assert.ok(css.includes('.full .fbg canvas.spec { z-index:2; height:clamp(210px,30vh,340px); opacity:.88;'), 'full player spectrum bars must be visible over the blurred backdrop, not only the peak contour');
 assert.ok(css.includes('border-color:rgba(255,255,255,.055) !important') && css.includes('.pcard:hover, .trow:hover'), 'hover treatment must avoid hard accent outlines and use soft glass lighting');
 assert.ok(sheets.includes("canvas.dataset.dragMode = event.altKey ? 'q' : 'curve'") && sheets.includes('Math.exp(delta * 0.012)'), 'EQ graph must support continuous Q adjustment by Alt-dragging the selected handle');
+assert.ok(sheets.includes('qHandleXs') && sheets.includes("canvas.dataset.dragMode = 'q-width'") && sheets.includes('octavesToQ(halfOctaves * 2)'), 'selected Bell/Notch bands must expose draggable bandwidth handles for Q adjustment');
+assert.ok(views.includes("label: 'Добавить аудиофайлы'") && views.includes("label: 'Изменить название'") && !views.includes("label: 'Добавить аудиофайлы…'") && !views.includes("label: 'Изменить название…'"), 'playlist and track ellipsis menus must use clean action labels without trailing ellipses');
