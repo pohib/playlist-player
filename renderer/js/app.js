@@ -113,10 +113,39 @@ document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input,t
 
 // ---------- старт ----------
 (async function boot() {
-  document.body.classList.add({ win32: 'win', darwin: 'mac' }[window.api.platform] || 'linux');
-  applyAccent(); document.body.classList.toggle('noanim', !prefs.get('app.coverAnimation.enabled'));
-  await initMedia(); bindSpectrum(player); mount(); buildTop();
-  await lib.load(); render(); miniApi.update();
-  if (prefs.get('app.keepScreenAwake')) window.api.setKeepAwake(true);
-  window.__app = ctx; // для отладки и тестов
+  try {
+    document.body.classList.add({ win32: 'win', darwin: 'mac' }[window.api?.platform] || 'linux');
+    applyAccent();
+    document.body.classList.toggle('noanim', !prefs.get('app.coverAnimation.enabled'));
+
+    // Сначала показываем интерфейс. Загрузка медиасервера и библиотеки
+    // не должна оставлять окно пустым при задержке IPC или файловой системы.
+    bindSpectrum(player);
+    mount();
+    buildTop();
+    render();
+    window.__app = ctx;
+
+    try {
+      await initMedia();
+    } catch (error) {
+      console.error('[boot] media initialization failed:', error);
+      toast('Не удалось подготовить локальный медиасервер. Интерфейс доступен, но локальные и онлайн-файлы могут не воспроизводиться.', { error: true, title: 'Проблема аудиоподсистемы' });
+    }
+
+    try {
+      await lib.load();
+      render();
+      miniApi.update();
+    } catch (error) {
+      console.error('[boot] library initialization failed:', error);
+      toast('Не удалось загрузить библиотеку. Проверьте доступ к папке данных приложения.', { error: true, title: 'Ошибка библиотеки' });
+    }
+
+    if (prefs.get('app.keepScreenAwake')) window.api.setKeepAwake(true);
+    window.__playlistBootReady?.();
+  } catch (error) {
+    console.error('[boot] fatal renderer initialization error:', error);
+    window.__playlistBootFailed?.(error);
+  }
 })();
