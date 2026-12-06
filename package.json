@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "test": "node test/hls.test.js && node test/matching.test.mjs && node test/main.test.js && node test/pc-ui-contract.test.mjs",
+    "test": "node test/hls.test.js && node test/matching.test.mjs && node test/main.test.js && node test/eq.test.mjs && node test/pc-ui-contract.test.mjs",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win --x64 --publish never"
   },
