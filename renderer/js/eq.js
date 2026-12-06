@@ -101,16 +101,14 @@ export class SpectrumModel {
     a.getFloatFrequencyData(this.buf);
     const n = this.buf.length, binHz = this.sr / (2 * n);
     if (!this.edges) { this.edges = []; for (let i = 0; i <= BARS; i++) this.edges.push(40 * Math.pow(16000 / 40, i / BARS) / binHz); }
-    let any = false; const attack = clamp(1 - this.smoothing * 0.72, 0.12, 0.92), release = this.smoothing;
+    const attack = clamp(1 - this.smoothing * 0.72, 0.12, 0.92), release = this.smoothing;
     for (let i = 0; i < BARS; i++) {
       const lo = Math.max(1, Math.floor(this.edges[i])), hi = Math.min(n - 1, Math.max(lo, Math.ceil(this.edges[i + 1]) - 1));
       let m = -Infinity; for (let k = lo; k <= hi; k++) if (this.buf[k] > m) m = this.buf[k];
       let lvl = clamp((m + 88 + this.sensitivityDb) / 62, 0, 1); lvl = clamp(Math.pow(lvl, 1.35) * (0.82 + 0.28 * i / BARS), 0, 1);
-      if (lvl > 0.01) any = true;
       this.bars[i] = lvl > this.bars[i] ? this.bars[i] + (lvl - this.bars[i]) * attack : this.bars[i] * release + lvl * (1 - release);
       if (this.bars[i] >= this.peaks[i]) this.peaks[i] = this.bars[i]; else this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - this.peakFall);
     }
-    if (!any) this.decay();
   }
   decay() { for (let i = 0; i < BARS; i++) { this.bars[i] = this.bars[i] < 0.01 ? 0 : this.bars[i] * this.smoothing; this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - this.peakFall); } }
 }
