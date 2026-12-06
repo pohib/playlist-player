@@ -39,7 +39,7 @@ function buildTop() {
   } else acts.append(btn('list', 'Управление плейлистами', () => managerSheet(ctx)));
   acts.append(btn('eq', 'Эквалайзер (Ctrl+E)', () => eqSheet(ctx)), btn('gear', 'Настройки', () => settingsSheet(ctx)),
     h('button.ibtn.glass', { title: 'Добавить (Ctrl+L)', onclick: (e) => popMenu(e.currentTarget, addMenuItems(ctx)) }, icon('plus', 20)));
-  const windowControls = window.api.platform !== 'darwin' ? h('div.window-controls',
+  const windowControls = window.api.platform === 'win32' ? h('div.window-controls',
     h('button.win-control', { title: 'Свернуть', 'aria-label': 'Свернуть окно', onclick: () => window.api.windowControl('minimize') }, '—'),
     h('button.win-control', { title: 'Развернуть или восстановить', 'aria-label': 'Развернуть или восстановить окно', onclick: () => window.api.windowControl('toggle-maximize') }, '□'),
     h('button.win-control.close', { title: 'Закрыть', 'aria-label': 'Закрыть окно', onclick: () => window.api.windowControl('close') }, '×')) : null;
