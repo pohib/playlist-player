@@ -196,12 +196,12 @@ function downloadPanel(ctx, p) {
 export function playlistToolsMenu(ctx, p, anchor) {
   const src = !!(p.sourceURL || p.spotifyID);
   popMenu(anchor, [
-    { label: 'Добавить аудиофайлы…', icon: 'file-plus', onClick: () => addFiles(ctx, p.id) },
+    { label: 'Добавить аудиофайлы', icon: 'file-plus', onClick: () => addFiles(ctx, p.id) },
     { label: 'Добавить трек по ссылке', icon: 'link', onClick: () => importLinkSheet(ctx, { forPlaylist: p.id }) },
     { divider: true },
     { label: 'Сортировка', icon: 'sort', sub: [ { label: 'По названию', onClick: () => ctx.lib.sortTracks(p.id, 'title') }, { label: 'По исполнителю', onClick: () => ctx.lib.sortTracks(p.id, 'artist') },
       { label: 'По длительности', onClick: () => ctx.lib.sortTracks(p.id, 'duration') }, { label: 'В обратном порядке', onClick: () => ctx.lib.sortTracks(p.id, 'reverse') } ] },
-    p.id !== FAVORITES_ID ? { label: 'Изменить…', icon: 'pencil', onClick: () => editPlaylistSheet(ctx, p.id) } : null,
+    p.id !== FAVORITES_ID ? { label: 'Изменить', icon: 'pencil', onClick: () => editPlaylistSheet(ctx, p.id) } : null,
     p.id !== FAVORITES_ID ? { label: p.isPinned ? 'Открепить' : 'Закрепить', icon: 'pin', onClick: () => ctx.lib.setPinned(p.id, !p.isPinned) } : null,
     { label: 'Дублировать', icon: 'copy', onClick: async () => { const id = await ctx.lib.duplicatePlaylist(p.id); if (id) { toast('Копия создана.'); ctx.nav.open(id); } } },
     src ? { divider: true } : null,
