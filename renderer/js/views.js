@@ -105,7 +105,7 @@ export function renderHome(ctx, root) {
   if (prefs.get('app.listening.stats.enabled')) inner.append(h('div.metrics', h('div.metric', h('div.l', icon('clock', 12), 'ВРЕМЯ · 7 ДНЕЙ'), h('div.v', ctx.player.weeklyListeningSeconds > 0 ? formatDuration(ctx.player.weeklyListeningSeconds) : '0 мин')),
     h('div.metric', h('div.l', icon('play', 12), 'ЗАПУСКИ · 7 ДНЕЙ'), h('div.v', `${ctx.player.weeklyTrackCount} ${trackWord(ctx.player.weeklyTrackCount)}`))));
   if (prefs.get('app.listening.recent.enabled') && ctx.player.recentlyPlayed.length) {
-    inner.append(h('div.section-title', 'Недавно прослушанное'), h('div.recent', ctx.player.recentlyPlayed.map((t) => h('button.rtile', { onclick: () => ctx.player.play([t], 0) }, trackCover(t, 78, 13), h('div.t', t.title), h('div.a', t.artist)))));
+    inner.append(h('div.section-title', 'Недавно прослушанное'), h('div.recent', ctx.player.recentlyPlayed.map((t) => h('button.rtile', { onclick: () => ctx.player.play([t], 0) }, trackCover(t, 78, 13), h('div.recent-meta', h('div.t', t.title), h('div.a', t.artist))))));
   }
   inner.append(h('div.section-title', 'Плейлисты'), h('div.grid', lists.map((p) => pcard(ctx, p))));
 }
