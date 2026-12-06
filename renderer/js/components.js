@@ -48,12 +48,13 @@ function draw(c) {
   const { el, ctx } = c; const r = el.getBoundingClientRect(); const dpr = devicePixelRatio || 1; const w = Math.round(r.width * dpr), hh = Math.round(r.height * dpr);
   if (!w || !hh) return; if (el.width !== w || el.height !== hh) { el.width = w; el.height = hh; }
   ctx.clearRect(0, 0, w, hh);
-  const bars = spectrumSrc.spectrum.bars; const gap = Math.max(1, w / BARS * 0.28), bw = (w - gap * (BARS - 1)) / BARS;
+  const bars = spectrumSrc.spectrum.bars, peaks = spectrumSrc.spectrum.peaks; const gap = Math.max(1, w / BARS * 0.22), bw = (w - gap * (BARS - 1)) / BARS;
   const g = ctx.createLinearGradient(0, hh, 0, 0); g.addColorStop(0, 'rgba(56,219,255,.34)'); g.addColorStop(.5, 'rgba(107,107,255,.82)'); g.addColorStop(1, 'rgba(224,92,255,.94)');
   ctx.fillStyle = g;
   for (let i = 0; i < BARS; i++) {
     const bh = Math.max(2 * dpr, bars[i] * hh); const x = i * (bw + gap);
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, hh - bh, bw, bh, Math.min(bw / 2, 3 * dpr)) : ctx.rect(x, hh - bh, bw, bh); ctx.fill();
+    const py = hh - Math.max(2 * dpr, peaks[i] * hh); ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.fillRect(x, py, bw, Math.max(1.5 * dpr, 1));
   }
 }
 export function spectrumCanvas(cls = '') {
