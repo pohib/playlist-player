@@ -43,7 +43,7 @@ function collectJavaScript(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) return collectJavaScript(full);
-    return entry.isFile() && /\\.(?:c?js|mjs)$/.test(entry.name) ? [full] : [];
+    return entry.isFile() && /\.(?:c?js|mjs)$/.test(entry.name) ? [full] : [];
   });
 }
 const jsFiles = [
@@ -54,13 +54,13 @@ const jsFiles = [
 ];
 for (const file of jsFiles) {
   const checked = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
-  assert.equal(checked.status, 0, `JavaScript syntax error in ${path.relative(root, file)}:\\n${checked.stderr || checked.stdout}`);
+  assert.equal(checked.status, 0, `JavaScript syntax error in ${path.relative(root, file)}:\n${checked.stderr || checked.stdout}`);
 }
 
 // Verify every relative static import in the renderer exists in the packaged tree.
 for (const file of collectJavaScript(path.join(root, 'renderer/js'))) {
   const source = fs.readFileSync(file, 'utf8');
-  for (const match of source.matchAll(/(?:from\\s*|import\\s*)['"]([^'"]+)['"]/g)) {
+  for (const match of source.matchAll(/(?:from\s*|import\s*)['"]([^'"]+)['"]/g)) {
     if (!match[1].startsWith('.')) continue;
     const target = path.resolve(path.dirname(file), match[1]);
     assert.ok(fs.existsSync(target), `Missing renderer import ${match[1]} in ${path.relative(root, file)}`);
