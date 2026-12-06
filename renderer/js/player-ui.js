@@ -45,7 +45,7 @@ export function createMini(ctx) {
           h('button.ibtn', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)),
           h('div.vol', h('button.ibtn', { style: { width: '28px' }, onclick: () => p.setVolume(p.volume > 0 ? 0 : 1) }, icon(p.volume > 0 ? 'vol' : 'mute', 18)),
             (volSlider = h('input', { type: 'range', min: 0, max: 100, value: Math.round(p.volume * 100), 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 100); paintVolumeRange(volSlider, p.volume); } })))),
-      spec ? spectrumCanvas() : h('div.mprog', (prog = h('i'))));
+      spec ? spectrumCanvas() : h('div.mprog', (prog = h('i')))));
     if (volSlider) paintVolumeRange(volSlider, p.volume);
     root.replaceChildren(el); lastKey = `${t.id}|${playing}|${p.isLoading}|${p.errorMessage}|${ctx.lib.isFavorite(t)}|${spec}|${anim}`;
     time();

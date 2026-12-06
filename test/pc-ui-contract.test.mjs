@@ -52,6 +52,9 @@ const jsFiles = [
   path.join(root, 'main.js'),
   path.join(root, 'preload.js'),
 ];
+assert.ok(jsFiles.some((file) => path.relative(root, file) === 'renderer/js/player-ui.js'), 'player-ui.js must be included in the shipped JavaScript syntax scan');
+const playerUiSyntax = spawnSync(process.execPath, ['--check', path.join(root, 'renderer/js/player-ui.js')], { encoding: 'utf8' });
+assert.equal(playerUiSyntax.status, 0, `player-ui.js must parse before packaging:\n${playerUiSyntax.stderr || playerUiSyntax.stdout}`);
 for (const file of jsFiles) {
   const checked = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
   assert.equal(checked.status, 0, `JavaScript syntax error in ${path.relative(root, file)}:\n${checked.stderr || checked.stdout}`);
