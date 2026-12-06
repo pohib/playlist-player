@@ -14,10 +14,10 @@ const KEY = 'eq.state.v1';
 export class EqualizerModel {
   constructor() {
     this.enabled = true; this.gains = Array(EQ.bands).fill(0); this.freqs = [...EQ.defaultFreqs]; this.q = Array(EQ.bands).fill(1); this.types = Array(EQ.bands).fill('peaking'); this.presetName = null; this.userPresets = []; this.outputGain = 0;
-    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) Object.assign(this, { enabled: s.enabled ?? true, gains: expandFive(s.gains, this.gains),
-      freqs: (s.freqs?.length === EQ.bands ? s.freqs : this.freqs).map((f) => clamp(f, EQ.minF, EQ.maxF)), q: expandFive(s.q, this.q).map((v) => clamp(v, EQ.minQ, EQ.maxQ)),
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) Object.assign(this, { enabled: s.enabled ?? true, gains: expandLegacyBands(s.gains, this.gains),
+      freqs: (s.freqs?.length === EQ.bands ? s.freqs : this.freqs).map((f) => clamp(f, EQ.minF, EQ.maxF)), q: expandLegacyBands(s.q, this.q).map((v) => clamp(v, EQ.minQ, EQ.maxQ)),
       types: s.types?.length === EQ.bands ? s.types.map((v) => BAND_TYPES.includes(v) ? v : 'peaking') : this.types,
-      outputGain: clamp(Number(s.outputGain) || 0, -18, 18), presetName: s.presetName ?? null, userPresets: (s.userPresets || []).map((p) => ({ ...p, gains: expandFive(p.gains, this.gains), freqs: p.freqs?.length === EQ.bands ? [...p.freqs] : [...this.freqs], q: expandFive(p.q, this.q), types: p.types?.length === EQ.bands ? p.types : this.types })) }); } catch {}
+      outputGain: clamp(Number(s.outputGain) || 0, -18, 18), presetName: s.presetName ?? null, userPresets: (s.userPresets || []).map((p) => ({ ...p, gains: expandLegacyBands(p.gains, this.gains), freqs: p.freqs?.length === EQ.bands ? [...p.freqs] : [...this.freqs], q: expandLegacyBands(p.q, this.q), types: p.types?.length === EQ.bands ? p.types : this.types })) }); } catch {}
     this.nodes = null; this.pre = null; this.listeners = new Set();
   }
   get allPresets() { return [...EQ_PRESETS, ...this.userPresets]; }
@@ -50,7 +50,7 @@ export class EqualizerModel {
   reset() { this.presetName = 'Плоский'; this.gains = Array(EQ.bands).fill(0); this.freqs = [...EQ.defaultFreqs]; this.q = Array(EQ.bands).fill(1); this.types = Array(EQ.bands).fill('peaking'); this.outputGain = 0; this.save(); }
   applyPreset(name) {
     const p = this.allPresets.find((x) => x.name === name); if (!p) return;
-    this.presetName = name; this.gains = expandFive(p.gains, Array(EQ.bands).fill(0)); this.freqs = expandFive(p.freqs, EQ.defaultFreqs); this.q = expandFive(p.q, Array(EQ.bands).fill(1)); this.types = p.types?.length === EQ.bands ? [...p.types] : Array(EQ.bands).fill('peaking'); this.save();
+    this.presetName = name; this.gains = expandLegacyBands(p.gains, Array(EQ.bands).fill(0)); this.freqs = p.freqs?.length === EQ.bands ? [...p.freqs] : [...EQ.defaultFreqs]; this.q = expandLegacyBands(p.q, Array(EQ.bands).fill(1)); this.types = p.types?.length === EQ.bands ? [...p.types] : Array(EQ.bands).fill('peaking'); this.save();
   }
   saveUserPreset(raw) {
     const name = raw.trim(); if (!name || EQ_PRESETS.some((p) => p.name.toLowerCase() === name.toLowerCase())) return false;
