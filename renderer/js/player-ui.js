@@ -51,10 +51,11 @@ export function createMini(ctx) {
     repeatBtn = h('button.ibtn' + (p.repeatMode !== 'off' ? '.on' : '.off'), { title: p.repeatMode === 'one' ? 'Повтор трека' : p.repeatMode === 'all' ? 'Повтор плейлиста' : 'Повтор выключен', 'aria-pressed': String(p.repeatMode !== 'off'), onclick: () => p.cycleRepeat() }, icon(p.repeatMode === 'one' ? 'repeat1' : 'repeat', 18));
     volumeBtn = h('button.ibtn', { title: 'Выключить звук', style: { width: '30px' }, onclick: () => p.setVolume(p.volume > 0 ? 0 : 1) }, icon(p.volume > 0 ? 'vol' : 'mute', 18));
     volSlider = h('input', { type: 'range', min: 0, max: 100, value: Math.round(p.volume * 100), 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 100); paintVolumeRange(volSlider, p.volume); } });
-    const tools = h('div.mini-tools', favBtn, shuffleBtn, repeatBtn, h('button.ibtn', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)), h('div.vol', volumeBtn, volSlider));
+    const miniSpectrum = spec ? h('div.mini-spectrum', spectrumCanvas()) : null;
+    const tools = h('div.mini-tools', ...(miniSpectrum ? [miniSpectrum] : []), favBtn, shuffleBtn, repeatBtn, h('button.ibtn', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)), h('div.vol', volumeBtn, volSlider));
     miniRoot = h('div.mini' + (playing ? '.playing' : ''), { onclick: (e) => { if (!e.target.closest('button,input')) ctx.openFull(); } },
       h('div.line', cover, info, transport, tools),
-      spec ? h('div.mini-spectrum', spectrumCanvas()) : h('div.mprog', (prog = h('i'))));
+      !spec ? h('div.mprog', (prog = h('i'))) : null);
     root.replaceChildren(miniRoot); lastTrackId = t.id; lastPrefs = prefsKey(); paintVolumeRange(volSlider, p.volume); time();
   };
   const patch = () => {
