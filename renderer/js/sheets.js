@@ -278,7 +278,8 @@ export function eqSheet(ctx) {
       slope.value = String(eq.slopes[i]); slope.hidden = !['lowpass','highpass'].includes(eq.types[i]);
       return h('div.band' + (selectedBand === i ? '.selected' : ''), h('button.band-head', { type: 'button', title: `Выбрать полосу B${i+1}`, onclick: () => { selectedBand = i; updateSelectedBand(); canvas.focus(); } }, h('span.band-number', `B${i+1}`), h('div.db', (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB')), h('div.band-actions',
         h('button.band-toggle.band-bypass' + (eq.bypassed[i] ? '.active' : ''), { title: eq.bypassed[i] ? 'Включить полосу' : 'Обойти полосу', 'aria-pressed': String(eq.bypassed[i]), onclick: () => eq.setBypass(i, !eq.bypassed[i]) }, 'BYP'),
-        h('button.band-toggle.band-solo' + (eq.soloBand === i ? '.active' : ''), { title: eq.soloBand === i ? 'Отключить Solo' : 'Прослушать только эту полосу', 'aria-pressed': String(eq.soloBand === i), onclick: () => eq.setSolo(i) }, 'S')),
+        h('button.band-toggle.band-solo' + (eq.soloBand === i ? '.active' : ''), { title: eq.soloBand === i ? 'Отключить Solo' : 'Прослушать только эту полосу', 'aria-pressed': String(eq.soloBand === i), onclick: () => eq.setSolo(i) }, 'S'),
+        h('button.band-toggle.band-reset', { title: `Сбросить параметры полосы B${i+1}`, 'aria-label': `Сбросить полосу B${i+1}`, onclick: () => { eq.resetBand(i); selectedBand = i; updateSliders(); } }, icon('rotate-ccw', 13))),
         sl, type, slope, h('div.hz', fmtHz(eq.freqs[i]) + ' Hz'), h('div.lbl2', 'ЧАСТОТА'), fr, h('div.qvalue', { hidden: !showQ }, `Q ${eq.q[i].toFixed(2)}`), h('div.lbl2.q-label', { hidden: !showQ }, 'Q / ШИРИНА'), q);
     }));
     s.setBody([
