@@ -1200,3 +1200,70 @@ button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini, .mini 
 button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim {
   transition-property:background-color,box-shadow,border-color,color,opacity,transform !important;
 }
+
+
+/* ===== PC 1.6.28: modal sheets always cover the mini-player and fit the viewport ===== */
+body.modal-sheet-open .mini {
+  opacity:0 !important;
+  visibility:hidden !important;
+  pointer-events:none !important;
+  transform:translate(-50%,18px) scale(.985) !important;
+}
+.scrim {
+  z-index:1000 !important;
+  box-sizing:border-box !important;
+  padding:12px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  justify-content:flex-start !important;
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  overscroll-behavior:contain;
+}
+.scrim > .sheet {
+  box-sizing:border-box !important;
+  width:min(560px,calc(100vw - 24px)) !important;
+  max-width:calc(100vw - 24px) !important;
+  max-height:calc(100dvh - 24px) !important;
+  min-height:0 !important;
+  flex:0 0 auto !important;
+  margin-block:auto !important;
+}
+.scrim > .sheet.lg { width:min(680px,calc(100vw - 24px)) !important; }
+.scrim > .sheet .sh { flex:0 0 auto; min-width:0; }
+.scrim > .sheet .sb { min-height:0; max-height:100%; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; }
+.scrim > .sheet.eq-pro-sheet {
+  width:min(1840px,calc(100vw - 24px)) !important;
+  max-height:calc(100dvh - 24px) !important;
+}
+@supports not (height:100dvh) {
+  .scrim > .sheet, .scrim > .sheet.eq-pro-sheet { max-height:calc(100vh - 24px) !important; }
+}
+
+.eq-headroom {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:10px 14px;
+  padding:11px 13px;
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:13px;
+  background:linear-gradient(120deg,rgba(var(--a-rgb),.09),rgba(255,255,255,.035));
+}
+.eq-headroom-copy { display:grid; gap:4px; min-width:220px; flex:1; }
+.eq-headroom-copy strong { font-size:12px; font-weight:700; }
+.eq-headroom-copy span { color:var(--muted); font-size:10px; line-height:1.4; }
+.eq-headroom .chip { flex:0 0 auto; white-space:nowrap; }
+.eq-headroom .chip:disabled { opacity:.55; cursor:default; }
+@media(max-height:620px) {
+  .scrim { padding-block:8px !important; }
+  .scrim > .sheet, .scrim > .sheet.eq-pro-sheet { max-height:calc(100dvh - 16px) !important; }
+  .eq-pro-sheet .sh { padding-top:10px; padding-bottom:8px; }
+  .eq-pro-sheet .sb { padding-top:8px; padding-bottom:12px; gap:9px; }
+}
+@media(max-width:620px) {
+  .eq-headroom { align-items:flex-start; }
+  .eq-headroom .chip { width:100%; }
+}
