@@ -1,6 +1,9 @@
 // Восьмиполосный параметрический эквалайзер и спектр (40 полос по реальному FFT)
 import { clamp } from './util.js';
 
+export function qToOctaves(q) { return 2 * Math.asinh(1 / (2 * clamp(Number(q) || 1, EQ.minQ, EQ.maxQ))) / Math.LN2; }
+export function octavesToQ(octaves) { return clamp(1 / (2 * Math.sinh(Math.max(0.01, Number(octaves) || 0.01) * Math.LN2 / 2)), EQ.minQ, EQ.maxQ); }
+
 export const EQ = { defaultFreqs: [32, 90, 220, 520, 1200, 3000, 7200, 16000], maxGain: 18, minF: 20, maxF: 20000, minQ: 0.1, maxQ: 18, bands: 8 };
 const BAND_TYPES = ['peaking', 'lowshelf', 'highshelf', 'notch', 'lowpass', 'highpass'];
 const expandLegacyBands = (values, fallback) => values?.length === 8 ? [...values] : values?.length === 5 ? [values[0], values[0], values[1], values[2], values[3], values[3], values[4], values[4]] : [...fallback];
