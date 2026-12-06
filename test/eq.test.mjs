@@ -82,6 +82,13 @@ assert.equal(eq.filterChains.length, EQ.bands, 'each EQ band should own a four-s
 assert.ok(eq.slopes.every((s) => s === 12), 'legacy and new EQ states should default to a 12 dB/octave slope');
 assert.equal(eq.stages[0].wet.gain.value, 1, 'enabled bands should process the signal by default');
 assert.equal(eq.stages[0].dry.gain.value, 0, 'enabled bands should not mix the dry path by default');
+const headroomEq = new EqualizerModel();
+headroomEq.build(audioContext);
+headroomEq.setGain(2, 6);
+assert.ok(headroomEq.headroom.autoGainDb <= -6.9, 'the live EQ model must calculate automatic attenuation from the combined response');
+assert.ok(Math.abs(20 * Math.log10(headroomEq.pre.gain.value) - (headroomEq.headroom.autoGainDb + headroomEq.outputGain)) < 1e-5, 'the calculated headroom compensation must be applied to the audio output gain');
+headroomEq.setBypass(2, true);
+assert.equal(headroomEq.headroom.autoGainDb, 0, 'bypassing the only boosted band must remove its automatic headroom compensation');
 eq.setBypass(0, true);
 assert.equal(eq.stages[0].wet.gain.value, 0, 'band bypass should mute its processed path');
 assert.equal(eq.stages[0].dry.gain.value, 1, 'band bypass should preserve the original signal');
