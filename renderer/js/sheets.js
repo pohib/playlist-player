@@ -158,6 +158,9 @@ export function eqSheet(ctx) {
   const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.bands }, () => Array.from({ length: 4 }, () => off.createBiquadFilter()));
   const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку и маркеры Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, Ctrl+C копирует её, Ctrl+V вставляет, B — bypass, S — solo, Home — сброс.' }); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512); let showPhase = false;
   const phaseToggle = h('button.chip.eq-phase-toggle', { type:'button', 'aria-pressed':'false', onclick: () => { showPhase = !showPhase; phaseToggle.classList.toggle('on', showPhase); phaseToggle.setAttribute('aria-pressed', String(showPhase)); phaseToggle.textContent = showPhase ? 'Фаза: вкл' : 'Фаза: выкл'; drawCurve(); } }, 'Фаза: выкл');
+  let spectrumMode = 'post';
+  const spectrumModeLabels = { post:'Спектр: после EQ', pre:'Спектр: до EQ', compare:'Спектр: сравнение' };
+  const spectrumModeToggle = h('button.chip.eq-spectrum-mode', { type:'button', title:'Переключить спектр до EQ, после EQ или сравнение', 'aria-label':spectrumModeLabels[spectrumMode], onclick: () => { spectrumMode = ({ post:'pre', pre:'compare', compare:'post' })[spectrumMode]; spectrumModeToggle.textContent = spectrumModeLabels[spectrumMode]; spectrumModeToggle.setAttribute('aria-label', spectrumModeLabels[spectrumMode]); spectrumModeToggle.classList.toggle('on', spectrumMode === 'compare'); drawCurve(); } }, spectrumModeLabels[spectrumMode]);
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     const butterworthQ = { 12:[0.7071], 24:[0.5412,1.3065], 36:[0.5176,0.7071,1.9319], 48:[0.5098,0.6013,0.8999,2.5629] };
@@ -209,15 +212,18 @@ export function eqSheet(ctx) {
       if (!active) c.setLineDash([3 * d, 4 * d]);
       c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
     });
-    const spectrum = ctx.player.spectrum, liveBars = spectrum?.bars, peakBars = spectrum?.peaks;
+    const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum;
+    const postBars = postSpectrum?.bars, preBars = preSpectrum?.bars, peakBars = postSpectrum?.peaks;
+    const liveBars = spectrumMode === 'pre' ? preBars : postBars;
     if (liveBars?.length) {
       const yAt = (v) => H - clamp(v, 0, 1) * H;
       c.beginPath(); liveBars.forEach((v, i) => { const x = (i / (liveBars.length - 1)) * W, y = yAt(v); i ? c.lineTo(x, y) : c.moveTo(x, y); });
-      c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.globalAlpha = .13; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
-      c.beginPath(); liveBars.forEach((v, i) => { const x = (i / (liveBars.length - 1)) * W, y = yAt(v); i ? c.lineTo(x, y) : c.moveTo(x, y); });
-      c.strokeStyle = 'rgba(255,255,255,.82)'; c.lineWidth = 1.25 * d; c.stroke();
-      if (peakBars?.length) { c.beginPath(); peakBars.forEach((v, i) => { const x = (i / (peakBars.length - 1)) * W, y = yAt(v); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.strokeStyle = 'rgba(255,255,255,.42)'; c.lineWidth = .8 * d; c.stroke(); }
-      c.font = `${9 * d}px Segoe UI, sans-serif`; c.fillStyle = 'rgba(255,255,255,.58)'; c.textAlign = 'right';
+      c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.globalAlpha = spectrumMode === 'compare' ? .09 : .13; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
+      const trace = (values, color, width, dash = []) => { if (!values?.length) return; c.beginPath(); values.forEach((v, i) => { const x = (i / (values.length - 1)) * W, y = yAt(v); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.strokeStyle = color; c.lineWidth = width * d; c.setLineDash(dash.map((v) => v * d)); c.stroke(); c.setLineDash([]); };
+      if (spectrumMode === 'compare') { trace(postBars, st.getPropertyValue('--a').trim() || 'rgba(255,255,255,.95)', 1.7); trace(preBars, 'rgba(255,255,255,.9)', 1.25, [5,4]); }
+      else trace(liveBars, 'rgba(255,255,255,.84)', 1.25);
+      if (spectrumMode !== 'pre' && peakBars?.length) trace(peakBars, 'rgba(255,255,255,.42)', .8);
+      c.font = (9 * d) + 'px Segoe UI, sans-serif'; c.fillStyle = 'rgba(255,255,255,.58)'; c.textAlign = 'right';
       c.fillText('0 dBFS', W - 7 * d, 11 * d); c.fillText('-48', W - 7 * d, H / 2); c.fillText('-96', W - 7 * d, H - 5 * d); c.textAlign = 'left';
     }
     c.beginPath(); tot.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -18, 18); const x = (i / 511) * W, y = H / 2 - (db / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
@@ -386,7 +392,7 @@ export function eqSheet(ctx) {
     }));
     s.setBody([
       h('div.group.eq-toolbar', h('div.rowi', icon('eq', 20), eqStatus, toggle(eq.enabled, (v) => eq.setEnabled(v))), resetButton),
-      outputControl, abControls, h('div.eq-graph-wrap', h('div.eq-graph-toolbar', h('div.gh', 'Суммарная АЧХ и вклад полос'), phaseToggle), canvas, graphReadout, issuePanel, h('div.eq-graph-key', h('span', 'Сплошная — итоговая АЧХ'), h('span', 'Пунктир — без выбранной полосы'), h('span.eq-conflict-key', 'Янтарный фон — встречные коррекции')), bandLegend),
+      outputControl, abControls, h('div.eq-graph-wrap', h('div.eq-graph-toolbar', h('div.gh', 'Суммарная АЧХ и вклад полос'), h('div.eq-graph-actions', spectrumModeToggle, phaseToggle)), canvas, graphReadout, issuePanel, h('div.eq-graph-key', h('span', 'Сплошная — итоговая АЧХ'), h('span', 'Пунктир — без выбранной полосы'), h('span.eq-conflict-key', 'Янтарный фон — встречные коррекции')), bandLegend),
       h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
         eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
         h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
