@@ -24,7 +24,7 @@ export const hasSheet = () => stack.length > 0;
 
 // ---------- контекстное меню ----------
 let activeMenu = null;
-export function closeMenu() { if (activeMenu) { activeMenu.scrim.remove(); activeMenu.el.remove(); activeMenu.subs?.forEach((s) => s.remove()); activeMenu = null; } }
+export function closeMenu() { if (activeMenu) { activeMenu.scrim.remove(); activeMenu.el.remove(); activeMenu.subs?.forEach((s) => s.remove()); activeMenu = null; document.body.classList.remove('context-menu-open'); } }
 export function popMenu(anchor, items) {
   closeMenu();
   const scrim = h('div.menu-scrim', { oncontextmenu: (e) => { e.preventDefault(); closeMenu(); } });
@@ -58,6 +58,7 @@ export function popMenu(anchor, items) {
   if (anchor instanceof Element) { const r = anchor.getBoundingClientRect(); place(el, r.right - el.offsetWidth, r.bottom + 6); }
   else place(el, anchor.x, anchor.y);
   activeMenu = { scrim, el, subs };
+  document.body.classList.add('context-menu-open');
 }
 
 // ---------- тосты ----------
