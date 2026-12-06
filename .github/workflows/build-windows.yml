@@ -1,24 +1,70 @@
 name: Build Windows exe
+
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    branches:
+      - pc-port
+
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - run: npm install
-      - run: npm run dist:win
-      - uses: actions/upload-artifact@v4
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          name: PlaylistPlayer-Windows
-          path: |
-            dist/*.exe
-      - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/v')
+          ref: pc-port
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build Windows installer and portable executable
+        run: npm run dist:win
+
+      - name: Verify executable artifacts
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem dist -Filter *.exe
+          if ($files.Count -lt 2) { throw "Expected NSIS installer and portable EXE; found $($files.Count)." }
+          $files | ForEach-Object { Write-Host "$($_.Name) ($($_.Length) bytes)" }
+
+      - name: Upload Windows executables
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlaylistPlayer-PC-Windows
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish latest PC build to GitHub Releases
+        if: github.ref == 'refs/heads/pc-port'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: pc-port-latest
+          target_commitish: pc-port
+          name: Playlist Player PC — latest
+          body: |
+            Автоматическая Windows-сборка ветки `pc-port`.
+
+            Вложения:
+            - `PlaylistPlayer-*-nsis.exe` — установщик с выбором каталога установки.
+            - `PlaylistPlayer-*-portable.exe` — portable-версия без установки.
+
+            Сборка публикуется после прохождения тестов и проверки обоих EXE.
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
           files: dist/*.exe
