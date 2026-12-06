@@ -1,7 +1,9 @@
 // Эквалайзер (5 полос) и спектр (40 полос по реальному FFT)
 import { clamp } from './util.js';
 
-export const EQ = { defaultFreqs: [60, 230, 910, 3600, 14000], maxGain: 12, minF: 20, maxF: 20000, minQ: 0.3, maxQ: 10 };
+export const EQ = { defaultFreqs: [32, 90, 220, 520, 1200, 3000, 7200, 16000], maxGain: 18, minF: 20, maxF: 20000, minQ: 0.1, maxQ: 18, bands: 8 };
+const BAND_TYPES = ['peaking', 'lowshelf', 'highshelf', 'notch', 'lowpass', 'highpass'];
+const expandFive = (values, fallback) => values?.length === 8 ? [...values] : values?.length === 5 ? [values[0], values[0], values[1], values[2], values[3], values[3], values[4], values[4]] : [...fallback];
 export const EQ_PRESETS = [
   { name: 'Плоский', gains: [0, 0, 0, 0, 0] }, { name: 'Бас', gains: [6, 4, 0, -1, -2] }, { name: 'Высокие', gains: [-2, -1, 0, 4, 6] },
   { name: 'Вокал', gains: [-2, 0, 4, 3, -1] }, { name: 'Рок', gains: [5, 3, -2, 3, 5] }, { name: 'Поп', gains: [-1, 3, 4, 2, -1] },
@@ -11,20 +13,21 @@ const KEY = 'eq.state.v1';
 
 export class EqualizerModel {
   constructor() {
-    this.enabled = true; this.gains = [0, 0, 0, 0, 0]; this.freqs = [...EQ.defaultFreqs]; this.q = [1, 1, 1, 1, 1]; this.presetName = null; this.userPresets = [];
-    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) Object.assign(this, { enabled: s.enabled ?? true, gains: s.gains?.length === 5 ? s.gains : this.gains,
-      freqs: s.freqs?.length === 5 ? s.freqs.map((f) => clamp(f, EQ.minF, EQ.maxF)) : this.freqs, q: s.q?.length === 5 ? s.q.map((v) => clamp(v, EQ.minQ, EQ.maxQ)) : this.q,
-      presetName: s.presetName ?? null, userPresets: s.userPresets || [] }); } catch {}
+    this.enabled = true; this.gains = Array(EQ.bands).fill(0); this.freqs = [...EQ.defaultFreqs]; this.q = Array(EQ.bands).fill(1); this.types = Array(EQ.bands).fill('peaking'); this.presetName = null; this.userPresets = [];
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) Object.assign(this, { enabled: s.enabled ?? true, gains: expandFive(s.gains, this.gains),
+      freqs: expandFive(s.freqs, this.freqs).map((f) => clamp(f, EQ.minF, EQ.maxF)), q: expandFive(s.q, this.q).map((v) => clamp(v, EQ.minQ, EQ.maxQ)),
+      types: s.types?.length === EQ.bands ? s.types.map((v) => BAND_TYPES.includes(v) ? v : 'peaking') : this.types,
+      presetName: s.presetName ?? null, userPresets: (s.userPresets || []).map((p) => ({ ...p, gains: expandFive(p.gains, this.gains), freqs: expandFive(p.freqs, this.freqs), q: expandFive(p.q, this.q), types: p.types?.length === EQ.bands ? p.types : this.types })) }); } catch {}
     this.nodes = null; this.pre = null; this.listeners = new Set();
   }
   get allPresets() { return [...EQ_PRESETS, ...this.userPresets]; }
   isUser(n) { return this.userPresets.some((p) => p.name === n); }
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-  save() { try { localStorage.setItem(KEY, JSON.stringify({ enabled: this.enabled, gains: this.gains, freqs: this.freqs, q: this.q, presetName: this.presetName, userPresets: this.userPresets })); } catch {} this.apply(); this.listeners.forEach((f) => f()); }
+  save() { try { localStorage.setItem(KEY, JSON.stringify({ enabled: this.enabled, gains: this.gains, freqs: this.freqs, q: this.q, types: this.types, presetName: this.presetName, userPresets: this.userPresets })); } catch {} this.apply(); this.listeners.forEach((f) => f()); }
 
   /** Создаёт цепочку фильтров внутри AudioContext. Возвращает [вход, выход]. */
   build(ctx) {
-    this.nodes = [0, 1, 2, 3, 4].map((i) => { const f = ctx.createBiquadFilter(); f.type = i === 0 ? 'lowshelf' : i === 4 ? 'highshelf' : 'peaking'; return f; });
+    this.nodes = Array.from({ length: EQ.bands }, (_, i) => { const f = ctx.createBiquadFilter(); f.type = this.types[i]; return f; });
     this.nodes.reduce((a, b) => (a.connect(b), b));
     this.pre = ctx.createGain(); this.nodes[4].connect(this.pre);
     this.apply();
@@ -33,26 +36,27 @@ export class EqualizerModel {
   apply() {
     if (!this.nodes) return;
     const t = this.nodes[0].context.currentTime;
-    this.nodes.forEach((f, i) => { f.frequency.setTargetAtTime(this.freqs[i], t, 0.01); f.Q.setTargetAtTime(this.q[i], t, 0.01); f.gain.setTargetAtTime(this.enabled ? this.gains[i] : 0, t, 0.01); });
+    this.nodes.forEach((f, i) => { f.type = this.types[i]; f.frequency.setTargetAtTime(this.freqs[i], t, 0.01); f.Q.setTargetAtTime(this.q[i], t, 0.01); f.gain.setTargetAtTime(this.enabled && !['lowpass', 'highpass'].includes(this.types[i]) ? this.gains[i] : 0, t, 0.01); });
     // как в iOS: globalGain = -max(0, maxGain) * 0.7 dB — защита от клиппинга
     const db = this.enabled ? -Math.max(0, ...this.gains) * 0.7 : 0;
     this.pre.gain.setTargetAtTime(Math.pow(10, db / 20), t, 0.01);
   }
   setEnabled(v) { this.enabled = v; this.save(); }
   setGain(i, v) { const g = clamp(Math.round(v * 2) / 2, -EQ.maxGain, EQ.maxGain); if (g === this.gains[i]) return; this.presetName = null; this.gains[i] = g; this.save(); }
-  freqRange(i) { return [i === 0 ? EQ.minF : this.freqs[i - 1] * 1.03, i === 4 ? EQ.maxF : this.freqs[i + 1] / 1.03]; }
+  freqRange(i) { return [i === 0 ? EQ.minF : Math.max(EQ.minF, this.freqs[i - 1] * 1.025), i === EQ.bands - 1 ? EQ.maxF : Math.min(EQ.maxF, this.freqs[i + 1] / 1.025)]; }
   setFreq(i, f) { const [lo, hi] = this.freqRange(i); const n = clamp(f, lo, hi); if (Math.abs(n - this.freqs[i]) < 0.1) return; this.presetName = null; this.freqs[i] = n; this.save(); }
   setQ(i, v) { this.presetName = null; this.q[i] = clamp(v, EQ.minQ, EQ.maxQ); this.save(); }
-  reset() { this.presetName = 'Плоский'; this.gains = [0, 0, 0, 0, 0]; this.freqs = [...EQ.defaultFreqs]; this.q = [1, 1, 1, 1, 1]; this.save(); }
+  reset() { this.presetName = 'Плоский'; this.gains = Array(EQ.bands).fill(0); this.freqs = [...EQ.defaultFreqs]; this.q = Array(EQ.bands).fill(1); this.types = Array(EQ.bands).fill('peaking'); this.save(); }
   applyPreset(name) {
     const p = this.allPresets.find((x) => x.name === name); if (!p) return;
-    this.presetName = name; this.gains = [...p.gains]; this.freqs = p.freqs?.length === 5 ? [...p.freqs] : [...EQ.defaultFreqs]; this.q = p.q?.length === 5 ? [...p.q] : [1, 1, 1, 1, 1]; this.save();
+    this.presetName = name; this.gains = expandFive(p.gains, Array(EQ.bands).fill(0)); this.freqs = expandFive(p.freqs, EQ.defaultFreqs); this.q = expandFive(p.q, Array(EQ.bands).fill(1)); this.types = p.types?.length === EQ.bands ? [...p.types] : Array(EQ.bands).fill('peaking'); this.save();
   }
   saveUserPreset(raw) {
     const name = raw.trim(); if (!name || EQ_PRESETS.some((p) => p.name.toLowerCase() === name.toLowerCase())) return false;
     this.userPresets = this.userPresets.filter((p) => p.name.toLowerCase() !== name.toLowerCase());
-    this.userPresets.push({ name, gains: [...this.gains], freqs: [...this.freqs], q: [...this.q] }); this.presetName = name; this.save(); return true;
+    this.userPresets.push({ name, gains: [...this.gains], freqs: [...this.freqs], q: [...this.q], types: [...this.types] }); this.presetName = name; this.save(); return true;
   }
+  setType(i, type) { if (!BAND_TYPES.includes(type) || this.types[i] === type) return; this.types[i] = type; this.presetName = null; this.save(); }
   deleteUserPreset(name) { this.userPresets = this.userPresets.filter((p) => p.name !== name); if (this.presetName === name) this.presetName = null; this.save(); }
 }
 
