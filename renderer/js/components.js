@@ -49,12 +49,22 @@ function draw(c) {
   if (!w || !hh) return; if (el.width !== w || el.height !== hh) { el.width = w; el.height = hh; }
   ctx.clearRect(0, 0, w, hh);
   const bars = spectrumSrc.spectrum.bars, peaks = spectrumSrc.spectrum.peaks; const gap = Math.max(1, w / BARS * 0.22), bw = (w - gap * (BARS - 1)) / BARS;
-  const g = ctx.createLinearGradient(0, hh, 0, 0); g.addColorStop(0, 'rgba(56,219,255,.34)'); g.addColorStop(.5, 'rgba(107,107,255,.82)'); g.addColorStop(1, 'rgba(224,92,255,.94)');
+  const styles = getComputedStyle(document.documentElement);
+  const a = styles.getPropertyValue('--a-rgb').trim() || '255,77,143';
+  const b = styles.getPropertyValue('--b-rgb').trim() || '120,97,255';
+  const g = ctx.createLinearGradient(0, hh, 0, 0);
+  g.addColorStop(0, 'rgba(' + b + ',.48)');
+  g.addColorStop(.52, 'rgba(' + a + ',.78)');
+  g.addColorStop(1, 'rgba(' + a + ',.98)');
   ctx.fillStyle = g;
   for (let i = 0; i < BARS; i++) {
-    const bh = Math.max(2 * dpr, bars[i] * hh); const x = i * (bw + gap);
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, hh - bh, bw, bh, Math.min(bw / 2, 3 * dpr)) : ctx.rect(x, hh - bh, bw, bh); ctx.fill();
-    const py = hh - Math.max(2 * dpr, peaks[i] * hh); ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.fillRect(x, py, bw, Math.max(1.5 * dpr, 1));
+    const bh = Math.max(2 * dpr, bars[i] * hh), x = i * (bw + gap);
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, hh - bh, bw, Math.min(bh, Math.min(bw / 2, 3 * dpr))) : ctx.rect(x, hh - bh, bw, bh); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,.76)';
+  for (let i = 0; i < BARS; i++) {
+    const x = i * (bw + gap), py = hh - Math.max(2 * dpr, peaks[i] * hh);
+    ctx.fillRect(x, py, bw, Math.max(1.25 * dpr, 1));
   }
 }
 export function spectrumCanvas(cls = '') {
