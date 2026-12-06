@@ -131,11 +131,6 @@ handle('dialog:image', async () => {
 handle('shell:open', (u) => { if (/^https?:\/\//i.test(u)) shell.openExternal(u); return true; });
 handle('clipboard:read', () => clipboard.readText());
 handle('clipboard:write', (t) => { clipboard.writeText(String(t)); return true; });
-let blockerId = null;
-  if (on && blockerId == null) blockerId = powerSaveBlocker.start('prevent-display-sleep');
-  if (!on && blockerId != null) { powerSaveBlocker.stop(blockerId); blockerId = null; }
-  return true;
-});
 handle('app:info', () => ({ version: app.getVersion(), dataPath: app.getPath('userData'), port: media.port, platform: process.platform }));
 
 // ---------- Window ----------
