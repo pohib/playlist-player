@@ -168,7 +168,13 @@ function createWindow() {
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) e.preventDefault(); });
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html')).then(() => {
+    // Диагностическая сборка: открываем DevTools автоматически, чтобы пользователь
+    // мог передать точный SyntaxError даже если горячие клавиши перехватываются ОС.
+    if (win && !win.isDestroyed()) win.webContents.openDevTools({ mode: 'detach' });
+  }).catch((error) => {
+    console.error('[renderer] failed to load index.html:', error);
+  });
   win.on('closed', () => { win = null; });
 }
 

@@ -90,3 +90,6 @@ assert.ok(read('main.js').includes("on('console-message'"), 'renderer console er
 assert.ok(read('main.js').includes("on('render-process-gone'"), 'renderer crashes must be logged');
 assert.ok(read('renderer/js/boot-guard.js').includes('event.filename'), 'startup diagnostics must include source filename');
 assert.ok(read('renderer/js/boot-guard.js').includes('event.lineno'), 'startup diagnostics must include source line');
+
+assert.match(read('main.js'), /openDevTools\(\{ mode: 'detach' \}\)/, 'diagnostic PC build must automatically open detached DevTools');
+assert.ok(read('main.js').includes("failed to load index.html"), 'main process must log HTML load failures');
