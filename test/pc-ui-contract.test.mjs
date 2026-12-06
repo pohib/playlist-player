@@ -11,6 +11,7 @@ const components = read('renderer/js/components.js');
 const sheets = read('renderer/js/sheets.js');
 const views = read('renderer/js/views.js');
 const playerUi = read('renderer/js/player-ui.js');
+const equalizer = read('renderer/js/eq.js');
 const css = read('renderer/style.css');
 
 assert.ok(components.includes("if (opts.spectrum && cur)"), 'playlist spectrum must be attached only to the current track row');
@@ -37,6 +38,15 @@ assert.doesNotMatch(read('renderer/js/app.js'), /app\.append\(topEl, contentEl\)
 assert.ok(read('renderer/js/app.js').includes('window.__playlistBootFailed?.(error)'), 'fatal boot errors must be surfaced to the user');
 assert.ok(read('renderer/js/boot-guard.js').includes("addEventListener('unhandledrejection'"), 'unhandled startup rejections must be reported');
 assert.ok(read('renderer/style.css').includes('.boot-error[hidden]'), 'startup diagnostics must have a visible styled state');
+
+
+assert.ok(playerUi.includes("title: 'Перемешать'") && playerUi.includes("title: p.repeatMode === 'one' ? 'Повтор трека'"), 'mini player must expose shuffle and repeat modes');
+assert.ok(equalizer.includes('bands: 8') && equalizer.includes("'lowpass', 'highpass'"), 'desktop equalizer must provide eight bands and multiple filter types');
+assert.ok(sheets.includes("canvas.addEventListener('pointerdown'") && sheets.includes('eq.setFreq(dragBand'), 'equalizer response curve must be directly editable');
+assert.ok(css.includes('grid-template-columns:minmax(0,1.12fr) minmax(420px,.88fr)'), 'full player must use a wide desktop two-column layout');
+assert.ok(css.includes('.eq-pro-sheet .bands { grid-template-columns:repeat(8,minmax(0,1fr));'), 'desktop EQ bands must use the available window width');
+assert.ok(css.includes('.pl-head { width:100%; max-width:none; display:grid;'), 'playlist header must expand to desktop window width');
+assert.ok(css.includes('.dlpanel { width:100%; max-width:none;'), 'download panel must expand to desktop window width');
 
 console.log('All PC UI contract checks passed.');
 
