@@ -89,6 +89,8 @@ export class LibraryStore {
   async deletePlaylist(id) {
     const p = this.playlist(id); if (!p) return;
     if (p.customCover) await api().removeFiles([p.customCover]);
+    const trackArtwork = p.tracks.map((t) => t.customCoverPath).filter(Boolean);
+    if (trackArtwork.length) await api().removeFiles(trackArtwork);
     await api().removePlaylistDir(id);
     this.playlists = this.playlists.filter((x) => x.id !== id); this.save();
   }
