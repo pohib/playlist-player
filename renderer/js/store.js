@@ -102,7 +102,9 @@ export class LibraryStore {
 
   async deleteTracks(ids, id) {
     const set = new Set(ids); const p = this.playlist(id); if (!p) return;
-    await this._rmFiles(p.tracks.filter((t) => set.has(t.id) && isOfflineTrack(t)));
+    const removed = p.tracks.filter((t) => set.has(t.id));
+    await this._rmFiles(removed.filter((t) => isOfflineTrack(t) || t.customCoverPath));
+    await api().removeFiles(removed.map((t) => t.customCoverPath).filter(Boolean));
     this.mutate(id, (pl) => { pl.tracks = pl.tracks.filter((t) => !set.has(t.id)); });
   }
   moveTrack(id, from, to) { this.mutate(id, (p) => { const [t] = p.tracks.splice(from, 1); p.tracks.splice(to, 0, t); }); }
@@ -120,12 +122,30 @@ export class LibraryStore {
     const t = title.trim(), a = artist.trim(); if (!t) return;
     this.mutate(id, (p) => { const x = p.tracks.find((k) => k.id === trackId); if (x) { x.title = t; x.artist = a || 'Неизвестный исполнитель'; } });
   }
+  async setTrackCover(trackId, id) {
+    const track = this.playlist(id)?.tracks.find((item) => item.id === trackId); if (!track) return false;
+    const result = await api().pickImage(); if (!result.ok || !result.v) return false;
+    const previous = track.customCoverPath;
+    this.mutate(id, (p) => { const item = p.tracks.find((x) => x.id === trackId); if (item) item.customCoverPath = result.v; });
+    if (previous) await api().removeFiles([previous]);
+    return true;
+  }
+  async resetTrackCover(trackId, id) {
+    const track = this.playlist(id)?.tracks.find((item) => item.id === trackId); if (!track?.customCoverPath) return false;
+    const previous = track.customCoverPath;
+    this.mutate(id, (p) => { const item = p.tracks.find((x) => x.id === trackId); if (item) delete item.customCoverPath; });
+    await api().removeFiles([previous]); return true;
+  }
   setDuration(trackId, seconds) {
     for (const p of this.playlists) { const t = p.tracks.find((x) => x.id === trackId); if (t && !t.duration) { t.duration = Math.round(seconds); this._save(); return; } }
   }
 
   async _clone(t, destId, move) {
     const c = { ...t, id: uuid() };
+    if (t.customCoverPath) {
+      const cover = await api().transferFile({ src: t.customCoverPath, playlistId: destId, move });
+      if (cover.ok && cover.v) c.customCoverPath = cover.v; else delete c.customCoverPath;
+    }
     if (t.localPath && (t.isOfflineDownload || isOfflineTrack(t))) {
       const r = await api().transferFile({ src: t.localPath, playlistId: destId, move });
       if (r.ok && r.v) c.localPath = r.v; else { delete c.localPath; delete c.isOfflineDownload; }
