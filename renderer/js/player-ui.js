@@ -37,7 +37,7 @@ export function createMini(ctx) {
     const playing = p.isPlaying; const anim = prefs.get('app.coverAnimation.enabled'); const spec = prefs.get('app.spectrum.mini.enabled');
     const cover = h('div', { style: { width: '50px', height: '50px', flex: 'none' } }, animatedCover(t, playing && anim, '12px'));
     const el = h('div.mini' + (playing ? '.playing' : ''), { onclick: (e) => { if (!e.target.closest('button,input')) ctx.openFull(); } },
-      h('div.line', cover, h('div.info', h('div.tt', t.title), p.errorMessage ? h('div.err', { style: { textAlign: 'left' } }, p.errorMessage) : h('div.ta', t.artist)),
+      h('div.line', cover, h('div.info', h('div.tt', t.title || 'Без названия'), h('div.ta', t.artist || 'Неизвестный исполнитель'), p.errorMessage ? h('div.err', { style: { textAlign: 'left' } }, p.errorMessage) : null),
         h('div.ctl', h('button.ibtn', { title: ctx.lib.isFavorite(t) ? 'Убрать из избранного' : 'В избранное', class: ctx.lib.isFavorite(t) ? 'accent' : '', onclick: () => ctx.lib.toggleFavorite(t) }, icon(ctx.lib.isFavorite(t) ? 'heart-fill' : 'heart', 19)),
           h('button.ibtn', { title: 'Предыдущий', onclick: () => p.previous() }, icon('back', 20)),
           h('button.pbtn', { title: playing ? 'Пауза' : 'Играть', onclick: () => p.togglePlay() }, p.isLoading ? h('div.spin') : icon(playing ? 'pause' : 'play', 20)),
