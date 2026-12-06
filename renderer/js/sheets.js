@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { sheet, toast, toggle, confirmDialog, promptDialog, popMenu } from './ui-core.js';
 import { prefs, ACCENTS } from './prefs.js';
 import { EQ } from './eq.js';
-import { playlistCover, trackCover } from './components.js';
+import { playlistCover, trackCover, spectrumCanvas } from './components.js';
 import { FAVORITES_ID, isPlayable } from './store.js';
 
 const api = () => window.api;
@@ -156,7 +156,7 @@ function vslider(value, onInput) {
 export function eqSheet(ctx) {
   const eq = ctx.player.eq; const s = sheet({ title: 'Эквалайзер', size: 'lg', left: h('button.link.danger', { onclick: () => eq.reset() }, 'Сбросить') });
   const off = new OfflineAudioContext(1, 1, 48000); const filters = [0, 1, 2, 3, 4].map((i) => { const f = off.createBiquadFilter(); f.type = i === 0 ? 'lowshelf' : i === 4 ? 'highshelf' : 'peaking'; return f; });
-  const canvas = h('canvas.eqcurve'); const freqs = new Float32Array(160).map((_, i) => 20 * Math.pow(1000, i / 159)); const mag = new Float32Array(160), ph = new Float32Array(160);
+  const canvas = h('canvas.eqcurve'); const liveSpectrum = spectrumCanvas('eq-live-spectrum'); const freqs = new Float32Array(160).map((_, i) => 20 * Math.pow(1000, i / 159)); const mag = new Float32Array(160), ph = new Float32Array(160);
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; canvas.width = Math.max(1, r.width * d); canvas.height = Math.max(1, r.height * d); const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     filters.forEach((f, i) => { f.frequency.value = eq.freqs[i]; f.Q.value = eq.q[i]; f.gain.value = eq.enabled ? eq.gains[i] : 0; });
@@ -175,7 +175,7 @@ export function eqSheet(ctx) {
     }));
     s.setBody([
       h('div.group', h('div.rowi', icon('eq', 20), h('div.grow', 'Эквалайзер включён'), toggle(eq.enabled, (v) => eq.setEnabled(v)))),
-      canvas,
+      canvas, liveSpectrum,
       h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
         eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
         h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
