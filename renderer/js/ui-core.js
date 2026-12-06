@@ -3,10 +3,11 @@ import { h, $ } from './util.js';
 import { icon } from './icons.js';
 
 const stack = [];
+const syncSheetVisibility = () => document.body.classList.toggle('modal-sheet-open', stack.length > 0);
 export function sheet({ title = '', left, right, size = '', flush = false, body, onClose } = {}) {
   const scrim = h('div.scrim');
   const box = h(`div.sheet${size ? '.' + size : ''}`);
-  const close = () => { const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1); scrim.remove(); onClose?.(); };
+  const close = () => { const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1); scrim.remove(); syncSheetVisibility(); onClose?.(); };
   const api = { el: box, close, scrim, setBody(n) { bodyEl.replaceChildren(...[].concat(n)); }, bodyEl: null };
   const done = h('button.link', { onclick: close }, 'Готово');
   const bodyEl = h(`div.sb${flush ? '.flush' : ''}`);
@@ -15,7 +16,7 @@ export function sheet({ title = '', left, right, size = '', flush = false, body,
   if (body) bodyEl.append(...[].concat(body));
   scrim.append(box);
   scrim.addEventListener('mousedown', (e) => { if (e.target === scrim) close(); });
-  document.body.append(scrim); stack.push(api);
+  document.body.append(scrim); stack.push(api); syncSheetVisibility();
   return api;
 }
 export const closeTopSheet = () => { const t = stack[stack.length - 1]; if (t) { t.close(); return true; } return false; };
