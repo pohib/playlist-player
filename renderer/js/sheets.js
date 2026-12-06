@@ -3,7 +3,7 @@ import { h, formatTime, clamp, uuid, unwrap } from './util.js';
 import { icon } from './icons.js';
 import { sheet, toast, toggle, confirmDialog, promptDialog, popMenu } from './ui-core.js';
 import { prefs, ACCENTS } from './prefs.js';
-import { EQ, qToOctaves, octavesToQ, unwrapPhaseRadians } from './eq.js';
+import { EQ, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction } from './eq.js';
 import { playlistCover, trackCover, spectrumCanvas } from './components.js';
 import { FAVORITES_ID, isPlayable } from './store.js';
 
@@ -177,12 +177,26 @@ export function eqSheet(ctx) {
       if (active) for (let i = 0; i < 512; i++) tot[i] *= response[i];
       return response;
     });
-    graphSnapshot = { individual, total: tot };
+    const activeBands = eq.gains.map((_, band) => eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band));
+    const interaction = analyzeBandInteraction(individual, activeBands, selectedBand);
+    graphSnapshot = { individual, total: tot, interaction };
     c.clearRect(0, 0, W, H); c.font = `${10 * d}px Segoe UI, sans-serif`; c.lineWidth = d;
     const xAt = (f) => Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W;
     c.strokeStyle = 'rgba(255,255,255,.105)'; c.fillStyle = 'rgba(255,255,255,.48)'; c.beginPath();
     for (const db of [-18, -12, -6, 0, 6, 12, 18]) { const y = H / 2 - (db / 18) * (H / 2); c.moveTo(0, y); c.lineTo(W, y); c.fillText(`${db} dB`, 7 * d, y - 3 * d); }
     for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) { const x = xAt(f); c.moveTo(x, 0); c.lineTo(x, H); c.fillText(f >= 1000 ? `${f / 1000}k` : `${f}`, Math.min(W - 28 * d, x + 3 * d), H - 5 * d); } c.stroke();
+    // Янтарные зоны отмечают частоты, где активные полосы одновременно
+    // усиливают и ослабляют сигнал и частично компенсируют друг друга.
+    if (graphSnapshot) {
+      c.save(); c.fillStyle = 'rgba(255,176,64,.105)';
+      for (let i = 0; i < 512; i++) {
+        const data = graphSnapshot.interaction;
+        if (data.boostDb[i] >= 3 && data.cutDb[i] >= 3 && data.cancellationDb[i] >= 3) {
+          const x = (i / 511) * W; c.fillRect(x, 0, Math.max(1, W / 511 + 1), H);
+        }
+      }
+      c.restore();
+    }
     const grad = c.createLinearGradient(0, 0, W, 0); const st = getComputedStyle(document.documentElement); grad.addColorStop(0, st.getPropertyValue('--a')); grad.addColorStop(1, st.getPropertyValue('--b'));
     individual.forEach((response, band) => {
       const active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
@@ -208,6 +222,12 @@ export function eqSheet(ctx) {
     }
     c.beginPath(); tot.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -18, 18); const x = (i / 511) * W, y = H / 2 - (db / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
     c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
+    // Контрфактическая АЧХ: результат при обходе выбранной полосы.
+    if (graphSnapshot && eq.enabled && !eq.bypassed[selectedBand] && (eq.soloBand == null || eq.soloBand === selectedBand)) {
+      const without = graphSnapshot.interaction.withoutSelectedDb;
+      c.beginPath(); without.forEach((db, i) => { const x = (i / 511) * W, y = H / 2 - (clamp(db, -18, 18) / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+      c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.35 * d; c.setLineDash([6 * d, 4 * d]); c.stroke(); c.setLineDash([]);
+    }
     if (showPhase) {
       const unwrapped = unwrapPhaseRadians(totalPhase);
       let phaseLimit = 180;
@@ -271,9 +291,10 @@ export function eqSheet(ctx) {
     if (dragBand == null) {
       if (graphSnapshot) {
         const index = Math.max(0, Math.min(511, Math.round(pt.x * 511)));
-        const frequency = freqs[index], totalDb = 20 * Math.log10(graphSnapshot.total[index]);
-        const bandDb = 20 * Math.log10(graphSnapshot.individual[selectedBand][index]);
-        graphReadout.textContent = `${fmtHz(frequency)} Hz  ·  B${selectedBand + 1}: ${bandDb >= 0 ? '+' : ''}${bandDb.toFixed(1)} dB  ·  Суммарно: ${totalDb >= 0 ? '+' : ''}${totalDb.toFixed(1)} dB`;
+        const frequency = freqs[index], data = graphSnapshot.interaction;
+        const bandDb = data.bandDb[selectedBand][index], totalDb = data.totalDb[index], withoutDb = data.withoutSelectedDb[index], cancelDb = data.cancellationDb[index];
+        const signed = (value) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
+        graphReadout.textContent = `${fmtHz(frequency)} Hz  ·  B${selectedBand + 1}: ${signed(bandDb)} dB  ·  итог: ${signed(totalDb)} dB  ·  без B${selectedBand + 1}: ${signed(withoutDb)} dB  ·  компенсация: ${cancelDb.toFixed(1)} dB`;
       }
       return;
     }
@@ -336,11 +357,11 @@ export function eqSheet(ctx) {
     }));
     s.setBody([
       h('div.group.eq-toolbar', h('div.rowi', icon('eq', 20), eqStatus, toggle(eq.enabled, (v) => eq.setEnabled(v))), resetButton),
-      outputControl, abControls, h('div.eq-graph-wrap', h('div.eq-graph-toolbar', h('div.gh', 'Суммарная АЧХ и вклад полос'), phaseToggle), canvas, graphReadout, bandLegend),
+      outputControl, abControls, h('div.eq-graph-wrap', h('div.eq-graph-toolbar', h('div.gh', 'Суммарная АЧХ и вклад полос'), phaseToggle), canvas, graphReadout, h('div.eq-graph-key', h('span', 'Сплошная — итоговая АЧХ'), h('span', 'Пунктир — без выбранной полосы'), h('span.eq-conflict-key', 'Янтарный фон — встречные коррекции')), bandLegend),
       h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
         eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
         h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
-      bands, h('div.help', { style: { padding: 0 } }, 'Восемь независимых полос: Bell, Low/High Shelf, Notch, Low-pass и High-pass. Переключатель «Фаза» показывает фазовый сдвиг суммарной цепочки; цветная заливка выделяет вклад выбранной полосы, строка под графиком показывает её вклад и суммарный уровень под курсором; Shift + щелчок по маркеру переключает BYP; фазовая кривая учитывает выключенные и обойдённые полосы. Для Low/High-pass доступны реальные каскадные спады 12/24/36/48 дБ на октаву. BYP временно обходит выбранную полосу без изменения остальных настроек; S изолирует полосу для прослушивания. Частота, усиление и Q доступны через график и регуляторы. Нажмите заголовок карточки для выбора полосы; Ctrl+C копирует её параметры, Ctrl+V вставляет их в выбранную полосу.')]);
+      bands, h('div.help', { style: { padding: 0 } }, 'Восемь независимых полос: Bell, Low/High Shelf, Notch, Low-pass и High-pass. Переключатель «Фаза» показывает фазовый сдвиг суммарной цепочки; цветная заливка выделяет вклад выбранной полосы; пунктир показывает итог без неё; янтарные зоны отмечают взаимную компенсацию; строка под графиком показывает точные значения под курсором; Shift + щелчок по маркеру переключает BYP; фазовая кривая учитывает выключенные и обойдённые полосы. Для Low/High-pass доступны реальные каскадные спады 12/24/36/48 дБ на октаву. BYP временно обходит выбранную полосу без изменения остальных настроек; S изолирует полосу для прослушивания. Частота, усиление и Q доступны через график и регуляторы. Нажмите заголовок карточки для выбора полосы; Ctrl+C копирует её параметры, Ctrl+V вставляет их в выбранную полосу.')]);
     requestAnimationFrame(drawCurve);
   };
   let timer; const un = eq.onChange(() => { clearTimeout(timer); timer = setTimeout(() => { requestAnimationFrame(drawCurve); updateSliders(); }, 0); });
