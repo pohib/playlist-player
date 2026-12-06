@@ -842,7 +842,7 @@ input:not([type=range]), textarea, select {
 .mini .mini-spectrum { flex:1 1 auto; width:auto; min-width:0; max-width:none; height:34px; margin:0 14px 0 clamp(126px,15vw,220px); align-self:center; overflow:hidden; border:0; border-radius:0; background:transparent; box-shadow:none; pointer-events:none; }
 .mini .mini-spectrum canvas.spec { display:block; width:100%; height:32px; max-height:32px; opacity:.96; }
 .mini .mini-tools { flex:none; margin-left:0; gap:5px; }
-@media (max-width:1199px) { .mini .mini-spectrum { margin-left:clamp(92px,12vw,150px); margin-right:10px; } }
+@media (min-width:1000px) { .mini .mini-spectrum { margin-left:clamp(280px,28vw,350px); margin-right:14px; } }
 @media (max-width:999px) { .mini .line { gap:8px; } .mini .mini-spectrum { margin:0 8px; flex:1 1 80px; height:26px; } .mini .mini-spectrum canvas.spec { height:24px; max-height:24px; } .mini .mini-tools { gap:2px; } }
 .eq-pro-sheet .band .filter-slope { width:100%; min-width:0; box-sizing:border-box; padding:6px 7px; border:1px solid rgba(255,255,255,.09); border-radius:9px; color:rgba(255,255,255,.86); background:rgba(255,255,255,.045); font-size:10px; }
 .eq-pro-sheet .band .filter-slope[hidden] { display:none; }
