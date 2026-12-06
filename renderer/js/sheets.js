@@ -255,7 +255,7 @@ export function eqSheet(ctx) {
       c.fillStyle = 'rgba(255,255,255,.72)'; c.font = `${9 * d}px Segoe UI, sans-serif`; c.textAlign = 'center'; c.fillText(`Q ${eq.q[selectedBand].toFixed(2)}`, centerX, Math.max(12 * d, handleY - 13 * d)); c.textAlign = 'left';
     }
     const issues = eq.enabled ? findResponseIssues(freqs, interaction.totalDb, { thresholdDb: 3, minOctaves: .4, maxIssues: 3 }) : [];
-    const nextSignature = issues.map((item) => item.kind + ':' + item.index + ':' + item.levelDb.toFixed(1)).join('|');
+    const nextSignature = issues.map((item) => item.kind + ':' + item.index + ':' + item.levelDb.toFixed(1)).join('|') + '|' + activeBands.map((active, band) => active ? band + ':' + eq.freqs[band] + ':' + eq.gains[band] : '').join(',');
     if (nextSignature !== issueSignature) {
       issueSignature = nextSignature;
       const recommendations = issues.map((item) => {
