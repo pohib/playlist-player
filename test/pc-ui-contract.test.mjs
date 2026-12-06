@@ -168,3 +168,8 @@ assert.ok(css.includes('margin:0 14px 0 clamp(126px,15vw,220px)') && css.include
 assert.ok(sheets.includes("const resetButton = h('button.btn.sm.danger.eq-reset'") && sheets.includes("onclick: () => { eq.reset(); selectedBand = 0; updateSliders();"), 'EQ reset must be an in-body action that updates the visible controls');
 assert.ok(css.includes('width:min(1840px,calc(100vw - 28px))') && css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'), 'EQ workbench must use available desktop width without card minimum-width overflow');
 assert.ok(css.includes('.eq-pro-sheet .eq-ab-buttons { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:10px; padding:6px 4px 4px; margin:0; }'), 'A/B controls must have consistent internal spacing and bottom padding');
+
+assert.ok(css.includes('.mini .mini-spectrum { position:relative; flex:1 1 180px;') && css.includes('background:linear-gradient(110deg,rgba(var(--b-rgb),.24)'), 'mini spectrum must have its own visible gradient surface and flexible bounded width');
+assert.ok(css.includes('.full .fbg canvas.spec { z-index:2; height:clamp(210px,30vh,340px); opacity:.88;'), 'full player spectrum bars must be visible over the blurred backdrop, not only the peak contour');
+assert.ok(css.includes('border-color:rgba(255,255,255,.055) !important') && css.includes('.pcard:hover, .trow:hover'), 'hover treatment must avoid hard accent outlines and use soft glass lighting');
+assert.ok(sheets.includes("canvas.dataset.dragMode = event.altKey ? 'q' : 'curve'") && sheets.includes('Math.exp(delta * 0.012)'), 'EQ graph must support continuous Q adjustment by Alt-dragging the selected handle');
