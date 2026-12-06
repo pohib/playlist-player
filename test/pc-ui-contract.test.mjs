@@ -72,7 +72,7 @@ assert.ok(playerUi.includes("if (wasMounted) miniRoot.style.animation = 'none';"
 assert.ok(css.includes('.scrim, .scrim .sheet, .scrim .sheet * { -webkit-app-region:no-drag; }'), 'sheet controls must remain clickable in frameless desktop windows');
 assert.ok(playerUi.includes("h('div.transport-center'") && playerUi.includes("h('div.mini-tools'"), 'mini-player transport controls must have their own centered group');
 assert.ok(playerUi.includes("h('div.mini-tools', ...(miniSpectrum ? [miniSpectrum] : []), favBtn") && playerUi.includes("h('div.line', cover, info, transport, tools)"), 'mini spectrum must live inside the flexible right-side tools zone, never in front of centered transport controls');
-assert.ok(css.includes('.mini .mini-spectrum canvas.spec { display:block;') && css.includes('flex:1 1 auto'), 'mini-player spectrum must expand as a flexible inline strip');
+assert.ok(css.includes('.mini .mini-tools .mini-spectrum canvas.spec { position:relative;') && css.includes('flex:1 1 100px'), 'mini-player spectrum must expand only inside the right tools group');
 assert.ok(!css.includes('margin-left:clamp(280px,28vw,350px)') && css.includes('@media (max-width:720px) { .mini .mini-tools .mini-spectrum { display:none; }'), 'mini spectrum must not use viewport-based margins that can push it under transport controls and must yield on narrow windows');
 assert.ok(css.includes('.full .volrow {') && css.includes('border-radius:18px') && css.includes('border:1px solid rgba(255,255,255,.15)'), 'full-player volume control must be a rounded glass panel');
 assert.ok(equalizer.includes('sensitivityDb') && equalizer.includes('peakFall') && equalizer.includes('configure(values'), 'spectrum analyzer must expose persistent sensitivity and peak controls');
@@ -163,10 +163,10 @@ assert.ok(read('main.js').includes("failed to load index.html"), 'main process m
 
 assert.ok(components.includes('const count = Math.max(1, Math.min(BARS, Math.floor(w / Math.max(2, 2 * dpr))))'), 'spectrum renderer must reduce bar count for narrow canvases');
 assert.ok(components.includes('Math.max(0, Math.min(bw / 2, 3 * dpr))'), 'roundRect radius must never become negative');
-assert.ok(playerUi.includes("h('div.line', cover, info, transport, ...(miniSpectrum ? [miniSpectrum] : []), tools)"), 'mini spectrum must sit between transport controls and the like/tools group');
+assert.ok(playerUi.includes("h('div.mini-tools', ...(miniSpectrum ? [miniSpectrum] : []), favBtn"), 'mini spectrum must be nested inside the tools group');
 assert.ok(equalizer.includes('butterworthQ') && equalizer.includes('this.filterChains') && equalizer.includes('setSlope(i, value)'), 'EQ must implement true cascaded low/high-pass slopes');
 assert.ok(sheets.includes('filter-slope') && sheets.includes('eq.slopes[i] / 12'), 'EQ sheet must expose the active low/high-pass slope');
-assert.ok(css.includes('margin:0 14px 0 clamp(126px,15vw,220px)') && css.includes('flex:1 1 auto'), 'mini spectrum must fill the gap with safe spacing from transport and favorite controls');
+assert.ok(css.includes('grid-template-columns:58px minmax(0, 1fr) minmax(0, 1.35fr)') && css.includes('.mini .transport-center { position:absolute; left:50%;'), 'mini transport must stay centered independently of metadata and right-side tools');
 
 assert.ok(sheets.includes("const resetButton = h('button.btn.sm.danger.eq-reset'") && sheets.includes("onclick: () => { eq.reset(); selectedBand = 0; updateSliders();"), 'EQ reset must be an in-body action that updates the visible controls');
 assert.ok(css.includes('width:min(1840px,calc(100vw - 28px))') && css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'), 'EQ workbench must use available desktop width without card minimum-width overflow');
