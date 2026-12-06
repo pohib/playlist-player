@@ -17,6 +17,7 @@ const css = read('renderer/style.css');
 assert.ok(components.includes("if (opts.spectrum && cur)"), 'playlist spectrum must be attached only to the current track row');
 assert.ok(views.includes("{ spectrum: false }"), 'global search rows must not render playlist spectrum');
 assert.ok(sheets.includes('const liveBars = ctx.player.spectrum?.bars') && sheets.includes('canvas,') && !sheets.includes('eq-live-spectrum'), 'live FFT analyzer must be integrated into the EQ response graph without a duplicate standalone panel');
+assert.ok(!css.includes('.eq-live-spectrum'), 'obsolete standalone spectrum panel styling must be removed');
 assert.ok(playerUi.includes('function paintVolumeRange') && playerUi.includes('paintVolumeRange(vol, p.volume)'), 'mini and full player volume sliders must render a filled track');
 assert.ok(css.includes('.pl-head { justify-content: center;'), 'playlist header must be centered');
 assert.ok(css.includes('.dlpanel { width: min(640px, 100%); margin: 0 auto 18px;'), 'download panel must be centered');
