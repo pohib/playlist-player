@@ -51,9 +51,13 @@ assert.ok(css.includes('.pl-head { width:100%; max-width:none; display:grid;'), 
 assert.ok(css.includes('.dlpanel { width:100%; max-width:none;'), 'download panel must expand to desktop window width');
 assert.ok(css.includes('.metrics { width:100%; max-width:none;'), 'listening metrics must span the desktop content width');
 assert.ok(css.includes('.recent { display:grid; width:100%;'), 'recently played must use the available desktop width');
-assert.ok(equalizer.includes('export const BARS = 64') && equalizer.includes('this.peaks = new Float32Array(BARS)'), 'spectrum analyzer must use 64 FFT bands with peak hold');
+assert.ok(equalizer.includes('export const BARS = 96') && equalizer.includes('this.peaks = new Float32Array(BARS)'), 'spectrum analyzer must use 96 FFT bands with peak hold');
+assert.ok(equalizer.includes('this.minFrequency = 20; this.maxFrequency = 20000') && equalizer.includes('this.minDb = -96; this.maxDb = 0'), 'spectrum analyzer must span 20 Hz–20 kHz and the full -96..0 dBFS range');
+assert.ok(player.includes('an.fftSize = 8192') && player.includes('an.maxDecibels = 0'), 'audio analyzer must use a high-resolution FFT without a -10 dB ceiling');
+assert.ok(sheets.includes('const yAt = (v) => H - clamp(v, 0, 1) * H') && sheets.includes("c.fillText('0 dBFS'") && sheets.includes("c.fillText('-96'"), 'EQ spectrum must render the full-height dBFS contour and scale');
+assert.ok(sheets.includes("eq.captureAB('A')") && sheets.includes("eq.selectAB('B')"), 'EQ UI must provide A/B snapshots and comparison');
 assert.ok(sheets.includes('new Float32Array(512)') && sheets.includes('20000])'), 'EQ response analyzer must render a dense logarithmic frequency grid');
-assert.ok(sheets.includes('const liveBars = ctx.player.spectrum?.bars') && sheets.includes('requestAnimationFrame(animateAnalyzer)'), 'EQ graph must overlay the live spectrum at animation-frame cadence');
+assert.ok(sheets.includes('const spectrum = ctx.player.spectrum, liveBars = spectrum?.bars') && sheets.includes('requestAnimationFrame(animateAnalyzer)'), 'EQ graph must overlay the live spectrum at animation-frame cadence');
 assert.ok(sheets.includes('cancelAnimationFrame(analyzerFrame)'), 'EQ analyzer animation must stop when its window closes');
 assert.ok(equalizer.includes('setBypass(i, value)') && equalizer.includes('setSolo(i)'), 'each EQ band must support independent bypass and solo');
 assert.ok(equalizer.includes('this.stages[i].dry.gain') && equalizer.includes('this.stages[i].wet.gain'), 'EQ bands must use real dry/wet signal routing for bypass and solo');
