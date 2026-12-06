@@ -41,11 +41,13 @@ assert.equal(eq.stages[0].wet.gain.value, 0, 'band bypass should mute its proces
 assert.equal(eq.stages[0].dry.gain.value, 1, 'band bypass should preserve the original signal');
 eq.setBypass(0, false);
 eq.setSolo(3);
+assert.equal(eq.nodes[3].type, 'bandpass', 'solo should audition the selected frequency range using a band-pass filter');
 assert.equal(eq.stages[3].wet.gain.value, 1, 'solo should keep the selected band active');
 assert.equal(eq.stages[3].dry.gain.value, 0, 'solo should not mix a dry signal into the selected band');
 assert.equal(eq.stages[2].wet.gain.value, 0, 'solo should mute processing in all other bands');
 assert.equal(eq.stages[2].dry.gain.value, 1, 'solo should pass other bands transparently');
 eq.setSolo(3);
 assert.equal(eq.soloBand, null, 'pressing solo again should clear solo mode');
+assert.equal(eq.nodes[3].type, 'peaking', 'clearing solo should restore the configured filter type');
 assert.equal(eq.stages[2].wet.gain.value, 1, 'clearing solo should restore all active bands');
 console.log('Spectrum and parametric EQ tests passed.');
