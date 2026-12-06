@@ -165,7 +165,14 @@ export function eqSheet(ctx) {
     const grad = c.createLinearGradient(0, 0, W, 0); const st = getComputedStyle(document.documentElement); grad.addColorStop(0, st.getPropertyValue('--a')); grad.addColorStop(1, st.getPropertyValue('--b'));
     c.beginPath(); tot.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -15, 15); const x = (i / 159) * W, y = H / 2 - (db / 15) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
     c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
+    eq.freqs.forEach((freq, i) => { const x = Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W; const y = H / 2 - (eq.gains[i] / (2 * EQ.maxGain)) * H; c.beginPath(); c.arc(x, y, 6 * d, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 2 * d; c.strokeStyle = i % 2 ? st.getPropertyValue('--b') : st.getPropertyValue('--a'); c.stroke(); });
   };
+  let dragBand = null;
+  const graphValues = (event) => { const r = canvas.getBoundingClientRect(); return { x: clamp((event.clientX - r.left) / r.width, 0, 1), y: clamp((event.clientY - r.top) / r.height, 0, 1) }; };
+  canvas.addEventListener('pointerdown', (event) => { const pt = graphValues(event); const hit = eq.freqs.map((freq, i) => ({ i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF), y: .5 - eq.gains[i] / (2 * EQ.maxGain) })).sort((a, b) => Math.hypot((a.x - pt.x) * canvas.clientWidth, (a.y - pt.y) * canvas.clientHeight) - Math.hypot((b.x - pt.x) * canvas.clientWidth, (b.y - pt.y) * canvas.clientHeight))[0]; dragBand = hit.i; canvas.setPointerCapture(event.pointerId); canvas.classList.add('dragging'); const freq = EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x); eq.setFreq(dragBand, freq); eq.setGain(dragBand, (0.5 - pt.y) * 2 * EQ.maxGain); });
+  canvas.addEventListener('pointermove', (event) => { if (dragBand == null) return; const pt = graphValues(event); eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x)); eq.setGain(dragBand, (0.5 - pt.y) * 2 * EQ.maxGain); });
+  const endGraphDrag = () => { dragBand = null; canvas.classList.remove('dragging'); };
+  canvas.addEventListener('pointerup', endGraphDrag); canvas.addEventListener('pointercancel', endGraphDrag);
   const render = () => {
     const bands = h('div.bands', Array.from({ length: EQ.bands }, (_, i) => {
       const [lo, hi] = eq.freqRange(i); const sl = vslider(eq.gains[i], (v) => eq.setGain(i, v));
@@ -185,7 +192,7 @@ export function eqSheet(ctx) {
     requestAnimationFrame(drawCurve);
   };
   let timer; const un = eq.onChange(() => { clearTimeout(timer); timer = setTimeout(() => { requestAnimationFrame(drawCurve); updateSliders(); }, 0); });
-  const updateSliders = () => { s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; b.querySelector('.filter-type').value = eq.types[i]; });
+  const updateSliders = () => { s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; b.querySelector('.filter-type').value = eq.types[i]; const [lo, hi] = eq.freqRange(i); const ranges = b.querySelectorAll('input[type=range]'); if (ranges[0]) ranges[0].value = Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)); if (ranges[1]) ranges[1].value = Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)); });
     s.el.querySelectorAll('.presets .chip').forEach((c) => c.classList.toggle('on', c.firstChild?.textContent === eq.presetName)); };
   const oc = s.close; s.close = () => { un(); oc(); }; render();
   eq.onChange(() => {}); // ре-рендер структуры не нужен: только обновление значений
