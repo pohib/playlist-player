@@ -217,6 +217,8 @@ assert.ok(sheets.includes('eq-band-legend') && sheets.includes('Выбрать �
 assert.ok(css.includes('.eq-band-legend') && css.includes('.eq-readout'), 'EQ contribution legend and readout must be styled');
 
 assert.ok(equalizer.includes('analyzeBandInteraction') && equalizer.includes('withoutSelectedDb') && equalizer.includes('cancellationDb'), 'EQ DSP analysis must calculate the counterfactual response and opposing-band compensation');
+assert.ok(equalizer.includes('findResponseIssues') && sheets.includes('Выраженный пик') && sheets.includes('Применить к B'), 'EQ should detect prominent response peaks/dips and offer explicit, non-automatic corrections');
+assert.ok(css.includes('.eq-issues') && css.includes('.eq-issue'), 'EQ response recommendations must have a dedicated responsive panel');
 assert.ok(sheets.includes('Контрфактическая АЧХ') && sheets.includes('withoutSelectedDb'), 'EQ graph must overlay the response with the selected band removed');
 assert.ok(sheets.includes('rgba(255,176,64,.105)') && sheets.includes('встречные коррекции'), 'EQ graph must highlight frequency regions with opposing boosts and cuts');
 assert.ok(sheets.includes('компенсация:') && sheets.includes('без B'), 'EQ hover inspector must expose cancellation and selected-band bypass comparison');
