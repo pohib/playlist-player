@@ -74,6 +74,14 @@ export class EqualizerModel {
   freqRange(i) { return [i === 0 ? EQ.minF : Math.max(EQ.minF, this.freqs[i - 1] * 1.025), i === EQ.bands - 1 ? EQ.maxF : Math.min(EQ.maxF, this.freqs[i + 1] / 1.025)]; }
   setFreq(i, f) { const [lo, hi] = this.freqRange(i); const n = clamp(f, lo, hi); if (Math.abs(n - this.freqs[i]) < 0.1) return; this.presetName = null; this.freqs[i] = n; this.save(); }
   setQ(i, v) { this.presetName = null; this.q[i] = clamp(v, EQ.minQ, EQ.maxQ); this.save(); }
+  resetBand(i) {
+    if (!Number.isInteger(i) || i < 0 || i >= EQ.bands) return false;
+    const [lo, hi] = this.freqRange(i);
+    this.gains[i] = 0; this.freqs[i] = clamp(EQ.defaultFreqs[i], lo, hi); this.q[i] = 1;
+    this.types[i] = 'peaking'; this.slopes[i] = 12; this.bypassed[i] = false;
+    if (this.soloBand === i) this.soloBand = null;
+    this.presetName = null; this.save(); return true;
+  }
   reset() { this.presetName = 'Плоский'; this.gains = Array(EQ.bands).fill(0); this.freqs = [...EQ.defaultFreqs]; this.q = Array(EQ.bands).fill(1); this.types = Array(EQ.bands).fill('peaking'); this.slopes = Array(EQ.bands).fill(12); this.bypassed = Array(EQ.bands).fill(false); this.soloBand = null; this.outputGain = 0; this.save(); }
   applyPreset(name) {
     const p = this.allPresets.find((x) => x.name === name); if (!p) return;
