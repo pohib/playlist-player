@@ -9,6 +9,11 @@ const analyser = {
   getFloatFrequencyData(target) { target.fill(this.level); },
 };
 spectrum.attach(analyser, 48000);
+const initialAnalyzerSettings = spectrum.configure({ sensitivityDb: 9, smoothing: 0.55, peakFall: 0.008 });
+assert.deepEqual(initialAnalyzerSettings, { sensitivityDb: 9, smoothing: 0.55, peakFall: 0.008 }, 'analyzer controls should retain independent settings');
+assert.equal(spectrum.sensitivityDb, 9, 'sensitivity should affect the FFT level floor');
+assert.equal(spectrum.smoothing, 0.55, 'smoothing should configure bar attack and release');
+assert.equal(spectrum.peakFall, 0.008, 'peak fall should configure peak marker decay');
 spectrum.update();
 assert.ok(spectrum.bars.some((value) => value > 0.1), 'FFT input should produce visible spectrum bars');
 assert.ok(spectrum.peaks.some((value) => value > 0.1), 'peak hold should capture transient bar levels');
@@ -17,6 +22,7 @@ analyser.level = -120;
 spectrum.update();
 assert.ok(Math.max(...spectrum.bars) < peak, 'bars should decay when the signal falls');
 assert.ok(Math.max(...spectrum.peaks) >= peak - 0.01, 'peak markers should decay slower than live bars');
+spectrum.configure({ sensitivityDb: 0, smoothing: 0.72, peakFall: 0.0035 });
 spectrum.reset();
 assert.equal(Math.max(...spectrum.bars), 0, 'reset should clear live bars');
 assert.equal(Math.max(...spectrum.peaks), 0, 'reset should clear peak hold');
