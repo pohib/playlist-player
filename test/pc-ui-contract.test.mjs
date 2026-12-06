@@ -164,3 +164,7 @@ assert.ok(playerUi.includes("h('div.line', cover, info, transport, ...(miniSpect
 assert.ok(equalizer.includes('butterworthQ') && equalizer.includes('this.filterChains') && equalizer.includes('setSlope(i, value)'), 'EQ must implement true cascaded low/high-pass slopes');
 assert.ok(sheets.includes('filter-slope') && sheets.includes('eq.slopes[i] / 12'), 'EQ sheet must expose the active low/high-pass slope');
 assert.ok(css.includes('margin:0 14px 0 clamp(126px,15vw,220px)') && css.includes('flex:1 1 auto'), 'mini spectrum must fill the gap with safe spacing from transport and favorite controls');
+
+assert.ok(sheets.includes("const resetButton = h('button.btn.sm.danger.eq-reset'") && sheets.includes("onclick: () => { eq.reset(); selectedBand = 0; updateSliders();"), 'EQ reset must be an in-body action that updates the visible controls');
+assert.ok(css.includes('width:min(1840px,calc(100vw - 28px))') && css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'), 'EQ workbench must use available desktop width without card minimum-width overflow');
+assert.ok(css.includes('.eq-pro-sheet .eq-ab-buttons { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:10px; padding:6px 4px 4px; margin:0; }'), 'A/B controls must have consistent internal spacing and bottom padding');
