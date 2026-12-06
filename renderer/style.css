@@ -847,3 +847,15 @@ input:not([type=range]), textarea, select {
 .eq-pro-sheet .band .filter-slope { width:100%; min-width:0; box-sizing:border-box; padding:6px 7px; border:1px solid rgba(255,255,255,.09); border-radius:9px; color:rgba(255,255,255,.86); background:rgba(255,255,255,.045); font-size:10px; }
 .eq-pro-sheet .band .filter-slope[hidden] { display:none; }
 .eq-pro-sheet .band .filter-slope:focus-visible { outline:1px solid rgba(var(--a-rgb),.48); outline-offset:1px; }
+
+
+/* PC 1.6.9: reliable sheet hit targets and focused EQ editing */
+.scrim, .scrim .sheet, .scrim .sheet * { -webkit-app-region:no-drag; }
+.scrim { pointer-events:auto; }
+.scrim .sheet { pointer-events:auto; }
+.scrim .sheet button, .scrim .sheet input, .scrim .sheet select { pointer-events:auto; }
+.eq-pro-sheet .band { transition:border-color .16s,background .16s,box-shadow .16s; }
+.eq-pro-sheet .band.selected { border-color:color-mix(in srgb,var(--a) 55%,rgba(255,255,255,.14)); background:linear-gradient(145deg,rgba(var(--a-rgb),.13),rgba(255,255,255,.045)); box-shadow:inset 0 1px 0 rgba(255,255,255,.11),0 8px 24px rgba(var(--a-rgb),.10); }
+.eq-pro-sheet .band [hidden] { display:none !important; }
+.eq-pro-sheet .eqcurve { cursor:crosshair; touch-action:none; }
+.eq-pro-sheet .eqcurve.dragging { cursor:grabbing; }
