@@ -167,8 +167,17 @@ export function eqSheet(ctx) {
     for (const db of [-18, -12, -6, 0, 6, 12, 18]) { const y = H / 2 - (db / 18) * (H / 2); c.moveTo(0, y); c.lineTo(W, y); c.fillText(`${db} dB`, 7 * d, y - 3 * d); }
     for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) { const x = xAt(f); c.moveTo(x, 0); c.lineTo(x, H); c.fillText(f >= 1000 ? `${f / 1000}k` : `${f}`, Math.min(W - 28 * d, x + 3 * d), H - 5 * d); } c.stroke();
     const grad = c.createLinearGradient(0, 0, W, 0); const st = getComputedStyle(document.documentElement); grad.addColorStop(0, st.getPropertyValue('--a')); grad.addColorStop(1, st.getPropertyValue('--b'));
-    const liveBars = ctx.player.spectrum?.bars;
-    if (liveBars?.length) { c.beginPath(); liveBars.forEach((v, i) => { const x = (i / (liveBars.length - 1)) * W, y = H - Math.max(0, v) * H * .78; i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.globalAlpha = .17; c.fillStyle = grad; c.fill(); c.globalAlpha = 1; }
+    const spectrum = ctx.player.spectrum, liveBars = spectrum?.bars, peakBars = spectrum?.peaks;
+    if (liveBars?.length) {
+      const yAt = (v) => H - clamp(v, 0, 1) * H;
+      c.beginPath(); liveBars.forEach((v, i) => { const x = (i / (liveBars.length - 1)) * W, y = yAt(v); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+      c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.globalAlpha = .13; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
+      c.beginPath(); liveBars.forEach((v, i) => { const x = (i / (liveBars.length - 1)) * W, y = yAt(v); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+      c.strokeStyle = 'rgba(255,255,255,.82)'; c.lineWidth = 1.25 * d; c.stroke();
+      if (peakBars?.length) { c.beginPath(); peakBars.forEach((v, i) => { const x = (i / (peakBars.length - 1)) * W, y = yAt(v); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.strokeStyle = 'rgba(255,255,255,.42)'; c.lineWidth = .8 * d; c.stroke(); }
+      c.font = `${9 * d}px Segoe UI, sans-serif`; c.fillStyle = 'rgba(255,255,255,.58)'; c.textAlign = 'right';
+      c.fillText('0 dBFS', W - 7 * d, 11 * d); c.fillText('-48', W - 7 * d, H / 2); c.fillText('-96', W - 7 * d, H - 5 * d); c.textAlign = 'left';
+    }
     c.beginPath(); tot.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -18, 18); const x = (i / 511) * W, y = H / 2 - (db / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
     c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
     eq.freqs.forEach((freq, i) => { const x = Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W; const y = H / 2 - (eq.gains[i] / (2 * EQ.maxGain)) * H; c.beginPath(); c.arc(x, y, 6 * d, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 2 * d; c.strokeStyle = i % 2 ? st.getPropertyValue('--b') : st.getPropertyValue('--a'); c.stroke(); });
@@ -182,6 +191,17 @@ export function eqSheet(ctx) {
   const outputValue = h('div.tiny.muted', `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`);
   const outputSlider = h('input', { type: 'range', min: -18, max: 18, step: .5, value: eq.outputGain, 'aria-label': 'Выходной уровень', oninput: (e) => eq.setOutputGain(Number(e.target.value)) });
   const outputControl = h('div.group', h('div.gh', 'Выходной уровень'), h('div.rowi', h('div.grow', outputValue), outputSlider));
+  const abA = h('button.chip', { onclick: () => eq.selectAB('A') }, 'A');
+  const abB = h('button.chip', { onclick: () => eq.selectAB('B') }, 'B');
+  const abSaveA = h('button.chip', { onclick: () => eq.captureAB('A') }, 'Сохранить A');
+  const abSaveB = h('button.chip', { onclick: () => eq.captureAB('B') }, 'Сохранить B');
+  const abControls = h('div.group.eq-ab', h('div.gh', 'Сравнение настроек A/B'), h('div.eq-ab-buttons', abA, abB, abSaveA, abSaveB));
+  const updateAB = () => {
+    abA.disabled = !eq.abSnapshots.A; abB.disabled = !eq.abSnapshots.B;
+    abA.classList.toggle('on', eq.abActive === 'A'); abB.classList.toggle('on', eq.abActive === 'B');
+    abSaveA.classList.toggle('on', !!eq.abSnapshots.A); abSaveB.classList.toggle('on', !!eq.abSnapshots.B);
+  };
+  updateAB();
   const render = () => {
     const bands = h('div.bands', Array.from({ length: EQ.bands }, (_, i) => {
       const [lo, hi] = eq.freqRange(i); const sl = vslider(eq.gains[i], (v) => eq.setGain(i, v));
@@ -197,7 +217,7 @@ export function eqSheet(ctx) {
     }));
     s.setBody([
       h('div.group', h('div.rowi', icon('eq', 20), h('div.grow', 'Эквалайзер включён'), toggle(eq.enabled, (v) => eq.setEnabled(v)))),
-      outputControl, canvas,
+      outputControl, abControls, canvas,
       h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
         eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
         h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
@@ -205,7 +225,7 @@ export function eqSheet(ctx) {
     requestAnimationFrame(drawCurve);
   };
   let timer; const un = eq.onChange(() => { clearTimeout(timer); timer = setTimeout(() => { requestAnimationFrame(drawCurve); updateSliders(); }, 0); });
-  const updateSliders = () => { outputSlider.value = eq.outputGain; outputValue.textContent = `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`; s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; b.querySelector('.filter-type').value = eq.types[i]; const bypass = b.querySelector('.band-bypass'), solo = b.querySelector('.band-solo'); bypass?.classList.toggle('active', eq.bypassed[i]); bypass?.setAttribute('aria-pressed', String(eq.bypassed[i])); bypass && (bypass.title = eq.bypassed[i] ? 'Включить полосу' : 'Обойти полосу'); solo?.classList.toggle('active', eq.soloBand === i); solo?.setAttribute('aria-pressed', String(eq.soloBand === i)); solo && (solo.title = eq.soloBand === i ? 'Отключить Solo' : 'Прослушать только эту полосу'); const qv = b.querySelector('.qvalue'); if (qv) qv.textContent = `Q ${eq.q[i].toFixed(2)}`; const [lo, hi] = eq.freqRange(i); const ranges = b.querySelectorAll('input[type=range]'); if (ranges[0]) ranges[0].value = Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)); if (ranges[1]) ranges[1].value = Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)); });
+  const updateSliders = () => { updateAB(); outputSlider.value = eq.outputGain; outputValue.textContent = `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`; s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; b.querySelector('.filter-type').value = eq.types[i]; const bypass = b.querySelector('.band-bypass'), solo = b.querySelector('.band-solo'); bypass?.classList.toggle('active', eq.bypassed[i]); bypass?.setAttribute('aria-pressed', String(eq.bypassed[i])); bypass && (bypass.title = eq.bypassed[i] ? 'Включить полосу' : 'Обойти полосу'); solo?.classList.toggle('active', eq.soloBand === i); solo?.setAttribute('aria-pressed', String(eq.soloBand === i)); solo && (solo.title = eq.soloBand === i ? 'Отключить Solo' : 'Прослушать только эту полосу'); const qv = b.querySelector('.qvalue'); if (qv) qv.textContent = `Q ${eq.q[i].toFixed(2)}`; const [lo, hi] = eq.freqRange(i); const ranges = b.querySelectorAll('input[type=range]'); if (ranges[0]) ranges[0].value = Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)); if (ranges[1]) ranges[1].value = Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)); });
     s.el.querySelectorAll('.presets .chip').forEach((c) => c.classList.toggle('on', c.firstChild?.textContent === eq.presetName)); };
   let analyzerFrame = 0;
   const animateAnalyzer = () => { if (!s.el.isConnected) return; drawCurve(); analyzerFrame = requestAnimationFrame(animateAnalyzer); };
