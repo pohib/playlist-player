@@ -94,7 +94,7 @@ assert.ok(css.includes('grid-template-columns:repeat(4,minmax(0,1fr))') && css.i
 assert.ok(css.includes('.win-control[aria-label="Свернуть окно"]::before') && css.includes('justify-content:center'), 'minimize glyph must be optically centered');
 assert.ok(css.includes('--glass-outline:rgba(255,255,255,.085)') && css.includes('inset 0 1px 0 var(--glass-inner)'), 'app surfaces must use unified soft glass outlines and shadows');
 
-// Keep the spectrum and EQ keyboard interaction contracts in the release gate.
+// Keep the spectrum geometry, gradient rendering, and EQ keyboard interaction contracts in the release gate.
 console.log('All PC UI contract checks passed.');
 
 // Parse every shipped JavaScript module before packaging. The previous renderer startup
