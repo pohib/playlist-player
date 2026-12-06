@@ -288,7 +288,6 @@ body.has-mini .content-inner { padding-bottom: 150px; } body.has-mini { --mini-h
 .group, .band { background: linear-gradient(135deg, rgba(255,255,255,.085), rgba(255,255,255,.035)); border-color: rgba(255,255,255,.11); backdrop-filter: blur(22px) saturate(1.25); -webkit-backdrop-filter: blur(22px) saturate(1.25); }
 .sheet { background: linear-gradient(180deg, rgba(24,18,44,.78), rgba(17,13,33,.82)); backdrop-filter: blur(36px) saturate(1.4); -webkit-backdrop-filter: blur(36px) saturate(1.4); }
 .mini { background: linear-gradient(135deg, rgba(30,24,52,.70), rgba(20,16,38,.62)); backdrop-filter: blur(32px) saturate(1.45); -webkit-backdrop-filter: blur(32px) saturate(1.45); border: 1px solid rgba(255,255,255,.13); }
-.eq-live-spectrum { display: block; width: 100%; height: 104px; border-radius: 16px; background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.018)); border: 1px solid rgba(255,255,255,.09); backdrop-filter: blur(16px); }
 .mini .vol input, .full .volrow input { background: linear-gradient(90deg, var(--a), var(--b) 50%, rgba(255,255,255,.14) 50%, rgba(255,255,255,.14) 100%); }
 @media (max-width: 900px) { .pl-head { flex-direction: column; align-items: center; text-align: center; } .pl-head .meta { align-items: center; } }
 
@@ -594,7 +593,6 @@ input:not([type=range]), textarea, select {
   .eq-pro-sheet .sh h3 { font-size:20px; }
   .eq-pro-sheet .sb { padding:12px 28px 28px; gap:18px; }
   .eq-pro-sheet .eqcurve { height:220px; border-radius:20px; }
-  .eq-pro-sheet .eq-live-spectrum { height:120px; }
   .eq-pro-sheet .bands { grid-template-columns:repeat(8,minmax(0,1fr)); gap:12px; }
   .eq-pro-sheet .band { min-width:0; padding:14px 10px; gap:10px; border-radius:18px; }
   .eq-pro-sheet .band-head { display:flex; width:100%; justify-content:space-between; align-items:center; gap:5px; }
@@ -775,3 +773,9 @@ input:not([type=range]), textarea, select {
   .eq-pro-sheet .bands { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width:620px) { .eq-pro-sheet .bands { grid-template-columns:1fr; } }
+
+@media (min-width:1000px) and (max-width:1199px) {
+  .mini .mini-tools .mini-spectrum { flex-basis:88px; width:88px; min-width:88px; }
+  .mini .mini-tools .vol input { width:58px; }
+  .mini .info { min-width:150px; }
+}
