@@ -21,7 +21,7 @@ ctx.openFull = () => { if (!ctx.full && player.currentTrack) openFullPlayer(ctx)
 
 let topEl, contentEl, searchInput, miniApi;
 function mount() {
-  const app = $('#app'); topEl = h('div.topbar'); contentEl = h('main.content'); app.append(topEl, contentEl);
+  const app = $('#app'); topEl = h('div.topbar'); contentEl = h('main.content'); app.replaceChildren(topEl, contentEl);
   miniApi = createMini(ctx); document.body.append(miniApi.el);
 }
 

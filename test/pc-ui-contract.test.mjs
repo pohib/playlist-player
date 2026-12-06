@@ -31,6 +31,8 @@ assert.ok(css.includes('/* ===== Визуальная полировка PC-ин
 assert.ok(read('renderer/index.html').includes('js/boot-guard.js'), 'startup guard must load before the application module');
 assert.ok(read('renderer/index.html').includes('boot-loading'), 'HTML must show a visible startup state before app mount');
 assert.match(read('renderer/js/app.js'), /mount\(\);\s*buildTop\(\);\s*render\(\);\s*window\.__app = ctx;\s*try\s*\{\s*await initMedia\(\)/, 'the UI must mount before asynchronous media initialization');
+assert.match(read('renderer/js/app.js'), /app\.replaceChildren\(topEl, contentEl\)/, 'mounting the application must replace the initial boot screen instead of leaving it visible');
+assert.doesNotMatch(read('renderer/js/app.js'), /app\.append\(topEl, contentEl\)/, 'the initial boot screen must not remain beside the mounted application');
 assert.ok(read('renderer/js/app.js').includes('window.__playlistBootFailed?.(error)'), 'fatal boot errors must be surfaced to the user');
 assert.ok(read('renderer/js/boot-guard.js').includes("addEventListener('unhandledrejection'"), 'unhandled startup rejections must be reported');
 assert.ok(read('renderer/style.css').includes('.boot-error[hidden]'), 'startup diagnostics must have a visible styled state');
