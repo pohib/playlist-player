@@ -19,6 +19,7 @@ assert.ok(views.includes("{ spectrum: false }"), 'global search rows must not re
 assert.ok(sheets.includes('const spectrum = ctx.player.spectrum, liveBars = spectrum?.bars') && sheets.includes('canvas.eqcurve') && !sheets.includes('eq-live-spectrum'), 'live FFT analyzer must be integrated into the EQ response graph without a duplicate standalone panel');
 assert.ok(!css.includes('.eq-live-spectrum'), 'obsolete standalone spectrum panel styling must be removed');
 assert.ok(playerUi.includes('function paintVolumeRange') && playerUi.includes('paintVolumeRange(vol, p.volume)'), 'mini and full player volume sliders must render a filled track');
+assert.ok(playerUi.includes('p.setShuffle(!p.shuffle)') && playerUi.includes('p.cycleRepeat()') && playerUi.includes("'aria-pressed': String(p.shuffle)"), 'mini-player shuffle and repeat controls must invoke actual playback state changes');
 assert.ok(css.includes('.pl-head { justify-content: center;'), 'playlist header must be centered');
 assert.ok(css.includes('.dlpanel { width: min(640px, 100%); margin: 0 auto 18px;'), 'download panel must be centered');
 assert.ok(css.includes('backdrop-filter: blur(30px) saturate(1.35)'), 'download panel must use glass blur');
@@ -201,6 +202,7 @@ assert.ok(css.includes('.mini .mini-tools {') && css.includes('overflow:visible;
 const playlistActionMenus = views.slice(views.indexOf('export function playlistMenu'), views.indexOf('function emptyState')) + views.slice(views.indexOf('export function trackMenu'), views.indexOf('// ======================= плейлист')) + views.slice(views.indexOf('export function playlistToolsMenu'), views.indexOf('/** Плавающая панель'));
 assert.ok(playlistActionMenus.includes("label: 'Добавить аудиофайлы'") && playlistActionMenus.includes("label: 'Изменить название'") && !/label:\s*[^,\n]*…/.test(playlistActionMenus), 'playlist and track ellipsis menus must use clean action labels without trailing ellipses');
 
+assert.ok(css.includes('.mini .mini-tools .ibtn.on') && css.includes('.mini .mini-tools .ibtn.off') && css.includes('brightness(1) !important'), 'mini-player states must be distinct and hover must not brighten the glass surface');
 assert.ok(css.includes(':focus-visible,') && css.includes('outline:none !important') && css.includes('0 0 12px 3px rgba(var(--a-rgb),.22)') && css.includes('backdrop-filter:blur(14px) saturate(1.45)'), 'keyboard focus must use a soft blurred theme bloom instead of a sharp outline');
 assert.ok(css.includes('.mini {') && css.includes('backdrop-filter:blur(34px) saturate(1.72)') && css.includes('.mini::before') && css.includes('.mini:focus-within'), 'mini-player must use layered frosted glass with a subtle theme glow');
 
