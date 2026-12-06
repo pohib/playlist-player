@@ -1130,7 +1130,7 @@ body.full-player-open .mini { opacity:0 !important; visibility:hidden !important
 
 /* EQ per-band contribution inspector */
 .eq-band-legend { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:9px 2px 2px; }
-.eq-band-chip { min-width:38px; padding:6px 10px; border:1px solid rgba(255,255,255,.12); border-radius:999px; color:var(--text); background:rgba(255,255,255,.045); font:600 11px/1.1 inherit; cursor:pointer; transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease; }
+.eq-band-chip { min-width:38px; padding:6px 10px; border:1px solid rgba(255,255,255,.12); border-radius:999px; color:var(--text); background:rgba(255,255,255,.045); font:600 11px/1.1 "Segoe UI",sans-serif; cursor:pointer; transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease; }
 .eq-band-chip:hover { background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.25); }
 .eq-band-chip.on { border-color:color-mix(in srgb,var(--a) 65%,transparent); background:linear-gradient(110deg,color-mix(in srgb,var(--a) 20%,transparent),color-mix(in srgb,var(--b) 17%,transparent)); box-shadow:0 0 18px color-mix(in srgb,var(--a) 18%,transparent),inset 0 1px rgba(255,255,255,.12); }
 .eq-readout { min-height:30px; display:flex; align-items:center; padding:6px 10px; margin-top:5px; border:1px solid rgba(255,255,255,.08); border-radius:10px; background:rgba(255,255,255,.035); color:var(--muted); font:500 11px/1.4 "Segoe UI",sans-serif; font-variant-numeric:tabular-nums; }
