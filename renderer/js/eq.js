@@ -29,7 +29,7 @@ export class EqualizerModel {
   build(ctx) {
     this.nodes = Array.from({ length: EQ.bands }, (_, i) => { const f = ctx.createBiquadFilter(); f.type = this.types[i]; return f; });
     this.nodes.reduce((a, b) => (a.connect(b), b));
-    this.pre = ctx.createGain(); this.nodes[4].connect(this.pre);
+    this.pre = ctx.createGain(); this.nodes[this.nodes.length - 1].connect(this.pre);
     this.apply();
     return [this.nodes[0], this.pre];
   }
