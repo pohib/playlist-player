@@ -24,7 +24,7 @@ export class EqualizerModel {
   get allPresets() { return [...EQ_PRESETS, ...this.userPresets]; }
   isUser(n) { return this.userPresets.some((p) => p.name === n); }
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-  save() { try { localStorage.setItem(KEY, JSON.stringify({ enabled: this.enabled, gains: this.gains, freqs: this.freqs, q: this.q, types: this.types, bypassed: this.bypassed, outputGain: this.outputGain, presetName: this.presetName, userPresets: this.userPresets })); } catch {} this.apply(); this.listeners.forEach((f) => f()); }
+  save(keepAB = false) { if (!keepAB) this.abActive = null; try { localStorage.setItem(KEY, JSON.stringify({ enabled: this.enabled, gains: this.gains, freqs: this.freqs, q: this.q, types: this.types, bypassed: this.bypassed, outputGain: this.outputGain, presetName: this.presetName, userPresets: this.userPresets })); } catch {} this.apply(); this.listeners.forEach((f) => f()); }
 
   /** Создаёт цепочку фильтров внутри AudioContext. Возвращает [вход, выход]. */
   build(ctx) {
@@ -81,7 +81,7 @@ export class EqualizerModel {
     const state = this.abSnapshots[slot]; if (!state || (slot !== 'A' && slot !== 'B')) return false;
     this.enabled = state.enabled; this.gains = [...state.gains]; this.freqs = [...state.freqs]; this.q = [...state.q];
     this.types = [...state.types]; this.bypassed = [...state.bypassed]; this.outputGain = state.outputGain; this.soloBand = null;
-    this.abActive = slot; this.presetName = null; this.save(); return true;
+    this.presetName = null; this.save(true); this.abActive = slot; this.listeners.forEach((fn) => fn()); return true;
   }
   deleteUserPreset(name) { this.userPresets = this.userPresets.filter((p) => p.name !== name); if (this.presetName === name) this.presetName = null; this.save(); }
 }
