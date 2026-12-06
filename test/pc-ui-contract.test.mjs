@@ -16,7 +16,7 @@ const css = read('renderer/style.css');
 
 assert.ok(components.includes("if (opts.spectrum && cur)"), 'playlist spectrum must be attached only to the current track row');
 assert.ok(views.includes("{ spectrum: false }"), 'global search rows must not render playlist spectrum');
-assert.ok(sheets.includes("spectrumCanvas('eq-live-spectrum')") && sheets.includes('canvas, liveSpectrum'), 'equalizer must render the live FFT analyzer');
+assert.ok(sheets.includes('const liveBars = ctx.player.spectrum?.bars') && sheets.includes('canvas,') && !sheets.includes('eq-live-spectrum'), 'live FFT analyzer must be integrated into the EQ response graph without a duplicate standalone panel');
 assert.ok(playerUi.includes('function paintVolumeRange') && playerUi.includes('paintVolumeRange(vol, p.volume)'), 'mini and full player volume sliders must render a filled track');
 assert.ok(css.includes('.pl-head { justify-content: center;'), 'playlist header must be centered');
 assert.ok(css.includes('.dlpanel { width: min(640px, 100%); margin: 0 auto 18px;'), 'download panel must be centered');
@@ -60,11 +60,13 @@ assert.ok(sheets.includes('band-bypass') && sheets.includes('band-solo'), 'EQ in
 assert.ok(css.includes('width:min(1280px,calc(100% - 48px))') && css.includes('left:50%; top:50%; transform:translate(-50%,-50%)'), 'wide desktop mini player must center transport controls independently of track metadata');
 assert.ok(playerUi.includes('const patch = () =>') && playerUi.includes("p.on('state', patch)"), 'mini-player must patch playback state without replacing its DOM tree');
 assert.ok(playerUi.includes("h('div.transport-center'") && playerUi.includes("h('div.mini-tools'"), 'mini-player transport controls must have their own centered group');
+assert.ok(playerUi.includes("h('div.mini-tools', ...(miniSpectrum ? [miniSpectrum] : []), favBtn"), 'mini spectrum must sit inline immediately before the favorite button');
 assert.ok(css.includes('.mini .mini-spectrum canvas.spec { position:static;') && css.includes('width:min(390px,36%)'), 'mini-player spectrum must be a separate horizontally shortened strip');
-assert.ok(css.includes('border-radius:999px') && css.includes('Mini analyzer is a distinct glass instrument panel'), 'mini-player analyzer must be visually framed as a separate glass block');
+assert.ok(css.includes('flex:0 0 124px') && css.includes('.mini .mini-tools .mini-spectrum'), 'mini-player spectrum must be a short inline strip beside the favorite control');
 assert.ok(css.includes('.full .volrow {') && css.includes('border-radius:18px') && css.includes('border:1px solid rgba(255,255,255,.15)'), 'full-player volume control must be a rounded glass panel');
 assert.ok(equalizer.includes('sensitivityDb') && equalizer.includes('peakFall') && equalizer.includes('configure(values'), 'spectrum analyzer must expose persistent sensitivity and peak controls');
-assert.ok(sheets.includes('analyzerSettings') && sheets.includes('Сглаживание движения'), 'equalizer UI must expose analyzer tuning controls');
+assert.ok(css.includes('grid-template-columns:repeat(4,minmax(230px,1fr))') && css.includes('width:min(1680px,calc(100vw - 48px))'), 'EQ workbench must expand and use readable four-column band cards');
+assert.ok(read('renderer/js/app.js').includes("}, '-'),"), 'minimize control must use a short hyphen glyph');
 
 console.log('All PC UI contract checks passed.');
 
