@@ -926,3 +926,50 @@ button:focus:not(:focus-visible), input:focus:not(:focus-visible), select:focus:
   .mini .mini-tools .mini-spectrum { display:none; }
 }
 .full .fbg canvas.spec { opacity:1; filter:drop-shadow(0 0 12px rgba(var(--a-rgb),.34)) drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+
+
+/* 1.6.16 — analyzer is a true background layer; mini controls get independent grid lanes. */
+.full .fbg { z-index:0; pointer-events:none; }
+.full .fbg .blur { z-index:0; }
+.full .fbg .glow { z-index:1; pointer-events:none; }
+.full .fbg canvas.spec { z-index:0 !important; opacity:.34 !important; pointer-events:none; }
+.full .ftop, .full .fbody { position:relative; z-index:2; }
+
+@media (min-width:1000px) {
+  .mini .line {
+    display:grid !important;
+    grid-template-columns:58px minmax(150px,1fr) 176px minmax(110px,.9fr) auto !important;
+    align-items:center; gap:12px; min-width:0;
+  }
+  .mini .info { grid-column:2; width:auto; min-width:0; max-width:none; }
+  .mini .transport-center { position:absolute !important; left:50%; top:50%; transform:translate(-50%,-50%); z-index:3; }
+  .mini .mini-spectrum {
+    grid-column:4; display:flex !important; align-items:center; justify-content:center;
+    width:100%; min-width:0; max-width:none; height:30px; margin:0;
+    overflow:hidden; pointer-events:none;
+  }
+  .mini .mini-spectrum canvas.spec { position:relative; z-index:0; display:block; width:100%; height:26px; max-height:26px; margin:0; opacity:1; }
+  .mini .mini-tools {
+    grid-column:5; width:auto; max-width:none; min-width:0; overflow:visible;
+    display:flex; align-items:center; justify-content:flex-end; gap:4px; margin:0;
+  }
+  .mini .mini-tools .ibtn { flex:0 0 34px; width:34px; height:36px; }
+  .mini .mini-tools .vol { flex:0 0 auto; margin:0; }
+  .mini .mini-tools .vol input { width:clamp(48px,5vw,82px); max-width:none; }
+}
+@media (min-width:721px) and (max-width:999px) {
+  .mini .line { display:grid !important; grid-template-columns:48px minmax(90px,1fr) 126px 76px auto !important; gap:7px; }
+  .mini .info { grid-column:2; min-width:0; width:auto; }
+  .mini .transport-center { grid-column:3; position:static !important; transform:none; justify-content:center; gap:3px; }
+  .mini .transport-center .ibtn { width:31px; height:33px; }
+  .mini .transport-center .pbtn { width:38px; height:38px; }
+  .mini .mini-spectrum { grid-column:4; display:flex !important; width:100%; min-width:0; height:24px; margin:0; overflow:hidden; }
+  .mini .mini-spectrum canvas.spec { width:100%; height:22px; }
+  .mini .mini-tools { grid-column:5; display:flex; min-width:0; max-width:none; gap:2px; margin:0; }
+  .mini .mini-tools .ibtn { flex:0 0 29px; width:29px; height:32px; }
+  .mini .mini-tools .vol { margin:0; }
+  .mini .mini-tools .vol input { width:48px; }
+}
+@media (max-width:720px) {
+  .mini .mini-spectrum { display:none !important; }
+}
