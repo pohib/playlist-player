@@ -7,7 +7,7 @@ export function octavesToQ(octaves) { return clamp(1 / (2 * Math.sinh(Math.max(0
 // Разворачивает фазу, устраняя скачки ±π между соседними частотными отсчётами.
 export function unwrapPhaseRadians(values) {
   const result = new Float32Array(values.length);
-  let offset = 0, previous = Number(values[0]) || 0;
+  let offset = 0, previous = values.length ? Number(values[0]) || 0 : 0;
   for (let i = 0; i < values.length; i++) {
     const current = Number(values[i]) || 0;
     if (i) {
