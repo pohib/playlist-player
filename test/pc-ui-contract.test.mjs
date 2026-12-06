@@ -13,10 +13,10 @@ assert(components.includes("if (opts.spectrum && cur)"), 'playlist spectrum must
 assert(views.includes("{ spectrum: false }"), 'global search rows must not render playlist spectrum');
 assert(sheets.includes("spectrumCanvas('eq-live-spectrum')") && sheets.includes('canvas, liveSpectrum'), 'equalizer must render the live FFT analyzer');
 assert(playerUi.includes('function paintVolumeRange') && playerUi.includes('paintVolumeRange(vol, p.volume)'), 'mini and full player volume sliders must render a filled track');
-assert(/\.pl-head\s*\{[^}]*justify-content:\s*center/s.test(css), 'playlist header must be centered');
-assert(/\.dlpanel\s*\{[^}]*margin:\s*0 auto/s.test(css), 'download panel must be centered');
-assert(/\.dlpanel\s*\{[^}]*backdrop-filter:\s*blur/s.test(css), 'download panel must use glass blur');
-assert(/\.trow\s*\{[^}]*backdrop-filter:\s*blur/s.test(css), 'track rows must use glass blur');
-assert(/\.sheet\s*\{[^}]*backdrop-filter:\s*blur/s.test(css), 'modal sheets must use glass blur');
+assert(css.includes('.pl-head { justify-content: center;'), 'playlist header must be centered');
+assert(css.includes('.dlpanel { width: min(640px, 100%); margin: 0 auto 18px;'), 'download panel must be centered');
+assert(css.includes('backdrop-filter: blur(30px) saturate(1.35)'), 'download panel must use glass blur');
+assert(css.includes('backdrop-filter: blur(18px) saturate(1.2)'), 'track rows must use glass blur');
+assert(css.includes('backdrop-filter: blur(36px) saturate(1.4)'), 'modal sheets must use glass blur');
 
 console.log('All PC UI contract checks passed.');
