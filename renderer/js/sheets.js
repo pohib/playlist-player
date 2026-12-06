@@ -156,7 +156,7 @@ export function eqSheet(ctx) {
   const eq = ctx.player.eq; const s = sheet({ title: 'Параметрический эквалайзер', size: 'lg' });
   s.el.classList.add('eq-pro-sheet');
   const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.bands }, () => Array.from({ length: 4 }, () => off.createBiquadFilter()));
-  const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку или боковые маркеры ширины Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, B — bypass, S — solo, Home сбрасывает полосу.' }); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512);
+  const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку и маркеры Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, Ctrl+C копирует её, Ctrl+V вставляет, B — bypass, S — solo, Home — сброс.' }); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512);
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     const butterworthQ = { 12:[0.7071], 24:[0.5412,1.3065], 36:[0.5176,0.7071,1.9319], 48:[0.5098,0.6013,0.8999,2.5629] };
@@ -275,7 +275,7 @@ export function eqSheet(ctx) {
       const slope = h('select.filter-slope', { title: 'Крутизна спада', onchange: (e) => eq.setSlope(i, Number(e.target.value)) },
         ...[12,24,36,48].map((v) => h('option', { value:String(v) }, `${v} dB/oct`)));
       slope.value = String(eq.slopes[i]); slope.hidden = !['lowpass','highpass'].includes(eq.types[i]);
-      return h('div.band' + (selectedBand === i ? '.selected' : ''), h('div.band-head', h('span.band-number', `B${i+1}`), h('div.db', (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB')), h('div.band-actions',
+      return h('div.band' + (selectedBand === i ? '.selected' : ''), h('button.band-head', { type: 'button', title: `Выбрать полосу B${i+1}`, onclick: () => { selectedBand = i; updateSelectedBand(); canvas.focus(); } }, h('span.band-number', `B${i+1}`), h('div.db', (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB')), h('div.band-actions',
         h('button.band-toggle.band-bypass' + (eq.bypassed[i] ? '.active' : ''), { title: eq.bypassed[i] ? 'Включить полосу' : 'Обойти полосу', 'aria-pressed': String(eq.bypassed[i]), onclick: () => eq.setBypass(i, !eq.bypassed[i]) }, 'BYP'),
         h('button.band-toggle.band-solo' + (eq.soloBand === i ? '.active' : ''), { title: eq.soloBand === i ? 'Отключить Solo' : 'Прослушать только эту полосу', 'aria-pressed': String(eq.soloBand === i), onclick: () => eq.setSolo(i) }, 'S')),
         sl, type, slope, h('div.hz', fmtHz(eq.freqs[i]) + ' Hz'), h('div.lbl2', 'ЧАСТОТА'), fr, h('div.qvalue', { hidden: !showQ }, `Q ${eq.q[i].toFixed(2)}`), h('div.lbl2.q-label', { hidden: !showQ }, 'Q / ШИРИНА'), q);
@@ -286,7 +286,7 @@ export function eqSheet(ctx) {
       h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
         eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
         h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
-      bands, h('div.help', { style: { padding: 0 } }, 'Восемь независимых полос: Bell, Low/High Shelf, Notch, Low-pass и High-pass. Для Low/High-pass доступны реальные каскадные спады 12/24/36/48 дБ на октаву. BYP временно обходит выбранную полосу без изменения остальных настроек; S изолирует полосу для прослушивания. Частота, усиление и Q доступны через график и регуляторы.')]);
+      bands, h('div.help', { style: { padding: 0 } }, 'Восемь независимых полос: Bell, Low/High Shelf, Notch, Low-pass и High-pass. Для Low/High-pass доступны реальные каскадные спады 12/24/36/48 дБ на октаву. BYP временно обходит выбранную полосу без изменения остальных настроек; S изолирует полосу для прослушивания. Частота, усиление и Q доступны через график и регуляторы. Нажмите заголовок карточки для выбора полосы; Ctrl+C копирует её параметры, Ctrl+V вставляет их в выбранную полосу.')]);
     requestAnimationFrame(drawCurve);
   };
   let timer; const un = eq.onChange(() => { clearTimeout(timer); timer = setTimeout(() => { requestAnimationFrame(drawCurve); updateSliders(); }, 0); });
