@@ -157,25 +157,24 @@ export function eqSheet(ctx) {
   s.el.classList.add('eq-pro-sheet');
   const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.bands }, () => Array.from({ length: 4 }, () => off.createBiquadFilter()));
   const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку и маркеры Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, Ctrl+C копирует её, Ctrl+V вставляет, B — bypass, S — solo, Home — сброс.' }); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512); let showPhase = false;
-  const phaseToggle = h('button.chip.eq-phase-toggle', { type:'button', 'aria-pressed':'false', onclick: () => { showPhase = !showPhase; phaseToggle.classList.toggle('on', showPhase); phaseToggle.setAttribute('aria-pressed', String(showPhase)); drawCurve(); } }, 'Фаза: выкл');
+  const phaseToggle = h('button.chip.eq-phase-toggle', { type:'button', 'aria-pressed':'false', onclick: () => { showPhase = !showPhase; phaseToggle.classList.toggle('on', showPhase); phaseToggle.setAttribute('aria-pressed', String(showPhase)); phaseToggle.textContent = showPhase ? 'Фаза: вкл' : 'Фаза: выкл'; drawCurve(); } }, 'Фаза: выкл');
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     const butterworthQ = { 12:[0.7071], 24:[0.5412,1.3065], 36:[0.5176,0.7071,1.9319], 48:[0.5098,0.6013,0.8999,2.5629] };
     filters.forEach((chain, i) => chain.forEach((f, stage) => {
-      const type = eq.types[i], slope = type === 'lowpass' || type === 'highpass', active = slope ? eq.slopes[i] / 12 : 1;
-      f.type = stage < active ? type : 'peaking'; f.frequency.value = eq.freqs[i];
-      f.Q.value = slope && stage < active ? butterworthQ[eq.slopes[i]][stage] : eq.q[i];
-      f.gain.value = eq.enabled && !slope && stage === 0 ? eq.gains[i] : 0;
+      const type = eq.types[i], slope = type === 'lowpass' || type === 'highpass', active = slope ? eq.slopes[i] / 12 : 1, solo = eq.soloBand === i;
+      f.type = solo ? (stage === 0 ? 'bandpass' : 'peaking') : (stage < active ? type : 'peaking'); f.frequency.value = eq.freqs[i];
+      f.Q.value = slope && !solo && stage < active ? butterworthQ[eq.slopes[i]][stage] : eq.q[i];
+      f.gain.value = eq.enabled && !eq.bypassed[i] && (eq.soloBand == null || solo) && !slope && !solo && stage === 0 ? eq.gains[i] : 0;
     }));
     const tot = new Float32Array(512).fill(1), totalPhase = new Float32Array(512);
     const individual = filters.map((chain, band) => {
-      const response = new Float32Array(512).fill(1);
-      chain.forEach((f) => { f.getFrequencyResponse(freqs, mag, ph); for (let i = 0; i < 512; i++) response[i] *= mag[i]; });
-      const active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
-      if (active) {
-        chain.forEach((f) => { f.getFrequencyResponse(freqs, mag, ph); for (let i = 0; i < 512; i++) totalPhase[i] += ph[i]; });
-        for (let i = 0; i < 512; i++) tot[i] *= response[i];
-      }
+      const response = new Float32Array(512).fill(1), active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
+      chain.forEach((f) => {
+        f.getFrequencyResponse(freqs, mag, ph);
+        for (let i = 0; i < 512; i++) { response[i] *= mag[i]; if (active) totalPhase[i] += ph[i]; }
+      });
+      if (active) for (let i = 0; i < 512; i++) tot[i] *= response[i];
       return response;
     });
     c.clearRect(0, 0, W, H); c.font = `${10 * d}px Segoe UI, sans-serif`; c.lineWidth = d;
@@ -201,6 +200,7 @@ export function eqSheet(ctx) {
       c.fillText('0 dBFS', W - 7 * d, 11 * d); c.fillText('-48', W - 7 * d, H / 2); c.fillText('-96', W - 7 * d, H - 5 * d); c.textAlign = 'left';
     }
     c.beginPath(); tot.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -18, 18); const x = (i / 511) * W, y = H / 2 - (db / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+    c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
     if (showPhase) {
       const unwrapped = unwrapPhaseRadians(totalPhase);
       let phaseLimit = 180;
@@ -213,7 +213,7 @@ export function eqSheet(ctx) {
       c.font = `${9 * d}px Segoe UI, sans-serif`; c.fillStyle = 'rgba(255,255,255,.72)'; c.textAlign = 'right';
       c.fillText(`+${Math.round(phaseLimit)}°`, W - 7 * d, 11 * d); c.fillText('0°', W - 7 * d, H / 2 - 3 * d); c.fillText(`−${Math.round(phaseLimit)}°`, W - 7 * d, H - 5 * d); c.textAlign = 'left'; c.restore();
     }
-    c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
+
     eq.freqs.forEach((freq, i) => { const x = Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W; const slopeFilter = ['lowpass','highpass'].includes(eq.types[i]); const y = H / 2 - (slopeFilter ? 0 : eq.gains[i] / (2 * EQ.maxGain)) * H; c.beginPath(); c.arc(x, y, (i === selectedBand ? 8 : 5) * d, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.lineWidth = (i === selectedBand ? 2.8 : 1.6) * d; c.strokeStyle = i % 2 ? st.getPropertyValue('--b') : st.getPropertyValue('--a'); c.stroke(); });
     const selectedType = eq.types[selectedBand];
     if (['peaking','notch'].includes(selectedType)) {
