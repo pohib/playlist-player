@@ -57,11 +57,14 @@ function draw(c) {
   const styles = getComputedStyle(document.documentElement);
   const a = styles.getPropertyValue('--a-rgb').trim() || '255,77,143';
   const b = styles.getPropertyValue('--b-rgb').trim() || '120,97,255';
-  // Theme colors stay saturated: no white endpoint or whitening mix.
-  const g = ctx.createLinearGradient(0, hh, 0, 0);
-  g.addColorStop(0, 'rgba(' + b + ',.96)');
-  g.addColorStop(.48, 'rgba(' + a + ',.98)');
-  g.addColorStop(1, 'rgba(' + b + ',.88)');
+  // Animate a multi-stop gradient between both colors defined by the active theme.
+  const phase = (performance.now() * 0.000035) % 1;
+  const g = ctx.createLinearGradient(-w * phase, hh, w * (1 - phase), 0);
+  g.addColorStop(0, 'rgba(' + b + ',.94)');
+  g.addColorStop(.28, 'rgba(' + a + ',.98)');
+  g.addColorStop(.52, 'rgba(' + b + ',.96)');
+  g.addColorStop(.76, 'rgba(' + a + ',.92)');
+  g.addColorStop(1, 'rgba(' + b + ',.94)');
   ctx.fillStyle = g;
   ctx.shadowColor = 'rgba(0,0,0,.62)'; ctx.shadowBlur = 3 * dpr;
   for (let i = 0; i < count; i++) {
