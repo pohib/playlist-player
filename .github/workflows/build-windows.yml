@@ -59,14 +59,7 @@ jobs:
           tag_name: pc-port-latest
           target_commitish: pc-port
           name: Playlist Player PC — latest
-          body: |
-            Автоматическая Windows-сборка ветки `pc-port`.
-
-            Вложения:
-            - `*Setup*.exe` — установщик с выбором каталога установки.
-            - второй EXE — portable-версия без установки.
-
-            Сборка публикуется после прохождения тестов и проверки обоих EXE.
+          body_path: .github/release-notes-pc.md
           prerelease: true
           make_latest: false
           overwrite_files: true
