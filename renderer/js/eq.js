@@ -15,9 +15,9 @@ export class EqualizerModel {
   constructor() {
     this.enabled = true; this.gains = Array(EQ.bands).fill(0); this.freqs = [...EQ.defaultFreqs]; this.q = Array(EQ.bands).fill(1); this.types = Array(EQ.bands).fill('peaking'); this.presetName = null; this.userPresets = [];
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) Object.assign(this, { enabled: s.enabled ?? true, gains: expandFive(s.gains, this.gains),
-      freqs: expandFive(s.freqs, this.freqs).map((f) => clamp(f, EQ.minF, EQ.maxF)), q: expandFive(s.q, this.q).map((v) => clamp(v, EQ.minQ, EQ.maxQ)),
+      freqs: (s.freqs?.length === EQ.bands ? s.freqs : this.freqs).map((f) => clamp(f, EQ.minF, EQ.maxF)), q: expandFive(s.q, this.q).map((v) => clamp(v, EQ.minQ, EQ.maxQ)),
       types: s.types?.length === EQ.bands ? s.types.map((v) => BAND_TYPES.includes(v) ? v : 'peaking') : this.types,
-      presetName: s.presetName ?? null, userPresets: (s.userPresets || []).map((p) => ({ ...p, gains: expandFive(p.gains, this.gains), freqs: expandFive(p.freqs, this.freqs), q: expandFive(p.q, this.q), types: p.types?.length === EQ.bands ? p.types : this.types })) }); } catch {}
+      presetName: s.presetName ?? null, userPresets: (s.userPresets || []).map((p) => ({ ...p, gains: expandFive(p.gains, this.gains), freqs: p.freqs?.length === EQ.bands ? [...p.freqs] : [...this.freqs], q: expandFive(p.q, this.q), types: p.types?.length === EQ.bands ? p.types : this.types })) }); } catch {}
     this.nodes = null; this.pre = null; this.listeners = new Set();
   }
   get allPresets() { return [...EQ_PRESETS, ...this.userPresets]; }
