@@ -11,7 +11,7 @@ const api = () => window.api;
 export class Player {
   constructor(library) {
     this.lib = library; this.ev = emitter();
-    this.eq = new EqualizerModel(); this.spectrum = new SpectrumModel();
+    this.eq = new EqualizerModel(); this.spectrum = new SpectrumModel(); this.preEqSpectrum = new SpectrumModel();
     this.queue = []; this.originalQueue = []; this.position = 0; this.currentTrack = null;
     this.isPlaying = false; this.isLoading = false; this.errorMessage = null;
     this.playbackRate = 1; this.shuffle = false; this.repeatMode = 'off';
@@ -43,8 +43,11 @@ export class Player {
     const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const src = ctx.createMediaElementSource(this.audio);
     const [inp, out] = this.eq.build(ctx);
+    // Transparent input analysis before EQ; output analysis measures the processed signal.
+    const preAn = ctx.createAnalyser(); preAn.fftSize = 8192; preAn.smoothingTimeConstant = 0; preAn.minDecibels = -110; preAn.maxDecibels = 0;
     const an = ctx.createAnalyser(); an.fftSize = 8192; an.smoothingTimeConstant = 0; an.minDecibels = -110; an.maxDecibels = 0;
-    src.connect(inp); out.connect(an); an.connect(ctx.destination);
+    src.connect(preAn); preAn.connect(inp); out.connect(an); an.connect(ctx.destination);
+    this.preEqSpectrum.attach(preAn, ctx.sampleRate);
     this.spectrum.attach(an, ctx.sampleRate);
   }
 
@@ -134,7 +137,7 @@ export class Player {
   async startCurrent() {
     const track = this.queue[this.position]; if (!track) return;
     const token = ++this.loadToken;
-    this.intent = true; this.spectrum.reset(); this.recordedTrackId = null; this.lastTick = Date.now();
+    this.intent = true; this.spectrum.reset(); this.preEqSpectrum.reset(); this.recordedTrackId = null; this.lastTick = Date.now();
     this.currentTrack = track; this.isLoading = 'resolving'; this.loaded = false; this.currentTime = 0; this.duration = track.duration || 0;
     this.switching = true; this.audio.pause(); this.switching = false; this.isPlaying = false;
     this.emitState(); this.ev.emit('time'); this.updateSession();
