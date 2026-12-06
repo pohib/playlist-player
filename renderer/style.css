@@ -1135,3 +1135,13 @@ body.full-player-open .mini { opacity:0 !important; visibility:hidden !important
 .eq-band-chip.on { border-color:color-mix(in srgb,var(--a) 65%,transparent); background:linear-gradient(110deg,color-mix(in srgb,var(--a) 20%,transparent),color-mix(in srgb,var(--b) 17%,transparent)); box-shadow:0 0 18px color-mix(in srgb,var(--a) 18%,transparent),inset 0 1px rgba(255,255,255,.12); }
 .eq-readout { min-height:30px; display:flex; align-items:center; padding:6px 10px; margin-top:5px; border:1px solid rgba(255,255,255,.08); border-radius:10px; background:rgba(255,255,255,.035); color:var(--muted); font:500 11px/1.4 "Segoe UI",sans-serif; font-variant-numeric:tabular-nums; }
 .eqcurve { cursor:crosshair; }
+
+
+/* EQ interaction diagnostics */
+.eq-graph-key { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; padding:2px 3px 7px; color:var(--muted); font:500 10px/1.4 "Segoe UI",sans-serif; }
+.eq-graph-key span { display:inline-flex; align-items:center; gap:6px; }
+.eq-graph-key span::before { content:""; display:inline-block; width:18px; height:2px; border-radius:2px; background:rgba(255,255,255,.86); }
+.eq-graph-key span:nth-child(2)::before { height:0; border-top:2px dashed rgba(255,255,255,.86); background:transparent; }
+.eq-graph-key .eq-conflict-key::before { width:9px; height:9px; border-radius:3px; background:rgba(255,176,64,.55); }
+.eq-readout { overflow-wrap:anywhere; }
+@media (max-width:760px) { .eq-graph-key { gap:5px 10px; } .eq-readout { font-size:10px; } }
