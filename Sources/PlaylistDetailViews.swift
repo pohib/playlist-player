@@ -591,7 +591,7 @@ struct TrackEditSheet: View {
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                         VStack(alignment: .leading, spacing: 8) {
-                            PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared) {
+                            PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
                                 Label("Выбрать изображение", systemImage: "photo")
                             }
                             .tint(Theme.accentA)
