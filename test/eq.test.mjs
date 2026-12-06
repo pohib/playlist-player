@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { BARS, EQ, EqualizerModel, SpectrumModel } from '../renderer/js/eq.js';
 
 const spectrum = new SpectrumModel();
-assert.equal(BARS, 64, 'desktop spectrum should expose 64 logarithmic bands');
+assert.equal(BARS, 96, 'desktop spectrum should expose a detailed 96-band logarithmic spectrum');
 const analyser = {
   frequencyBinCount: 1024,
-  level: -28,
+  level: -6,
   getFloatFrequencyData(target) { target.fill(this.level); },
 };
 spectrum.attach(analyser, 48000);
@@ -16,6 +16,10 @@ assert.equal(spectrum.smoothing, 0.55, 'smoothing should configure bar attack an
 assert.equal(spectrum.peakFall, 0.008, 'peak fall should configure peak marker decay');
 spectrum.update();
 assert.ok(spectrum.bars.some((value) => value > 0.1), 'FFT input should produce visible spectrum bars');
+assert.ok(Math.max(...spectrum.bars) < 1 && Math.max(...spectrum.bars) > 0.9, '-6 dBFS must remain below clipping and close to the top of the full-scale range');
+assert.equal(spectrum.minFrequency, 20, 'spectrum must include the 20 Hz low-frequency edge');
+assert.equal(spectrum.maxFrequency, 20000, 'spectrum must include the 20 kHz high-frequency edge');
+assert.ok(spectrum.edges[0] <= 20 / (48000 / 2048) && spectrum.edges[BARS] >= 19000 / (48000 / 2048), 'FFT buckets must span the full audible range');
 assert.ok(spectrum.peaks.some((value) => value > 0.1), 'peak hold should capture transient bar levels');
 const peak = Math.max(...spectrum.peaks);
 analyser.level = -120;
@@ -27,6 +31,8 @@ spectrum.configure({ sensitivityDb: 0, smoothing: 0.72, peakFall: 0.0035 });
 spectrum.reset();
 assert.equal(Math.max(...spectrum.bars), 0, 'reset should clear live bars');
 assert.equal(Math.max(...spectrum.peaks), 0, 'reset should clear peak hold');
+analyser.level = 0; spectrum.update();
+assert.ok(Math.max(...spectrum.bars) > 0.98, '0 dBFS must map to the top of the analyzer without being clipped by a -6 dB ceiling');
 const param = (value = 0) => ({ value, setTargetAtTime(next) { this.value = next; } });
 const makeNode = () => ({
   context: { currentTime: 0 },
@@ -47,6 +53,12 @@ eq.setBypass(0, true);
 assert.equal(eq.stages[0].wet.gain.value, 0, 'band bypass should mute its processed path');
 assert.equal(eq.stages[0].dry.gain.value, 1, 'band bypass should preserve the original signal');
 eq.setBypass(0, false);
+eq.setGain(2, 4); eq.captureAB('A');
+eq.setGain(2, -5); eq.captureAB('B');
+assert.equal(eq.selectAB('A'), true, 'A/B should restore the saved A state');
+assert.equal(eq.gains[2], 4, 'A/B restore should bring back the full EQ curve');
+assert.equal(eq.selectAB('B'), true, 'A/B should restore the saved B state');
+assert.equal(eq.gains[2], -5, 'B snapshot should remain independent of A');
 eq.setSolo(3);
 assert.equal(eq.nodes[3].type, 'bandpass', 'solo should audition the selected frequency range using a band-pass filter');
 assert.equal(eq.stages[3].wet.gain.value, 1, 'solo should keep the selected band active');
