@@ -3,7 +3,7 @@ import { emitter, unwrap } from './util.js';
 import { prefs } from './prefs.js';
 import { coverSrc } from './media.js';
 import { favoriteKey, isPlayable } from './store.js';
-import { EqualizerModel, SpectrumModel } from './eq.js';
+import { EqualizerModel, SpectrumModel, LevelMeterModel } from './eq.js';
 
 const HISTORY_KEY = 'player.listeningHistory.v1';
 const api = () => window.api;
@@ -11,7 +11,7 @@ const api = () => window.api;
 export class Player {
   constructor(library) {
     this.lib = library; this.ev = emitter();
-    this.eq = new EqualizerModel(); this.spectrum = new SpectrumModel(); this.preEqSpectrum = new SpectrumModel();
+    this.eq = new EqualizerModel(); this.spectrum = new SpectrumModel(); this.preEqSpectrum = new SpectrumModel();\n    this.inputLevel = new LevelMeterModel(); this.outputLevel = new LevelMeterModel();
     this.queue = []; this.originalQueue = []; this.position = 0; this.currentTrack = null;
     this.isPlaying = false; this.isLoading = false; this.errorMessage = null;
     this.playbackRate = 1; this.shuffle = false; this.repeatMode = 'off';
