@@ -332,61 +332,44 @@ export class SpectrumModel {
  */
 export class LevelMeterModel {
   constructor({ holdMs = 450, fallDbPerSecond = 18, oversample = 4 } = {}) {
-    this.analyser = null;
-    this.samples = null;
-    this.holdMs = holdMs;
-    this.fallDbPerSecond = fallDbPerSecond;
-    this.oversample = oversample;
-    this.peakHoldDb = -120;
-    this.peakHoldUntil = 0;
-    this.lastUpdate = 0;
-    this.snapshot = { rmsDb: -120, peakDb: -120, truePeakDb: -120, peakHoldDb: -120, crestDb: 0 };
+    this.analysers = []; this.samples = []; this.holdMs = holdMs; this.fallDbPerSecond = fallDbPerSecond;
+    this.oversample = Math.max(2, Math.floor(oversample)); this.peakHoldDb = -120; this.peakHoldUntil = 0; this.lastUpdate = 0;
+    this.snapshot = { rmsDb: -120, peakDb: -120, truePeakDb: -120, peakHoldDb: -120, crestDb: 0, leftPeakDb: -120, rightPeakDb: -120 };
   }
-  attach(analyser) {
-    this.analyser = analyser;
-    this.samples = new Float32Array(analyser.fftSize);
-    this.reset();
+  attach(analyserOrChannels) {
+    this.analysers = (Array.isArray(analyserOrChannels) ? analyserOrChannels : [analyserOrChannels]).filter(Boolean);
+    this.samples = this.analysers.map((analyser) => new Float32Array(analyser.fftSize)); this.reset();
   }
   reset() {
-    this.peakHoldDb = -120;
-    this.peakHoldUntil = 0;
-    this.lastUpdate = 0;
-    this.snapshot = { rmsDb: -120, peakDb: -120, truePeakDb: -120, peakHoldDb: -120, crestDb: 0 };
+    this.peakHoldDb = -120; this.peakHoldUntil = 0; this.lastUpdate = 0;
+    this.snapshot = { rmsDb: -120, peakDb: -120, truePeakDb: -120, peakHoldDb: -120, crestDb: 0, leftPeakDb: -120, rightPeakDb: -120 };
   }
   update(nowMs = 0) {
-    if (!this.analyser || !this.samples) return this.snapshot;
-    this.analyser.getFloatTimeDomainData(this.samples);
-    const data = this.samples, count = data.length;
-    let sumSquares = 0, samplePeak = 0, truePeak = 0;
-    for (let i = 0; i < count; i++) {
-      const current = Number.isFinite(data[i]) ? data[i] : 0;
-      sumSquares += current * current;
-      samplePeak = Math.max(samplePeak, Math.abs(current));
-      const y0 = i > 0 ? data[i - 1] : current;
-      const y1 = current;
-      const y2 = i + 1 < count ? data[i + 1] : current;
-      const y3 = i + 2 < count ? data[i + 2] : y2;
-      for (let step = 1; step < this.oversample; step++) {
-        const t = step / this.oversample, t2 = t * t, t3 = t2 * t;
-        const interpolated = 0.5 * ((2 * y1) + (-y0 + y2) * t
-          + (2 * y0 - 5 * y1 + 4 * y2 - y3) * t2
-          + (-y0 + 3 * y1 - 3 * y2 + y3) * t3);
-        truePeak = Math.max(truePeak, Math.abs(interpolated));
+    if (!this.analysers.length || !this.samples.length) return this.snapshot;
+    let sumSquares = 0, sampleCount = 0, samplePeak = 0, truePeak = 0; const channelPeaks = [];
+    for (let channel = 0; channel < this.analysers.length; channel++) {
+      const data = this.samples[channel]; this.analysers[channel].getFloatTimeDomainData(data);
+      let channelPeak = 0, channelTruePeak = 0;
+      for (let i = 0; i < data.length; i++) {
+        const current = Number.isFinite(data[i]) ? data[i] : 0;
+        sumSquares += current * current; sampleCount++; channelPeak = Math.max(channelPeak, Math.abs(current));
+        const y0 = i > 0 ? data[i - 1] : current, y1 = current;
+        const y2 = i + 1 < data.length ? data[i + 1] : current, y3 = i + 2 < data.length ? data[i + 2] : y2;
+        for (let step = 1; step < this.oversample; step++) {
+          const t = step / this.oversample, t2 = t * t, t3 = t2 * t;
+          const interpolated = 0.5 * ((2 * y1) + (-y0 + y2) * t + (2 * y0 - 5 * y1 + 4 * y2 - y3) * t2 + (-y0 + 3 * y1 - 3 * y2 + y3) * t3);
+          channelTruePeak = Math.max(channelTruePeak, Math.abs(interpolated));
+        }
       }
+      channelTruePeak = Math.max(channelTruePeak, channelPeak); channelPeaks.push(channelPeak);
+      samplePeak = Math.max(samplePeak, channelPeak); truePeak = Math.max(truePeak, channelTruePeak);
     }
-    truePeak = Math.max(truePeak, samplePeak);
     const toDb = (value) => value > 0 ? 20 * Math.log10(value) : -120;
-    const rmsDb = toDb(Math.sqrt(sumSquares / Math.max(1, count)));
-    const peakDb = toDb(samplePeak), truePeakDb = toDb(truePeak);
-    if (truePeakDb >= this.peakHoldDb) {
-      this.peakHoldDb = truePeakDb;
-      this.peakHoldUntil = nowMs + this.holdMs;
-    } else if (nowMs > this.peakHoldUntil) {
-      const elapsed = this.lastUpdate ? Math.max(0, nowMs - this.lastUpdate) / 1000 : 0;
-      this.peakHoldDb = Math.max(truePeakDb, this.peakHoldDb - this.fallDbPerSecond * elapsed);
-    }
+    const rmsDb = toDb(Math.sqrt(sumSquares / Math.max(1, sampleCount))), peakDb = toDb(samplePeak), truePeakDb = toDb(truePeak);
+    if (truePeakDb >= this.peakHoldDb) { this.peakHoldDb = truePeakDb; this.peakHoldUntil = nowMs + this.holdMs; }
+    else if (nowMs > this.peakHoldUntil) { const elapsed = this.lastUpdate ? Math.max(0, nowMs - this.lastUpdate) / 1000 : 0; this.peakHoldDb = Math.max(truePeakDb, this.peakHoldDb - this.fallDbPerSecond * elapsed); }
     this.lastUpdate = nowMs;
-    this.snapshot = { rmsDb, peakDb, truePeakDb, peakHoldDb: this.peakHoldDb, crestDb: Math.max(0, peakDb - rmsDb) };
+    this.snapshot = { rmsDb, peakDb, truePeakDb, peakHoldDb: this.peakHoldDb, crestDb: Math.max(0, peakDb - rmsDb), leftPeakDb: toDb(channelPeaks[0] || 0), rightPeakDb: toDb(channelPeaks[1] || 0) };
     return this.snapshot;
   }
 }
