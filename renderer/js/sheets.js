@@ -3,7 +3,7 @@ import { h, formatTime, clamp, uuid, unwrap } from './util.js';
 import { icon } from './icons.js';
 import { sheet, toast, toggle, confirmDialog, promptDialog, popMenu } from './ui-core.js';
 import { prefs, ACCENTS } from './prefs.js';
-import { EQ, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction } from './eq.js';
+import { EQ, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues } from './eq.js';
 import { playlistCover, trackCover, spectrumCanvas } from './components.js';
 import { FAVORITES_ID, isPlayable } from './store.js';
 
@@ -254,9 +254,38 @@ export function eqSheet(ctx) {
       for (const x of [leftX, rightX]) { c.beginPath(); c.arc(x, handleY, 5 * d, 0, Math.PI * 2); c.fillStyle = 'rgba(20,20,28,.9)'; c.fill(); c.stroke(); }
       c.fillStyle = 'rgba(255,255,255,.72)'; c.font = `${9 * d}px Segoe UI, sans-serif`; c.textAlign = 'center'; c.fillText(`Q ${eq.q[selectedBand].toFixed(2)}`, centerX, Math.max(12 * d, handleY - 13 * d)); c.textAlign = 'left';
     }
+    const issues = eq.enabled ? findResponseIssues(freqs, interaction.totalDb, { thresholdDb: 3, minOctaves: .4, maxIssues: 3 }) : [];
+    const nextSignature = issues.map((item) => item.kind + ':' + item.index + ':' + item.levelDb.toFixed(1)).join('|');
+    if (nextSignature !== issueSignature) {
+      issueSignature = nextSignature;
+      const recommendations = issues.map((item) => {
+        let target = -1, distance = Infinity;
+        for (let band = 0; band < EQ.bands; band++) {
+          if (!activeBands[band] || ['lowpass','highpass'].includes(eq.types[band])) continue;
+          const currentDistance = Math.abs(Math.log2(item.frequency / eq.freqs[band]));
+          if (currentDistance < distance) { distance = currentDistance; target = band; }
+        }
+        if (target < 0 || distance > 2.5) return null;
+        const correction = clamp(-item.levelDb * .5, -3, 3);
+        if (Math.abs(correction) < .25) return null;
+        const nextGain = clamp(eq.gains[target] + correction, -EQ.maxGain, EQ.maxGain);
+        const delta = nextGain - eq.gains[target];
+        if (Math.abs(delta) < .2) return null;
+        const heading = item.kind === 'peak' ? 'Выраженный пик' : 'Глубокий провал';
+        const detail = 'Отклик ' + (item.levelDb > 0 ? '+' : '') + item.levelDb.toFixed(1) + ' dB · ориентир для B' + (target + 1) + ': ' + (delta > 0 ? '+' : '') + delta.toFixed(1) + ' dB';
+        return h('div.eq-issue', h('div.grow', h('strong', heading + ' · ' + fmtHz(item.frequency) + ' Hz'), h('div.tiny.muted', detail)),
+          h('button.chip', { type:'button', onclick: () => { selectedBand = target; eq.setGain(target, nextGain); updateSelectedBand(); updateSliders(); requestAnimationFrame(drawCurve); } }, 'Применить к B' + (target + 1)));
+      }).filter(Boolean);
+      issuePanel.replaceChildren(
+        h('div.eq-issues-head', h('strong', 'Анализ отклика'), h('span.tiny.muted', 'Предложения не применяются автоматически')),
+        ...(recommendations.length ? recommendations : [h('div.tiny.muted', issues.length ? 'Для найденных отклонений нет подходящей активной полосы.' : 'Выраженных локальных пиков или провалов не обнаружено.')])
+      );
+    }
   };
   let selectedBand = 0, dragBand = null, copiedBand = null, graphSnapshot = null;
   const graphReadout = h('div.eq-readout', 'Наведите на график, чтобы увидеть вклад выбранной полосы.');
+  let issueSignature = '';
+  const issuePanel = h('div.eq-issues');
   const graphValues = (event) => { const r = canvas.getBoundingClientRect(); return { x: clamp((event.clientX - r.left) / Math.max(1, r.width), 0, 1), y: clamp((event.clientY - r.top) / Math.max(1, r.height), 0, 1) }; };
   const qHandleXs = (band) => { const center = eq.freqs[band], half = qToOctaves(eq.q[band]) / 2; return [center / Math.pow(2, half), center * Math.pow(2, half)].map((f) => clamp(Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF), 0, 1)); };
   const updateSelectedBand = () => {
@@ -357,7 +386,7 @@ export function eqSheet(ctx) {
     }));
     s.setBody([
       h('div.group.eq-toolbar', h('div.rowi', icon('eq', 20), eqStatus, toggle(eq.enabled, (v) => eq.setEnabled(v))), resetButton),
-      outputControl, abControls, h('div.eq-graph-wrap', h('div.eq-graph-toolbar', h('div.gh', 'Суммарная АЧХ и вклад полос'), phaseToggle), canvas, graphReadout, h('div.eq-graph-key', h('span', 'Сплошная — итоговая АЧХ'), h('span', 'Пунктир — без выбранной полосы'), h('span.eq-conflict-key', 'Янтарный фон — встречные коррекции')), bandLegend),
+      outputControl, abControls, h('div.eq-graph-wrap', h('div.eq-graph-toolbar', h('div.gh', 'Суммарная АЧХ и вклад полос'), phaseToggle), canvas, graphReadout, issuePanel, h('div.eq-graph-key', h('span', 'Сплошная — итоговая АЧХ'), h('span', 'Пунктир — без выбранной полосы'), h('span.eq-conflict-key', 'Янтарный фон — встречные коррекции')), bandLegend),
       h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
         eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
         h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
