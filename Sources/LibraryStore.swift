@@ -268,7 +268,7 @@ final class LibraryStore: ObservableObject {
             let directory = AudioPaths.trackArtworkDirectory
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                let filename = "track-\\(UUID().uuidString).jpg"
+                let filename = "track-\(UUID().uuidString).jpg"
                 try jpeg.write(to: directory.appendingPathComponent(filename), options: .atomic)
                 newArtworkFilename = filename
             } catch {
@@ -353,7 +353,7 @@ final class LibraryStore: ObservableObject {
            fm.fileExists(atPath: sourceArtwork.path) {
             do {
                 try fm.createDirectory(at: AudioPaths.trackArtworkDirectory, withIntermediateDirectories: true)
-                let filename = "track-\\(UUID().uuidString).jpg"
+                let filename = "track-\(UUID().uuidString).jpg"
                 let destination = AudioPaths.trackArtworkDirectory.appendingPathComponent(filename)
                 if move { try fm.moveItem(at: sourceArtwork, to: destination) }
                 else { try fm.copyItem(at: sourceArtwork, to: destination) }
