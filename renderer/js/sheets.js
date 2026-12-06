@@ -430,7 +430,7 @@ export function eqSheet(ctx) {
       const level = meter?.update(now);
       if (!level) return;
       value.textContent = `Peak ${level.peakDb.toFixed(1)} dBFS`;
-      meta.textContent = `RMS ${level.rmsDb.toFixed(1)} · True peak ≈ ${level.truePeakDb.toFixed(1)} dBTP · Hold ${level.peakHoldDb.toFixed(1)}`;
+      meta.textContent = `RMS ${level.rmsDb.toFixed(1)} · L ${level.leftPeakDb.toFixed(1)} / R ${level.rightPeakDb.toFixed(1)} dBFS · True peak ≈ ${level.truePeakDb.toFixed(1)} dBTP · Hold ${level.peakHoldDb.toFixed(1)}`;
       bar.style.width = `${clamp((level.peakHoldDb + 60) / 60 * 100, 0, 100)}%`;
       bar.parentElement.classList.toggle('risk', level.truePeakDb > -1);
       bar.parentElement.classList.toggle('near', level.truePeakDb > -3 && level.truePeakDb <= -1);
@@ -438,8 +438,13 @@ export function eqSheet(ctx) {
     update(ctx.player.inputLevel, inputMeterValue, inputMeterMeta, inputMeterBar);
     update(ctx.player.outputLevel, outputMeterValue, outputMeterMeta, outputMeterBar);
   };
-  let analyzerFrame = 0;
-  const animateAnalyzer = () => { if (!s.el.isConnected) return; updateLevelMeters(); drawCurve(); analyzerFrame = requestAnimationFrame(animateAnalyzer); };
+  let analyzerFrame = 0, lastGraphDraw = 0;
+  const animateAnalyzer = (timestamp = 0) => {
+    if (!s.el.isConnected) return;
+    updateLevelMeters();
+    if (timestamp - lastGraphDraw >= 100) { drawCurve(); lastGraphDraw = timestamp; }
+    analyzerFrame = requestAnimationFrame(animateAnalyzer);
+  };
   const oc = s.close; s.close = () => { cancelAnimationFrame(analyzerFrame); un(); oc(); }; render(); analyzerFrame = requestAnimationFrame(animateAnalyzer);
 }
 
