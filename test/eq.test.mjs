@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { BARS, SpectrumModel } from '../renderer/js/eq.js';
+import { BARS, EQ, EqualizerModel, SpectrumModel } from '../renderer/js/eq.js';
 
 const spectrum = new SpectrumModel();
 assert.equal(BARS, 64, 'desktop spectrum should expose 64 logarithmic bands');
@@ -20,4 +20,32 @@ assert.ok(Math.max(...spectrum.peaks) >= peak - 0.01, 'peak markers should decay
 spectrum.reset();
 assert.equal(Math.max(...spectrum.bars), 0, 'reset should clear live bars');
 assert.equal(Math.max(...spectrum.peaks), 0, 'reset should clear peak hold');
-console.log('Spectrum analyzer tests passed.');
+const param = (value = 0) => ({ value, setTargetAtTime(next) { this.value = next; } });
+const makeNode = () => ({
+  context: { currentTime: 0 },
+  frequency: param(1000), Q: param(1), gain: param(0),
+  connect(target) { this.connections ||= []; this.connections.push(target); },
+});
+const audioContext = {
+  createGain() { return { gain: param(1), connect(target) { this.connections ||= []; this.connections.push(target); } }; },
+  createBiquadFilter() { return makeNode(); },
+};
+const eq = new EqualizerModel();
+const [input, output] = eq.build(audioContext);
+assert.ok(input && output, 'EQ graph should expose an input and output node');
+assert.equal(eq.stages.length, EQ.bands, 'each EQ band should have an independent dry/wet stage');
+assert.equal(eq.stages[0].wet.gain.value, 1, 'enabled bands should process the signal by default');
+assert.equal(eq.stages[0].dry.gain.value, 0, 'enabled bands should not mix the dry path by default');
+eq.setBypass(0, true);
+assert.equal(eq.stages[0].wet.gain.value, 0, 'band bypass should mute its processed path');
+assert.equal(eq.stages[0].dry.gain.value, 1, 'band bypass should preserve the original signal');
+eq.setBypass(0, false);
+eq.setSolo(3);
+assert.equal(eq.stages[3].wet.gain.value, 1, 'solo should keep the selected band active');
+assert.equal(eq.stages[3].dry.gain.value, 0, 'solo should not mix a dry signal into the selected band');
+assert.equal(eq.stages[2].wet.gain.value, 0, 'solo should mute processing in all other bands');
+assert.equal(eq.stages[2].dry.gain.value, 1, 'solo should pass other bands transparently');
+eq.setSolo(3);
+assert.equal(eq.soloBand, null, 'pressing solo again should clear solo mode');
+assert.equal(eq.stages[2].wet.gain.value, 1, 'clearing solo should restore all active bands');
+console.log('Spectrum and parametric EQ tests passed.');
