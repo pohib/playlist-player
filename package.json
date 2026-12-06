@@ -9,7 +9,7 @@
     "start": "electron .",
     "test": "node test/hls.test.js && node test/matching.test.mjs && node test/main.test.js && node test/pc-ui-contract.test.mjs",
     "dist": "electron-builder",
-    "dist:win": "electron-builder --win --x64"
+    "dist:win": "electron-builder --win --x64 --publish never"
   },
   "dependencies": {
     "music-metadata": "^10.6.0"
