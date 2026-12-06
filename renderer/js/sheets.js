@@ -211,7 +211,7 @@ export function eqSheet(ctx) {
       c.fillStyle = 'rgba(255,255,255,.72)'; c.font = `${9 * d}px Segoe UI, sans-serif`; c.textAlign = 'center'; c.fillText(`Q ${eq.q[selectedBand].toFixed(2)}`, centerX, Math.max(12 * d, handleY - 13 * d)); c.textAlign = 'left';
     }
   };
-  let selectedBand = 0, dragBand = null;
+  let selectedBand = 0, dragBand = null, copiedBand = null;
   const graphValues = (event) => { const r = canvas.getBoundingClientRect(); return { x: clamp((event.clientX - r.left) / Math.max(1, r.width), 0, 1), y: clamp((event.clientY - r.top) / Math.max(1, r.height), 0, 1) }; };
   const qHandleXs = (band) => { const center = eq.freqs[band], half = qToOctaves(eq.q[band]) / 2; return [center / Math.pow(2, half), center * Math.pow(2, half)].map((f) => clamp(Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF), 0, 1)); };
   const updateSelectedBand = () => s.el.querySelectorAll('.band').forEach((band, i) => band.classList.toggle('selected', i === selectedBand));
@@ -236,6 +236,8 @@ export function eqSheet(ctx) {
   canvas.addEventListener('wheel', (event) => { if (!event.shiftKey || ['lowpass','highpass','lowshelf','highshelf'].includes(eq.types[selectedBand])) return; event.preventDefault(); eq.setQ(selectedBand, eq.q[selectedBand] * Math.exp(-Math.sign(event.deltaY) * .08)); }, { passive: false });
   canvas.addEventListener('keydown', (event) => {
     const i = selectedBand, type = eq.types[i], fine = event.shiftKey ? 0.25 : 1;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') { event.preventDefault(); copiedBand = eq.copyBand(i); toast('Полоса B' + (i + 1) + ' скопирована.'); return; }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') { event.preventDefault(); if (!copiedBand) { toast('Сначала скопируйте полосу сочетанием Ctrl+C.', { error: true }); return; } eq.pasteBand(i, copiedBand); updateSliders(); toast('Настройки вставлены в B' + (i + 1) + '.'); return; }
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); const direction = event.key === 'ArrowRight' ? 1 : -1; eq.setFreq(i, eq.freqs[i] * Math.pow(2, direction * .08 * fine)); }
     else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && event.shiftKey && !['lowpass','highpass','lowshelf','highshelf'].includes(type)) { event.preventDefault(); eq.setQ(i, eq.q[i] * Math.exp((event.key === 'ArrowUp' ? 1 : -1) * .12)); }
     else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { if (['lowpass','highpass'].includes(type)) return; event.preventDefault(); eq.setGain(i, eq.gains[i] + (event.key === 'ArrowUp' ? 1 : -1) * fine); }
