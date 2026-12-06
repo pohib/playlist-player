@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction } from '../renderer/js/eq.js';
+import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues } from '../renderer/js/eq.js';
 for (const q of [0.1, 0.25, 0.5, 1, 2, 8, 18]) assert.ok(Math.abs(octavesToQ(qToOctaves(q)) - q) < 1e-8, 'Q and octave bandwidth conversions should be reversible');
 assert.ok(qToOctaves(0.5) > qToOctaves(2), 'lower Q should represent a wider filter bandwidth');
 const wrappedPhase = unwrapPhaseRadians(Float32Array.from([170, -170, -150].map((v) => v * Math.PI / 180)));
@@ -23,6 +23,12 @@ const bypassedInteraction = analyzeBandInteraction(
 assert.ok(Math.abs(bypassedInteraction.totalDb[0] + 4) < 1e-4, 'bypassed bands must not affect total response');
 assert.ok(Math.abs(bypassedInteraction.withoutSelectedDb[0] + 4) < 1e-4, 'bypassed selected band should leave counterfactual response unchanged');
 assert.equal(bypassedInteraction.cancellationDb[0], 0, 'inactive bands must not create false interaction warnings');
+const issueFrequencies = Float32Array.from({ length: 9 }, (_, i) => 100 * (2 ** (i / 2)));
+const responseIssues = findResponseIssues(issueFrequencies, Float32Array.of(0, 1, 5, 1, 0, -1, -4, -1, 0), { thresholdDb: 3, minOctaves: .3 });
+assert.equal(responseIssues.length, 2, 'response analysis should detect separated prominent peaks and dips');
+assert.equal(responseIssues[0].kind, 'peak', 'positive local maxima should be classified as peaks');
+assert.equal(responseIssues[1].kind, 'dip', 'negative local minima should be classified as dips');
+assert.equal(findResponseIssues(issueFrequencies, new Float32Array(9), { thresholdDb: 3 }).length, 0, 'flat response should not produce recommendations');
 
 
 const spectrum = new SpectrumModel();
