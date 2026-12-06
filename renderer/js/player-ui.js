@@ -1,0 +1,100 @@
+// Мини-плеер и полноэкранный плеер
+import { h, formatTime, clamp } from './util.js';
+import { icon } from './icons.js';
+import { popMenu, toast } from './ui-core.js';
+import { animatedCover, spectrumCanvas, trackCover, fillCover } from './components.js';
+import { prefs } from './prefs.js';
+import { coverSrc } from './media.js';
+import { queueSheet, sleepSheet, eqSheet } from './sheets.js';
+import { favoriteKey } from './store.js';
+
+/** Полоса перемотки с перетаскиванием. */
+export function seekBar(player) {
+  const fl = h('div.fl'), kn = h('div.kn'); const el = h('div.seek', h('div.tr'), fl, kn); let drag = false, dragVal = 0;
+  const frac = () => { const d = player.duration || player.currentTrack?.duration || 0; return d > 0 ? clamp((drag ? dragVal : player.currentTime) / d, 0, 1) : 0; };
+  el.update = () => { const f = frac() * 100; fl.style.width = f + '%'; kn.style.left = f + '%'; };
+  const at = (e) => { const r = el.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * (player.duration || player.currentTrack?.duration || 0); };
+  el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); drag = true; el.classList.add('drag'); dragVal = at(e); el.update(); el.dispatchEvent(new CustomEvent('scrub', { detail: dragVal }));
+    const mv = (ev) => { dragVal = at(ev); el.update(); el.dispatchEvent(new CustomEvent('scrub', { detail: dragVal })); };
+    const up = (ev) => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); drag = false; el.classList.remove('drag'); player.seek(at(ev)); el.update(); };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); });
+  el.isDragging = () => drag; el.dragValue = () => dragVal; el.update(); return el;
+}
+
+const rateLabel = (r) => (r === 1 ? '1×' : r + '×');
+
+// ======================= мини-плеер =======================
+export function createMini(ctx) {
+  const p = ctx.player; const root = h('div'); let lastKey = null; let prog, tcur;
+  const build = () => {
+    const t = p.currentTrack; if (!t) { root.replaceChildren(); document.body.classList.remove('has-mini'); lastKey = null; return; }
+    document.body.classList.add('has-mini');
+    const playing = p.isPlaying; const anim = prefs.get('app.coverAnimation.enabled'); const spec = prefs.get('app.spectrum.mini.enabled');
+    const cover = h('div', { style: { width: '50px', height: '50px', flex: 'none' } }, animatedCover(t, playing && anim, '12px'));
+    const el = h('div.mini' + (playing ? '.playing' : ''), { onclick: (e) => { if (!e.target.closest('button,input')) ctx.openFull(); } },
+      h('div.line', cover, h('div.info', h('div.tt', t.title), p.errorMessage ? h('div.err', { style: { textAlign: 'left' } }, p.errorMessage) : h('div.ta', t.artist)),
+        h('div.ctl', h('button.ibtn', { title: ctx.lib.isFavorite(t) ? 'Убрать из избранного' : 'В избранное', class: ctx.lib.isFavorite(t) ? 'accent' : '', onclick: () => ctx.lib.toggleFavorite(t) }, icon(ctx.lib.isFavorite(t) ? 'heart-fill' : 'heart', 19)),
+          h('button.ibtn', { title: 'Предыдущий', onclick: () => p.previous() }, icon('back', 20)),
+          h('button.pbtn', { title: playing ? 'Пауза' : 'Играть', onclick: () => p.togglePlay() }, p.isLoading ? h('div.spin') : icon(playing ? 'pause' : 'play', 20)),
+          h('button.ibtn', { title: 'Следующий', onclick: () => p.next() }, icon('fwd', 20)),
+          h('button.ibtn', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)),
+          h('div.vol', h('button.ibtn', { style: { width: '28px' }, onclick: () => p.setVolume(p.volume > 0 ? 0 : 1) }, icon(p.volume > 0 ? 'vol' : 'mute', 18)),
+            h('input', { type: 'range', min: 0, max: 100, value: Math.round(p.volume * 100), 'aria-label': 'Громкость', oninput: (e) => p.setVolume(e.target.value / 100) })))),
+      spec ? spectrumCanvas() : h('div.mprog', (prog = h('i'))));
+    root.replaceChildren(el); lastKey = `${t.id}|${playing}|${p.isLoading}|${p.errorMessage}|${ctx.lib.isFavorite(t)}|${spec}|${anim}`;
+    time();
+  };
+  const time = () => { if (prog) { const d = p.duration || 0; prog.style.width = (d > 0 ? clamp(p.currentTime / d, 0, 1) * 100 : 0) + '%'; } };
+  const key = () => { const t = p.currentTrack; return t ? `${t.id}|${p.isPlaying}|${p.isLoading}|${p.errorMessage}|${ctx.lib.isFavorite(t)}|${prefs.get('app.spectrum.mini.enabled')}|${prefs.get('app.coverAnimation.enabled')}` : null; };
+  const update = () => { if (key() !== lastKey) build(); };
+  p.on('state', update); p.on('time', time); ctx.lib.on('change', update);
+  build(); return { el: root, update, rebuild: build };
+}
+
+// ======================= полный плеер =======================
+export function openFullPlayer(ctx) {
+  const p = ctx.player; let closed = false; let lastTrackId = null, lastPlaying = null;
+  const root = h('div.full'); const fbg = h('div.fbg'); const stageHost = h('div.stage'); const specHost = h('div');
+  const title = h('h2'), artist = h('div.ar'), favBtn = h('button.ibtn'); const seek = seekBar(p); const tcur = h('span'), tdur = h('span');
+  const shuf = h('button.ibtn', { title: 'Перемешать', onclick: () => p.setShuffle(!p.shuffle) }, icon('shuffle', 21)); const rep = h('button.ibtn', { title: 'Повтор', onclick: () => p.cycleRepeat() });
+  const play = h('button.pbtn.big', { onclick: () => p.togglePlay() }); const note = h('div.note');
+  const sleepBtn = h('button.chip', { onclick: () => sleepSheet(ctx) }); const rateBtn = h('button.chip', { onclick: (e) => popMenu(e.currentTarget, [0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => ({ label: rateLabel(r), checked: p.playbackRate === r, onClick: () => p.setRate(r) }))) });
+  const vol = h('input', { type: 'range', min: 0, max: 100, 'aria-label': 'Громкость', oninput: (e) => p.setVolume(e.target.value / 100) }); const volIc = h('button.ibtn', { style: { width: '30px', height: '30px' }, onclick: () => p.setVolume(p.volume > 0 ? 0 : 1) });
+  const close = () => { if (closed) return; closed = true; root.classList.add('closing'); setTimeout(() => { root.remove(); unsubs.forEach((u) => u()); ctx.full = null; }, 230); };
+  const ftop = h('div.ftop', h('button.ibtn.round', { title: 'Свернуть', onclick: close }, icon('chev-d', 22)), h('div.lbl', 'СЕЙЧАС ИГРАЕТ'), h('button.ibtn.round', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)));
+  const nav = (cls, ico, fn) => h('button.nav.' + cls, { onclick: fn }, icon(ico, 30));
+  const body = h('div.fbody', stageHost, specHost, h('div.titles', h('div.tx', title, artist), favBtn),
+    h('div.ctlcard', seek, h('div.times', tcur, tdur), h('div.transport', shuf, h('button.ibtn', { title: 'Предыдущий', onclick: () => p.previous() }, icon('back', 26)), play, h('button.ibtn', { title: 'Следующий', onclick: () => p.next() }, icon('fwd', 26)), rep)),
+    h('div.volrow', volIc, vol), h('div.tools', h('button.chip', { onclick: () => queueSheet(ctx) }, icon('list', 14), 'Очередь'), sleepBtn, rateBtn, h('button.chip', { onclick: () => eqSheet(ctx) }, icon('eq', 14), 'Эквалайзер')), note);
+  root.append(fbg, ftop, body); document.body.append(root); ctx.full = { close };
+
+  const update = () => {
+    const t = p.currentTrack; if (!t) return close();
+    const playing = p.isPlaying; root.classList.toggle('playing', playing);
+    const anim = prefs.get('app.coverAnimation.enabled'); document.body.classList.toggle('noanim', !anim);
+    if (t.id !== lastTrackId || playing !== lastPlaying) {
+      if (t.id !== lastTrackId) {
+        const src = coverSrc(t); fbg.replaceChildren(h('div.blur', { style: { backgroundImage: src ? `url("${src}")` : 'none' } }), h('div.glow'));
+        if (prefs.get('app.spectrum.full.enabled')) fbg.append(spectrumCanvas());
+        specHost.replaceChildren(); title.textContent = t.title; artist.textContent = t.artist; stageHost.replaceChildren(h('div.frame'), nav('l', 'chev-l', () => p.previousTrack()), animatedCover(t, playing && anim, '13%'), nav('r', 'chev-r', () => p.next()));
+        lastTrackId = t.id;
+      } else { const c = stageHost.querySelector('.acover'); c?.classList.toggle('playing', playing && anim); }
+      lastPlaying = playing;
+    }
+    const f = ctx.lib.isFavorite(t); favBtn.className = 'ibtn' + (f ? ' accent' : ''); favBtn.replaceChildren(icon(f ? 'heart-fill' : 'heart', 22)); favBtn.onclick = () => ctx.lib.toggleFavorite(t); favBtn.title = f ? 'Убрать из избранного' : 'В избранное';
+    play.replaceChildren(p.isLoading ? h('div.spin', { style: { width: '24px', height: '24px' } }) : icon(playing ? 'pause' : 'play', 30));
+    shuf.className = 'ibtn ' + (p.shuffle ? 'on' : 'off'); rep.className = 'ibtn ' + (p.repeatMode !== 'off' ? 'on' : 'off'); rep.replaceChildren(icon(p.repeatMode === 'one' ? 'repeat1' : 'repeat', 21));
+    rateBtn.replaceChildren(icon('gauge', 14), rateLabel(p.playbackRate)); rateBtn.classList.toggle('on', p.playbackRate !== 1);
+    const sl = p.sleepRemaining != null ? formatTime(p.sleepRemaining) : p.sleepAfterTrack ? 'после трека' : null; sleepBtn.replaceChildren(icon('moon', 14), sl ? `Сон · ${sl}` : 'Таймер сна'); sleepBtn.classList.toggle('on', !!sl);
+    vol.value = Math.round(p.volume * 100); volIc.replaceChildren(icon(p.volume > 0 ? 'vol' : 'mute', 18));
+    note.textContent = p.errorMessage || ''; note.style.color = p.errorMessage ? '#ff6b6b' : '';
+    tick();
+  };
+  const tick = () => {
+    const t = p.currentTrack; if (!t) return; const d = p.duration || t.duration || 0; const cur = seek.isDragging() ? seek.dragValue() : p.currentTime;
+    tcur.textContent = formatTime(cur); tdur.textContent = d > 0 ? '-' + formatTime(Math.max(0, d - cur)) : '—:—'; if (!seek.isDragging()) seek.update();
+    if (p.sleepRemaining != null) { const sl = `Сон · ${formatTime(p.sleepRemaining)}`; const last = sleepBtn.lastChild; if (last && last.textContent !== sl) last.textContent = sl; }
+  };
+  seek.addEventListener('scrub', () => tick());
+  const unsubs = [p.on('state', update), p.on('time', tick), ctx.lib.on('change', update)]; update();
+}

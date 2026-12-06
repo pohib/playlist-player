@@ -1,0 +1,272 @@
+// Шиты (модальные окна): добавление, настройки, эквалайзер, очередь, таймер сна и т.д.
+import { h, formatTime, clamp, uuid, unwrap } from './util.js';
+import { icon } from './icons.js';
+import { sheet, toast, toggle, confirmDialog, promptDialog, popMenu } from './ui-core.js';
+import { prefs, ACCENTS } from './prefs.js';
+import { EQ } from './eq.js';
+import { playlistCover, trackCover } from './components.js';
+import { FAVORITES_ID, isPlayable } from './store.js';
+
+const api = () => window.api;
+const errText = (e) => (e && e.message) || String(e);
+
+// ======================= добавление по ссылке =======================
+export function importLinkSheet(ctx, { forPlaylist = null } = {}) {
+  const input = h('textarea.field', { placeholder: 'https://vk.ru/music/playlist/…  ·  https://music.yandex.ru/users/…/playlists/…', rows: 3 });
+  const err = h('div.err');
+  const go = async () => {
+    const link = input.value.trim(); if (!link) return; err.textContent = ''; s.bodyEl.style.opacity = .6; s.bodyEl.style.pointerEvents = 'none';
+    ctx.lib.setBusy({ title: 'Загружаю…', fraction: null });
+    try {
+      let id;
+      if (forPlaylist) { const added = await ctx.lib.addTrackByLink(link, forPlaylist); id = forPlaylist; toast(added ? 'Трек добавлен в плейлист.' : 'Этот трек уже есть в плейлисте.'); }
+      else { id = await ctx.lib.importLink(link); const p = ctx.lib.playlist(id); toast(`«${p?.title}» · ${p?.tracks.length} ${'треков'}`, { title: 'Добавлено' }); }
+      s.close(); ctx.nav.open(id);
+    } catch (e) { err.textContent = errText(e); s.bodyEl.style.opacity = 1; s.bodyEl.style.pointerEvents = ''; }
+    finally { ctx.lib.setBusy(null); }
+  };
+  const s = sheet({ title: forPlaylist ? 'Добавить трек по ссылке' : 'Добавить по ссылке', right: h('button.link', { onclick: () => s.close() }, 'Отмена'), body: [
+    input,
+    h('div', { style: { display: 'flex', gap: '10px' } },
+      h('button.btn.sm', { onclick: async () => { const r = await api().readClipboard(); if (r.ok) input.value = r.v.trim(); input.focus(); } }, icon('copy', 16), 'Вставить из буфера'),
+      h('button.btn.grad.sm', { style: { marginLeft: 'auto' }, onclick: go }, icon('plus', 16), 'Добавить')),
+    err,
+    h('div.help', { style: { padding: 0 } }, forPlaylist ? 'Ссылка на отдельный трек VK или Яндекс Музыки.' : 'Поддерживаются публичные плейлисты и профили VK, плейлисты и отдельные треки Яндекс Музыки, короткие ссылки vk.cc. Приватные плейлисты Яндекса доступны после входа в настройках.')] });
+  setTimeout(() => input.focus(), 40);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) go(); });
+  api().readClipboard().then((r) => { if (r.ok && /vk\.|music\.yandex/i.test(r.v) && !input.value) input.value = r.v.trim(); });
+}
+
+// ======================= настройки =======================
+export function settingsSheet(ctx) {
+  const s = sheet({ title: 'Настройки', size: 'lg' });
+  let ym = { connected: false }, sp = { connected: false, clientId: '', redirect: '' }, info = {}, loginState = null;
+  const unsub = api().on('ym:code', (c) => { loginState = { ...c, waiting: true }; render(); });
+  const origClose = s.close; s.close = () => { unsub(); origClose(); };
+  const row = (ico, label, control, help) => h('div.rowi', icon(ico, 20), h('div.grow', h('div', label), help ? h('div.tiny.muted', help) : null), control);
+  const onPref = (k) => (v) => { prefs.set(k, v); ctx.refresh(); };
+
+  async function load() {
+    const [a, b, c] = await Promise.all([api().ym.status(), api().sp.status(), api().appInfo()]);
+    ym = a.ok ? a.v : ym; sp = b.ok ? b.v : sp; info = c.ok ? c.v : {}; render();
+  }
+  function render() {
+    const swatches = h('div.swatches', Object.entries(ACCENTS).map(([k, t]) => h('button.sw' + (prefs.get('app.accentTheme') === k ? '.on' : ''), { onclick: () => { prefs.set('app.accentTheme', k); render(); } },
+      h('i', { style: { background: `linear-gradient(135deg, rgb(${t.a}), rgb(${t.b}))` } }, prefs.get('app.accentTheme') === k ? icon('check', 20) : null), t.title)));
+    const rates = [0.75, 1, 1.25, 1.5, 2];
+    const yandexBlock = ym.connected
+      ? [row('check-circle', 'Яндекс подключён', h('button.btn.sm.danger', { onclick: async () => { await api().ym.logout(); loginState = null; load(); toast('Аккаунт Яндекс отключён.'); } }, 'Выйти из Яндекса'))]
+      : loginState?.waiting
+        ? [h('div.codebox', h('div.tiny.muted', 'КОД ПОДТВЕРЖДЕНИЯ'), h('div.code', loginState.code),
+            h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center', marginTop: '10px' } },
+              h('button.btn.sm', { onclick: () => api().writeClipboard(loginState.code).then(() => toast('Код скопирован.')) }, icon('copy', 15), 'Копировать'),
+              h('button.btn.sm.grad', { onclick: () => api().openExternal(loginState.url) }, icon('ext', 15), 'Открыть страницу Яндекса'),
+              h('button.btn.sm', { onclick: () => api().ym.cancelLogin() }, 'Отмена'))),
+          h('div.help', 'Введи этот код на странице Яндекса. Приложение автоматически завершит вход после подтверждения.')]
+        : [row('log-in', 'Войти через Яндекс ID', h('button.btn.sm.grad', { onclick: startYandex }, 'Войти'), 'Нужен для воспроизведения треков и приватных плейлистов'),];
+    const spBlock = [
+      h('div.rowi', h('div.grow', h('div.tiny.muted', 'Client ID'), h('input.field', { value: sp.clientId || '', placeholder: 'Spotify Client ID', style: { marginTop: '6px' }, onchange: async (e) => { await api().sp.setClientId(e.target.value); load(); } }))),
+      h('div.help', 'Client ID создаётся в Spotify Developer Dashboard. Добавь в приложении Redirect URI: ', h('span.kbd', { style: { userSelect: 'text' } }, sp.redirect || 'http://127.0.0.1:8888/callback'),
+        ' ', h('button.link', { onclick: () => api().writeClipboard(sp.redirect).then(() => toast('Redirect URI скопирован.')) }, 'копировать')),
+      sp.connected ? row('check-circle', 'Spotify подключён', h('button.btn.sm.danger', { onclick: async () => { await api().sp.logout(); load(); toast('Spotify отключён.'); } }, 'Отключить Spotify'))
+        : row('log-in', 'Подключить Spotify', h('button.btn.sm.grad', { onclick: startSpotify }, 'Войти'), 'Откроется браузер для подтверждения'),
+    ];
+    s.setBody([
+      h('div.group', h('div.gh', 'Оформление'), swatches,
+        row('eq', 'Анимация обложки', toggle(prefs.get('app.coverAnimation.enabled'), onPref('app.coverAnimation.enabled')), 'Мягкий блик и свечение у играющего трека'),
+        row('wave', 'Спектр в списке треков', toggle(prefs.get('app.spectrum.playlist.enabled'), onPref('app.spectrum.playlist.enabled'))),
+        row('wave', 'Спектр в мини-плеере', toggle(prefs.get('app.spectrum.mini.enabled'), onPref('app.spectrum.mini.enabled'))),
+        row('wave', 'Спектр в полном плеере', toggle(prefs.get('app.spectrum.full.enabled'), onPref('app.spectrum.full.enabled'))),
+        row('moon', 'Не давать экрану гаснуть', toggle(prefs.get('app.keepScreenAwake'), (v) => { prefs.set('app.keepScreenAwake', v); api().setKeepAwake(v); }), 'Пока приложение открыто')),
+      h('div.group', h('div.gh', 'Главный экран'),
+        row('clock', 'Недавно прослушанное', toggle(prefs.get('app.listening.recent.enabled'), onPref('app.listening.recent.enabled')), 'Компактная лента последних треков в библиотеке.'),
+        row('gauge', 'Время и запуски треков', toggle(prefs.get('app.listening.stats.enabled'), onPref('app.listening.stats.enabled')), 'Сводка времени прослушивания и запусков за 7 дней.')),
+      h('div.group', h('div.gh', 'Воспроизведение'), h('div.rowi', icon('gauge', 20), h('div.grow', 'Скорость'), h('div.seg', rates.map((r) => h('button' + (ctx.player.playbackRate === r ? '.on' : ''), { onclick: () => { ctx.player.setRate(r); render(); } }, r === 1 ? '1×' : r + '×'))))),
+      h('div.group', h('div.gh', 'Яндекс Музыка'), ...yandexBlock),
+      h('div.group', h('div.gh', 'Spotify'), ...spBlock),
+      h('div.group', h('div.gh', 'О приложении'),
+        row('music', `Playlist Player Desktop ${info.version || ''}`, null, info.platform),
+        info.dataPath ? h('div.rowi', icon('folder', 20), h('div.grow', h('div', 'Папка данных'), h('div.tiny.muted', { style: { userSelect: 'text', wordBreak: 'break-all' } }, info.dataPath))) : null,
+        h('div.help', 'Горячие клавиши: ', h('span.kbd', 'Пробел'), ' пауза · ', h('span.kbd', '← →'), ' перемотка · ', h('span.kbd', 'Ctrl+← →'), ' трек · ', h('span.kbd', '↑ ↓'), ' громкость · ', h('span.kbd', 'Ctrl+F'), ' поиск · ', h('span.kbd', 'Ctrl+L'), ' добавить по ссылке · ', h('span.kbd', 'Ctrl+E'), ' эквалайзер.')),
+    ]);
+  }
+  async function startYandex() {
+    loginState = { waiting: true, code: '…', url: '' }; render();
+    try { await unwrap(api().ym.login()); loginState = null; toast('Яндекс Музыка подключена.'); } catch (e) { loginState = null; toast(errText(e), { error: true }); }
+    load();
+  }
+  async function startSpotify() {
+    try { toast('Открываю браузер для входа в Spotify…', { title: 'Spotify' }); await unwrap(api().sp.login()); toast('Spotify подключён.'); } catch (e) { toast(errText(e), { error: true }); }
+    load();
+  }
+  render(); load();
+  return s;
+}
+
+// ======================= аккаунты =======================
+export function yandexAccountSheet(ctx) {
+  const s = sheet({ title: 'Плейлисты Яндекса', size: 'lg', right: null, left: h('button.link', { onclick: () => s.close() }, 'Закрыть') });
+  s.setBody(h('div.center-col', h('div.spin'), h('div.muted', 'Загружаю список плейлистов…')));
+  (async () => {
+    let list; try { list = await unwrap(api().ym.accountPlaylists()); } catch (e) { s.setBody(h('div.err', errText(e))); return; }
+    const sel = new Set(); const imported = (p) => ctx.lib.playlists.some((x) => x.sourceURL && x.sourceURL.includes(`/users/${p.id.split(':')[0]}/playlists/${p.id.split(':')[1]}`));
+    const rows = list.map((p) => { const r = h('button.listrow', { onclick: () => { sel.has(p.id) ? sel.delete(p.id) : sel.add(p.id); r.classList.toggle('sel'); r.querySelector('.chk').replaceChildren(icon(sel.has(p.id) ? 'check-fill' : 'circle', 22)); upd(); } },
+      h('span.chk', icon('circle', 22)), h('div.cover', { style: { width: '44px', height: '44px', borderRadius: '10px', background: 'rgba(255,255,255,.08)' } }, p.coverURL ? h('img', { src: p.coverURL }) : icon('music', 18)),
+      h('div.grow', h('div.t', p.title), h('div.s', `${p.trackCount} ${'треков'}${imported(p) ? ' · уже в библиотеке' : ''}`))); return r; });
+    const btn = h('button.btn.grad.block', { disabled: true, onclick: run }, 'Импортировать выбранные');
+    const upd = () => { btn.disabled = !sel.size; btn.textContent = sel.size ? `Импортировать выбранные (${sel.size})` : 'Импортировать выбранные'; };
+    async function run() {
+      let ok = 0; const fails = [];
+      for (const p of list.filter((x) => sel.has(x.id))) { ctx.lib.setBusy({ title: `Импорт: ${p.title}`, fraction: null }); try { await ctx.lib.importYandexPlaylist(p.url); ok++; } catch (e) { fails.push(`${p.title}: ${errText(e)}`); } }
+      ctx.lib.setBusy(null); if (ok) toast(`Импортировано плейлистов: ${ok}`); if (fails.length) toast(fails.join('\n'), { error: true }); s.close();
+    }
+    s.setBody([h('div.vlist', { style: { padding: 0 } }, rows), btn]);
+  })();
+}
+export function spotifyAccountSheet(ctx) {
+  const s = sheet({ title: 'Плейлисты Spotify', size: 'lg', right: null, left: h('button.link', { onclick: () => s.close() }, 'Закрыть') });
+  s.setBody(h('div.center-col', h('div.spin'), h('div.muted', 'Загружаю список плейлистов…')));
+  (async () => {
+    let list; try { list = await unwrap(api().sp.accountPlaylists()); } catch (e) { s.setBody(h('div.err', errText(e))); return; }
+    const sel = new Set(); let saved = false;
+    const btn = h('button.btn.grad.block', { disabled: true, onclick: run }, 'Импортировать выбранные');
+    const upd = () => { const n = sel.size + (saved ? 1 : 0); btn.disabled = !n; btn.textContent = n ? `Импортировать выбранные (${n})` : 'Импортировать выбранные'; };
+    const mk = (title, sub, cover, on) => { let on_ = false; const r = h('button.listrow', { onclick: () => { on_ = !on_; on(on_); r.classList.toggle('sel', on_); r.querySelector('.chk').replaceChildren(icon(on_ ? 'check-fill' : 'circle', 22)); upd(); } },
+      h('span.chk', icon('circle', 22)), h('div.cover', { style: { width: '44px', height: '44px', borderRadius: '10px', background: 'rgba(255,255,255,.08)' } }, cover ? h('img', { src: cover }) : icon('music', 18)), h('div.grow', h('div.t', title), h('div.s', sub))); return r; };
+    const rows = [mk('Медиатека Spotify', 'Сохранённые треки', null, (v) => { saved = v; }), ...list.map((p) => mk(p.title, `${p.trackCount} треков`, p.coverURL, (v) => (v ? sel.add(p.id) : sel.delete(p.id))))];
+    async function run() {
+      let ok = 0; const fails = [];
+      if (saved) { ctx.lib.setBusy({ title: 'Импорт: Медиатека Spotify', fraction: null }); try { await ctx.lib.importSpotifySaved(); ok++; } catch (e) { fails.push(errText(e)); } }
+      for (const p of list.filter((x) => sel.has(x.id))) { ctx.lib.setBusy({ title: `Импорт: ${p.title}`, fraction: null }); try { await ctx.lib.importSpotifyPlaylist(p); ok++; } catch (e) { fails.push(`${p.title}: ${errText(e)}`); } }
+      ctx.lib.setBusy(null); if (ok) toast(`Импортировано плейлистов: ${ok}`); if (fails.length) toast(fails.join('\n'), { error: true }); s.close();
+    }
+    s.setBody([h('div.vlist', { style: { padding: 0 } }, rows), btn]);
+  })();
+}
+
+// ======================= эквалайзер =======================
+const fmtHz = (f) => (f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 0 : 1).replace('.0', '') + 'k' : Math.round(f) + '');
+function vslider(value, onInput) {
+  const el = h('div.vslider', h('div.tr'), h('div.zero')); const fl = h('div.fl'), kn = h('div.kn'); el.append(fl, kn);
+  const set = (v) => { const y = (1 - (v + EQ.maxGain) / (2 * EQ.maxGain)) * 100; kn.style.top = y + '%'; const mid = 50; fl.style.top = Math.min(y, mid) + '%'; fl.style.height = Math.abs(y - mid) + '%'; };
+  const at = (e) => { const r = el.getBoundingClientRect(); return clamp((1 - (e.clientY - r.top) / r.height) * 2 * EQ.maxGain - EQ.maxGain, -EQ.maxGain, EQ.maxGain); };
+  el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); onInput(at(e)); const mv = (ev) => onInput(at(ev)); const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); });
+  el.addEventListener('dblclick', () => onInput(0)); el.set = set; set(value); return el;
+}
+export function eqSheet(ctx) {
+  const eq = ctx.player.eq; const s = sheet({ title: 'Эквалайзер', size: 'lg', left: h('button.link.danger', { onclick: () => eq.reset() }, 'Сбросить') });
+  const off = new OfflineAudioContext(1, 1, 48000); const filters = [0, 1, 2, 3, 4].map((i) => { const f = off.createBiquadFilter(); f.type = i === 0 ? 'lowshelf' : i === 4 ? 'highshelf' : 'peaking'; return f; });
+  const canvas = h('canvas.eqcurve'); const freqs = new Float32Array(160).map((_, i) => 20 * Math.pow(1000, i / 159)); const mag = new Float32Array(160), ph = new Float32Array(160);
+  const drawCurve = () => {
+    const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; canvas.width = Math.max(1, r.width * d); canvas.height = Math.max(1, r.height * d); const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
+    filters.forEach((f, i) => { f.frequency.value = eq.freqs[i]; f.Q.value = eq.q[i]; f.gain.value = eq.enabled ? eq.gains[i] : 0; });
+    const tot = new Float32Array(160).fill(1); filters.forEach((f) => { f.getFrequencyResponse(freqs, mag, ph); for (let i = 0; i < 160; i++) tot[i] *= mag[i]; });
+    c.clearRect(0, 0, W, H); c.strokeStyle = 'rgba(255,255,255,.09)'; c.lineWidth = d; c.beginPath(); for (const db of [-12, -6, 0, 6, 12]) { const y = H / 2 - (db / 15) * (H / 2); c.moveTo(0, y); c.lineTo(W, y); } c.stroke();
+    const grad = c.createLinearGradient(0, 0, W, 0); const st = getComputedStyle(document.documentElement); grad.addColorStop(0, st.getPropertyValue('--a')); grad.addColorStop(1, st.getPropertyValue('--b'));
+    c.beginPath(); tot.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -15, 15); const x = (i / 159) * W, y = H / 2 - (db / 15) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+    c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
+  };
+  const render = () => {
+    const bands = h('div.bands', [0, 1, 2, 3, 4].map((i) => {
+      const [lo, hi] = eq.freqRange(i); const sl = vslider(eq.gains[i], (v) => eq.setGain(i, v));
+      const fr = h('input', { type: 'range', min: 0, max: 1000, value: Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)), oninput: (e) => eq.setFreq(i, lo * Math.pow(hi / lo, e.target.value / 1000)) });
+      const q = i > 0 && i < 4 ? h('input', { type: 'range', min: 0, max: 1000, title: 'Добротность', value: Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)), oninput: (e) => eq.setQ(i, EQ.minQ * Math.pow(EQ.maxQ / EQ.minQ, e.target.value / 1000)) }) : null;
+      return h('div.band', h('div.db', (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1)), sl, h('div.hz', fmtHz(eq.freqs[i]) + ' Гц'), h('div.lbl2', 'ЧАСТОТА'), fr, q ? h('div.lbl2', 'Q') : null, q);
+    }));
+    s.setBody([
+      h('div.group', h('div.rowi', icon('eq', 20), h('div.grow', 'Эквалайзер включён'), toggle(eq.enabled, (v) => eq.setEnabled(v)))),
+      canvas,
+      h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
+        eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
+        h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
+      bands, h('div.help', { style: { padding: 0 } }, 'Двойной клик по ползунку — сброс полосы. Низшая и высшая полосы — полочные фильтры, средние — параметрические (частота и добротность).')]);
+    requestAnimationFrame(drawCurve);
+  };
+  let timer; const un = eq.onChange(() => { clearTimeout(timer); timer = setTimeout(() => { requestAnimationFrame(drawCurve); updateSliders(); }, 0); });
+  const updateSliders = () => { s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1); b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Гц'; });
+    s.el.querySelectorAll('.presets .chip').forEach((c) => c.classList.toggle('on', c.firstChild?.textContent === eq.presetName)); };
+  const oc = s.close; s.close = () => { un(); oc(); }; render();
+  eq.onChange(() => {}); // ре-рендер структуры не нужен: только обновление значений
+}
+
+// ======================= таймер сна =======================
+export function sleepSheet(ctx) {
+  const p = ctx.player; const s = sheet({ title: 'Таймер сна', size: 'sm' });
+  const render = () => {
+    const opt = (label, on, fn) => h('button.rowi.click', { onclick: () => { fn(); s.close(); } }, icon(on ? 'check-circle' : 'circle', 20), h('div.grow', label));
+    s.setBody(h('div.group', [15, 30, 45, 60, 90].map((m) => opt(`${m} мин`, p.sleepTimerMinutes === m, () => p.setSleepTimer(m))),
+      opt('После этого трека', p.sleepAfterTrack, () => p.sleepAfterCurrentTrack()),
+      (p.sleepDeadline || p.sleepAfterTrack) ? h('button.rowi.click', { onclick: () => { p.setSleepTimer(null); p.sleepAfterTrack = false; p.emitState(); s.close(); } }, icon('x', 20), h('div.grow.red', 'Выключить таймер')) : null));
+  }; render();
+}
+
+// ======================= очередь =======================
+export function queueSheet(ctx) {
+  const p = ctx.player; let dragFrom = null;
+  const s = sheet({ title: 'Очередь', size: 'lg', left: h('button.link.danger', { onclick: () => p.clearUpcoming() }, 'Очистить') });
+  const render = () => {
+    if (!p.queue.length) return s.setBody(h('div.center-col.muted', 'Очередь пуста'));
+    const list = h('div.vlist', { style: { padding: 0 } }, p.queue.map((t, i) => {
+      const cur = i === p.position;
+      const r = h('div.listrow' + (cur ? '.sel' : ''), { draggable: 'true', ondragstart: (e) => { dragFrom = i; e.dataTransfer.effectAllowed = 'move'; }, ondragover: (e) => { e.preventDefault(); r.style.boxShadow = '0 -2px 0 var(--a)'; }, ondragleave: () => { r.style.boxShadow = ''; },
+        ondrop: (e) => { e.preventDefault(); if (dragFrom != null && dragFrom !== i) p.moveInQueue(dragFrom, i); dragFrom = null; }, onclick: () => p.jump(i) },
+        h('span.grip', { style: { color: 'var(--text3)' } }, icon('grip', 16)), trackCover(t, 40, 8), h('div.grow', h('div.t' + (cur ? '.gtext' : ''), t.title), h('div.s', t.artist)),
+        h('span.muted.tiny', formatTime(t.duration)), cur ? null : h('button.ibtn', { title: 'Убрать', onclick: (e) => { e.stopPropagation(); p.removeFromQueue(i); } }, icon('x', 15)));
+      return r;
+    }));
+    s.setBody(list); const cur = list.children[p.position]; cur?.scrollIntoView({ block: 'center' });
+  };
+  const un = p.on('state', () => { if (!s.el.isConnected) return un(); if (!dragFrom) render(); }); render();
+}
+
+// ======================= плейлисты: правка / выбор =======================
+export function editPlaylistSheet(ctx, id) {
+  const p = ctx.lib.playlist(id); if (!p) return;
+  const title = h('input.field', { value: p.title, placeholder: 'Название' }); const cov = h('div.pcover', { style: { width: '150px', margin: '0 auto' } });
+  const upd = () => { const pl = ctx.lib.playlist(id); cov.replaceChildren(playlistCover(pl)); rm.classList.toggle('hidden', !pl.customCover); };
+  const rm = h('button.btn.sm.danger', { onclick: async () => { await ctx.lib.removeCover(id); upd(); } }, icon('trash', 15), 'Убрать обложку');
+  const s = sheet({ title: 'Изменить плейлист', left: h('button.link', { onclick: () => s.close() }, 'Отмена'), right: h('button.link', { onclick: () => { ctx.lib.renamePlaylist(id, title.value); s.close(); } }, 'Сохранить'),
+    body: [cov, h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center' } }, h('button.btn.sm', { onclick: async () => { if (await ctx.lib.setCover(id)) upd(); } }, icon('image', 15), 'Выбрать обложку…'), rm), title] });
+  upd(); title.addEventListener('keydown', (e) => { if (e.key === 'Enter') { ctx.lib.renamePlaylist(id, title.value); s.close(); } });
+}
+export function editTrackSheet(ctx, track, pid) {
+  const t = h('input.field', { value: track.title, placeholder: 'Название' }), a = h('input.field', { value: track.artist, placeholder: 'Исполнитель' });
+  const save = () => { ctx.lib.updateTrack(track.id, pid, t.value, a.value); s.close(); };
+  const s = sheet({ title: 'Изменить трек', size: 'sm', left: h('button.link', { onclick: () => s.close() }, 'Отмена'), right: h('button.link', { onclick: save }, 'Сохранить'), body: [t, a] });
+  [t, a].forEach((i) => i.addEventListener('keydown', (e) => e.key === 'Enter' && save()));
+}
+export function pickPlaylistSheet(ctx, { title = 'Выбери плейлист', exclude, onPick }) {
+  const s = sheet({ title, size: 'sm', right: h('button.link', { onclick: () => s.close() }, 'Отмена') });
+  const rows = ctx.lib.ordered.filter((p) => p.id !== exclude).map((p) => h('button.listrow', { onclick: () => { s.close(); onPick(p.id); } },
+    h('div.pcover', { style: { width: '42px', borderRadius: '9px' } }, playlistCover(p)), h('div.grow', h('div.t', p.title), h('div.s', `${p.tracks.length} треков`))));
+  s.setBody([h('button.listrow', { onclick: async () => { const n = await promptDialog({ title: 'Новый плейлист', placeholder: 'Название' }); if (n != null) { const id = ctx.lib.createLocal(n); s.close(); onPick(id); } } },
+    h('span.ic', icon('plus-circle', 26)), h('div.grow', h('div.t', 'Новый плейлист'))), h('div.vlist', { style: { padding: 0 } }, rows)]);
+}
+export function managerSheet(ctx) {
+  const s = sheet({ title: 'Управление плейлистами', size: 'lg' });
+  const render = () => {
+    const list = ctx.lib.ordered.filter((p) => p.id !== FAVORITES_ID);
+    if (!list.length) return s.setBody(h('div.center-col.muted', 'Плейлистов пока нет'));
+    s.setBody(h('div.vlist', { style: { padding: 0 } }, list.map((p, i) => h('div.listrow', h('div.pcover', { style: { width: '44px', borderRadius: '10px' } }, playlistCover(p)),
+      h('div.grow', h('div.t', p.title), h('div.s', `${p.tracks.length} треков${p.isPinned ? ' · закреплён' : ''}`)),
+      h('button.ibtn', { title: p.isPinned ? 'Открепить' : 'Закрепить', onclick: () => ctx.lib.setPinned(p.id, !p.isPinned) }, icon(p.isPinned ? 'pin-fill' : 'pin', 17)),
+      h('button.ibtn', { title: 'Выше', disabled: i === 0, onclick: () => ctx.lib.movePlaylist(p.id, -1) }, icon('arrow-up', 17)),
+      h('button.ibtn', { title: 'Ниже', disabled: i === list.length - 1, onclick: () => ctx.lib.movePlaylist(p.id, 1) }, icon('arrow-down', 17)),
+      h('button.ibtn.danger', { title: 'Удалить', onclick: async () => { if (await confirmDialog({ title: `Удалить «${p.title}»?`, message: 'Плейлист и скачанные в него файлы будут удалены. Исходные локальные файлы не затрагиваются.', ok: 'Удалить', danger: true })) await ctx.lib.deletePlaylist(p.id); } }, icon('trash', 17))))));
+  };
+  const un = ctx.lib.on('change', () => { if (!s.el.isConnected) return un(); render(); }); render();
+}
+
+// ======================= привязка звука =======================
+export function linkTrackSheet(ctx, pid, track) {
+  const input = h('input.field', { placeholder: 'https://vk.ru/audio-2001_456…' }); const err = h('div.err');
+  const link = async () => { if (!input.value.trim()) return; err.textContent = ''; ctx.lib.setBusy({ title: 'Привязываю трек…', fraction: null });
+    try { await ctx.lib.linkVKTrack(track.id, pid, input.value.trim()); toast('Звук из VK привязан к треку.'); s.close(); } catch (e) { err.textContent = errText(e); } finally { ctx.lib.setBusy(null); } };
+  const file = async () => { const r = await api().pickFiles(); if (!r.ok || !r.v.length) return; const m = await api().readMetadata([r.v[0]]); await ctx.lib.linkFile(track.id, pid, r.v[0], m.ok ? m.v[0] : null); toast('Файл привязан к треку.'); s.close(); };
+  const q = encodeURIComponent(`${track.artist} ${track.title}`);
+  const s = sheet({ title: 'Привязать звук', body: [h('div', h('div', { style: { fontWeight: 700 } }, track.title), h('div.muted', track.artist)),
+    h('div.group', h('div.gh', 'Ссылка на трек VK'), h('div.vlist', input, err, h('div', { style: { display: 'flex', gap: '8px' } }, h('button.btn.sm', { onclick: () => api().openExternal(`https://vk.ru/audio?q=${q}`) }, icon('search', 15), 'Найти в VK'), h('button.btn.grad.sm', { style: { marginLeft: 'auto' }, onclick: link }, icon('link', 15), 'Привязать')))),
+    h('div.group', h('button.rowi.click', { onclick: file }, icon('file-plus', 20), h('div.grow', h('div', 'Выбрать аудиофайл…'), h('div.tiny.muted', 'Файл останется на месте, приложение запомнит путь')))),
+    h('div.help', { style: { padding: 0 } }, 'Так можно «оживить» трек Яндекс Музыки или Spotify, у которого нет своего источника звука.')] });
+  input.addEventListener('keydown', (e) => e.key === 'Enter' && link());
+}

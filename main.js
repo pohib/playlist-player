@@ -1,0 +1,170 @@
+'use strict';
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, Menu, powerSaveBlocker } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const { MediaServer } = require('./main/media-server');
+const { VKClient, expandShort } = require('./main/vk');
+const yandex = require('./main/yandex');
+const spotify = require('./main/spotify');
+const files = require('./main/files');
+const { UA, AppError } = require('./main/util');
+
+const media = new MediaServer();
+const vk = new VKClient();
+let win = null;
+
+const U = (...p) => path.join(app.getPath('userData'), ...p);
+const DIRS = { playlists: () => U('Playlists'), cache: () => U('StreamCache'), covers: () => U('covers'), kv: () => U('data') };
+const safe = (fn) => async (_e, ...a) => { try { return { ok: true, v: await fn(...a) }; } catch (e) { return { ok: false, error: e instanceof AppError ? e.message : (e?.message || String(e)) }; } };
+const handle = (ch, fn) => ipcMain.handle(ch, safe(fn));
+
+// ---------- KV (library / prefs / eq / history) ----------
+handle('kv:get', (name) => {
+  if (!/^[a-z0-9_-]+$/i.test(name)) throw new Error('bad key');
+  try { return JSON.parse(fs.readFileSync(path.join(DIRS.kv(), name + '.json'), 'utf8')); } catch { return null; }
+});
+handle('kv:set', (name, value) => {
+  if (!/^[a-z0-9_-]+$/i.test(name)) throw new Error('bad key');
+  fs.mkdirSync(DIRS.kv(), { recursive: true });
+  const f = path.join(DIRS.kv(), name + '.json'), tmp = f + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(value)); fs.renameSync(tmp, f);
+  return true;
+});
+
+// ---------- VK ----------
+handle('vk:playlist', (r) => vk.fetchPlaylist(r));
+handle('vk:profile', (r) => vk.fetchProfile(r));
+handle('vk:track', (r) => vk.fetchTrack(r));
+handle('vk:expand', (u) => expandShort(u));
+
+// ---------- Yandex ----------
+handle('ym:status', () => ({ connected: !!yandex.creds.token }));
+handle('ym:login', () => yandex.signIn((code, url) => win?.webContents.send('ym:code', { code, url })));
+handle('ym:cancel', () => yandex.cancelLogin());
+handle('ym:logout', () => { yandex.creds.clear(); return true; });
+handle('ym:account', () => yandex.fetchAccountPlaylists());
+handle('ym:playlist', (r) => yandex.fetchPlaylist(r));
+handle('ym:track', (r) => yandex.fetchTrack(r));
+
+// ---------- Spotify ----------
+handle('sp:status', () => ({ connected: !!spotify.creds.access, clientId: spotify.creds.clientId, redirect: spotify.REDIRECT }));
+handle('sp:client', (id) => { spotify.creds.clientId = id; return true; });
+handle('sp:login', () => spotify.signIn((u) => shell.openExternal(u)));
+handle('sp:logout', () => { spotify.creds.clear(); return true; });
+handle('sp:account', () => spotify.accountPlaylists());
+handle('sp:playlist', (r) => spotify.fetchPlaylist(r));
+handle('sp:saved', () => spotify.savedTracks());
+
+// ---------- Audio: resolve / download ----------
+const vkKey = (id) => id.split('_').slice(0, 2).join('_');
+
+/** Источник аудио для трека: { url, headers, hls } — прямой поток VK/Яндекса. */
+async function remoteSource(track) {
+  if (track.vkAudioId) {
+    const info = await vk.streamInfo(track.vkAudioId);
+    return { url: info.url, headers: { 'User-Agent': UA, Referer: 'https://vk.ru/' }, hls: info.format !== 'mp3' };
+  }
+  if (track.source === 'yandex' && track.ymId) return yandex.audioURL(track.ymId);
+  throw new AppError('Для трека нет доступного источника аудио.');
+}
+
+handle('audio:resolve', async (track) => {
+  if (track.localPath && fs.existsSync(track.localPath)) return { url: media.fileURL(track.localPath), local: true };
+  const key = track.vkAudioId ? 'vk_' + vkKey(track.vkAudioId) : 'ym_' + track.ymId;
+  fs.mkdirSync(DIRS.cache(), { recursive: true });
+  for (const ext of ['aac', 'mp3']) { const c = path.join(DIRS.cache(), `${key}.${ext}`); if (fs.existsSync(c)) return { url: media.fileURL(c) }; }
+  const src = await remoteSource(track);
+  if (!src.hls && !src.url.toLowerCase().includes('.m3u8')) return { url: media.remoteURL(src.url, src.headers) };
+  const out = await files.fetchAudioFile(src, path.join(DIRS.cache(), key));
+  files.trimDir(DIRS.cache(), 40);
+  return { url: media.fileURL(out) };
+});
+
+const jobs = new Map();
+handle('audio:download', async ({ track, playlistId, jobId }) => {
+  const ctl = new AbortController();
+  if (jobId) jobs.set(jobId, ctl);
+  try {
+    const src = await remoteSource(track);
+    const dest = path.join(DIRS.playlists(), playlistId, track.id);
+    const out = await files.fetchAudioFile(src, dest, { signal: ctl.signal });
+    return { path: out };
+  } finally { if (jobId) jobs.delete(jobId); }
+});
+handle('audio:cancel', (jobId) => { jobs.get(jobId)?.abort(); return true; });
+
+// ---------- Files ----------
+const inside = (p, root) => { const r = path.relative(root, path.resolve(p)); return r && !r.startsWith('..') && !path.isAbsolute(r); };
+handle('fs:remove', (paths) => {
+  let n = 0;
+  for (const p of paths) if (inside(p, DIRS.playlists()) || inside(p, DIRS.covers())) { try { fs.rmSync(p, { force: true }); n++; } catch {} }
+  return n;
+});
+handle('fs:transfer', ({ src, playlistId, move }) => {
+  if (!fs.existsSync(src)) return null;
+  const dest = path.join(DIRS.playlists(), playlistId, crypto.randomUUID() + path.extname(src));
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  if (move && inside(src, DIRS.playlists())) fs.renameSync(src, dest); else fs.copyFileSync(src, dest);
+  return dest;
+});
+handle('fs:rmdir', (playlistId) => { if (/^[\w-]+$/.test(playlistId)) fs.rmSync(path.join(DIRS.playlists(), playlistId), { recursive: true, force: true }); return true; });
+handle('fs:isdir', (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } });
+handle('fs:exists', (p) => fs.existsSync(p));
+handle('fs:url', (p) => media.fileURL(p));
+handle('fs:scan', (root) => files.scanFolder(root));
+handle('fs:meta', (paths) => files.readMetadata(paths, DIRS.covers()));
+handle('dialog:files', async () => (await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'],
+  filters: [{ name: 'Аудио', extensions: [...files.AUDIO_EXT] }] })).filePaths);
+handle('dialog:folders', async () => (await dialog.showOpenDialog(win, { properties: ['openDirectory', 'multiSelections'] })).filePaths);
+handle('dialog:image', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Изображения', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  fs.mkdirSync(DIRS.covers(), { recursive: true });
+  const dest = path.join(DIRS.covers(), crypto.randomUUID() + path.extname(r.filePaths[0]).toLowerCase());
+  fs.copyFileSync(r.filePaths[0], dest);
+  return dest;
+});
+
+// ---------- Misc ----------
+handle('shell:open', (u) => { if (/^https?:\/\//i.test(u)) shell.openExternal(u); return true; });
+handle('clipboard:read', () => clipboard.readText());
+handle('clipboard:write', (t) => { clipboard.writeText(String(t)); return true; });
+let blockerId = null;
+handle('power:keepAwake', (on) => {
+  if (on && blockerId == null) blockerId = powerSaveBlocker.start('prevent-display-sleep');
+  if (!on && blockerId != null) { powerSaveBlocker.stop(blockerId); blockerId = null; }
+  return true;
+});
+handle('app:info', () => ({ version: app.getVersion(), dataPath: app.getPath('userData'), port: media.port, platform: process.platform }));
+
+// ---------- Window ----------
+function createWindow() {
+  const mac = process.platform === 'darwin';
+  win = new BrowserWindow({
+    width: 1240, height: 820, minWidth: 820, minHeight: 600,
+    backgroundColor: '#0a0a17', title: 'Playlist Player', show: false, icon: path.join(__dirname, 'renderer', 'assets', 'icon.png'),
+    titleBarStyle: 'hidden',
+    ...(mac ? { trafficLightPosition: { x: 16, y: 18 } } : { titleBarOverlay: { color: '#0a0a17', symbolColor: '#ffffff', height: 52 } }),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
+  });
+  win.once('ready-to-show', () => win.show());
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) e.preventDefault(); });
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.on('closed', () => { win = null; });
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.whenReady().then(async () => {
+    await media.start();
+    if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]));
+    else Menu.setApplicationMenu(null);
+    createWindow();
+    app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
+  });
+  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+}

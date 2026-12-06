@@ -1,0 +1,60 @@
+{
+  "name": "playlist-player-desktop",
+  "productName": "Playlist Player",
+  "version": "1.5.4",
+  "description": "Десктопный порт Playlist Player: VK, Яндекс Музыка, Spotify, локальная библиотека, офлайн, эквалайзер",
+  "main": "main.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/hls.test.js && node test/matching.test.mjs && node test/main.test.js",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win --x64"
+  },
+  "dependencies": {
+    "music-metadata": "^10.6.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.example.playlistplayer.desktop",
+    "productName": "Playlist Player",
+    "files": [
+      "main.js",
+      "preload.js",
+      "main/**",
+      "renderer/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "renderer/assets/icon.png",
+      "artifactName": "PlaylistPlayer-${version}-${target}.${ext}"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.music"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Audio"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "directories": {
+      "output": "dist"
+    }
+  },
+  "author": "Playlist Player"
+}
