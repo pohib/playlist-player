@@ -61,11 +61,11 @@ export class EqualizerModel {
   deleteUserPreset(name) { this.userPresets = this.userPresets.filter((p) => p.name !== name); if (this.presetName === name) this.presetName = null; this.save(); }
 }
 
-export const BARS = 40;
+export const BARS = 64;
 export class SpectrumModel {
-  constructor() { this.bars = new Float32Array(BARS); this.analyser = null; this.buf = null; this.sr = 48000; }
+  constructor() { this.bars = new Float32Array(BARS); this.peaks = new Float32Array(BARS); this.analyser = null; this.buf = null; this.sr = 48000; }
   attach(analyser, sr) { this.analyser = analyser; this.sr = sr; this.buf = new Float32Array(analyser.frequencyBinCount); this.edges = null; }
-  reset() { this.bars.fill(0); }
+  reset() { this.bars.fill(0); this.peaks.fill(0); }
   /** Читает FFT и обновляет 40 логарифмических полос 40 Гц…16 кГц */
   update() {
     const a = this.analyser; if (!a) return this.decay();
@@ -78,9 +78,11 @@ export class SpectrumModel {
       let m = -Infinity; for (let k = lo; k <= hi; k++) if (this.buf[k] > m) m = this.buf[k];
       let lvl = clamp((m + 88) / 62, 0, 1); lvl = Math.pow(lvl, 1.35) * (0.82 + 0.28 * i / BARS);
       lvl = clamp(lvl, 0, 1); if (lvl > 0.01) any = true;
-      this.bars[i] = lvl > this.bars[i] ? this.bars[i] + (lvl - this.bars[i]) * 0.65 : this.bars[i] * 0.84 + lvl * 0.16;
+      this.bars[i] = lvl > this.bars[i] ? this.bars[i] + (lvl - this.bars[i]) * 0.72 : this.bars[i] * 0.88 + lvl * 0.12;
+      if (this.bars[i] >= this.peaks[i]) this.peaks[i] = this.bars[i];
+      else this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - 0.0035);
     }
     if (!any) this.decay();
   }
-  decay() { for (let i = 0; i < BARS; i++) this.bars[i] = this.bars[i] < 0.01 ? 0 : this.bars[i] * 0.8; }
+  decay() { for (let i = 0; i < BARS; i++) { this.bars[i] = this.bars[i] < 0.01 ? 0 : this.bars[i] * 0.8; this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - 0.0035); } }
 }
