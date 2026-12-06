@@ -452,38 +452,3 @@ input:not([type=range]), textarea, select {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
-
-
-/* Стартовая заглушка и понятная диагностика ошибок renderer-а */
-.boot-loading {
-  min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 12px; color: rgba(255,255,255,.72); font-size: 13px;
-}
-.boot-loading strong { color: #fff; font-size: 20px; letter-spacing: -.4px; }
-.boot-spinner {
-  width: 30px; height: 30px; border: 3px solid rgba(255,255,255,.14);
-  border-top-color: var(--a); border-radius: 50%; animation: boot-spin .8s linear infinite;
-}
-@keyframes boot-spin { to { transform: rotate(360deg); } }
-.boot-error {
-  position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
-  padding: 28px; background: rgba(7,6,17,.92); backdrop-filter: blur(28px); color: #fff;
-}
-.boot-error[hidden] { display: none; }
-.boot-error-card {
-  width: min(680px, 100%); max-height: 90vh; overflow: auto; padding: 30px;
-  border: 1px solid rgba(255,255,255,.14); border-radius: 24px;
-  background: linear-gradient(145deg, rgba(38,30,62,.96), rgba(17,15,34,.98));
-  box-shadow: 0 30px 100px rgba(0,0,0,.5);
-}
-.boot-error-mark {
-  width: 42px; height: 42px; display: grid; place-items: center; border-radius: 14px;
-  background: rgba(255,91,112,.16); color: #ff8291; font-size: 24px; font-weight: 800;
-}
-.boot-error h1 { margin: 18px 0 8px; font-size: 22px; }
-.boot-error-message { color: rgba(255,255,255,.76); line-height: 1.55; }
-.boot-error details { margin-top: 20px; color: rgba(255,255,255,.72); }
-.boot-error pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; padding: 12px; border-radius: 12px; background: rgba(0,0,0,.24); font: 11px/1.5 ui-monospace, Consolas, monospace; }
-.boot-error-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-.boot-error-actions button { padding: 10px 15px; border-radius: 12px; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.12); }
-.boot-error-actions .boot-reload { background: var(--grad); border-color: transparent; }
