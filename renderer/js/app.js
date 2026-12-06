@@ -39,7 +39,11 @@ function buildTop() {
   } else acts.append(btn('list', 'Управление плейлистами', () => managerSheet(ctx)));
   acts.append(btn('eq', 'Эквалайзер (Ctrl+E)', () => eqSheet(ctx)), btn('gear', 'Настройки', () => settingsSheet(ctx)),
     h('button.ibtn.glass', { title: 'Добавить (Ctrl+L)', onclick: (e) => popMenu(e.currentTarget, addMenuItems(ctx)) }, icon('plus', 20)));
-  topEl.replaceChildren(...(p ? [h('button.ibtn', { title: 'Назад (Esc)', onclick: () => ctx.nav.home() }, icon('arrow-l', 21)), h('div.page-title', p.title)] : [h('div.page-title', 'Музыка')]), h('div.spacer'), search, acts);
+  const windowControls = window.api.platform !== 'darwin' ? h('div.window-controls',
+    h('button.win-control', { title: 'Свернуть', 'aria-label': 'Свернуть окно', onclick: () => window.api.windowControl('minimize') }, '—'),
+    h('button.win-control', { title: 'Развернуть или восстановить', 'aria-label': 'Развернуть или восстановить окно', onclick: () => window.api.windowControl('toggle-maximize') }, '□'),
+    h('button.win-control.close', { title: 'Закрыть', 'aria-label': 'Закрыть окно', onclick: () => window.api.windowControl('close') }, '×')) : null;
+  topEl.replaceChildren(...(p ? [h('button.ibtn', { title: 'Назад (Esc)', onclick: () => ctx.nav.home() }, icon('arrow-l', 21)), h('div.page-title', p.title)] : [h('div.page-title', 'Музыка')]), h('div.spacer'), search, acts, ...(windowControls ? [windowControls] : []));
 }
 
 let scroll = 0;
@@ -126,22 +130,23 @@ document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input,t
     render();
     window.__app = ctx;
 
-    try {
-      await initMedia();
-    } catch (error) {
+    // Библиотека и локальный медиасервер запускаются независимо. Раньше lib.load()
+    // ожидал initMedia(), который мог бесконечно ждать готовности HTTP-сервера.
+    const mediaTask = initMedia().catch((error) => {
       console.error('[boot] media initialization failed:', error);
       toast('Не удалось подготовить локальный медиасервер. Интерфейс доступен, но локальные и онлайн-файлы могут не воспроизводиться.', { error: true, title: 'Проблема аудиоподсистемы' });
-    }
-
-    try {
-      await lib.load();
-      render();
-      miniApi.update();
-    } catch (error) {
-      console.error('[boot] library initialization failed:', error);
-      toast('Не удалось загрузить библиотеку. Проверьте доступ к папке данных приложения.', { error: true, title: 'Ошибка библиотеки' });
-    }
-
+    });
+    const libraryTask = (async () => {
+      try {
+        await lib.load();
+        render();
+        miniApi.update();
+      } catch (error) {
+        console.error('[boot] library initialization failed:', error);
+        toast('Не удалось загрузить библиотеку. Проверьте доступ к папке данных приложения.', { error: true, title: 'Ошибка библиотеки' });
+      }
+    })();
+    await Promise.allSettled([mediaTask, libraryTask]);
     window.__playlistBootReady?.();
   } catch (error) {
     console.error('[boot] fatal renderer initialization error:', error);
