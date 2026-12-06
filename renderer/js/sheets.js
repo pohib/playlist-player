@@ -154,11 +154,11 @@ function vslider(value, onInput) {
 }
 export function eqSheet(ctx) {
   const eq = ctx.player.eq; const s = sheet({ title: 'Эквалайзер', size: 'lg', left: h('button.link.danger', { onclick: () => eq.reset() }, 'Сбросить') });
-  const off = new OfflineAudioContext(1, 1, 48000); const filters = [0, 1, 2, 3, 4].map((i) => { const f = off.createBiquadFilter(); f.type = i === 0 ? 'lowshelf' : i === 4 ? 'highshelf' : 'peaking'; return f; });
+  const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.bands }, () => off.createBiquadFilter());
   const canvas = h('canvas.eqcurve'); const liveSpectrum = spectrumCanvas('eq-live-spectrum'); const freqs = new Float32Array(160).map((_, i) => 20 * Math.pow(1000, i / 159)); const mag = new Float32Array(160), ph = new Float32Array(160);
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; canvas.width = Math.max(1, r.width * d); canvas.height = Math.max(1, r.height * d); const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
-    filters.forEach((f, i) => { f.frequency.value = eq.freqs[i]; f.Q.value = eq.q[i]; f.gain.value = eq.enabled ? eq.gains[i] : 0; });
+    filters.forEach((f, i) => { f.type = eq.types[i]; f.frequency.value = eq.freqs[i]; f.Q.value = eq.q[i]; f.gain.value = eq.enabled && !['lowpass', 'highpass'].includes(eq.types[i]) ? eq.gains[i] : 0; });
     const tot = new Float32Array(160).fill(1); filters.forEach((f) => { f.getFrequencyResponse(freqs, mag, ph); for (let i = 0; i < 160; i++) tot[i] *= mag[i]; });
     c.clearRect(0, 0, W, H); c.strokeStyle = 'rgba(255,255,255,.09)'; c.lineWidth = d; c.beginPath(); for (const db of [-12, -6, 0, 6, 12]) { const y = H / 2 - (db / 15) * (H / 2); c.moveTo(0, y); c.lineTo(W, y); } c.stroke();
     const grad = c.createLinearGradient(0, 0, W, 0); const st = getComputedStyle(document.documentElement); grad.addColorStop(0, st.getPropertyValue('--a')); grad.addColorStop(1, st.getPropertyValue('--b'));
@@ -166,11 +166,13 @@ export function eqSheet(ctx) {
     c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
   };
   const render = () => {
-    const bands = h('div.bands', [0, 1, 2, 3, 4].map((i) => {
+    const bands = h('div.bands', Array.from({ length: EQ.bands }, (_, i) => {
       const [lo, hi] = eq.freqRange(i); const sl = vslider(eq.gains[i], (v) => eq.setGain(i, v));
       const fr = h('input', { type: 'range', min: 0, max: 1000, value: Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)), oninput: (e) => eq.setFreq(i, lo * Math.pow(hi / lo, e.target.value / 1000)) });
-      const q = i > 0 && i < 4 ? h('input', { type: 'range', min: 0, max: 1000, title: 'Добротность', value: Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)), oninput: (e) => eq.setQ(i, EQ.minQ * Math.pow(EQ.maxQ / EQ.minQ, e.target.value / 1000)) }) : null;
-      return h('div.band', h('div.db', (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1)), sl, h('div.hz', fmtHz(eq.freqs[i]) + ' Гц'), h('div.lbl2', 'ЧАСТОТА'), fr, q ? h('div.lbl2', 'Q') : null, q);
+      const q = !['lowshelf', 'highshelf', 'lowpass', 'highpass'].includes(eq.types[i]) ? h('input', { type: 'range', min: 0, max: 1000, title: 'Добротность', value: Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)), oninput: (e) => eq.setQ(i, EQ.minQ * Math.pow(EQ.maxQ / EQ.minQ, e.target.value / 1000)) }) : null;
+      const type = h('select.filter-type', { value: eq.types[i], title: 'Тип фильтра', onchange: (e) => eq.setType(i, e.target.value) },
+        ...[['peaking','Bell'],['lowshelf','Low shelf'],['highshelf','High shelf'],['notch','Notch'],['lowpass','Low-pass'],['highpass','High-pass']].map(([v,n]) => h('option', { value:v }, n)));
+      return h('div.band', h('div.band-head', h('span.band-number', `B${i+1}`), h('div.db', (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB')), sl, type, h('div.hz', fmtHz(eq.freqs[i]) + ' Hz'), h('div.lbl2', 'ЧАСТОТА'), fr, q ? h('div.lbl2', 'Q / ШИРИНА') : null, q);
     }));
     s.setBody([
       h('div.group', h('div.rowi', icon('eq', 20), h('div.grow', 'Эквалайзер включён'), toggle(eq.enabled, (v) => eq.setEnabled(v)))),
@@ -178,11 +180,11 @@ export function eqSheet(ctx) {
       h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
         eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
         h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
-      bands, h('div.help', { style: { padding: 0 } }, 'Двойной клик по ползунку — сброс полосы. Низшая и высшая полосы — полочные фильтры, средние — параметрические (частота и добротность).')]);
+      bands, h('div.help', { style: { padding: 0 } }, 'Восемь независимых полос: Bell, Low/High Shelf, Notch, Low-pass и High-pass. Для каждой полосы доступны частота, усиление/ослабление и добротность Q (если применима). Двойной щелчок по вертикальному регулятору сбрасывает усиление.')]);
     requestAnimationFrame(drawCurve);
   };
   let timer; const un = eq.onChange(() => { clearTimeout(timer); timer = setTimeout(() => { requestAnimationFrame(drawCurve); updateSliders(); }, 0); });
-  const updateSliders = () => { s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1); b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Гц'; });
+  const updateSliders = () => { s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; b.querySelector('.filter-type').value = eq.types[i]; });
     s.el.querySelectorAll('.presets .chip').forEach((c) => c.classList.toggle('on', c.firstChild?.textContent === eq.presetName)); };
   const oc = s.close; s.close = () => { un(); oc(); }; render();
   eq.onChange(() => {}); // ре-рендер структуры не нужен: только обновление значений
