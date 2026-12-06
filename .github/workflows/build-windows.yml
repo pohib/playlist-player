@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: pc-port-windows-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-latest
