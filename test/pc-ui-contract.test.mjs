@@ -192,3 +192,5 @@ assert.ok(playlistActionMenus.includes("label: 'Добавить аудиофа�
 
 assert.ok(css.includes(':focus-visible,') && css.includes('outline:none !important') && css.includes('0 0 12px 3px rgba(var(--a-rgb),.22)') && css.includes('backdrop-filter:blur(14px) saturate(1.45)'), 'keyboard focus must use a soft blurred theme bloom instead of a sharp outline');
 assert.ok(css.includes('.mini {') && css.includes('backdrop-filter:blur(34px) saturate(1.72)') && css.includes('.mini::before') && css.includes('.mini:focus-within'), 'mini-player must use layered frosted glass with a subtle theme glow');
+
+assert.ok(sheets.includes("const eqStatus = h('div.grow', eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен')") && sheets.includes("eqStatus.textContent = eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен'"), 'EQ toolbar status must reflect the master enabled state initially and after every model change');
