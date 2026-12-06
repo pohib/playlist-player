@@ -881,13 +881,30 @@ input:not([type=range]), textarea, select {
 
 
 /* 1.6.11 — visible spectrum, compact mini-player geometry and quiet hover treatment. */
-.mini .line { min-width:0; }
-.mini .info { flex:0 1 30%; width:30%; min-width:150px; max-width:420px; }
-.mini .mini-spectrum { position:relative; flex:1 1 180px; min-width:96px; max-width:none; width:auto; height:34px; margin:0 10px 0 0; padding:3px 7px; box-sizing:border-box; overflow:hidden; border-radius:11px; background:linear-gradient(110deg,rgba(var(--b-rgb),.24),rgba(var(--a-rgb),.20),rgba(255,255,255,.055)); box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 18px rgba(var(--a-rgb),.08); }
-.mini .mini-spectrum::before { content:""; position:absolute; inset:0; border-radius:inherit; background:linear-gradient(90deg,rgba(var(--b-rgb),.12),rgba(var(--a-rgb),.13)); pointer-events:none; }
-.mini .mini-spectrum canvas.spec { position:relative; z-index:1; display:block; flex:1 1 auto; width:100%; min-width:0; height:28px; max-height:28px; margin:0; opacity:1; }
-@media (min-width:1000px) { .mini .mini-spectrum { margin:0 10px 0 0; flex-basis:clamp(120px,20vw,360px); } }
-@media (max-width:999px) { .mini .line { flex-wrap:nowrap; gap:7px; } .mini .info { min-width:80px; width:auto; flex:1 1 120px; } .mini .mini-spectrum { flex:0 1 22%; min-width:52px; height:28px; margin:0 3px; padding:2px 4px; } .mini .mini-spectrum canvas.spec { height:24px; } .mini .mini-tools { flex:none; } }
+/* Mini player uses a three-zone grid: metadata, fixed center transport, and right-side tools.
+   The spectrum flexes inside the tools zone, so it can never slide under the transport. */
+.mini .line { display:grid; grid-template-columns:58px minmax(120px, minmax(0, 1fr)) minmax(0, 1.35fr); align-items:center; gap:12px; min-width:0; position:relative; }
+.mini .info { min-width:0; width:auto; max-width:420px; }
+.mini .transport-center { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; align-items:center; justify-content:center; gap:8px; z-index:3; }
+.mini .mini-tools { grid-column:3; min-width:0; display:flex; align-items:center; justify-content:flex-end; gap:5px; margin:0; }
+.mini .mini-tools .mini-spectrum { position:relative; flex:1 1 100px; width:auto; min-width:0; max-width:none; height:30px; margin:0 8px 0 0; padding:2px 5px; box-sizing:border-box; overflow:hidden; border-radius:9px; background:linear-gradient(110deg,rgba(var(--b-rgb),.20),rgba(var(--a-rgb),.18),rgba(255,255,255,.07)); box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 14px rgba(var(--a-rgb),.08); }
+.mini .mini-tools .mini-spectrum::before { content:""; position:absolute; inset:0; border-radius:inherit; background:linear-gradient(90deg,rgba(var(--b-rgb),.10),rgba(var(--a-rgb),.10)); pointer-events:none; }
+.mini .mini-tools .mini-spectrum canvas.spec { position:relative; z-index:1; display:block; width:100%; min-width:0; height:26px; max-height:26px; margin:0; opacity:1; }
+.mini .mini-tools .ibtn { flex:0 0 34px; width:34px; height:36px; }
+.mini .mini-tools .vol { flex:0 0 auto; }
+@media (max-width:999px) {
+  .mini .line { grid-template-columns:48px minmax(80px,1fr) minmax(0,1fr); gap:7px; }
+  .mini .transport-center { gap:3px; }
+  .mini .transport-center .ibtn { width:32px; height:34px; }
+  .mini .transport-center .pbtn { width:38px; height:38px; }
+  .mini .mini-tools { gap:2px; }
+  .mini .mini-tools .mini-spectrum { flex:1 1 52px; min-width:0; margin-right:3px; height:25px; }
+  .mini .mini-tools .mini-spectrum canvas.spec { height:21px; }
+  .mini .mini-tools .ibtn { flex-basis:29px; width:29px; height:32px; }
+  .mini .mini-tools .vol input { width:54px; }
+}
+@media (max-width:720px) { .mini .mini-tools .mini-spectrum { display:none; } }
+
 .full .fbg canvas.spec { z-index:2; height:clamp(210px,30vh,340px); opacity:.88; filter:drop-shadow(0 0 10px rgba(var(--a-rgb),.24)); -webkit-mask-image:linear-gradient(transparent 0%,rgba(0,0,0,.7) 14%,#000 38%,rgba(0,0,0,.82) 82%,transparent 100%); }
 /* Hover states use soft surface lighting, not hard outlines. */
 .ibtn:hover:not(:disabled), .btn:hover:not(:disabled), .chip:hover:not(:disabled), .band-toggle:hover:not(:disabled), .win-control:hover:not(:disabled) { outline:0; border-color:rgba(255,255,255,.055) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 5px 16px rgba(0,0,0,.14); }
