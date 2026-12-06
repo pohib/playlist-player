@@ -153,6 +153,7 @@ final class LibraryStore: ObservableObject {
         let fm = FileManager.default
         if let url = AudioPaths.url(for: track) { try? fm.removeItem(at: url) }
         if let url = AudioPaths.coverURL(for: track) { try? fm.removeItem(at: url) }
+        if let url = AudioPaths.trackArtworkURL(for: track) { try? fm.removeItem(at: url) }
     }
 
     
@@ -246,14 +247,50 @@ final class LibraryStore: ObservableObject {
         }
     }
 
-    func updateTrack(_ trackID: UUID, in id: UUID, title: String, artist: String) {
+    func updateTrack(_ trackID: UUID, in id: UUID, title: String, artist: String,
+                     artworkData: Data? = nil, removeCustomArtwork: Bool = false) {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let a = artist.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        mutate(id) { p in
-            guard let i = p.tracks.firstIndex(where: { $0.id == trackID }) else { return }
-            p.tracks[i].title = t
-            p.tracks[i].artist = a.isEmpty ? "Неизвестный исполнитель" : a
+
+        var newArtworkFilename: String?
+        if let artworkData {
+            guard let image = UIImage(data: artworkData),
+                  image.size.width > 0, image.size.height > 0 else { return }
+            let scale = min(1, 1200 / max(image.size.width, image.size.height))
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let resized = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            guard let jpeg = resized.jpegData(compressionQuality: 0.88) else { return }
+            let directory = AudioPaths.trackArtworkDirectory
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let filename = "track-\\(UUID().uuidString).jpg"
+                try jpeg.write(to: directory.appendingPathComponent(filename), options: .atomic)
+                newArtworkFilename = filename
+            } catch {
+                return
+            }
+        }
+
+        mutate(id) { playlist in
+            guard let index = playlist.tracks.firstIndex(where: { $0.id == trackID }) else { return }
+            playlist.tracks[index].title = t
+            playlist.tracks[index].artist = a.isEmpty ? "Неизвестный исполнитель" : a
+            if let newArtworkFilename {
+                if let oldURL = AudioPaths.trackArtworkURL(for: playlist.tracks[index]) {
+                    try? FileManager.default.removeItem(at: oldURL)
+                }
+                playlist.tracks[index].customArtworkFilename = newArtworkFilename
+            } else if removeCustomArtwork {
+                if let oldURL = AudioPaths.trackArtworkURL(for: playlist.tracks[index]) {
+                    try? FileManager.default.removeItem(at: oldURL)
+                }
+                playlist.tracks[index].customArtworkFilename = nil
+            }
         }
     }
 
@@ -312,6 +349,19 @@ final class LibraryStore: ObservableObject {
         }
         c.localFilename = transfer(AudioPaths.url(for: t))
         c.coverFilename = transfer(AudioPaths.coverURL(for: t))
+        if let sourceArtwork = AudioPaths.trackArtworkURL(for: t),
+           fm.fileExists(atPath: sourceArtwork.path) {
+            do {
+                try fm.createDirectory(at: AudioPaths.trackArtworkDirectory, withIntermediateDirectories: true)
+                let filename = "track-\\(UUID().uuidString).jpg"
+                let destination = AudioPaths.trackArtworkDirectory.appendingPathComponent(filename)
+                if move { try fm.moveItem(at: sourceArtwork, to: destination) }
+                else { try fm.copyItem(at: sourceArtwork, to: destination) }
+                c.customArtworkFilename = filename
+            } catch {
+                c.customArtworkFilename = nil
+            }
+        }
         c.folder = (c.localFilename != nil || c.coverFilename != nil) ? dest.uuidString : nil
         return c
     }
@@ -510,6 +560,7 @@ final class LibraryStore: ObservableObject {
                     merged.localFilename = previous.localFilename
                     merged.folder = previous.folder
                     merged.coverFilename = previous.coverFilename
+                    merged.customArtworkFilename = previous.customArtworkFilename
                     merged.isOfflineDownload = previous.isOfflineDownload
                     return merged
                 }
@@ -544,6 +595,7 @@ final class LibraryStore: ObservableObject {
                     merged.localFilename = previous.localFilename
                     merged.folder = previous.folder
                     merged.coverFilename = previous.coverFilename
+                    merged.customArtworkFilename = previous.customArtworkFilename
                     merged.isOfflineDownload = previous.isOfflineDownload
                     return merged
                 }
