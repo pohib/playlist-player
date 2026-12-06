@@ -215,7 +215,7 @@ assert.ok(sheets.includes("const eqStatus = h('div.grow', eq.enabled ? 'Эква
 
 assert.ok(equalizer.includes('resetBand(i)') && sheets.includes("classList") && sheets.includes("band-reset") && sheets.includes('eq.resetBand(i)'), 'each EQ band must expose an independent reset control');
 
-assert.ok(sheets.includes('graphSnapshot = { individual, total: tot }'), 'EQ graph must retain per-band and total response samples for contribution analysis');
+assert.ok(sheets.includes('graphSnapshot = { individual, total: tot, interaction }'), 'EQ graph must retain per-band and total response samples for contribution analysis');
 assert.ok(sheets.includes('graphReadout.textContent') && sheets.includes('итог:'), 'EQ graph hover readout must expose selected-band contribution and total response');
 assert.ok(sheets.includes('event.shiftKey) { selectedBand = hit.i; eq.setBypass(hit.i, !eq.bypassed[hit.i])'), 'Shift-clicking a band marker must toggle its bypass without dragging the curve');
 assert.ok(sheets.includes('eq-band-legend') && sheets.includes('Выбрать полосу B'), 'EQ graph must expose direct band selection controls');
