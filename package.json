@@ -33,8 +33,7 @@
         "nsis",
         "portable"
       ],
-      "icon": "renderer/assets/icon.png",
-      "artifactName": "PlaylistPlayer-${version}-${target}.${ext}"
+      "icon": "renderer/assets/icon.png"
     },
     "mac": {
       "target": "dmg",
