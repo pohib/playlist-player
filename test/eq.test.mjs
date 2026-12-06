@@ -172,6 +172,9 @@ const soloResponse = calculateEqResponseDb({ ...boostedState, soloBand:1 }, { sa
 assert.ok(Math.max(...soloResponse.responseDb) < 1e-4, 'Solo must analyze only the selected band rather than all boosts');
 const disabledResponse = calculateEqResponseDb({ ...boostedState, enabled:false }, { sampleRate:48000 });
 assert.ok(Math.max(...disabledResponse.responseDb.map(Math.abs)) < 1e-4, 'disabled master EQ must have a flat response for headroom');
+const flatHeadroom = calculateHeadroom(Float32Array.of(0,0,0), 0);
+assert.equal(flatHeadroom.autoGainDb, 0, 'flat EQ must not attenuate the entire signal merely to reserve headroom');
+assert.equal(flatHeadroom.outputPeakDb, 0, 'flat EQ should preserve unity output level');
 const safeHeadroom = calculateHeadroom(Float32Array.from([0,6,2]), 0);
 assert.ok(Math.abs(safeHeadroom.autoGainDb + 7) < 1e-6 && Math.abs(safeHeadroom.outputPeakDb + 1) < 1e-6, 'automatic headroom must compensate the measured peak to the -1 dBFS target');
 const unsafeHeadroom = calculateHeadroom(Float32Array.from([0,6,2]), 6);
