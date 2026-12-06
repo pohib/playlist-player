@@ -52,6 +52,78 @@ export function analyzeBandInteraction(responses, activeBands, selectedBand = 0)
   return { bandDb, totalDb, withoutSelectedDb, boostDb, cutDb, cancellationDb };
 }
 
+// RBJ cookbook coefficients used to estimate the exact cascaded magnitude response.
+function biquadCoefficients(type, frequency, q, gainDb, sampleRate) {
+  const w = 2 * Math.PI * clamp(frequency, 1, sampleRate * 0.49) / sampleRate;
+  const cos = Math.cos(w), sin = Math.sin(w), alpha = sin / (2 * clamp(q, EQ.minQ, EQ.maxQ));
+  const A = Math.pow(10, gainDb / 40);
+  let b0 = 1, b1 = 0, b2 = 0, a0 = 1, a1 = 0, a2 = 0;
+  if (type === 'lowpass') { b0=(1-cos)/2; b1=1-cos; b2=b0; a0=1+alpha; a1=-2*cos; a2=1-alpha; }
+  else if (type === 'highpass') { b0=(1+cos)/2; b1=-(1+cos); b2=b0; a0=1+alpha; a1=-2*cos; a2=1-alpha; }
+  else if (type === 'notch') { b0=1; b1=-2*cos; b2=1; a0=1+alpha; a1=-2*cos; a2=1-alpha; }
+  else if (type === 'bandpass') { b0=alpha; b1=0; b2=-alpha; a0=1+alpha; a1=-2*cos; a2=1-alpha; }
+  else if (type === 'peaking') { b0=1+alpha*A; b1=-2*cos; b2=1-alpha*A; a0=1+alpha/A; a1=-2*cos; a2=1-alpha/A; }
+  else if (type === 'lowshelf' || type === 'highshelf') {
+    const beta = 2 * Math.sqrt(A) * sin / Math.SQRT2;
+    if (type === 'lowshelf') {
+      b0=A*((A+1)-(A-1)*cos+beta); b1=2*A*((A-1)-(A+1)*cos); b2=A*((A+1)-(A-1)*cos-beta);
+      a0=(A+1)+(A-1)*cos+beta; a1=-2*((A-1)+(A+1)*cos); a2=(A+1)+(A-1)*cos-beta;
+    } else {
+      b0=A*((A+1)+(A-1)*cos+beta); b1=-2*A*((A-1)+(A+1)*cos); b2=A*((A+1)+(A-1)*cos-beta);
+      a0=(A+1)-(A-1)*cos+beta; a1=2*((A-1)-(A+1)*cos); a2=(A+1)-(A-1)*cos-beta;
+    }
+  }
+  return [b0/a0,b1/a0,b2/a0,a1/a0,a2/a0];
+}
+function biquadMagnitudeDb(coefficients, frequency, sampleRate) {
+  const w=2*Math.PI*frequency/sampleRate, c=Math.cos(w), s=Math.sin(w), c2=Math.cos(2*w), s2=Math.sin(2*w);
+  const [b0,b1,b2,a1,a2]=coefficients;
+  const nr=b0+b1*c+b2*c2, ni=-b1*s-b2*s2;
+  const dr=1+a1*c+a2*c2, di=-a1*s-a2*s2;
+  const magnitude=Math.hypot(nr,ni)/Math.max(1e-12,Math.hypot(dr,di));
+  return 20*Math.log10(Math.max(1e-12,magnitude));
+}
+
+/** Sample the real cascaded EQ response, respecting master, BYP and Solo states. */
+export function calculateEqResponseDb(state, { sampleRate = 48000, points = 2048 } = {}) {
+  const count=Math.max(16,Math.floor(points)), frequencies=new Float32Array(count), responseDb=new Float32Array(count);
+  const maxFrequency=Math.min(EQ.maxF,sampleRate*.49);
+  for(let i=0;i<count;i++) frequencies[i]=EQ.minF*Math.pow(maxFrequency/EQ.minF,i/(count-1));
+  const butterworthQ={12:[.7071],24:[.5412,1.3065],36:[.5176,.7071,1.9319],48:[.5098,.6013,.8999,2.5629]};
+  const active=state.enabled!==false;
+  const chains=[];
+  if(active) for(let band=0;band<EQ.bands;band++) {
+    if(state.bypassed?.[band]) continue;
+    if(state.soloBand!=null && state.soloBand!==band) continue;
+    const type=state.types?.[band]||'peaking', frequency=state.freqs?.[band]||EQ.defaultFreqs[band], q=state.q?.[band]||1, gain=Number(state.gains?.[band])||0;
+    if(state.soloBand===band) chains.push([biquadCoefficients('bandpass',frequency,q,0,sampleRate)]);
+    else if(type==='lowpass'||type==='highpass') {
+      const slope=[12,24,36,48].includes(Number(state.slopes?.[band]))?Number(state.slopes[band]):12;
+      chains.push(butterworthQ[slope].map((stageQ)=>biquadCoefficients(type,frequency,stageQ,0,sampleRate)));
+    } else chains.push([biquadCoefficients(type,frequency,q,gain,sampleRate)]);
+  }
+  for(let i=0;i<count;i++) {
+    let total=0;
+    for(const chain of chains) for(const coefficients of chain) total+=biquadMagnitudeDb(coefficients,frequencies[i],sampleRate);
+    responseDb[i]=total;
+  }
+  return { frequencies, responseDb };
+}
+
+/** Conservative EQ headroom estimate for a full-scale input, including output gain. */
+export function calculateHeadroom(responseDb, outputGainDb=0, ceilingDb=-1) {
+  let peakResponseDb=-Infinity;
+  for(const raw of responseDb||[]) { const value=Number(raw); if(Number.isFinite(value)) peakResponseDb=Math.max(peakResponseDb,value); }
+  if(!Number.isFinite(peakResponseDb)) peakResponseDb=0;
+  const autoGainDb=Math.min(0,ceilingDb-peakResponseDb);
+  const outputPeakDb=peakResponseDb+autoGainDb+Number(outputGainDb||0);
+  const headroomDb=ceilingDb-outputPeakDb;
+  const clippingRiskDb=Math.max(0,-headroomDb);
+  const unclamped=Number(outputGainDb||0)-clippingRiskDb;
+  const recommendedOutputGainDb=clamp(unclamped,-18,18);
+  return { peakResponseDb,autoGainDb,outputPeakDb,headroomDb,clippingRiskDb,recommendedOutputGainDb,limited:unclamped < -18 };
+}
+
 export const EQ = { defaultFreqs: [32, 90, 220, 520, 1200, 3000, 7200, 16000], maxGain: 18, minF: 20, maxF: 20000, minQ: 0.1, maxQ: 18, bands: 8 };
 const BAND_TYPES = ['peaking', 'lowshelf', 'highshelf', 'notch', 'lowpass', 'highpass'];
 const expandLegacyBands = (values, fallback) => values?.length === 8 ? [...values] : values?.length === 5 ? [values[0], values[0], values[1], values[2], values[3], values[3], values[4], values[4]] : [...fallback];
@@ -71,7 +143,7 @@ export class EqualizerModel {
       slopes: s.slopes?.length === EQ.bands ? s.slopes.map((v) => [12,24,36,48].includes(Number(v)) ? Number(v) : 12) : this.slopes,
       bypassed: s.bypassed?.length === EQ.bands ? s.bypassed.map(Boolean) : this.bypassed,
       outputGain: clamp(Number(s.outputGain) || 0, -18, 18), presetName: s.presetName ?? null, userPresets: (s.userPresets || []).map((p) => ({ ...p, gains: expandLegacyBands(p.gains, this.gains), freqs: p.freqs?.length === EQ.bands ? [...p.freqs] : [...this.freqs], q: expandLegacyBands(p.q, this.q), types: p.types?.length === EQ.bands ? p.types : this.types, slopes: p.slopes?.length === EQ.bands ? p.slopes.map((v) => [12,24,36,48].includes(Number(v)) ? Number(v) : 12) : this.slopes, bypassed: p.bypassed?.length === EQ.bands ? p.bypassed.map(Boolean) : this.bypassed })) }); } catch {}
-    this.nodes = null; this.stages = null; this.input = null; this.pre = null; this.listeners = new Set(); this.abSnapshots = { A: null, B: null }; this.abActive = null;
+    this.nodes = null; this.stages = null; this.input = null; this.pre = null; this.headroom = calculateHeadroom(new Float32Array([0]), 0); this.listeners = new Set(); this.abSnapshots = { A: null, B: null }; this.abActive = null;
   }
   get allPresets() { return [...EQ_PRESETS, ...this.userPresets]; }
   isUser(n) { return this.userPresets.some((p) => p.name === n); }
@@ -112,8 +184,9 @@ export class EqualizerModel {
       this.stages[i].dry.gain.setTargetAtTime(bypass ? 1 : 0, t, 0.01);
       this.stages[i].wet.gain.setTargetAtTime(this.enabled && !this.bypassed[i] && (this.soloBand == null || solo) ? 1 : 0, t, 0.01);
     });
-    // как в iOS: globalGain = -max(0, maxGain) * 0.7 dB — защита от клиппинга
-    const db = (this.enabled ? -Math.max(0, ...this.gains) * 0.7 : 0) + this.outputGain;
+    const response = calculateEqResponseDb(this, { sampleRate: this.nodes[0].context.sampleRate || 48000, points: 1024 });
+    this.headroom = calculateHeadroom(response.responseDb, this.outputGain);
+    const db = this.headroom.autoGainDb + this.outputGain;
     this.pre.gain.setTargetAtTime(Math.pow(10, db / 20), t, 0.01);
   }
   setEnabled(v) { this.enabled = v; this.save(); }
