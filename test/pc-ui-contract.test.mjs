@@ -114,6 +114,9 @@ assert.ok(css.includes('--glass-outline:rgba(255,255,255,.085)') && css.includes
 assert.ok(read('renderer/js/player.js').includes('src.connect(preAn); preAn.connect(inp); out.connect(an); an.connect(ctx.destination)') && read('renderer/js/player.js').includes('this.preEqSpectrum.attach(preAn, ctx.sampleRate)'), 'audio graph must measure source before EQ and processed output separately');
 assert.ok(read('renderer/js/components.js').includes('spectrumSrc.preEqSpectrum?.update()'), 'pre-EQ spectrum must update in the same animation loop as the post-EQ analyzer');
 assert.ok(sheets.includes('spectrumModeToggle') && sheets.includes("spectrumMode = ({ post:'pre', pre:'compare', compare:'post' })[spectrumMode]") && sheets.includes('trace(preBars') && sheets.includes('trace(postBars'), 'EQ graph must switch between pre-EQ, post-EQ and comparison spectrum views');
+assert.ok(read('renderer/js/ui-core.js').includes('syncSheetVisibility') && read('renderer/js/ui-core.js').includes("classList.toggle('modal-sheet-open', stack.length > 0)"), 'opening any sheet must track modal visibility across nested sheets');
+assert.ok(css.includes('body.modal-sheet-open .mini') && css.includes('visibility:hidden') && css.includes('z-index:1000 !important'), 'modal settings and queue must fully cover the mini-player');
+assert.ok(css.includes('max-height:calc(100dvh - 24px)') && css.includes('overflow-y:auto !important') && css.includes('.scrim > .sheet .sb'), 'modal sheets must remain inside the viewport and scroll internally on short windows');
 console.log('All PC UI contract checks passed.');
 
 // Parse every shipped JavaScript module before packaging. The previous renderer startup
@@ -224,6 +227,8 @@ assert.ok(css.includes('.eq-band-legend') && css.includes('.eq-readout'), 'EQ co
 assert.ok(equalizer.includes('analyzeBandInteraction') && equalizer.includes('withoutSelectedDb') && equalizer.includes('cancellationDb'), 'EQ DSP analysis must calculate the counterfactual response and opposing-band compensation');
 assert.ok(equalizer.includes('findResponseIssues') && sheets.includes('Выраженный пик') && sheets.includes('Применить к B'), 'EQ should detect prominent response peaks/dips and offer explicit, non-automatic corrections');
 assert.ok(css.includes('.eq-issues') && css.includes('.eq-issue'), 'EQ response recommendations must have a dedicated responsive panel');
+assert.ok(sheets.includes('calculateHeadroom(interaction.totalDb, eq.outputGain)') && sheets.includes('headroomApply') && sheets.includes('целевой −1 dBFS'), 'EQ UI must report measured response headroom and offer an explicit output-gain correction');
+assert.ok(equalizer.includes('calculateEqResponseDb') && equalizer.includes('this.headroom.autoGainDb'), 'EQ model must calculate automatic gain compensation from the cascaded filter response');
 assert.ok(sheets.includes('Контрфактическая АЧХ') && sheets.includes('withoutSelectedDb'), 'EQ graph must overlay the response with the selected band removed');
 assert.ok(sheets.includes('rgba(255,176,64,.105)') && sheets.includes('встречные коррекции'), 'EQ graph must highlight frequency regions with opposing boosts and cuts');
 assert.ok(sheets.includes('компенсация:') && sheets.includes('без B'), 'EQ hover inspector must expose cancellation and selected-band bypass comparison');
