@@ -30,33 +30,54 @@ function paintVolumeRange(input, value) {
 
 // ======================= мини-плеер =======================
 export function createMini(ctx) {
-  const p = ctx.player; const root = h('div'); let lastKey = null; let prog, tcur, volSlider;
+  const p = ctx.player, root = h('div'); let lastTrackId = null, lastPrefs = '', prog, volSlider;
+  let playBtn, favBtn, shuffleBtn, repeatBtn, volumeBtn, info, coverNode, miniRoot;
+  const prefsKey = () => `${prefs.get('app.spectrum.mini.enabled')}|${prefs.get('app.coverAnimation.enabled')}`;
   const build = () => {
-    const t = p.currentTrack; if (!t) { root.replaceChildren(); document.body.classList.remove('has-mini'); lastKey = null; return; }
+    const t = p.currentTrack;
+    if (!t) { root.replaceChildren(); document.body.classList.remove('has-mini'); lastTrackId = null; return; }
     document.body.classList.add('has-mini');
-    const playing = p.isPlaying; const anim = prefs.get('app.coverAnimation.enabled'); const spec = prefs.get('app.spectrum.mini.enabled');
-    const cover = h('div', { style: { width: '50px', height: '50px', flex: 'none' } }, animatedCover(t, playing && anim, '12px'));
-    const el = h('div.mini' + (playing ? '.playing' : ''), { onclick: (e) => { if (!e.target.closest('button,input')) ctx.openFull(); } },
-      h('div.line', cover, h('div.info', h('div.tt', t.title || 'Без названия'), h('div.ta', t.artist || 'Неизвестный исполнитель'), p.errorMessage ? h('div.err', { style: { textAlign: 'left' } }, p.errorMessage) : null),
-        h('div.ctl', h('button.ibtn', { title: ctx.lib.isFavorite(t) ? 'Убрать из избранного' : 'В избранное', class: ctx.lib.isFavorite(t) ? 'accent' : '', onclick: () => ctx.lib.toggleFavorite(t) }, icon(ctx.lib.isFavorite(t) ? 'heart-fill' : 'heart', 19)),
-          h('button.ibtn', { title: 'Предыдущий', onclick: () => p.previous() }, icon('back', 20)),
-          h('button.pbtn', { title: playing ? 'Пауза' : 'Играть', onclick: () => p.togglePlay() }, p.isLoading ? h('div.spin') : icon(playing ? 'pause' : 'play', 20)),
-          h('button.ibtn', { title: 'Следующий', onclick: () => p.next() }, icon('fwd', 20)),
-          h('button.ibtn' + (p.shuffle ? '.on' : '.off'), { title: 'Перемешать', 'aria-pressed': String(p.shuffle), onclick: () => p.setShuffle(!p.shuffle) }, icon('shuffle', 18)),
-          h('button.ibtn' + (p.repeatMode !== 'off' ? '.on' : '.off'), { title: p.repeatMode === 'one' ? 'Повтор трека' : p.repeatMode === 'all' ? 'Повтор плейлиста' : 'Повтор выключен', 'aria-pressed': String(p.repeatMode !== 'off'), onclick: () => p.cycleRepeat() }, icon(p.repeatMode === 'one' ? 'repeat1' : 'repeat', 18)),
-          h('button.ibtn', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)),
-          h('div.vol', h('button.ibtn', { style: { width: '28px' }, onclick: () => p.setVolume(p.volume > 0 ? 0 : 1) }, icon(p.volume > 0 ? 'vol' : 'mute', 18)),
-            (volSlider = h('input', { type: 'range', min: 0, max: 100, value: Math.round(p.volume * 100), 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 100); paintVolumeRange(volSlider, p.volume); } })))),
-      spec ? spectrumCanvas() : h('div.mprog', (prog = h('i')))));
-    if (volSlider) paintVolumeRange(volSlider, p.volume);
-    root.replaceChildren(el); lastKey = key();
-    time();
+    const playing = p.isPlaying, anim = prefs.get('app.coverAnimation.enabled'), spec = prefs.get('app.spectrum.mini.enabled');
+    const cover = h('div.mini-cover', { style: { width: '58px', height: '58px', flex: 'none' } }, animatedCover(t, playing && anim, '13px'));
+    coverNode = cover.querySelector('.acover');
+    info = h('div.info', h('div.tt', t.title || 'Без названия'), h('div.ta', t.artist || 'Неизвестный исполнитель'),
+      p.errorMessage ? h('div.err', { style: { textAlign: 'left' } }, p.errorMessage) : null);
+    favBtn = h('button.ibtn', { title: ctx.lib.isFavorite(t) ? 'Убрать из избранного' : 'В избранное', class: ctx.lib.isFavorite(t) ? 'accent' : '', onclick: () => ctx.lib.toggleFavorite(t) }, icon(ctx.lib.isFavorite(t) ? 'heart-fill' : 'heart', 19));
+    const transport = h('div.transport-center',
+      h('button.ibtn', { title: 'Предыдущий', onclick: () => p.previous() }, icon('back', 22)),
+      (playBtn = h('button.pbtn', { title: playing ? 'Пауза' : 'Играть', onclick: () => p.togglePlay() }, p.isLoading ? h('div.spin') : icon(playing ? 'pause' : 'play', 20))),
+      h('button.ibtn', { title: 'Следующий', onclick: () => p.next() }, icon('fwd', 22)));
+    shuffleBtn = h('button.ibtn' + (p.shuffle ? '.on' : '.off'), { title: 'Перемешать', 'aria-pressed': String(p.shuffle), onclick: () => p.setShuffle(!p.shuffle) }, icon('shuffle', 18));
+    repeatBtn = h('button.ibtn' + (p.repeatMode !== 'off' ? '.on' : '.off'), { title: p.repeatMode === 'one' ? 'Повтор трека' : p.repeatMode === 'all' ? 'Повтор плейлиста' : 'Повтор выключен', 'aria-pressed': String(p.repeatMode !== 'off'), onclick: () => p.cycleRepeat() }, icon(p.repeatMode === 'one' ? 'repeat1' : 'repeat', 18));
+    volumeBtn = h('button.ibtn', { title: 'Выключить звук', style: { width: '30px' }, onclick: () => p.setVolume(p.volume > 0 ? 0 : 1) }, icon(p.volume > 0 ? 'vol' : 'mute', 18));
+    volSlider = h('input', { type: 'range', min: 0, max: 100, value: Math.round(p.volume * 100), 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 100); paintVolumeRange(volSlider, p.volume); } });
+    const tools = h('div.mini-tools', favBtn, shuffleBtn, repeatBtn, h('button.ibtn', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)), h('div.vol', volumeBtn, volSlider));
+    miniRoot = h('div.mini' + (playing ? '.playing' : ''), { onclick: (e) => { if (!e.target.closest('button,input')) ctx.openFull(); } },
+      h('div.line', cover, info, transport, tools),
+      spec ? h('div.mini-spectrum', spectrumCanvas()) : h('div.mprog', (prog = h('i'))));
+    root.replaceChildren(miniRoot); lastTrackId = t.id; lastPrefs = prefsKey(); paintVolumeRange(volSlider, p.volume); time();
+  };
+  const patch = () => {
+    const t = p.currentTrack;
+    if (!t) { if (lastTrackId !== null) build(); return; }
+    if (t.id !== lastTrackId || prefsKey() !== lastPrefs) { build(); return; }
+    const playing = p.isPlaying;
+    miniRoot?.classList.toggle('playing', playing);
+    coverNode?.classList.toggle('playing', playing && prefs.get('app.coverAnimation.enabled'));
+    if (playBtn) { playBtn.title = playing ? 'Пауза' : 'Играть'; playBtn.replaceChildren(p.isLoading ? h('div.spin') : icon(playing ? 'pause' : 'play', 20)); }
+    if (favBtn) { const favorite = ctx.lib.isFavorite(t); favBtn.classList.toggle('accent', favorite); favBtn.title = favorite ? 'Убрать из избранного' : 'В избранное'; favBtn.replaceChildren(icon(favorite ? 'heart-fill' : 'heart', 19)); }
+    if (shuffleBtn) { shuffleBtn.classList.toggle('on', p.shuffle); shuffleBtn.classList.toggle('off', !p.shuffle); shuffleBtn.setAttribute('aria-pressed', String(p.shuffle)); }
+    if (repeatBtn) { const active = p.repeatMode !== 'off'; repeatBtn.classList.toggle('on', active); repeatBtn.classList.toggle('off', !active); repeatBtn.setAttribute('aria-pressed', String(active)); repeatBtn.title = p.repeatMode === 'one' ? 'Повтор трека' : p.repeatMode === 'all' ? 'Повтор плейлиста' : 'Повтор выключен'; repeatBtn.replaceChildren(icon(p.repeatMode === 'one' ? 'repeat1' : 'repeat', 18)); }
+    if (volumeBtn) { volumeBtn.title = p.volume > 0 ? 'Выключить звук' : 'Включить звук'; volumeBtn.replaceChildren(icon(p.volume > 0 ? 'vol' : 'mute', 18)); }
+    const err = info?.querySelector('.err');
+    if (p.errorMessage && !err) info.append(h('div.err', { style: { textAlign: 'left' } }, p.errorMessage));
+    else if (!p.errorMessage && err) err.remove();
+    else if (err) err.textContent = p.errorMessage;
+    if (volSlider) { volSlider.value = Math.round(p.volume * 100); paintVolumeRange(volSlider, p.volume); }
   };
   const time = () => { if (prog) { const d = p.duration || 0; prog.style.width = (d > 0 ? clamp(p.currentTime / d, 0, 1) * 100 : 0) + '%'; } };
-  const key = () => { const t = p.currentTrack; return t ? `${t.id}|${p.isPlaying}|${p.isLoading}|${p.errorMessage}|${ctx.lib.isFavorite(t)}|${p.shuffle}|${p.repeatMode}|${prefs.get('app.spectrum.mini.enabled')}|${prefs.get('app.coverAnimation.enabled')}` : null; };
-  const update = () => { if (key() !== lastKey) build(); };
-  p.on('state', () => { update(); if (volSlider) paintVolumeRange(volSlider, p.volume); }); p.on('time', time); ctx.lib.on('change', update);
-  build(); return { el: root, update, rebuild: build };
+  p.on('state', patch); p.on('time', time); ctx.lib.on('change', patch);
+  build(); return { el: root, update: patch, rebuild: build };
 }
 
 // ======================= полный плеер =======================
