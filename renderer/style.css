@@ -1022,3 +1022,35 @@ button:focus:not(:focus-visible), input:focus:not(:focus-visible), select:focus:
   border-color:rgba(var(--a-rgb),.22) !important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 14px 42px rgba(0,0,0,.25),0 0 26px 3px rgba(var(--a-rgb),.13) !important;
 }
+
+
+/* 1.6.19 — restore fixed mini-player viewport anchoring and animated theme spectrum. */
+.mini {
+  position:fixed !important;
+  left:50% !important;
+  right:auto !important;
+  bottom:max(14px,env(safe-area-inset-bottom,14px)) !important;
+  top:auto !important;
+  transform:translateX(-50%) !important;
+  width:min(920px,calc(100vw - 32px)) !important;
+  max-width:calc(100vw - 32px) !important;
+  z-index:1000 !important;
+}
+.mini .line { min-width:0; width:100%; }
+@media (min-width:1000px) {
+  .mini .line { grid-template-columns:52px minmax(120px,1fr) 164px minmax(72px,.8fr) auto !important; gap:9px !important; }
+  .mini .mini-tools { max-width:none !important; min-width:max-content; }
+  .mini .mini-tools .ibtn { flex-basis:32px !important; width:32px !important; }
+  .mini .mini-tools .vol input { width:clamp(42px,4vw,70px) !important; }
+}
+@media (max-width:999px) {
+  .mini { width:calc(100vw - 24px) !important; bottom:max(10px,env(safe-area-inset-bottom,10px)) !important; }
+  .mini .line { grid-template-columns:44px minmax(70px,1fr) 118px minmax(48px,.55fr) auto !important; gap:5px !important; }
+  .mini .mini-tools { min-width:0 !important; }
+  .mini .mini-tools .vol input { width:42px !important; }
+}
+@media (max-width:720px) {
+  .mini { width:calc(100vw - 16px) !important; bottom:max(8px,env(safe-area-inset-bottom,8px)) !important; padding:8px 9px 7px !important; }
+  .mini .line { grid-template-columns:40px minmax(0,1fr) auto !important; }
+  .mini .mini-spectrum { display:none !important; }
+}
