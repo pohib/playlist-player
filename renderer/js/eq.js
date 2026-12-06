@@ -13,17 +13,17 @@ const KEY = 'eq.state.v1';
 
 export class EqualizerModel {
   constructor() {
-    this.enabled = true; this.gains = Array(EQ.bands).fill(0); this.freqs = [...EQ.defaultFreqs]; this.q = Array(EQ.bands).fill(1); this.types = Array(EQ.bands).fill('peaking'); this.presetName = null; this.userPresets = [];
+    this.enabled = true; this.gains = Array(EQ.bands).fill(0); this.freqs = [...EQ.defaultFreqs]; this.q = Array(EQ.bands).fill(1); this.types = Array(EQ.bands).fill('peaking'); this.presetName = null; this.userPresets = []; this.outputGain = 0;
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) Object.assign(this, { enabled: s.enabled ?? true, gains: expandFive(s.gains, this.gains),
       freqs: (s.freqs?.length === EQ.bands ? s.freqs : this.freqs).map((f) => clamp(f, EQ.minF, EQ.maxF)), q: expandFive(s.q, this.q).map((v) => clamp(v, EQ.minQ, EQ.maxQ)),
       types: s.types?.length === EQ.bands ? s.types.map((v) => BAND_TYPES.includes(v) ? v : 'peaking') : this.types,
-      presetName: s.presetName ?? null, userPresets: (s.userPresets || []).map((p) => ({ ...p, gains: expandFive(p.gains, this.gains), freqs: p.freqs?.length === EQ.bands ? [...p.freqs] : [...this.freqs], q: expandFive(p.q, this.q), types: p.types?.length === EQ.bands ? p.types : this.types })) }); } catch {}
+      outputGain: clamp(Number(s.outputGain) || 0, -18, 18), presetName: s.presetName ?? null, userPresets: (s.userPresets || []).map((p) => ({ ...p, gains: expandFive(p.gains, this.gains), freqs: p.freqs?.length === EQ.bands ? [...p.freqs] : [...this.freqs], q: expandFive(p.q, this.q), types: p.types?.length === EQ.bands ? p.types : this.types })) }); } catch {}
     this.nodes = null; this.pre = null; this.listeners = new Set();
   }
   get allPresets() { return [...EQ_PRESETS, ...this.userPresets]; }
   isUser(n) { return this.userPresets.some((p) => p.name === n); }
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-  save() { try { localStorage.setItem(KEY, JSON.stringify({ enabled: this.enabled, gains: this.gains, freqs: this.freqs, q: this.q, types: this.types, presetName: this.presetName, userPresets: this.userPresets })); } catch {} this.apply(); this.listeners.forEach((f) => f()); }
+  save() { try { localStorage.setItem(KEY, JSON.stringify({ enabled: this.enabled, gains: this.gains, freqs: this.freqs, q: this.q, types: this.types, outputGain: this.outputGain, presetName: this.presetName, userPresets: this.userPresets })); } catch {} this.apply(); this.listeners.forEach((f) => f()); }
 
   /** Создаёт цепочку фильтров внутри AudioContext. Возвращает [вход, выход]. */
   build(ctx) {
@@ -38,15 +38,16 @@ export class EqualizerModel {
     const t = this.nodes[0].context.currentTime;
     this.nodes.forEach((f, i) => { f.type = this.types[i]; f.frequency.setTargetAtTime(this.freqs[i], t, 0.01); f.Q.setTargetAtTime(this.q[i], t, 0.01); f.gain.setTargetAtTime(this.enabled && !['lowpass', 'highpass'].includes(this.types[i]) ? this.gains[i] : 0, t, 0.01); });
     // как в iOS: globalGain = -max(0, maxGain) * 0.7 dB — защита от клиппинга
-    const db = this.enabled ? -Math.max(0, ...this.gains) * 0.7 : 0;
+    const db = (this.enabled ? -Math.max(0, ...this.gains) * 0.7 : 0) + this.outputGain;
     this.pre.gain.setTargetAtTime(Math.pow(10, db / 20), t, 0.01);
   }
   setEnabled(v) { this.enabled = v; this.save(); }
+  setOutputGain(v) { const n = clamp(Math.round(v * 2) / 2, -18, 18); if (n === this.outputGain) return; this.outputGain = n; this.save(); }
   setGain(i, v) { const g = clamp(Math.round(v * 2) / 2, -EQ.maxGain, EQ.maxGain); if (g === this.gains[i]) return; this.presetName = null; this.gains[i] = g; this.save(); }
   freqRange(i) { return [i === 0 ? EQ.minF : Math.max(EQ.minF, this.freqs[i - 1] * 1.025), i === EQ.bands - 1 ? EQ.maxF : Math.min(EQ.maxF, this.freqs[i + 1] / 1.025)]; }
   setFreq(i, f) { const [lo, hi] = this.freqRange(i); const n = clamp(f, lo, hi); if (Math.abs(n - this.freqs[i]) < 0.1) return; this.presetName = null; this.freqs[i] = n; this.save(); }
   setQ(i, v) { this.presetName = null; this.q[i] = clamp(v, EQ.minQ, EQ.maxQ); this.save(); }
-  reset() { this.presetName = 'Плоский'; this.gains = Array(EQ.bands).fill(0); this.freqs = [...EQ.defaultFreqs]; this.q = Array(EQ.bands).fill(1); this.types = Array(EQ.bands).fill('peaking'); this.save(); }
+  reset() { this.presetName = 'Плоский'; this.gains = Array(EQ.bands).fill(0); this.freqs = [...EQ.defaultFreqs]; this.q = Array(EQ.bands).fill(1); this.types = Array(EQ.bands).fill('peaking'); this.outputGain = 0; this.save(); }
   applyPreset(name) {
     const p = this.allPresets.find((x) => x.name === name); if (!p) return;
     this.presetName = name; this.gains = expandFive(p.gains, Array(EQ.bands).fill(0)); this.freqs = expandFive(p.freqs, EQ.defaultFreqs); this.q = expandFive(p.q, Array(EQ.bands).fill(1)); this.types = p.types?.length === EQ.bands ? [...p.types] : Array(EQ.bands).fill('peaking'); this.save();
