@@ -492,3 +492,13 @@ input:not([type=range]), textarea, select {
 .track-artwork-editor { display:flex; align-items:center; gap:14px; padding:12px; border:1px solid rgba(255,255,255,.10); border-radius:16px; background:rgba(255,255,255,.045); }
 .track-artwork-preview { flex:none; width:88px; height:88px; overflow:hidden; border-radius:14px; box-shadow:0 8px 22px rgba(0,0,0,.28); }
 .track-artwork-editor .row { display:flex; flex-wrap:wrap; gap:7px; margin-top:9px; }
+
+/* Переключение треков свайпом по обложке в полноэкранном плеере */
+.full.swipe-next .stage .acover { animation: pc-cover-out-left .15s ease-in forwards; }
+.full.swipe-previous .stage .acover { animation: pc-cover-out-right .15s ease-in forwards; }
+.full.swipe-enter-next .stage .acover { animation: pc-cover-in-right .24s cubic-bezier(.2,.8,.2,1) both; }
+.full.swipe-enter-previous .stage .acover { animation: pc-cover-in-left .24s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes pc-cover-out-left { to { opacity:0; transform:translateX(-54px) scale(.94); } }
+@keyframes pc-cover-out-right { to { opacity:0; transform:translateX(54px) scale(.94); } }
+@keyframes pc-cover-in-right { from { opacity:0; transform:translateX(54px) scale(.94); } to { opacity:1; transform:translateX(0) scale(1); } }
+@keyframes pc-cover-in-left { from { opacity:0; transform:translateX(-54px) scale(.94); } to { opacity:1; transform:translateX(0) scale(1); } }
