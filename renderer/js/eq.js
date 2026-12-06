@@ -19,7 +19,7 @@ export class EqualizerModel {
       types: s.types?.length === EQ.bands ? s.types.map((v) => BAND_TYPES.includes(v) ? v : 'peaking') : this.types,
       bypassed: s.bypassed?.length === EQ.bands ? s.bypassed.map(Boolean) : this.bypassed,
       outputGain: clamp(Number(s.outputGain) || 0, -18, 18), presetName: s.presetName ?? null, userPresets: (s.userPresets || []).map((p) => ({ ...p, gains: expandLegacyBands(p.gains, this.gains), freqs: p.freqs?.length === EQ.bands ? [...p.freqs] : [...this.freqs], q: expandLegacyBands(p.q, this.q), types: p.types?.length === EQ.bands ? p.types : this.types, bypassed: p.bypassed?.length === EQ.bands ? p.bypassed.map(Boolean) : this.bypassed })) }); } catch {}
-    this.nodes = null; this.stages = null; this.input = null; this.pre = null; this.listeners = new Set();
+    this.nodes = null; this.stages = null; this.input = null; this.pre = null; this.listeners = new Set(); this.abSnapshots = { A: null, B: null }; this.abActive = null;
   }
   get allPresets() { return [...EQ_PRESETS, ...this.userPresets]; }
   isUser(n) { return this.userPresets.some((p) => p.name === n); }
@@ -72,21 +72,38 @@ export class EqualizerModel {
   setType(i, type) { if (!BAND_TYPES.includes(type) || this.types[i] === type) return; this.types[i] = type; this.presetName = null; this.save(); }
   setBypass(i, value) { if (this.bypassed[i] === !!value) return; this.bypassed[i] = !!value; this.presetName = null; this.save(); }
   setSolo(i) { this.soloBand = this.soloBand === i ? null : i; this.apply(); this.listeners.forEach((fn) => fn()); }
+  snapshot() { return { enabled: this.enabled, gains: [...this.gains], freqs: [...this.freqs], q: [...this.q], types: [...this.types], bypassed: [...this.bypassed], outputGain: this.outputGain }; }
+  captureAB(slot) {
+    if (slot !== 'A' && slot !== 'B') return false;
+    this.abSnapshots[slot] = this.snapshot(); this.abActive = slot; this.listeners.forEach((fn) => fn()); return true;
+  }
+  selectAB(slot) {
+    const state = this.abSnapshots[slot]; if (!state || (slot !== 'A' && slot !== 'B')) return false;
+    this.enabled = state.enabled; this.gains = [...state.gains]; this.freqs = [...state.freqs]; this.q = [...state.q];
+    this.types = [...state.types]; this.bypassed = [...state.bypassed]; this.outputGain = state.outputGain; this.soloBand = null;
+    this.abActive = slot; this.presetName = null; this.save(); return true;
+  }
   deleteUserPreset(name) { this.userPresets = this.userPresets.filter((p) => p.name !== name); if (this.presetName === name) this.presetName = null; this.save(); }
 }
 
-export const BARS = 64;
+export const BARS = 96;
 export class SpectrumModel {
   constructor() {
     this.bars = new Float32Array(BARS); this.peaks = new Float32Array(BARS); this.analyser = null; this.buf = null; this.sr = 48000;
-    this.sensitivityDb = 0; this.smoothing = 0.72; this.peakFall = 0.0035;
+    this.minFrequency = 20; this.maxFrequency = 20000; this.minDb = -96; this.maxDb = 0;
+    this.sensitivityDb = 0; this.smoothing = 0.72; this.peakFall = 0.0035; this.edges = null;
     try { const saved = JSON.parse(localStorage.getItem('spectrum.settings.v1') || 'null'); if (saved) {
       this.sensitivityDb = clamp(Number(saved.sensitivityDb) || 0, -24, 24);
       this.smoothing = clamp(Number(saved.smoothing) || 0.72, 0.1, 0.95);
       this.peakFall = clamp(Number(saved.peakFall) || 0.0035, 0.001, 0.02);
     } } catch {}
   }
-  attach(analyser, sr) { this.analyser = analyser; this.sr = sr; this.buf = new Float32Array(analyser.frequencyBinCount); this.edges = null; }
+  attach(analyser, sr) {
+    this.analyser = analyser; this.sr = sr; this.buf = new Float32Array(analyser.frequencyBinCount);
+    const binHz = sr / (2 * this.buf.length), topHz = Math.min(this.maxFrequency, sr * 0.49);
+    this.edges = new Float64Array(BARS + 1);
+    for (let i = 0; i <= BARS; i++) this.edges[i] = this.minFrequency * Math.pow(topHz / this.minFrequency, i / BARS) / binHz;
+  }
   configure(values = {}) {
     if (values.sensitivityDb != null) this.sensitivityDb = clamp(Number(values.sensitivityDb), -24, 24);
     if (values.smoothing != null) this.smoothing = clamp(Number(values.smoothing), 0.1, 0.95);
@@ -95,20 +112,22 @@ export class SpectrumModel {
     return { sensitivityDb: this.sensitivityDb, smoothing: this.smoothing, peakFall: this.peakFall };
   }
   reset() { this.bars.fill(0); this.peaks.fill(0); }
-  /** Логарифмический FFT-анализ с отдельной настройкой чувствительности, сглаживания и спада пиков. */
+  /** Полный логарифмический спектр 20 Гц–20 кГц в шкале dBFS без искусственного подъёма ВЧ. */
   update() {
-    const a = this.analyser; if (!a) return this.decay();
+    const a = this.analyser; if (!a || !this.buf) return this.decay();
     a.getFloatFrequencyData(this.buf);
-    const n = this.buf.length, binHz = this.sr / (2 * n);
-    if (!this.edges) { this.edges = []; for (let i = 0; i <= BARS; i++) this.edges.push(40 * Math.pow(16000 / 40, i / BARS) / binHz); }
-    const attack = clamp(1 - this.smoothing * 0.72, 0.12, 0.92), release = this.smoothing;
+    const n = this.buf.length, attack = clamp(1 - this.smoothing, 0.05, 0.9), release = this.smoothing;
     for (let i = 0; i < BARS; i++) {
-      const lo = Math.max(1, Math.floor(this.edges[i])), hi = Math.min(n - 1, Math.max(lo, Math.ceil(this.edges[i + 1]) - 1));
-      let m = -Infinity; for (let k = lo; k <= hi; k++) if (this.buf[k] > m) m = this.buf[k];
-      let lvl = clamp((m + 88 + this.sensitivityDb) / 62, 0, 1); lvl = clamp(Math.pow(lvl, 1.35) * (0.82 + 0.28 * i / BARS), 0, 1);
-      this.bars[i] = lvl > this.bars[i] ? this.bars[i] + (lvl - this.bars[i]) * attack : this.bars[i] * release + lvl * (1 - release);
-      if (this.bars[i] >= this.peaks[i]) this.peaks[i] = this.bars[i]; else this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - this.peakFall);
+      const lo = Math.max(1, Math.floor(this.edges[i]));
+      const hi = Math.min(n - 1, Math.max(lo, Math.ceil(this.edges[i + 1]) - 1));
+      let db = -Infinity;
+      for (let k = lo; k <= hi; k++) if (Number.isFinite(this.buf[k]) && this.buf[k] > db) db = this.buf[k];
+      const level = clamp((db - this.minDb + this.sensitivityDb) / (this.maxDb - this.minDb), 0, 1);
+      const current = this.bars[i];
+      this.bars[i] = level > current ? current + (level - current) * attack : current * release + level * (1 - release);
+      if (this.bars[i] >= this.peaks[i]) this.peaks[i] = this.bars[i];
+      else this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - this.peakFall);
     }
   }
-  decay() { for (let i = 0; i < BARS; i++) { this.bars[i] = this.bars[i] < 0.01 ? 0 : this.bars[i] * this.smoothing; this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - this.peakFall); } }
+  decay() { for (let i = 0; i < BARS; i++) { this.bars[i] = this.bars[i] < 0.001 ? 0 : this.bars[i] * this.smoothing; this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - this.peakFall); } }
 }
