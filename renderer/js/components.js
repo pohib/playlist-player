@@ -70,7 +70,7 @@ function draw(c) {
     const source = Math.min(BARS - 1, Math.floor((i + 0.5) * BARS / count));
     const bh = Math.max(4 * dpr, bars[source] * hh), x = i * (bw + gap);
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x, hh - bh, bw, Math.min(radius, Math.max(0, bh / 2)));
+    if (ctx.roundRect) ctx.roundRect(x, hh - bh, bw, bh, Math.min(radius, Math.max(0, bh / 2)));
     else ctx.rect(x, hh - bh, bw, bh);
     ctx.fill();
   }
