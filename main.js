@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, Menu, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, Menu } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -132,7 +132,6 @@ handle('shell:open', (u) => { if (/^https?:\/\//i.test(u)) shell.openExternal(u)
 handle('clipboard:read', () => clipboard.readText());
 handle('clipboard:write', (t) => { clipboard.writeText(String(t)); return true; });
 let blockerId = null;
-handle('power:keepAwake', (on) => {
   if (on && blockerId == null) blockerId = powerSaveBlocker.start('prevent-display-sleep');
   if (!on && blockerId != null) { powerSaveBlocker.stop(blockerId); blockerId = null; }
   return true;
