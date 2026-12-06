@@ -89,13 +89,13 @@ button:disabled { opacity: .4; cursor: default; }
 .acover { position: relative; flex: none; transition: transform .6s ease, box-shadow .6s; }
 .acover.playing { box-shadow: 0 5px 24px rgba(var(--a-rgb), .28); animation: breathe 5.2s ease-in-out infinite; }
 .acover .sheen { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; mix-blend-mode: screen; }
-.acover .sheen::before { content: ""; position: absolute; top: 0; bottom: 0; width: 72%; left: -72%; filter: blur(9px);
+.acover .sheen::before { content: ""; position: absolute; top: 0; bottom: 0; width: 72%; left: 0; transform:translateX(-100%); filter: blur(9px); contain:paint;
   background: linear-gradient(90deg, transparent, rgba(var(--a-rgb), .025), rgba(255,255,255,.015), rgba(var(--b-rgb), .025), transparent); }
 .acover.playing .sheen::before { background: linear-gradient(90deg, transparent, rgba(var(--a-rgb), .16), rgba(255,255,255,.10), rgba(var(--b-rgb), .17), transparent); animation: sheen 3.6s linear infinite; }
 .acover .ring { position: absolute; inset: 0; border-radius: inherit; border: 1px solid rgba(var(--a-rgb), .10); pointer-events: none; transition: .5s; }
 .acover.playing .ring { border: 1.8px solid rgba(var(--a-rgb), .58); box-shadow: 0 0 10px rgba(var(--a-rgb), .38); }
 .noanim .acover.playing { animation: none; } .noanim .acover.playing .sheen::before { animation: none; }
-@keyframes sheen { to { left: 100%; } } @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.008); } }
+@keyframes sheen { to { transform:translateX(139%); } } @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.008); } }
 
 /* ---- кнопки ---- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 18px; border-radius: 999px; font-weight: 600; font-size: 14px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.10); transition: transform .15s, background .15s, box-shadow .15s; white-space: nowrap; }
@@ -161,8 +161,7 @@ button:disabled { opacity: .4; cursor: default; }
 .trow .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .trow .tt { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .trow.cur .tt { font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.55); }
 .trow .ta { font-size: 12px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .trow.cur .ta { color: rgba(255,255,255,.78); }
-.gtext { background: linear-gradient(100deg, #ffaedb, #ffc7e8, #d1b3ff, #e8c7ff, #ffaedb); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important; animation: gshift 5s ease-in-out infinite alternate; text-shadow: none !important; }
-@keyframes gshift { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+.gtext { background: linear-gradient(100deg, #ffaedb, #ffc7e8, #d1b3ff, #e8c7ff, #ffaedb); background-size: 100% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important; text-shadow: none !important; }
 .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 600; } .tag.orange { color: #ff9f0a; } .tag.acc { color: var(--b); }
 .trow .right { display: flex; align-items: center; gap: 8px; flex: none; }
 .dur { font-size: 12px; color: var(--text2); font-variant-numeric: tabular-nums; padding: 4px 8px; border-radius: 999px; background: rgba(255,255,255,.075); } .trow.cur .dur { color: rgba(255,255,255,.86); background: rgba(255,255,255,.12); }
@@ -1293,3 +1292,13 @@ body.context-menu-open .mini {
 .eq-level-track.near i { background:linear-gradient(90deg,#d9b64d,#f39b42); }
 .eq-level-track.risk i { background:linear-gradient(90deg,#f39b42,#ff4f67); box-shadow:0 0 12px rgba(255,79,103,.35); }
 @media(max-width:620px) { .eq-level-meters { grid-template-columns:1fr; } }
+
+
+/* 1.6.31 — keep decorative motion on the compositor where possible. */
+.acover .sheen { contain:paint; }
+.acover.playing .sheen::before { will-change:transform; }
+.eqbars i { will-change:transform; }
+button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini {
+  transition-property:background-color,border-color,color,opacity,transform !important;
+}
+.pcard, .trow, .rtile, .band { transition-property:background-color,border-color,opacity,transform !important; }
