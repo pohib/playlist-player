@@ -71,7 +71,7 @@ assert.ok(playerUi.includes('e.composedPath?.()') && playerUi.includes('controlC
 assert.ok(playerUi.includes("if (wasMounted) miniRoot.style.animation = 'none';"), 'switching tracks must not replay the mini-player entrance animation');
 assert.ok(css.includes('.scrim, .scrim .sheet, .scrim .sheet * { -webkit-app-region:no-drag; }'), 'sheet controls must remain clickable in frameless desktop windows');
 assert.ok(playerUi.includes("h('div.transport-center'") && playerUi.includes("h('div.mini-tools'"), 'mini-player transport controls must have their own centered group');
-assert.ok(playerUi.includes("h('div.mini-tools', ...(miniSpectrum ? [miniSpectrum] : []), favBtn") && playerUi.includes("h('div.line', cover, info, transport, tools)"), 'mini spectrum must live inside the flexible right-side tools zone, never in front of centered transport controls');
+assert.ok(playerUi.includes("const tools = h('div.mini-tools', favBtn") && playerUi.includes("h('div.line', cover, info, transport, ...(miniSpectrum ? [miniSpectrum] : []), tools)"), 'mini analyzer must occupy its own lane between centered transport and right-side controls');
 assert.ok(css.includes('.mini .mini-tools .mini-spectrum canvas.spec { position:relative;') && css.includes('flex:1 1 100px'), 'mini-player spectrum must expand only inside the right tools group');
 assert.ok(!css.includes('margin-left:clamp(280px,28vw,350px)') && css.includes('@media (max-width:720px) { .mini .mini-tools .mini-spectrum { display:none; }'), 'mini spectrum must not use viewport-based margins that can push it under transport controls and must yield on narrow windows');
 assert.ok(css.includes('.full .volrow {') && css.includes('border-radius:18px') && css.includes('border:1px solid rgba(255,255,255,.15)'), 'full-player volume control must be a rounded glass panel');
@@ -84,8 +84,10 @@ assert.ok(compactSpectrumContract(), 'mini spectrum must draw gradient bars befo
 function compactSpectrumContract() {
   const renderer = read('renderer/js/components.js');
   return renderer.includes("getPropertyValue('--a-rgb')") &&
-    renderer.includes('const brightA = tint(a, .62), brightB = tint(b, .72)') &&
-    renderer.includes("g.addColorStop(1, 'rgba(255,255,255,1)')") &&
+    renderer.includes("g.addColorStop(0, 'rgba(' + b + ',.96)')") &&
+    renderer.includes("g.addColorStop(.48, 'rgba(' + a + ',.98)')") &&
+    renderer.includes("g.addColorStop(1, 'rgba(' + b + ',.88)')") &&
+    !renderer.includes('const brightA = tint(a, .62), brightB = tint(b, .72)') &&
     renderer.includes("ctx.shadowColor = 'rgba(0,0,0,.62)'") &&
     renderer.indexOf('ctx.fillStyle = g;') < renderer.indexOf("ctx.fillStyle = 'rgba(255,255,255,.98)'");
 }
@@ -173,8 +175,8 @@ assert.ok(sheets.includes("const resetButton = h('button.btn.sm.danger.eq-reset'
 assert.ok(css.includes('width:min(1840px,calc(100vw - 28px))') && css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'), 'EQ workbench must use available desktop width without card minimum-width overflow');
 assert.ok(css.includes('.eq-pro-sheet .eq-ab-buttons { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:10px; padding:6px 4px 4px; margin:0; }'), 'A/B controls must have consistent internal spacing and bottom padding');
 
-assert.ok(css.includes('.mini .mini-tools .mini-spectrum { position:relative; flex:1 1 100px;') && css.includes('grid-template-columns:58px minmax(0, 1fr) minmax(0, 1.35fr)'), 'mini spectrum must flex only inside the right tools zone while transport remains centered');
-assert.ok(css.includes('.full .fbg canvas.spec { z-index:2; height:clamp(210px,30vh,340px); opacity:.88;'), 'full player spectrum bars must be visible over the blurred backdrop, not only the peak contour');
+assert.ok(css.includes('grid-template-columns:58px minmax(150px,1fr) 176px minmax(110px,.9fr) auto') && css.includes('.mini .mini-spectrum {') && css.includes('grid-column:4'), 'mini analyzer must have a dedicated grid lane between the center transport and right-side controls');
+assert.ok(css.includes('.full .fbg { z-index:0; pointer-events:none; }') && css.includes('.full .fbg canvas.spec { z-index:0 !important; opacity:.34 !important;') && css.includes('.full .fbody { position:relative; z-index:2; }'), 'full player spectrum must remain a translucent background behind every interactive player element');
 assert.ok(css.includes('border-color:rgba(255,255,255,.055) !important') && css.includes('.pcard:hover, .trow:hover'), 'hover treatment must avoid hard accent outlines and use soft glass lighting');
 assert.ok(sheets.includes("canvas.dataset.dragMode = event.altKey ? 'q' : 'curve'") && sheets.includes('Math.exp(delta * 0.012)'), 'EQ graph must support continuous Q adjustment by Alt-dragging the selected handle');
 assert.ok(sheets.includes('qHandleXs') && sheets.includes("canvas.dataset.dragMode = 'q-width'") && sheets.includes('octavesToQ(halfOctaves * 2)'), 'selected Bell/Notch bands must expose draggable bandwidth handles for Q adjustment');
@@ -184,6 +186,6 @@ assert.ok(sheets.includes("event.key.toLowerCase() === 'c'") && sheets.includes(
 assert.ok(sheets.includes("h('button.band-head'") && sheets.includes('Выбрать полосу B'), 'EQ band cards should allow direct selection from their headers');
 assert.ok(components.includes('Math.max(4 * dpr, bars[source] * hh)') && components.includes('if (peakLevel > 0.015)'), 'spectrum bars must retain visible gradient fill at low levels and keep peak caps separate');
 assert.ok(components.includes('ctx.roundRect(x, hh - bh, bw, bh, Math.min(radius,'), 'rounded spectrum columns must use their actual FFT height rather than the corner radius as the rectangle height');
-assert.ok(css.includes('max-width:calc(50% - 112px)') && css.includes('min-width:56px') && css.includes('.mini .mini-tools .ibtn, .mini .mini-tools .vol { flex-shrink:0; }'), 'mini analyzer must stay in the reserved right lane after the centered transport controls');
+assert.ok(css.includes('.mini .mini-tools {') && css.includes('overflow:visible;') && css.includes('.mini .mini-tools .ibtn { flex:0 0 34px;') && css.includes('grid-column:5'), 'mini analyzer must not cover or hide the right-side controls');
 const playlistActionMenus = views.slice(views.indexOf('export function playlistMenu'), views.indexOf('function emptyState')) + views.slice(views.indexOf('export function trackMenu'), views.indexOf('// ======================= плейлист')) + views.slice(views.indexOf('export function playlistToolsMenu'), views.indexOf('/** Плавающая панель'));
 assert.ok(playlistActionMenus.includes("label: 'Добавить аудиофайлы'") && playlistActionMenus.includes("label: 'Изменить название'") && !/label:\s*[^,\n]*…/.test(playlistActionMenus), 'playlist and track ellipsis menus must use clean action labels without trailing ellipses');
