@@ -110,4 +110,18 @@ assert.ok(resetEq.bypassed.every((v) => !v), 'reset should clear per-band bypass
 assert.equal(resetEq.outputGain, 0, 'reset should clear output gain');
 assert.equal(resetEq.soloBand, null, 'reset should clear solo mode');
 assert.equal(resetEq.presetName, 'Плоский', 'reset should select the flat preset');
+
+const bandReset = new EqualizerModel();
+bandReset.setGain(4, 8); bandReset.setFreq(4, 1800); bandReset.setQ(4, 3.2);
+bandReset.setType(4, 'notch'); bandReset.setSlope(4, 48); bandReset.setBypass(4, true); bandReset.setSolo(4);
+assert.equal(bandReset.resetBand(4), true, 'resetBand should reset a valid band');
+assert.equal(bandReset.gains[4], 0, 'band reset should clear gain');
+assert.equal(bandReset.freqs[4], EQ.defaultFreqs[4], 'band reset should restore default frequency when the neighbors allow it');
+assert.equal(bandReset.q[4], 1, 'band reset should restore Q');
+assert.equal(bandReset.types[4], 'peaking', 'band reset should restore Bell filter');
+assert.equal(bandReset.slopes[4], 12, 'band reset should restore default slope');
+assert.equal(bandReset.bypassed[4], false, 'band reset should clear bypass');
+assert.equal(bandReset.soloBand, null, 'band reset should clear solo on the reset band');
+assert.equal(bandReset.resetBand(99), false, 'invalid band index should be rejected');
+
 console.log('Spectrum and parametric EQ tests passed.');
