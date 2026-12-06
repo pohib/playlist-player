@@ -30,7 +30,8 @@ for (const file of ['README.md', 'build-windows.bat', 'renderer/js/views.js', 'r
 assert.ok(css.includes('/* ===== Визуальная полировка PC-интерфейса ===== */'));
 assert.ok(read('renderer/index.html').includes('js/boot-guard.js'), 'startup guard must load before the application module');
 assert.ok(read('renderer/index.html').includes('boot-loading'), 'HTML must show a visible startup state before app mount');
-assert.match(read('renderer/js/app.js'), /mount\(\);\s*buildTop\(\);\s*render\(\);\s*window\.__app = ctx;\s*try\s*\{\s*await initMedia\(\)/, 'the UI must mount before asynchronous media initialization');
+assert.match(read('renderer/js/app.js'), /mount\(\);\s*buildTop\(\);\s*render\(\);\s*window\.__app = ctx;/, 'the UI must mount before asynchronous initialization');
+assert.match(read('renderer/js/app.js'), /const mediaTask = initMedia\(\)[\s\S]*const libraryTask = \(async \(\) => \{[\s\S]*await lib\.load\(\)[\s\S]*Promise\.allSettled\(\[mediaTask, libraryTask\]\)/, 'library loading must not wait for media server initialization');
 assert.match(read('renderer/js/app.js'), /app\.replaceChildren\(topEl, contentEl\)/, 'mounting the application must replace the initial boot screen instead of leaving it visible');
 assert.doesNotMatch(read('renderer/js/app.js'), /app\.append\(topEl, contentEl\)/, 'the initial boot screen must not remain beside the mounted application');
 assert.ok(read('renderer/js/app.js').includes('window.__playlistBootFailed?.(error)'), 'fatal boot errors must be surfaced to the user');
@@ -96,5 +97,10 @@ assert.ok(read('main.js').includes("on('render-process-gone'"), 'renderer crashe
 assert.ok(read('renderer/js/boot-guard.js').includes('event.filename'), 'startup diagnostics must include source filename');
 assert.ok(read('renderer/js/boot-guard.js').includes('event.lineno'), 'startup diagnostics must include source line');
 
-assert.match(read('main.js'), /openDevTools\(\{ mode: 'detach' \}\)/, 'diagnostic PC build must automatically open detached DevTools');
+assert.doesNotMatch(read('main.js'), /loadFile\([\s\S]*?openDevTools\(/, 'DevTools must not open automatically on application startup');
+assert.ok(read('main.js').includes("handle('window:control'"), 'custom titlebar controls must be handled in the main process');
+assert.ok(read('preload.js').includes("windowControl: call('window:control')"), 'renderer must use the isolated window-control bridge');
+assert.ok(read('renderer/js/app.js').includes('window-controls'), 'desktop titlebar must render themed window controls');
+assert.ok(playerUi.includes("h('div.ta', t.artist || 'Неизвестный исполнитель')"), 'mini-player must always show the track artist');
+assert.ok(css.includes('.win-control.close:hover') && css.includes('rgba(31,26,54,.68)'), 'desktop controls and mini-player must use the glass theme');
 assert.ok(read('main.js').includes("failed to load index.html"), 'main process must log HTML load failures');
