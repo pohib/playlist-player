@@ -34,6 +34,7 @@ export function createMini(ctx) {
   let playBtn, favBtn, shuffleBtn, repeatBtn, volumeBtn, info, coverNode, miniRoot;
   const prefsKey = () => `${prefs.get('app.spectrum.mini.enabled')}|${prefs.get('app.coverAnimation.enabled')}`;
   const build = () => {
+    const wasMounted = lastTrackId !== null;
     const t = p.currentTrack;
     if (!t) { root.replaceChildren(); document.body.classList.remove('has-mini'); lastTrackId = null; return; }
     document.body.classList.add('has-mini');
@@ -53,9 +54,10 @@ export function createMini(ctx) {
     volSlider = h('input', { type: 'range', min: 0, max: 100, value: Math.round(p.volume * 100), 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 100); paintVolumeRange(volSlider, p.volume); } });
     const miniSpectrum = spec ? h('div.mini-spectrum', spectrumCanvas()) : null;
     const tools = h('div.mini-tools', favBtn, shuffleBtn, repeatBtn, h('button.ibtn', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)), h('div.vol', volumeBtn, volSlider));
-    miniRoot = h('div.mini' + (playing ? '.playing' : ''), { onclick: (e) => { if (!e.target.closest('button,input')) ctx.openFull(); } },
+    miniRoot = h('div.mini' + (playing ? '.playing' : ''), { onclick: (e) => { const path = e.composedPath?.() || []; const controlClick = path.some((node) => node instanceof Element && node.matches('button,input')); if (!controlClick && !e.target.closest('button,input')) ctx.openFull(); } },
       h('div.line', cover, info, transport, ...(miniSpectrum ? [miniSpectrum] : []), tools),
       !spec ? h('div.mprog', (prog = h('i'))) : null);
+    if (wasMounted) miniRoot.style.animation = 'none';
     root.replaceChildren(miniRoot); lastTrackId = t.id; lastPrefs = prefsKey(); paintVolumeRange(volSlider, p.volume); time();
   };
   const patch = () => {
