@@ -562,6 +562,9 @@ struct TrackEditSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var artist = ""
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var artworkData: Data?
+    @State private var removeArtwork = false
 
     var body: some View {
         NavigationStack {
@@ -569,6 +572,41 @@ struct TrackEditSheet: View {
                 Section("Трек") {
                     TextField("Название", text: $title)
                     TextField("Исполнитель", text: $artist)
+                }
+                Section("Обложка трека") {
+                    HStack(spacing: 14) {
+                        Group {
+                            if let artworkData, let image = UIImage(data: artworkData) {
+                                Image(uiImage: image).resizable().scaledToFill()
+                            } else if removeArtwork {
+                                Image(systemName: "music.note")
+                                    .font(.title2).foregroundStyle(.secondary)
+                                    .frame(width: 76, height: 76)
+                                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                            } else {
+                                TrackCover(track: track, size: 76, corner: 12)
+                            }
+                        }
+                        .frame(width: 76, height: 76)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared) {
+                                Label("Выбрать изображение", systemImage: "photo")
+                            }
+                            .tint(Theme.accentA)
+                            if track.customArtworkFilename != nil || artworkData != nil {
+                                Button("Вернуть исходную обложку", role: .destructive) {
+                                    artworkData = nil
+                                    selectedPhoto = nil
+                                    removeArtwork = true
+                                }
+                                .font(.footnote)
+                            }
+                        }
+                    }
+                    Text("Своя обложка хранится в библиотеке приложения и не заменяется при обновлении плейлиста.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section {
                     Text("Правки хранятся на устройстве и не меняются при обновлении плейлиста.")
@@ -584,7 +622,8 @@ struct TrackEditSheet: View {
                 ToolbarItem(placement: .topBarLeading) { Button("Отмена") { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Сохранить") {
-                        library.updateTrack(track.id, in: playlistID, title: title, artist: artist)
+                        library.updateTrack(track.id, in: playlistID, title: title, artist: artist,
+                                            artworkData: artworkData, removeCustomArtwork: removeArtwork)
                         dismiss()
                     }
                     .fontWeight(.semibold)
@@ -592,6 +631,13 @@ struct TrackEditSheet: View {
                 }
             }
             .onAppear { title = track.title; artist = track.artist }
+            .onChange(of: selectedPhoto) { _, item in
+                guard let item else { return }
+                Task {
+                    artworkData = try? await item.loadTransferable(type: Data.self)
+                    if artworkData != nil { removeArtwork = false }
+                }
+            }
         }
         .preferredColorScheme(.dark)
     }
