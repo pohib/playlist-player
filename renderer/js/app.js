@@ -142,7 +142,6 @@ document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input,t
       toast('Не удалось загрузить библиотеку. Проверьте доступ к папке данных приложения.', { error: true, title: 'Ошибка библиотеки' });
     }
 
-    if (prefs.get('app.keepScreenAwake')) window.api.setKeepAwake(true);
     window.__playlistBootReady?.();
   } catch (error) {
     console.error('[boot] fatal renderer initialization error:', error);
