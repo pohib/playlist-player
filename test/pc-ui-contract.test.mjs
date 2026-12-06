@@ -68,7 +68,7 @@ assert.ok(read('renderer/js/player.js').includes('an.fftSize = 8192') && read('r
 assert.ok(sheets.includes('const yAt = (v) => H - clamp(v, 0, 1) * H') && sheets.includes("c.fillText('0 dBFS'") && sheets.includes("c.fillText('-96'"), 'EQ spectrum must render the full-height dBFS contour and scale');
 assert.ok(sheets.includes("eq.captureAB('A')") && sheets.includes("eq.selectAB('B')"), 'EQ UI must provide A/B snapshots and comparison');
 assert.ok(sheets.includes('new Float32Array(512)') && sheets.includes('20000])'), 'EQ response analyzer must render a dense logarithmic frequency grid');
-assert.ok(sheets.includes('const spectrum = ctx.player.spectrum, liveBars = spectrum?.bars') && sheets.includes('requestAnimationFrame(animateAnalyzer)'), 'EQ graph must overlay the live spectrum at animation-frame cadence');
+assert.ok(sheets.includes('const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum') && sheets.includes('requestAnimationFrame(animateAnalyzer)'), 'EQ graph must overlay the live spectrum at animation-frame cadence');
 assert.ok(sheets.includes('cancelAnimationFrame(analyzerFrame)'), 'EQ analyzer animation must stop when its window closes');
 assert.ok(equalizer.includes('setBypass(i, value)') && equalizer.includes('setSolo(i)'), 'each EQ band must support independent bypass and solo');
 assert.ok(equalizer.includes('this.stages[i].dry.gain') && equalizer.includes('this.stages[i].wet.gain'), 'EQ bands must use real dry/wet signal routing for bypass and solo');
