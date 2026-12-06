@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
-import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ } from '../renderer/js/eq.js';
+import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians } from '../renderer/js/eq.js';
 for (const q of [0.1, 0.25, 0.5, 1, 2, 8, 18]) assert.ok(Math.abs(octavesToQ(qToOctaves(q)) - q) < 1e-8, 'Q and octave bandwidth conversions should be reversible');
 assert.ok(qToOctaves(0.5) > qToOctaves(2), 'lower Q should represent a wider filter bandwidth');
+const wrappedPhase = unwrapPhaseRadians(Float32Array.from([170, -170, -150].map((v) => v * Math.PI / 180)));
+assert.ok(Math.abs(wrappedPhase[1] * 180 / Math.PI - 190) < 1e-4, 'phase unwrap should remove a positive wrap discontinuity');
+assert.ok(Math.abs(wrappedPhase[2] * 180 / Math.PI - 210) < 1e-4, 'phase unwrap should preserve continuity across successive bins');
+const negativeWrappedPhase = unwrapPhaseRadians(Float32Array.from([-170, 170].map((v) => v * Math.PI / 180)));
+assert.ok(Math.abs(negativeWrappedPhase[1] * 180 / Math.PI + 190) < 1e-4, 'phase unwrap should remove a negative wrap discontinuity');
 
 const spectrum = new SpectrumModel();
 assert.equal(BARS, 96, 'desktop spectrum should expose a detailed 96-band logarithmic spectrum');
