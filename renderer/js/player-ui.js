@@ -49,11 +49,11 @@ export function createMini(ctx) {
             (volSlider = h('input', { type: 'range', min: 0, max: 100, value: Math.round(p.volume * 100), 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 100); paintVolumeRange(volSlider, p.volume); } })))),
       spec ? spectrumCanvas() : h('div.mprog', (prog = h('i')))));
     if (volSlider) paintVolumeRange(volSlider, p.volume);
-    root.replaceChildren(el); lastKey = `${t.id}|${playing}|${p.isLoading}|${p.errorMessage}|${ctx.lib.isFavorite(t)}|${p.shuffle}|${p.repeatMode}|${spec}|${anim}`;
+    root.replaceChildren(el); lastKey = key();
     time();
   };
   const time = () => { if (prog) { const d = p.duration || 0; prog.style.width = (d > 0 ? clamp(p.currentTime / d, 0, 1) * 100 : 0) + '%'; } };
-  const key = () => { const t = p.currentTrack; return t ? `${t.id}|${p.isPlaying}|${p.isLoading}|${p.errorMessage}|${p.shuffle}|${p.repeatMode}|${prefs.get('app.spectrum.mini.enabled')}|${prefs.get('app.coverAnimation.enabled')}` : null; };
+  const key = () => { const t = p.currentTrack; return t ? `${t.id}|${p.isPlaying}|${p.isLoading}|${p.errorMessage}|${ctx.lib.isFavorite(t)}|${p.shuffle}|${p.repeatMode}|${prefs.get('app.spectrum.mini.enabled')}|${prefs.get('app.coverAnimation.enabled')}` : null; };
   const update = () => { if (key() !== lastKey) build(); };
   p.on('state', () => { update(); if (volSlider) paintVolumeRange(volSlider, p.volume); }); p.on('time', time); ctx.lib.on('change', update);
   build(); return { el: root, update, rebuild: build };
