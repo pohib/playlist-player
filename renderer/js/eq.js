@@ -77,26 +77,40 @@ export class EqualizerModel {
 
 export const BARS = 64;
 export class SpectrumModel {
-  constructor() { this.bars = new Float32Array(BARS); this.peaks = new Float32Array(BARS); this.analyser = null; this.buf = null; this.sr = 48000; }
+  constructor() {
+    this.bars = new Float32Array(BARS); this.peaks = new Float32Array(BARS); this.analyser = null; this.buf = null; this.sr = 48000;
+    this.sensitivityDb = 0; this.smoothing = 0.72; this.peakFall = 0.0035;
+    try { const saved = JSON.parse(localStorage.getItem('spectrum.settings.v1') || 'null'); if (saved) {
+      this.sensitivityDb = clamp(Number(saved.sensitivityDb) || 0, -24, 24);
+      this.smoothing = clamp(Number(saved.smoothing) || 0.72, 0.1, 0.95);
+      this.peakFall = clamp(Number(saved.peakFall) || 0.0035, 0.001, 0.02);
+    } } catch {}
+  }
   attach(analyser, sr) { this.analyser = analyser; this.sr = sr; this.buf = new Float32Array(analyser.frequencyBinCount); this.edges = null; }
+  configure(values = {}) {
+    if (values.sensitivityDb != null) this.sensitivityDb = clamp(Number(values.sensitivityDb), -24, 24);
+    if (values.smoothing != null) this.smoothing = clamp(Number(values.smoothing), 0.1, 0.95);
+    if (values.peakFall != null) this.peakFall = clamp(Number(values.peakFall), 0.001, 0.02);
+    try { localStorage.setItem('spectrum.settings.v1', JSON.stringify({ sensitivityDb: this.sensitivityDb, smoothing: this.smoothing, peakFall: this.peakFall })); } catch {}
+    return { sensitivityDb: this.sensitivityDb, smoothing: this.smoothing, peakFall: this.peakFall };
+  }
   reset() { this.bars.fill(0); this.peaks.fill(0); }
-  /** Читает FFT и обновляет 64 логарифмические полосы 40 Гц…16 кГц с удержанием пиков. */
+  /** Логарифмический FFT-анализ с отдельной настройкой чувствительности, сглаживания и спада пиков. */
   update() {
     const a = this.analyser; if (!a) return this.decay();
     a.getFloatFrequencyData(this.buf);
     const n = this.buf.length, binHz = this.sr / (2 * n);
     if (!this.edges) { this.edges = []; for (let i = 0; i <= BARS; i++) this.edges.push(40 * Math.pow(16000 / 40, i / BARS) / binHz); }
-    let any = false;
+    let any = false; const attack = clamp(1 - this.smoothing * 0.72, 0.12, 0.92), release = this.smoothing;
     for (let i = 0; i < BARS; i++) {
       const lo = Math.max(1, Math.floor(this.edges[i])), hi = Math.min(n - 1, Math.max(lo, Math.ceil(this.edges[i + 1]) - 1));
       let m = -Infinity; for (let k = lo; k <= hi; k++) if (this.buf[k] > m) m = this.buf[k];
-      let lvl = clamp((m + 88) / 62, 0, 1); lvl = Math.pow(lvl, 1.35) * (0.82 + 0.28 * i / BARS);
-      lvl = clamp(lvl, 0, 1); if (lvl > 0.01) any = true;
-      this.bars[i] = lvl > this.bars[i] ? this.bars[i] + (lvl - this.bars[i]) * 0.72 : this.bars[i] * 0.88 + lvl * 0.12;
-      if (this.bars[i] >= this.peaks[i]) this.peaks[i] = this.bars[i];
-      else this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - 0.0035);
+      let lvl = clamp((m + 88 + this.sensitivityDb) / 62, 0, 1); lvl = clamp(Math.pow(lvl, 1.35) * (0.82 + 0.28 * i / BARS), 0, 1);
+      if (lvl > 0.01) any = true;
+      this.bars[i] = lvl > this.bars[i] ? this.bars[i] + (lvl - this.bars[i]) * attack : this.bars[i] * release + lvl * (1 - release);
+      if (this.bars[i] >= this.peaks[i]) this.peaks[i] = this.bars[i]; else this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - this.peakFall);
     }
     if (!any) this.decay();
   }
-  decay() { for (let i = 0; i < BARS; i++) { this.bars[i] = this.bars[i] < 0.01 ? 0 : this.bars[i] * 0.8; this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - 0.0035); } }
+  decay() { for (let i = 0; i < BARS; i++) { this.bars[i] = this.bars[i] < 0.01 ? 0 : this.bars[i] * this.smoothing; this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - this.peakFall); } }
 }
