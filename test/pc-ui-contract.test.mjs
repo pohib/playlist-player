@@ -46,7 +46,8 @@ assert.ok(playerUi.includes('const prefsKey = () =>') && playerUi.includes('if (
 assert.ok(equalizer.includes('bands: 8') && equalizer.includes("'lowpass', 'highpass'"), 'desktop equalizer must provide eight bands and multiple filter types');
 assert.ok(sheets.includes("canvas.addEventListener('pointerdown'") && sheets.includes('eq.setFreq(dragBand'), 'equalizer response curve must be directly editable');
 assert.ok(sheets.includes('individual.forEach((response, band)') && sheets.includes('selectedBand'), 'EQ graph must expose individual filter responses and a focused selected band');
-assert.ok(sheets.includes('unwrapPhaseRadians(totalPhase)') && sheets.includes('eq-graph-toolbar') && sheets.includes('eq-phase-toggle') && sheets.includes('aria-pressed'), 'EQ graph must expose an accessible phase-response overlay with phase unwrapping');
+assert.ok(sheets.includes('unwrapPhaseRadians(totalPhase)') && sheets.includes('eq-graph-toolbar') && sheets.includes('eq-phase-toggle') && sheets.includes('aria-pressed') && sheets.includes("phaseToggle.textContent = showPhase ? 'Фаза: вкл' : 'Фаза: выкл'"), 'EQ graph must expose an accessible phase-response overlay with phase unwrapping');
+assert.ok(sheets.includes("solo ? (stage === 0 ? 'bandpass' : 'peaking')") && sheets.includes('eq.soloBand == null || solo'), 'phase and magnitude plots must follow the actual solo band-pass chain');
 assert.ok(sheets.includes('const active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band)') && sheets.includes('if (active)'), 'summed EQ response must exclude disabled, bypassed and non-solo bands');
 assert.ok(equalizer.includes('export function unwrapPhaseRadians(values)'), 'phase unwrap helper must be available for deterministic unit tests');
 assert.ok(sheets.includes("canvas.addEventListener('wheel'") && sheets.includes('event.shiftKey'), 'EQ graph must support fine Q adjustment with Shift + mouse wheel');
