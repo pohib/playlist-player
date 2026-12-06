@@ -6,4 +6,4 @@ export function fileUrl(path) {
   const b = btoa(String.fromCharCode(...new TextEncoder().encode(path))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return prefix + b;
 }
-export const coverSrc = (t) => (t ? (t.coverPath ? fileUrl(t.coverPath) : t.coverURL) || null : null);
+export const coverSrc = (t) => (t ? (t.customCoverPath ? fileUrl(t.customCoverPath) : t.coverPath ? fileUrl(t.coverPath) : t.coverURL) || null : null);
