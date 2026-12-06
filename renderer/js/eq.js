@@ -21,6 +21,37 @@ export function unwrapPhaseRadians(values) {
   return result;
 }
 
+// Сравнивает реальный отклик полос в dB и оценивает встречные коррекции.
+// Для последовательных фильтров dB складываются, поэтому разница "с/без полосы"
+// точно показывает её вклад в общую АЧХ на каждой частоте.
+export function analyzeBandInteraction(responses, activeBands, selectedBand = 0) {
+  const length = responses[0]?.length || 0;
+  const bandDb = responses.map((response, band) => {
+    const values = new Float32Array(length);
+    for (let i = 0; i < length; i++) {
+      const magnitude = Number(response[i]);
+      values[i] = activeBands[band] && Number.isFinite(magnitude) && magnitude > 0
+        ? 20 * Math.log10(magnitude) : 0;
+    }
+    return values;
+  });
+  const totalDb = new Float32Array(length), withoutSelectedDb = new Float32Array(length);
+  const boostDb = new Float32Array(length), cutDb = new Float32Array(length), cancellationDb = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    let total = 0, without = 0, boost = 0, cut = 0;
+    for (let band = 0; band < bandDb.length; band++) {
+      if (!activeBands[band]) continue;
+      const value = bandDb[band][i];
+      total += value;
+      if (band !== selectedBand) without += value;
+      if (value > 0) boost += value; else cut -= value;
+    }
+    totalDb[i] = total; withoutSelectedDb[i] = without;
+    boostDb[i] = boost; cutDb[i] = cut; cancellationDb[i] = Math.min(boost, cut);
+  }
+  return { bandDb, totalDb, withoutSelectedDb, boostDb, cutDb, cancellationDb };
+}
+
 export const EQ = { defaultFreqs: [32, 90, 220, 520, 1200, 3000, 7200, 16000], maxGain: 18, minF: 20, maxF: 20000, minQ: 0.1, maxQ: 18, bands: 8 };
 const BAND_TYPES = ['peaking', 'lowshelf', 'highshelf', 'notch', 'lowpass', 'highpass'];
 const expandLegacyBands = (values, fallback) => values?.length === 8 ? [...values] : values?.length === 5 ? [values[0], values[0], values[1], values[2], values[3], values[3], values[4], values[4]] : [...fallback];
