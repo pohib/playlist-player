@@ -156,7 +156,7 @@ export function eqSheet(ctx) {
   const eq = ctx.player.eq; const s = sheet({ title: 'Параметрический эквалайзер', size: 'lg' });
   s.el.classList.add('eq-pro-sheet');
   const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.bands }, () => Array.from({ length: 4 }, () => off.createBiquadFilter()));
-  const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку или боковые маркеры ширины Q. Стрелки меняют частоту и усиление, Shift + стрелки — Q, Home сбрасывает выбранную полосу.' }); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512);
+  const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку или боковые маркеры ширины Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, B — bypass, S — solo, Home сбрасывает полосу.' }); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512);
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     const butterworthQ = { 12:[0.7071], 24:[0.5412,1.3065], 36:[0.5176,0.7071,1.9319], 48:[0.5098,0.6013,0.8999,2.5629] };
@@ -239,7 +239,10 @@ export function eqSheet(ctx) {
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); const direction = event.key === 'ArrowRight' ? 1 : -1; eq.setFreq(i, eq.freqs[i] * Math.pow(2, direction * .08 * fine)); }
     else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && event.shiftKey && !['lowpass','highpass','lowshelf','highshelf'].includes(type)) { event.preventDefault(); eq.setQ(i, eq.q[i] * Math.exp((event.key === 'ArrowUp' ? 1 : -1) * .12)); }
     else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { if (['lowpass','highpass'].includes(type)) return; event.preventDefault(); eq.setGain(i, eq.gains[i] + (event.key === 'ArrowUp' ? 1 : -1) * fine); }
-    else if (event.key === 'Home') { event.preventDefault(); eq.setFreq(i, EQ.defaultFreqs[i]); eq.setGain(i, 0); eq.setQ(i, .707); }
+    else if (event.key === '[' || event.key === ']') { event.preventDefault(); selectedBand = (i + (event.key === ']' ? 1 : EQ.bands - 1)) % EQ.bands; updateSelectedBand(); updateSliders(); }
+    else if (event.key.toLowerCase() === 'b') { event.preventDefault(); eq.setBypass(i, !eq.bypassed[i]); updateSliders(); }
+    else if (event.key.toLowerCase() === 's') { event.preventDefault(); eq.setSolo(i); updateSliders(); }
+    else if (event.key === 'Home') { event.preventDefault(); eq.setFreq(i, EQ.defaultFreqs[i]); eq.setGain(i, 0); eq.setQ(i, .707); eq.setType(i, 'peaking'); eq.setSlope(i, 12); eq.setBypass(i, false); if (eq.soloBand != null) eq.setSolo(eq.soloBand); updateSliders(); }
   });
   const endGraphDrag = () => { dragBand = null; canvas.classList.remove('dragging'); delete canvas.dataset.dragMode; delete canvas.dataset.dragStartY; delete canvas.dataset.dragStartQ; delete canvas.dataset.qHandle; };
   canvas.addEventListener('pointerup', endGraphDrag); canvas.addEventListener('pointercancel', endGraphDrag);

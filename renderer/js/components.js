@@ -68,7 +68,7 @@ function draw(c) {
   ctx.shadowColor = 'rgba(0,0,0,.62)'; ctx.shadowBlur = 3 * dpr;
   for (let i = 0; i < count; i++) {
     const source = Math.min(BARS - 1, Math.floor((i + 0.5) * BARS / count));
-    const bh = Math.max(2 * dpr, bars[source] * hh), x = i * (bw + gap);
+    const bh = Math.max(4 * dpr, bars[source] * hh), x = i * (bw + gap);
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x, hh - bh, bw, Math.min(radius, Math.max(0, bh / 2)));
     else ctx.rect(x, hh - bh, bw, bh);
@@ -77,8 +77,11 @@ function draw(c) {
   ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.98)';
   for (let i = 0; i < count; i++) {
     const source = Math.min(BARS - 1, Math.floor((i + 0.5) * BARS / count));
-    const x = i * (bw + gap), py = hh - Math.max(2 * dpr, peaks[source] * hh);
-    ctx.fillRect(x, py, bw, Math.max(1.25 * dpr, 1));
+    const x = i * (bw + gap), peakLevel = peaks[source];
+    if (peakLevel > 0.015) {
+      const py = Math.max(0, hh - Math.max(4 * dpr, peakLevel * hh) - 2 * dpr);
+      ctx.fillRect(x, py, bw, Math.max(1.25 * dpr, 1));
+    }
   }
 }
 export function spectrumCanvas(cls = '') {
