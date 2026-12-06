@@ -657,9 +657,9 @@ input:not([type=range]), textarea, select {
 
 /* ===== PC 1.6.3: balanced mini-player and professional EQ controls ===== */
 @media (min-width:1000px) {
-  .mini { width:min(1120px,calc(100% - 48px)); padding:12px 20px 8px; }
+  .mini { width:min(1280px,calc(100% - 48px)); padding:12px 20px 8px; }
   .mini .line { position:relative; gap:14px; min-height:58px; }
-  .mini .info { flex:0 1 auto; width:min(38%,420px); min-width:250px; }
+  .mini .info { flex:0 1 auto; width:min(calc(50% - 310px),420px); min-width:240px; }
   .mini .tt { font-size:16px; line-height:1.35; letter-spacing:-.15px; }
   .mini .ta { font-size:13px; margin-top:3px; }
   .mini .ctl { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); justify-content:center; gap:5px; white-space:nowrap; }
