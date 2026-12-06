@@ -58,6 +58,14 @@ eq.setBypass(0, true);
 assert.equal(eq.stages[0].wet.gain.value, 0, 'band bypass should mute its processed path');
 assert.equal(eq.stages[0].dry.gain.value, 1, 'band bypass should preserve the original signal');
 eq.setBypass(0, false);
+eq.setGain(1, 7.5); eq.setFreq(1, 180); eq.setQ(1, 2.4); eq.setType(1, 'notch'); eq.setSlope(1, 24); eq.setBypass(1, true);
+const copiedBand = eq.copyBand(1);
+assert.deepEqual(copiedBand, { gain: 7.5, freq: 180, q: 2.4, type: 'notch', slope: 24, bypassed: true }, 'copy should capture every editable parameter of a band');
+assert.equal(eq.pasteBand(5, copiedBand), true, 'paste should apply a copied band to another slot');
+assert.deepEqual(eq.copyBand(5), copiedBand, 'paste should reproduce gain, frequency, Q, filter type, slope and bypass state');
+assert.equal(eq.pasteBand(8, copiedBand), false, 'paste should reject an out-of-range destination band');
+assert.equal(eq.copyBand(-1), null, 'copy should reject an out-of-range source band');
+eq.setBypass(1, false); eq.setType(1, 'peaking'); eq.setSlope(1, 12);
 for (const [slope, expectedQ] of [[12,[0.7071]],[24,[0.5412,1.3065]],[36,[0.5176,0.7071,1.9319]],[48,[0.5098,0.6013,0.8999,2.5629]]]) {
   eq.setType(0, 'lowpass'); eq.setSlope(0, slope);
   const chain = eq.filterChains[0];
