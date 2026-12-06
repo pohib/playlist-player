@@ -40,7 +40,7 @@ const canvases = new Set(); let loopOn = false; let spectrumSrc = null;
 export function bindSpectrum(player) { spectrumSrc = player; }
 function loop() {
   if (!canvases.size) { loopOn = false; return; }
-  const sp = spectrumSrc.spectrum; sp.update();
+  const sp = spectrumSrc.spectrum; sp.update(); spectrumSrc.preEqSpectrum?.update();
   for (const c of canvases) { if (!c.el.isConnected) { canvases.delete(c); continue; } draw(c); }
   requestAnimationFrame(loop);
 }
