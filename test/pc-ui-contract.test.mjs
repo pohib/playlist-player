@@ -78,5 +78,9 @@ assert.ok(read('renderer/js/sheets.js').includes('Изменить обложк�
 assert.doesNotMatch(read('main.js'), /powerSaveBlocker|power:keepAwake|blockerId/, 'display sleep prevention must be removed from main process');
 assert.doesNotMatch(read('preload.js'), /setKeepAwake|power:keepAwake/, 'display sleep prevention must be removed from preload bridge');
 
+const mainSource = read('main.js');
+assert.ok(mainSource.indexOf('createWindow();') < mainSource.indexOf('mediaReady = media.start();'), 'BrowserWindow must open before the local media server starts');
+assert.match(mainSource, /handle\('fs:url', async \(p\) => \{ await mediaReady;/, 'media URLs must wait until the local server is ready');
+
 assert.ok(read('renderer/js/player-ui.js').includes("stageHost.addEventListener('pointerup'"), 'full player must support swipe navigation on the cover');
 assert.ok(read('renderer/style.css').includes('@keyframes pc-cover-out-left'), 'cover swipe transitions must be animated');

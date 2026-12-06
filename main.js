@@ -12,6 +12,7 @@ const files = require('./main/files');
 const { UA, AppError } = require('./main/util');
 
 const media = new MediaServer();
+let mediaReady = Promise.resolve();
 const vk = new VKClient();
 let win = null;
 
@@ -71,6 +72,7 @@ async function remoteSource(track) {
 }
 
 handle('audio:resolve', async (track) => {
+  await mediaReady;
   if (track.localPath && fs.existsSync(track.localPath)) return { url: media.fileURL(track.localPath), local: true };
   const key = track.vkAudioId ? 'vk_' + vkKey(track.vkAudioId) : 'ym_' + track.ymId;
   fs.mkdirSync(DIRS.cache(), { recursive: true });
@@ -112,7 +114,7 @@ handle('fs:transfer', ({ src, playlistId, move }) => {
 handle('fs:rmdir', (playlistId) => { if (/^[\w-]+$/.test(playlistId)) fs.rmSync(path.join(DIRS.playlists(), playlistId), { recursive: true, force: true }); return true; });
 handle('fs:isdir', (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } });
 handle('fs:exists', (p) => fs.existsSync(p));
-handle('fs:url', (p) => media.fileURL(p));
+handle('fs:url', async (p) => { await mediaReady; return media.fileURL(p); });
 handle('fs:scan', (root) => files.scanFolder(root));
 handle('fs:meta', (paths) => files.readMetadata(paths, DIRS.covers()));
 handle('dialog:files', async () => (await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'],
@@ -153,12 +155,20 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(async () => {
-    await media.start();
+  app.whenReady().then(() => {
     if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]));
     else Menu.setApplicationMenu(null);
+
+    // Показываем окно сразу: запуск локального HTTP-сервера не должен блокировать
+    // создание BrowserWindow и оставлять пользователю пустой экран.
     createWindow();
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
+
+    mediaReady = media.start();
+    mediaReady.catch((error) => {
+      console.error('[startup] local media server failed:', error);
+      win?.webContents.send('app:media-server-error', error?.message || String(error));
+    });
   });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 }
