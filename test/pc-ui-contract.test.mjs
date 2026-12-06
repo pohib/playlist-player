@@ -74,6 +74,17 @@ assert.ok(sheets.includes("eq.captureAB('A')") && sheets.includes("eq.selectAB('
 assert.ok(css.includes('grid-template-columns:repeat(4,minmax(230px,1fr))') && css.includes('width:min(1680px,calc(100vw - 48px))'), 'EQ workbench must expand and use readable four-column band cards');
 assert.ok(read('renderer/js/app.js').includes("}, '-'),"), 'minimize control must use a short hyphen glyph');
 
+assert.ok(compactSpectrumContract(), 'mini spectrum must draw gradient bars before white peak markers and use theme accent colors');
+function compactSpectrumContract() {
+  const renderer = read('renderer/js/components.js');
+  return renderer.includes("getPropertyValue('--a-rgb')") &&
+    renderer.indexOf('ctx.fillStyle = g;') < renderer.indexOf("ctx.fillStyle = 'rgba(255,255,255,.76)'");
+}
+assert.ok(css.includes('height:clamp(210px,30vh,340px)') && css.includes('opacity:.48'), 'full-player spectrum must have a larger readable canvas');
+assert.ok(css.includes('grid-template-columns:repeat(4,minmax(0,1fr))') && css.includes('overflow-x:hidden'), 'EQ bands must fit four compact cards without horizontal scrolling');
+assert.ok(css.includes('.win-control[aria-label="Свернуть окно"]::before') && css.includes('justify-content:center'), 'minimize glyph must be optically centered');
+assert.ok(css.includes('--glass-outline:rgba(255,255,255,.085)') && css.includes('inset 0 1px 0 var(--glass-inner)'), 'app surfaces must use unified soft glass outlines and shadows');
+
 console.log('All PC UI contract checks passed.');
 
 // Parse every shipped JavaScript module before packaging. The previous renderer startup
