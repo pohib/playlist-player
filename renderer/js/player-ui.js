@@ -74,6 +74,33 @@ export function openFullPlayer(ctx) {
     h('div.volrow', volIc, vol), h('div.tools', h('button.chip', { onclick: () => queueSheet(ctx) }, icon('list', 14), 'Очередь'), sleepBtn, rateBtn, h('button.chip', { onclick: () => eqSheet(ctx) }, icon('eq', 14), 'Эквалайзер')), note);
   root.append(fbg, ftop, body); document.body.append(root); ctx.full = { close };
 
+  // Desktop equivalent of the iOS cover swipe: horizontal drag on the artwork
+  // changes the track, while vertical gestures and controls keep their behavior.
+  let coverPointer = null;
+  stageHost.addEventListener('pointerdown', (event) => {
+    if (!event.target.closest('.acover')) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    coverPointer = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    stageHost.setPointerCapture?.(event.pointerId);
+  });
+  stageHost.addEventListener('pointerup', (event) => {
+    if (!coverPointer || coverPointer.id !== event.pointerId) return;
+    const dx = event.clientX - coverPointer.x, dy = event.clientY - coverPointer.y;
+    coverPointer = null;
+    if (Math.abs(dx) < 72 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+    const direction = dx < 0 ? 'next' : 'previous';
+    root.classList.remove('swipe-next', 'swipe-previous', 'swipe-enter-next', 'swipe-enter-previous');
+    root.classList.add('swipe-' + direction);
+    setTimeout(() => {
+      if (closed) return;
+      direction === 'next' ? p.next() : p.previous();
+      root.classList.remove('swipe-' + direction);
+      root.classList.add('swipe-enter-' + direction);
+      setTimeout(() => root.classList.remove('swipe-enter-' + direction), 260);
+    }, 150);
+  });
+  stageHost.addEventListener('pointercancel', () => { coverPointer = null; });
+
   const update = () => {
     const t = p.currentTrack; if (!t) return close();
     const playing = p.isPlaying; root.classList.toggle('playing', playing);
