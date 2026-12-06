@@ -257,7 +257,9 @@ struct TrackCover: View {
 
     @ViewBuilder private var content: some View {
         if let t = track {
-            if let url = AudioPaths.coverURL(for: t), FileManager.default.fileExists(atPath: url.path) {
+            if let url = AudioPaths.trackArtworkURL(for: t), FileManager.default.fileExists(atPath: url.path) {
+                CachedLocalImage(url: url, targetSize: size) { placeholder(t.artist + t.title) }
+            } else if let url = AudioPaths.coverURL(for: t), FileManager.default.fileExists(atPath: url.path) {
                 CachedLocalImage(url: url, targetSize: size) { placeholder(t.artist + t.title) }
             } else if let s = t.coverURL, let url = URL(string: s) {
                 AsyncImage(url: url) { phase in
