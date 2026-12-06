@@ -16,7 +16,7 @@ const css = read('renderer/style.css');
 
 assert.ok(components.includes("if (opts.spectrum && cur)"), 'playlist spectrum must be attached only to the current track row');
 assert.ok(views.includes("{ spectrum: false }"), 'global search rows must not render playlist spectrum');
-assert.ok(sheets.includes('const spectrum = ctx.player.spectrum, liveBars = spectrum?.bars') && sheets.includes('canvas,') && !sheets.includes('eq-live-spectrum'), 'live FFT analyzer must be integrated into the EQ response graph without a duplicate standalone panel');
+assert.ok(sheets.includes('const spectrum = ctx.player.spectrum, liveBars = spectrum?.bars') && sheets.includes('canvas.eqcurve') && !sheets.includes('eq-live-spectrum'), 'live FFT analyzer must be integrated into the EQ response graph without a duplicate standalone panel');
 assert.ok(!css.includes('.eq-live-spectrum'), 'obsolete standalone spectrum panel styling must be removed');
 assert.ok(playerUi.includes('function paintVolumeRange') && playerUi.includes('paintVolumeRange(vol, p.volume)'), 'mini and full player volume sliders must render a filled track');
 assert.ok(css.includes('.pl-head { justify-content: center;'), 'playlist header must be centered');
@@ -207,3 +207,9 @@ assert.ok(css.includes('.mini {') && css.includes('backdrop-filter:blur(34px) sa
 assert.ok(sheets.includes("const eqStatus = h('div.grow', eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен')") && sheets.includes("eqStatus.textContent = eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен'"), 'EQ toolbar status must reflect the master enabled state initially and after every model change');
 
 assert.ok(equalizer.includes('resetBand(i)') && sheets.includes("classList") && sheets.includes("band-reset") && sheets.includes('eq.resetBand(i)'), 'each EQ band must expose an independent reset control');
+
+assert.ok(sheets.includes('graphSnapshot = { individual, total: tot }'), 'EQ graph must retain per-band and total response samples for contribution analysis');
+assert.ok(sheets.includes('graphReadout.textContent') && sheets.includes('Суммарно:'), 'EQ graph hover readout must expose selected-band contribution and total response');
+assert.ok(sheets.includes('event.shiftKey) { selectedBand = hit.i; eq.setBypass(hit.i, !eq.bypassed[hit.i])'), 'Shift-clicking a band marker must toggle its bypass without dragging the curve');
+assert.ok(sheets.includes('eq-band-legend') && sheets.includes('Выбрать полосу B'), 'EQ graph must expose direct band selection controls');
+assert.ok(css.includes('.eq-band-legend') && css.includes('.eq-readout'), 'EQ contribution legend and readout must be styled');
