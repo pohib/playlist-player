@@ -43,7 +43,7 @@ export class Player {
     const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const src = ctx.createMediaElementSource(this.audio);
     const [inp, out] = this.eq.build(ctx);
-    const an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.55; an.minDecibels = -100; an.maxDecibels = -10;
+    const an = ctx.createAnalyser(); an.fftSize = 8192; an.smoothingTimeConstant = 0; an.minDecibels = -110; an.maxDecibels = 0;
     src.connect(inp); out.connect(an); an.connect(ctx.destination);
     this.spectrum.attach(an, ctx.sampleRate);
   }
