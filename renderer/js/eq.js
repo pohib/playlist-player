@@ -66,7 +66,7 @@ export class SpectrumModel {
   constructor() { this.bars = new Float32Array(BARS); this.peaks = new Float32Array(BARS); this.analyser = null; this.buf = null; this.sr = 48000; }
   attach(analyser, sr) { this.analyser = analyser; this.sr = sr; this.buf = new Float32Array(analyser.frequencyBinCount); this.edges = null; }
   reset() { this.bars.fill(0); this.peaks.fill(0); }
-  /** Читает FFT и обновляет 40 логарифмических полос 40 Гц…16 кГц */
+  /** Читает FFT и обновляет 64 логарифмические полосы 40 Гц…16 кГц с удержанием пиков. */
   update() {
     const a = this.analyser; if (!a) return this.decay();
     a.getFloatFrequencyData(this.buf);
