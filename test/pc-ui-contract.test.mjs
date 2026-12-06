@@ -54,6 +54,11 @@ assert.ok(equalizer.includes('export const BARS = 64') && equalizer.includes('th
 assert.ok(sheets.includes('new Float32Array(512)') && sheets.includes('20000])'), 'EQ response analyzer must render a dense logarithmic frequency grid');
 assert.ok(sheets.includes('const liveBars = ctx.player.spectrum?.bars') && sheets.includes('requestAnimationFrame(animateAnalyzer)'), 'EQ graph must overlay the live spectrum at animation-frame cadence');
 assert.ok(sheets.includes('cancelAnimationFrame(analyzerFrame)'), 'EQ analyzer animation must stop when its window closes');
+assert.ok(equalizer.includes('setBypass(i, value)') && equalizer.includes('setSolo(i)'), 'each EQ band must support independent bypass and solo');
+assert.ok(equalizer.includes('this.stages[i].dry.gain') && equalizer.includes('this.stages[i].wet.gain'), 'EQ bands must use real dry/wet signal routing for bypass and solo');
+assert.ok(sheets.includes('band-bypass') && sheets.includes('band-solo'), 'EQ interface must expose bypass and solo controls for each band');
+assert.ok(css.includes('width:min(1280px,calc(100% - 48px))') && css.includes('left:50%; top:50%; transform:translate(-50%,-50%)'), 'wide desktop mini player must center transport controls independently of track metadata');
+assert.ok(css.includes('.mini canvas.spec { height:14px;'), 'mini-player spectrum must remain visually secondary to transport controls');
 
 console.log('All PC UI contract checks passed.');
 
