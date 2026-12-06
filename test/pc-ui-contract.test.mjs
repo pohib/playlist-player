@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -35,3 +36,16 @@ assert.ok(read('renderer/js/boot-guard.js').includes("addEventListener('unhandle
 assert.ok(read('renderer/style.css').includes('.boot-error[hidden]'), 'startup diagnostics must have a visible styled state');
 
 console.log('All PC UI contract checks passed.');
+
+// Parse every shipped JavaScript module before packaging. The previous renderer startup
+// regression escaped the unit tests because ES modules were not imported by Node tests.
+const jsFiles = fs.readdirSync(path.join(root, 'renderer/js')).filter((name) => name.endsWith('.js'))
+  .map((name) => path.join(root, 'renderer/js', name));
+for (const file of [...jsFiles, path.join(root, 'main.js'), path.join(root, 'preload.js')]) {
+  const checked = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+  assert.equal(checked.status, 0, `JavaScript syntax error in ${path.relative(root, file)}:\\n${checked.stderr || checked.stdout}`);
+}
+assert.doesNotMatch(sheets, /keepScreenAwake|Не давать экрану гаснуть|setKeepAwake/, 'screen-awake setting must not be exposed in PC settings');
+assert.doesNotMatch(read('renderer/js/prefs.js'), /keepScreenAwake/, 'screen-awake preference must be removed from PC settings');
+assert.doesNotMatch(read('renderer/js/app.js'), /keepScreenAwake|setKeepAwake/, 'PC startup must not toggle display sleep');
+
