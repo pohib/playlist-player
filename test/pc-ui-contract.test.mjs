@@ -45,6 +45,9 @@ assert.ok(playerUi.includes("title: 'Перемешать'") && playerUi.include
 assert.ok(playerUi.includes('const prefsKey = () =>') && playerUi.includes('if (t.id !== lastTrackId || prefsKey() !== lastPrefs) { build(); return; }'), 'mini-player rebuilds must be limited to track and presentation changes');
 assert.ok(equalizer.includes('bands: 8') && equalizer.includes("'lowpass', 'highpass'"), 'desktop equalizer must provide eight bands and multiple filter types');
 assert.ok(sheets.includes("canvas.addEventListener('pointerdown'") && sheets.includes('eq.setFreq(dragBand'), 'equalizer response curve must be directly editable');
+assert.ok(sheets.includes('individual.forEach((response, band)') && sheets.includes('selectedBand'), 'EQ graph must expose individual filter responses and a focused selected band');
+assert.ok(sheets.includes("canvas.addEventListener('wheel'") && sheets.includes('event.shiftKey'), 'EQ graph must support fine Q adjustment with Shift + mouse wheel');
+assert.ok(sheets.includes("if (!['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain"), 'low/high-pass graph handles must edit cutoff without applying an irrelevant gain value');
 assert.ok(css.includes('grid-template-columns:minmax(0,1.12fr) minmax(420px,.88fr)'), 'full player must use a wide desktop two-column layout');
 assert.ok(css.includes('.eq-pro-sheet .bands { grid-template-columns:repeat(4,minmax(230px,1fr))'), 'desktop EQ bands must use readable four-column cards');
 assert.ok(css.includes('.pl-head { width:100%; max-width:none; display:grid;'), 'playlist header must expand to desktop window width');
@@ -64,6 +67,9 @@ assert.ok(equalizer.includes('this.stages[i].dry.gain') && equalizer.includes('t
 assert.ok(sheets.includes('band-bypass') && sheets.includes('band-solo'), 'EQ interface must expose bypass and solo controls for each band');
 assert.ok(css.includes('width:min(1280px,calc(100% - 48px))') && css.includes('left:50%; top:50%; transform:translate(-50%,-50%)'), 'wide desktop mini player must center transport controls independently of track metadata');
 assert.ok(playerUi.includes('const patch = () =>') && playerUi.includes("p.on('state', patch)"), 'mini-player must patch playback state without replacing its DOM tree');
+assert.ok(playerUi.includes('e.composedPath?.()') && playerUi.includes('controlClick'), 'mini-player control clicks must not bubble into the full-player opener after a state patch detaches the original event target');
+assert.ok(playerUi.includes("if (wasMounted) miniRoot.style.animation = 'none';"), 'switching tracks must not replay the mini-player entrance animation');
+assert.ok(css.includes('.scrim, .scrim .sheet, .scrim .sheet * { -webkit-app-region:no-drag; }'), 'sheet controls must remain clickable in frameless desktop windows');
 assert.ok(playerUi.includes("h('div.transport-center'") && playerUi.includes("h('div.mini-tools'"), 'mini-player transport controls must have their own centered group');
 assert.ok(playerUi.includes("h('div.line', cover, info, transport, ...(miniSpectrum ? [miniSpectrum] : []), tools)") && playerUi.includes("h('div.mini-tools', favBtn"), 'mini spectrum must sit between transport controls and the favorite button');
 assert.ok(css.includes('.mini .mini-spectrum canvas.spec { display:block;') && css.includes('flex:1 1 auto'), 'mini-player spectrum must expand as a flexible inline strip');
