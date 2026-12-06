@@ -3,7 +3,7 @@ import { h, formatTime, clamp, uuid, unwrap } from './util.js';
 import { icon } from './icons.js';
 import { sheet, toast, toggle, confirmDialog, promptDialog, popMenu } from './ui-core.js';
 import { prefs, ACCENTS } from './prefs.js';
-import { EQ } from './eq.js';
+import { EQ, qToOctaves, octavesToQ } from './eq.js';
 import { playlistCover, trackCover, spectrumCanvas } from './components.js';
 import { FAVORITES_ID, isPlayable } from './store.js';
 
@@ -156,7 +156,7 @@ export function eqSheet(ctx) {
   const eq = ctx.player.eq; const s = sheet({ title: 'Параметрический эквалайзер', size: 'lg' });
   s.el.classList.add('eq-pro-sheet');
   const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.bands }, () => Array.from({ length: 4 }, () => off.createBiquadFilter()));
-  const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку для изменения частоты и усиления. Shift + колесо мыши или Alt + перетаскивание — добротность выбранной полосы.' }); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512);
+  const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку для изменения частоты и усиления. Боковые маркеры выбранной Bell/Notch-полосы меняют ширину Q; Alt + перетаскивание или Shift + колесо мыши — точную добротность.' }); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512);
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     const butterworthQ = { 12:[0.7071], 24:[0.5412,1.3065], 36:[0.5176,0.7071,1.9319], 48:[0.5098,0.6013,0.8999,2.5629] };
@@ -198,13 +198,33 @@ export function eqSheet(ctx) {
     c.beginPath(); tot.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -18, 18); const x = (i / 511) * W, y = H / 2 - (db / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
     c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
     eq.freqs.forEach((freq, i) => { const x = Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W; const slopeFilter = ['lowpass','highpass'].includes(eq.types[i]); const y = H / 2 - (slopeFilter ? 0 : eq.gains[i] / (2 * EQ.maxGain)) * H; c.beginPath(); c.arc(x, y, (i === selectedBand ? 8 : 5) * d, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.lineWidth = (i === selectedBand ? 2.8 : 1.6) * d; c.strokeStyle = i % 2 ? st.getPropertyValue('--b') : st.getPropertyValue('--a'); c.stroke(); });
+    const selectedType = eq.types[selectedBand];
+    if (['peaking','notch'].includes(selectedType)) {
+      const center = eq.freqs[selectedBand], halfOctaves = qToOctaves(eq.q[selectedBand]) / 2;
+      const leftFreq = Math.max(EQ.minF, center / Math.pow(2, halfOctaves)), rightFreq = Math.min(EQ.maxF, center * Math.pow(2, halfOctaves));
+      const leftX = xAt(leftFreq), rightX = xAt(rightFreq), centerX = xAt(center), handleY = H / 2 - (eq.gains[selectedBand] / (2 * EQ.maxGain)) * H;
+      c.fillStyle = 'rgba(255,255,255,.055)'; c.fillRect(leftX, 0, Math.max(0, rightX - leftX), H);
+      c.strokeStyle = 'rgba(255,255,255,.48)'; c.lineWidth = 1 * d; c.setLineDash([3 * d, 4 * d]);
+      for (const x of [leftX, rightX]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+      c.setLineDash([]); c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.4 * d;
+      for (const x of [leftX, rightX]) { c.beginPath(); c.arc(x, handleY, 5 * d, 0, Math.PI * 2); c.fillStyle = 'rgba(20,20,28,.9)'; c.fill(); c.stroke(); }
+      c.fillStyle = 'rgba(255,255,255,.72)'; c.font = `${9 * d}px Segoe UI, sans-serif`; c.textAlign = 'center'; c.fillText(`Q ${eq.q[selectedBand].toFixed(2)}`, centerX, Math.max(12 * d, handleY - 13 * d)); c.textAlign = 'left';
+    }
   };
   let selectedBand = 0, dragBand = null;
   const graphValues = (event) => { const r = canvas.getBoundingClientRect(); return { x: clamp((event.clientX - r.left) / Math.max(1, r.width), 0, 1), y: clamp((event.clientY - r.top) / Math.max(1, r.height), 0, 1) }; };
+  const qHandleXs = (band) => { const center = eq.freqs[band], half = qToOctaves(eq.q[band]) / 2; return [center / Math.pow(2, half), center * Math.pow(2, half)].map((f) => clamp(Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF), 0, 1)); };
   const updateSelectedBand = () => s.el.querySelectorAll('.band').forEach((band, i) => band.classList.toggle('selected', i === selectedBand));
   canvas.addEventListener('pointerdown', (event) => {
     if (event.button !== undefined && event.button !== 0) return;
     const pt = graphValues(event);
+    if (['peaking','notch'].includes(eq.types[selectedBand])) {
+      const handles = qHandleXs(selectedBand), widthPx = Math.max(1, canvas.clientWidth);
+      const handleIndex = handles.map((x, i) => ({ i, distance: Math.abs(x - pt.x) * widthPx })).sort((a, b) => a.distance - b.distance)[0];
+      if (handleIndex.distance <= 14) {
+        dragBand = selectedBand; canvas.dataset.dragMode = 'q-width'; canvas.dataset.qHandle = String(handleIndex.i); canvas.setPointerCapture(event.pointerId); canvas.classList.add('dragging'); return;
+      }
+    }
     const hit = eq.freqs.map((freq, i) => ({ i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF), y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - eq.gains[i] / (2 * EQ.maxGain) }))
       .sort((a, b) => Math.hypot((a.x - pt.x) * canvas.clientWidth, (a.y - pt.y) * canvas.clientHeight) - Math.hypot((b.x - pt.x) * canvas.clientWidth, (b.y - pt.y) * canvas.clientHeight))[0];
     selectedBand = hit.i; dragBand = hit.i; updateSelectedBand(); canvas.setPointerCapture(event.pointerId); canvas.classList.add('dragging');
@@ -212,9 +232,9 @@ export function eqSheet(ctx) {
     if (!event.altKey && !['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, (0.5 - pt.y) * 2 * EQ.maxGain);
     canvas.dataset.dragMode = event.altKey ? 'q' : 'curve'; canvas.dataset.dragStartY = String(event.clientY); canvas.dataset.dragStartQ = String(eq.q[dragBand]);
   });
-  canvas.addEventListener('pointermove', (event) => { if (dragBand == null) return; const pt = graphValues(event); eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x)); if (canvas.dataset.dragMode === 'q') { const delta = Number(canvas.dataset.dragStartY) - event.clientY; eq.setQ(dragBand, Number(canvas.dataset.dragStartQ) * Math.exp(delta * 0.012)); } else if (!['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, (0.5 - pt.y) * 2 * EQ.maxGain); });
+  canvas.addEventListener('pointermove', (event) => { if (dragBand == null) return; const pt = graphValues(event); if (canvas.dataset.dragMode === 'q-width') { const center = Math.log(eq.freqs[dragBand] / EQ.minF) / Math.log(EQ.maxF / EQ.minF), side = Number(canvas.dataset.qHandle) === 0 ? -1 : 1; const halfOctaves = Math.max(.005, Math.abs(pt.x - center) * Math.log(EQ.maxF / EQ.minF) / Math.LN2); eq.setQ(dragBand, octavesToQ(halfOctaves * 2)); } else { eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x)); if (canvas.dataset.dragMode === 'q') { const delta = Number(canvas.dataset.dragStartY) - event.clientY; eq.setQ(dragBand, Number(canvas.dataset.dragStartQ) * Math.exp(delta * 0.012)); } else if (!['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, (0.5 - pt.y) * 2 * EQ.maxGain); } });
   canvas.addEventListener('wheel', (event) => { if (!event.shiftKey || ['lowpass','highpass','lowshelf','highshelf'].includes(eq.types[selectedBand])) return; event.preventDefault(); eq.setQ(selectedBand, eq.q[selectedBand] * Math.exp(-Math.sign(event.deltaY) * .08)); }, { passive: false });
-  const endGraphDrag = () => { dragBand = null; canvas.classList.remove('dragging'); delete canvas.dataset.dragMode; delete canvas.dataset.dragStartY; delete canvas.dataset.dragStartQ; };
+  const endGraphDrag = () => { dragBand = null; canvas.classList.remove('dragging'); delete canvas.dataset.dragMode; delete canvas.dataset.dragStartY; delete canvas.dataset.dragStartQ; delete canvas.dataset.qHandle; };
   canvas.addEventListener('pointerup', endGraphDrag); canvas.addEventListener('pointercancel', endGraphDrag);
   const outputValue = h('div.tiny.muted', `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`);
   const outputSlider = h('input', { type: 'range', min: -18, max: 18, step: .5, value: eq.outputGain, 'aria-label': 'Выходной уровень', oninput: (e) => eq.setOutputGain(Number(e.target.value)) });
