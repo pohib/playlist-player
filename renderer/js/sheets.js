@@ -284,7 +284,7 @@ export function eqSheet(ctx) {
   };
   let selectedBand = 0, dragBand = null, copiedBand = null, graphSnapshot = null;
   const graphReadout = h('div.eq-readout', 'Наведите на график, чтобы увидеть вклад выбранной полосы.');
-  let issueSignature = '';
+  let issueSignature = null;
   const issuePanel = h('div.eq-issues');
   const graphValues = (event) => { const r = canvas.getBoundingClientRect(); return { x: clamp((event.clientX - r.left) / Math.max(1, r.width), 0, 1), y: clamp((event.clientY - r.top) / Math.max(1, r.height), 0, 1) }; };
   const qHandleXs = (band) => { const center = eq.freqs[band], half = qToOctaves(eq.q[band]) / 2; return [center / Math.pow(2, half), center * Math.pow(2, half)].map((f) => clamp(Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF), 0, 1)); };
