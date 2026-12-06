@@ -56,3 +56,6 @@ assert.ok(read('renderer/js/media.js').includes('t.customCoverPath ? fileUrl(t.c
 assert.ok(read('renderer/js/sheets.js').includes('Изменить обложку'), 'track editor must expose artwork editing');
 assert.doesNotMatch(read('main.js'), /powerSaveBlocker|power:keepAwake|blockerId/, 'display sleep prevention must be removed from main process');
 assert.doesNotMatch(read('preload.js'), /setKeepAwake|power:keepAwake/, 'display sleep prevention must be removed from preload bridge');
+
+assert.ok(read('renderer/js/player-ui.js').includes("stageHost.addEventListener('pointerup'"), 'full player must support swipe navigation on the cover');
+assert.ok(read('renderer/style.css').includes('@keyframes pc-cover-out-left'), 'cover swipe transitions must be animated');
