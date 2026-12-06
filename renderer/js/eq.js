@@ -115,7 +115,8 @@ export function calculateHeadroom(responseDb, outputGainDb=0, ceilingDb=-1) {
   let peakResponseDb=-Infinity;
   for(const raw of responseDb||[]) { const value=Number(raw); if(Number.isFinite(value)) peakResponseDb=Math.max(peakResponseDb,value); }
   if(!Number.isFinite(peakResponseDb)) peakResponseDb=0;
-  const autoGainDb=Math.min(0,ceilingDb-peakResponseDb);
+  // Keep a flat or purely attenuating curve at unity; reserve the ceiling only when EQ adds positive gain.
+  const autoGainDb=peakResponseDb>0?Math.min(0,ceilingDb-peakResponseDb):0;
   const outputPeakDb=peakResponseDb+autoGainDb+Number(outputGainDb||0);
   const headroomDb=ceilingDb-outputPeakDb;
   const clippingRiskDb=Math.max(0,-headroomDb);
