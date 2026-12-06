@@ -87,7 +87,7 @@ assert.equal(eq.stages[2].wet.gain.value, 1, 'clearing solo should restore all a
 const resetEq = new EqualizerModel();
 resetEq.setEnabled(false); resetEq.setGain(0, 9); resetEq.setFreq(0, 45); resetEq.setType(0, 'lowpass'); resetEq.setSlope(0, 48); resetEq.setBypass(0, true); resetEq.setOutputGain(6);
 resetEq.reset();
-assert.equal(resetEq.enabled, true, 'reset should re-enable a flat equalizer');
+assert.equal(resetEq.enabled, false, 'reset should preserve the explicit master enable toggle');
 assert.ok(resetEq.gains.every((v) => v === 0), 'reset should flatten every EQ band');
 assert.deepEqual(resetEq.freqs, EQ.defaultFreqs, 'reset should restore default band frequencies');
 assert.ok(resetEq.types.every((v) => v === 'peaking'), 'reset should restore peaking filters');
