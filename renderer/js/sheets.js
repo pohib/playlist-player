@@ -153,7 +153,8 @@ function vslider(value, onInput) {
   el.addEventListener('dblclick', () => onInput(0)); el.set = set; set(value); return el;
 }
 export function eqSheet(ctx) {
-  const eq = ctx.player.eq; const s = sheet({ title: 'Эквалайзер', size: 'lg', left: h('button.link.danger', { onclick: () => eq.reset() }, 'Сбросить') });
+  const eq = ctx.player.eq; const s = sheet({ title: 'Параметрический эквалайзер', size: 'lg', left: h('button.link.danger', { onclick: () => eq.reset() }, 'Сбросить') });
+  s.el.classList.add('eq-pro-sheet');
   const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.bands }, () => off.createBiquadFilter());
   const canvas = h('canvas.eqcurve'); const liveSpectrum = spectrumCanvas('eq-live-spectrum'); const freqs = new Float32Array(160).map((_, i) => 20 * Math.pow(1000, i / 159)); const mag = new Float32Array(160), ph = new Float32Array(160);
   const drawCurve = () => {
