@@ -3,7 +3,7 @@ import { h, formatTime, clamp, uuid, unwrap } from './util.js';
 import { icon } from './icons.js';
 import { sheet, toast, toggle, confirmDialog, promptDialog, popMenu } from './ui-core.js';
 import { prefs, ACCENTS } from './prefs.js';
-import { EQ, qToOctaves, octavesToQ } from './eq.js';
+import { EQ, qToOctaves, octavesToQ, unwrapPhaseRadians } from './eq.js';
 import { playlistCover, trackCover, spectrumCanvas } from './components.js';
 import { FAVORITES_ID, isPlayable } from './store.js';
 
@@ -156,7 +156,8 @@ export function eqSheet(ctx) {
   const eq = ctx.player.eq; const s = sheet({ title: 'Параметрический эквалайзер', size: 'lg' });
   s.el.classList.add('eq-pro-sheet');
   const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.bands }, () => Array.from({ length: 4 }, () => off.createBiquadFilter()));
-  const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку и маркеры Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, Ctrl+C копирует её, Ctrl+V вставляет, B — bypass, S — solo, Home — сброс.' }); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512);
+  const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку и маркеры Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, Ctrl+C копирует её, Ctrl+V вставляет, B — bypass, S — solo, Home — сброс.' }); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512); let showPhase = false;
+  const phaseToggle = h('button.chip.eq-phase-toggle', { type:'button', 'aria-pressed':'false', onclick: () => { showPhase = !showPhase; phaseToggle.classList.toggle('on', showPhase); phaseToggle.setAttribute('aria-pressed', String(showPhase)); drawCurve(); } }, 'Фаза: выкл');
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     const butterworthQ = { 12:[0.7071], 24:[0.5412,1.3065], 36:[0.5176,0.7071,1.9319], 48:[0.5098,0.6013,0.8999,2.5629] };
@@ -166,11 +167,15 @@ export function eqSheet(ctx) {
       f.Q.value = slope && stage < active ? butterworthQ[eq.slopes[i]][stage] : eq.q[i];
       f.gain.value = eq.enabled && !slope && stage === 0 ? eq.gains[i] : 0;
     }));
-    const tot = new Float32Array(512).fill(1);
-    const individual = filters.map((chain) => {
+    const tot = new Float32Array(512).fill(1), totalPhase = new Float32Array(512);
+    const individual = filters.map((chain, band) => {
       const response = new Float32Array(512).fill(1);
       chain.forEach((f) => { f.getFrequencyResponse(freqs, mag, ph); for (let i = 0; i < 512; i++) response[i] *= mag[i]; });
-      for (let i = 0; i < 512; i++) tot[i] *= response[i];
+      const active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
+      if (active) {
+        chain.forEach((f) => { f.getFrequencyResponse(freqs, mag, ph); for (let i = 0; i < 512; i++) totalPhase[i] += ph[i]; });
+        for (let i = 0; i < 512; i++) tot[i] *= response[i];
+      }
       return response;
     });
     c.clearRect(0, 0, W, H); c.font = `${10 * d}px Segoe UI, sans-serif`; c.lineWidth = d;
@@ -196,6 +201,18 @@ export function eqSheet(ctx) {
       c.fillText('0 dBFS', W - 7 * d, 11 * d); c.fillText('-48', W - 7 * d, H / 2); c.fillText('-96', W - 7 * d, H - 5 * d); c.textAlign = 'left';
     }
     c.beginPath(); tot.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -18, 18); const x = (i / 511) * W, y = H / 2 - (db / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+    if (showPhase) {
+      const unwrapped = unwrapPhaseRadians(totalPhase);
+      let phaseLimit = 180;
+      for (const value of unwrapped) phaseLimit = Math.max(phaseLimit, Math.abs(value * 180 / Math.PI));
+      phaseLimit = Math.min(1440, Math.ceil(phaseLimit / 90) * 90);
+      const phaseY = (radians) => H / 2 - clamp(radians * 180 / Math.PI, -phaseLimit, phaseLimit) / phaseLimit * (H / 2);
+      c.save(); c.strokeStyle = 'rgba(255,255,255,.86)'; c.lineWidth = 1.55 * d; c.setLineDash([5 * d, 4 * d]); c.beginPath();
+      unwrapped.forEach((value, i) => { const x = (i / (unwrapped.length - 1)) * W, y = phaseY(value); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); c.setLineDash([]);
+      c.strokeStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke();
+      c.font = `${9 * d}px Segoe UI, sans-serif`; c.fillStyle = 'rgba(255,255,255,.72)'; c.textAlign = 'right';
+      c.fillText(`+${Math.round(phaseLimit)}°`, W - 7 * d, 11 * d); c.fillText('0°', W - 7 * d, H / 2 - 3 * d); c.fillText(`−${Math.round(phaseLimit)}°`, W - 7 * d, H - 5 * d); c.textAlign = 'left'; c.restore();
+    }
     c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
     eq.freqs.forEach((freq, i) => { const x = Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W; const slopeFilter = ['lowpass','highpass'].includes(eq.types[i]); const y = H / 2 - (slopeFilter ? 0 : eq.gains[i] / (2 * EQ.maxGain)) * H; c.beginPath(); c.arc(x, y, (i === selectedBand ? 8 : 5) * d, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.lineWidth = (i === selectedBand ? 2.8 : 1.6) * d; c.strokeStyle = i % 2 ? st.getPropertyValue('--b') : st.getPropertyValue('--a'); c.stroke(); });
     const selectedType = eq.types[selectedBand];
@@ -289,11 +306,11 @@ export function eqSheet(ctx) {
     }));
     s.setBody([
       h('div.group.eq-toolbar', h('div.rowi', icon('eq', 20), eqStatus, toggle(eq.enabled, (v) => eq.setEnabled(v))), resetButton),
-      outputControl, abControls, canvas,
+      outputControl, abControls, h('div.eq-graph-wrap', h('div.eq-graph-toolbar', h('div.gh', 'Суммарная АЧХ'), phaseToggle), canvas),
       h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
         eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
         h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
-      bands, h('div.help', { style: { padding: 0 } }, 'Восемь независимых полос: Bell, Low/High Shelf, Notch, Low-pass и High-pass. Для Low/High-pass доступны реальные каскадные спады 12/24/36/48 дБ на октаву. BYP временно обходит выбранную полосу без изменения остальных настроек; S изолирует полосу для прослушивания. Частота, усиление и Q доступны через график и регуляторы. Нажмите заголовок карточки для выбора полосы; Ctrl+C копирует её параметры, Ctrl+V вставляет их в выбранную полосу.')]);
+      bands, h('div.help', { style: { padding: 0 } }, 'Восемь независимых полос: Bell, Low/High Shelf, Notch, Low-pass и High-pass. Переключатель «Фаза» показывает фазовый сдвиг суммарной цепочки; фазовая кривая учитывает выключенные и обойдённые полосы. Для Low/High-pass доступны реальные каскадные спады 12/24/36/48 дБ на октаву. BYP временно обходит выбранную полосу без изменения остальных настроек; S изолирует полосу для прослушивания. Частота, усиление и Q доступны через график и регуляторы. Нажмите заголовок карточки для выбора полосы; Ctrl+C копирует её параметры, Ctrl+V вставляет их в выбранную полосу.')]);
     requestAnimationFrame(drawCurve);
   };
   let timer; const un = eq.onChange(() => { clearTimeout(timer); timer = setTimeout(() => { requestAnimationFrame(drawCurve); updateSliders(); }, 0); });
