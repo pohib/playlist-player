@@ -42,8 +42,8 @@ export class EqualizerModel {
     if (!this.nodes) return;
     const t = this.nodes[0].context.currentTime;
     this.nodes.forEach((f, i) => {
-      f.type = this.types[i]; f.frequency.setTargetAtTime(this.freqs[i], t, 0.01); f.Q.setTargetAtTime(this.q[i], t, 0.01);
-      f.gain.setTargetAtTime(this.gains[i], t, 0.01);
+      f.type = this.soloBand === i ? 'bandpass' : this.types[i]; f.frequency.setTargetAtTime(this.freqs[i], t, 0.01); f.Q.setTargetAtTime(this.q[i], t, 0.01);
+      f.gain.setTargetAtTime(this.soloBand === i ? 0 : this.gains[i], t, 0.01);
       const soloOther = this.soloBand != null && this.soloBand !== i;
       const bypass = !this.enabled || this.bypassed[i] || soloOther;
       this.stages[i].dry.gain.setTargetAtTime(bypass ? 1 : 0, t, 0.01);
