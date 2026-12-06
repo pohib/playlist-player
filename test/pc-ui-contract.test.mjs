@@ -16,7 +16,7 @@ const css = read('renderer/style.css');
 
 assert.ok(components.includes("if (opts.spectrum && cur)"), 'playlist spectrum must be attached only to the current track row');
 assert.ok(views.includes("{ spectrum: false }"), 'global search rows must not render playlist spectrum');
-assert.ok(sheets.includes('const liveBars = ctx.player.spectrum?.bars') && sheets.includes('canvas,') && !sheets.includes('eq-live-spectrum'), 'live FFT analyzer must be integrated into the EQ response graph without a duplicate standalone panel');
+assert.ok(sheets.includes('const spectrum = ctx.player.spectrum, liveBars = spectrum?.bars') && sheets.includes('canvas,') && !sheets.includes('eq-live-spectrum'), 'live FFT analyzer must be integrated into the EQ response graph without a duplicate standalone panel');
 assert.ok(!css.includes('.eq-live-spectrum'), 'obsolete standalone spectrum panel styling must be removed');
 assert.ok(playerUi.includes('function paintVolumeRange') && playerUi.includes('paintVolumeRange(vol, p.volume)'), 'mini and full player volume sliders must render a filled track');
 assert.ok(css.includes('.pl-head { justify-content: center;'), 'playlist header must be centered');
@@ -53,7 +53,7 @@ assert.ok(css.includes('.metrics { width:100%; max-width:none;'), 'listening met
 assert.ok(css.includes('.recent { display:grid; width:100%;'), 'recently played must use the available desktop width');
 assert.ok(equalizer.includes('export const BARS = 96') && equalizer.includes('this.peaks = new Float32Array(BARS)'), 'spectrum analyzer must use 96 FFT bands with peak hold');
 assert.ok(equalizer.includes('this.minFrequency = 20; this.maxFrequency = 20000') && equalizer.includes('this.minDb = -96; this.maxDb = 0'), 'spectrum analyzer must span 20 Hz–20 kHz and the full -96..0 dBFS range');
-assert.ok(player.includes('an.fftSize = 8192') && player.includes('an.maxDecibels = 0'), 'audio analyzer must use a high-resolution FFT without a -10 dB ceiling');
+assert.ok(read('renderer/js/player.js').includes('an.fftSize = 8192') && read('renderer/js/player.js').includes('an.maxDecibels = 0'), 'audio analyzer must use a high-resolution FFT without a -10 dB ceiling');
 assert.ok(sheets.includes('const yAt = (v) => H - clamp(v, 0, 1) * H') && sheets.includes("c.fillText('0 dBFS'") && sheets.includes("c.fillText('-96'"), 'EQ spectrum must render the full-height dBFS contour and scale');
 assert.ok(sheets.includes("eq.captureAB('A')") && sheets.includes("eq.selectAB('B')"), 'EQ UI must provide A/B snapshots and comparison');
 assert.ok(sheets.includes('new Float32Array(512)') && sheets.includes('20000])'), 'EQ response analyzer must render a dense logarithmic frequency grid');
@@ -70,6 +70,7 @@ assert.ok(css.includes('.mini .mini-tools .mini-spectrum canvas.spec { position:
 assert.ok(css.includes('flex:0 0 124px') && css.includes('.mini .mini-tools .mini-spectrum'), 'mini-player spectrum must be a short inline strip beside the favorite control');
 assert.ok(css.includes('.full .volrow {') && css.includes('border-radius:18px') && css.includes('border:1px solid rgba(255,255,255,.15)'), 'full-player volume control must be a rounded glass panel');
 assert.ok(equalizer.includes('sensitivityDb') && equalizer.includes('peakFall') && equalizer.includes('configure(values'), 'spectrum analyzer must expose persistent sensitivity and peak controls');
+assert.ok(sheets.includes("eq.captureAB('A')") && sheets.includes("eq.selectAB('B')"), 'equalizer UI must support A/B snapshots and switching');
 assert.ok(css.includes('grid-template-columns:repeat(4,minmax(230px,1fr))') && css.includes('width:min(1680px,calc(100vw - 48px))'), 'EQ workbench must expand and use readable four-column band cards');
 assert.ok(read('renderer/js/app.js').includes("}, '-'),"), 'minimize control must use a short hyphen glyph');
 
