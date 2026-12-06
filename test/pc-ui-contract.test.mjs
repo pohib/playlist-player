@@ -54,6 +54,9 @@ assert.ok(css.includes('.pl-head { width:100%; max-width:none; display:grid;'), 
 assert.ok(css.includes('.dlpanel { width:100%; max-width:none;'), 'download panel must expand to desktop window width');
 assert.ok(css.includes('.metrics { width:100%; max-width:none;'), 'listening metrics must span the desktop content width');
 assert.ok(css.includes('.recent { display:grid; width:100%;'), 'recently played must use the available desktop width');
+assert.ok(views.includes("h('div.recent-meta', h('div.t', t.title), h('div.a', t.artist))") && css.includes('.rtile .recent-meta'), 'recently played cards must stack artist directly below the track title');
+assert.ok(sheets.includes('band-number band-freq') && sheets.includes('band-number band-gain') && sheets.includes('band-number band-q'), 'EQ bands must expose precise numeric frequency, gain and Q controls');
+assert.ok(sheets.includes('freqNumber.min = minF.toFixed(1)') && sheets.includes('qNumber.closest(\'.band-q-value\').hidden = !showQ'), 'numeric EQ controls must follow frequency bounds and filter-specific Q visibility');
 assert.ok(equalizer.includes('export const BARS = 96') && equalizer.includes('this.peaks = new Float32Array(BARS)'), 'spectrum analyzer must use 96 FFT bands with peak hold');
 assert.ok(equalizer.includes('this.minFrequency = 20; this.maxFrequency = 20000') && equalizer.includes('this.minDb = -96; this.maxDb = 0'), 'spectrum analyzer must span 20 Hz–20 kHz and the full -96..0 dBFS range');
 assert.ok(read('renderer/js/player.js').includes('an.fftSize = 8192') && read('renderer/js/player.js').includes('an.maxDecibels = 0'), 'audio analyzer must use a high-resolution FFT without a -10 dB ceiling');
