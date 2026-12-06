@@ -58,9 +58,9 @@ function draw(c) {
   const a = styles.getPropertyValue('--a-rgb').trim() || '255,77,143';
   const b = styles.getPropertyValue('--b-rgb').trim() || '120,97,255';
   const g = ctx.createLinearGradient(0, hh, 0, 0);
-  g.addColorStop(0, 'rgba(' + b + ',.48)');
-  g.addColorStop(.52, 'rgba(' + a + ',.78)');
-  g.addColorStop(1, 'rgba(' + a + ',.98)');
+  g.addColorStop(0, 'rgba(' + b + ',.82)');
+  g.addColorStop(.48, 'rgba(' + a + ',.92)');
+  g.addColorStop(1, 'rgba(' + a + ',1)');
   ctx.fillStyle = g;
   for (let i = 0; i < count; i++) {
     const source = Math.min(BARS - 1, Math.floor((i + 0.5) * BARS / count));
@@ -70,7 +70,7 @@ function draw(c) {
     else ctx.rect(x, hh - bh, bw, bh);
     ctx.fill();
   }
-  ctx.fillStyle = 'rgba(255,255,255,.76)';
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
   for (let i = 0; i < count; i++) {
     const source = Math.min(BARS - 1, Math.floor((i + 0.5) * BARS / count));
     const x = i * (bw + gap), py = hh - Math.max(2 * dpr, peaks[source] * hh);
