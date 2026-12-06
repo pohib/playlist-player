@@ -167,7 +167,7 @@ export function eqSheet(ctx) {
       f.Q.value = slope && !solo && stage < active ? butterworthQ[eq.slopes[i]][stage] : eq.q[i];
       f.gain.value = eq.enabled && !eq.bypassed[i] && (eq.soloBand == null || solo) && !slope && !solo && stage === 0 ? eq.gains[i] : 0;
     }));
-    const tot = new Float32Array(512).fill(1), totalPhase = new Float32Array(512);\n    let graphSnapshot = null;
+    const tot = new Float32Array(512).fill(1), totalPhase = new Float32Array(512);
     const individual = filters.map((chain, band) => {
       const response = new Float32Array(512).fill(1), active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
       chain.forEach((f) => {
@@ -177,6 +177,7 @@ export function eqSheet(ctx) {
       if (active) for (let i = 0; i < 512; i++) tot[i] *= response[i];
       return response;
     });
+    graphSnapshot = { individual, total: tot };
     c.clearRect(0, 0, W, H); c.font = `${10 * d}px Segoe UI, sans-serif`; c.lineWidth = d;
     const xAt = (f) => Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W;
     c.strokeStyle = 'rgba(255,255,255,.105)'; c.fillStyle = 'rgba(255,255,255,.48)'; c.beginPath();
@@ -234,7 +235,8 @@ export function eqSheet(ctx) {
       c.fillStyle = 'rgba(255,255,255,.72)'; c.font = `${9 * d}px Segoe UI, sans-serif`; c.textAlign = 'center'; c.fillText(`Q ${eq.q[selectedBand].toFixed(2)}`, centerX, Math.max(12 * d, handleY - 13 * d)); c.textAlign = 'left';
     }
   };
-  let selectedBand = 0, dragBand = null, copiedBand = null;\n  const graphReadout = h('div.eq-readout', 'Наведите на график, чтобы увидеть вклад выбранной полосы.');
+  let selectedBand = 0, dragBand = null, copiedBand = null, graphSnapshot = null;
+  const graphReadout = h('div.eq-readout', 'Наведите на график, чтобы увидеть вклад выбранной полосы.');
   const graphValues = (event) => { const r = canvas.getBoundingClientRect(); return { x: clamp((event.clientX - r.left) / Math.max(1, r.width), 0, 1), y: clamp((event.clientY - r.top) / Math.max(1, r.height), 0, 1) }; };
   const qHandleXs = (band) => { const center = eq.freqs[band], half = qToOctaves(eq.q[band]) / 2; return [center / Math.pow(2, half), center * Math.pow(2, half)].map((f) => clamp(Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF), 0, 1)); };
   const updateSelectedBand = () => {
