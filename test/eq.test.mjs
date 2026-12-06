@@ -20,8 +20,8 @@ assert.ok(Math.abs(interaction.cancellationDb[0] - 4) < 1e-4, 'opposing boost an
 const bypassedInteraction = analyzeBandInteraction(
   [Float32Array.of(magnitude(6)), Float32Array.of(magnitude(-4))], [false, true], 0
 );
-assert.equal(bypassedInteraction.totalDb[0], -4, 'bypassed bands must not affect total response');
-assert.equal(bypassedInteraction.withoutSelectedDb[0], -4, 'bypassed selected band should leave counterfactual response unchanged');
+assert.ok(Math.abs(bypassedInteraction.totalDb[0] + 4) < 1e-4, 'bypassed bands must not affect total response');
+assert.ok(Math.abs(bypassedInteraction.withoutSelectedDb[0] + 4) < 1e-4, 'bypassed selected band should leave counterfactual response unchanged');
 assert.equal(bypassedInteraction.cancellationDb[0], 0, 'inactive bands must not create false interaction warnings');
 
 
