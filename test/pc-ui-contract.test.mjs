@@ -166,7 +166,7 @@ assert.ok(read('main.js').includes("failed to load index.html"), 'main process m
 
 assert.ok(components.includes('const count = Math.max(1, Math.min(BARS, Math.floor(w / Math.max(2, 2 * dpr))))'), 'spectrum renderer must reduce bar count for narrow canvases');
 assert.ok(components.includes('Math.max(0, Math.min(bw / 2, 3 * dpr))'), 'roundRect radius must never become negative');
-assert.ok(playerUi.includes("h('div.mini-tools', ...(miniSpectrum ? [miniSpectrum] : []), favBtn"), 'mini spectrum must be nested inside the tools group');
+assert.ok(playerUi.includes("h('div.mini-tools', favBtn") && playerUi.includes("...(miniSpectrum ? [miniSpectrum] : []), tools"), 'mini spectrum must be a separate grid item, not nested inside the right-side tools group');
 assert.ok(equalizer.includes('butterworthQ') && equalizer.includes('this.filterChains') && equalizer.includes('setSlope(i, value)'), 'EQ must implement true cascaded low/high-pass slopes');
 assert.ok(sheets.includes('filter-slope') && sheets.includes('eq.slopes[i] / 12'), 'EQ sheet must expose the active low/high-pass slope');
 assert.ok(css.includes('grid-template-columns:58px minmax(0, 1fr) minmax(0, 1.35fr)') && css.includes('.mini .transport-center { position:absolute; left:50%;'), 'mini transport must stay centered independently of metadata and right-side tools');
