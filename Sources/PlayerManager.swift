@@ -652,7 +652,10 @@ final class PlayerManager: ObservableObject {
     private func loadArtwork(for track: Track) {
         Task { [weak self] in
             var image: UIImage?
-            if let localURL = AudioPaths.coverURL(for: track) {
+            if let customURL = AudioPaths.trackArtworkURL(for: track) {
+                image = await LocalImageCache.loadImage(at: customURL, targetSize: 600)
+            }
+            if image == nil, let localURL = AudioPaths.coverURL(for: track) {
                 image = await LocalImageCache.loadImage(at: localURL, targetSize: 600)
             }
             if image == nil, let value = track.coverURL, let url = URL(string: value),
