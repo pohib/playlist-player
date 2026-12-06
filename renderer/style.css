@@ -859,3 +859,22 @@ input:not([type=range]), textarea, select {
 .eq-pro-sheet .band [hidden] { display:none !important; }
 .eq-pro-sheet .eqcurve { cursor:crosshair; touch-action:none; }
 .eq-pro-sheet .eqcurve.dragging { cursor:grabbing; }
+
+
+/* 1.6.10 — EQ workspace: stable four-column layout and padded A/B controls. */
+.eq-pro-sheet { width:min(1840px,calc(100vw - 28px)); max-width:none; max-height:calc(100vh - 24px); box-sizing:border-box; }
+.eq-pro-sheet .sh, .eq-pro-sheet .sb { box-sizing:border-box; min-width:0; }
+.eq-pro-sheet .sb { overflow-x:hidden; overflow-y:auto; padding:16px clamp(14px,2vw,32px) 28px; gap:14px; }
+.eq-pro-sheet .bands { display:grid; width:100%; min-width:0; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; box-sizing:border-box; }
+.eq-pro-sheet .band { min-width:0; width:100%; box-sizing:border-box; padding:12px clamp(7px,.8vw,14px); }
+.eq-pro-sheet .band * { min-width:0; }
+.eq-pro-sheet .band .filter-type, .eq-pro-sheet .band .filter-slope { max-width:100%; }
+.eq-pro-sheet .eq-toolbar { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+.eq-pro-sheet .eq-toolbar .rowi { flex:1 1 260px; min-width:0; }
+.eq-pro-sheet .eq-reset { flex:0 0 auto; margin:2px 4px; padding:9px 16px; }
+.eq-pro-sheet .eq-ab { padding:16px 18px 18px; }
+.eq-pro-sheet .eq-ab-buttons { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:10px; padding:6px 4px 4px; margin:0; }
+.eq-pro-sheet .eq-ab-buttons .chip { margin:0; padding:9px 15px; min-height:36px; }
+.eq-pro-sheet .eqcurve { width:100%; min-width:0; height:clamp(240px,34vh,390px); box-sizing:border-box; }
+@media (max-width:1050px) { .eq-pro-sheet .bands { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:620px) { .eq-pro-sheet .bands { grid-template-columns:minmax(0,1fr); } .eq-pro-sheet .eq-ab-buttons { gap:8px; } }
