@@ -72,7 +72,7 @@ assert.ok(playerUi.includes("if (wasMounted) miniRoot.style.animation = 'none';"
 assert.ok(css.includes('.scrim, .scrim .sheet, .scrim .sheet * { -webkit-app-region:no-drag; }'), 'sheet controls must remain clickable in frameless desktop windows');
 assert.ok(playerUi.includes("h('div.transport-center'") && playerUi.includes("h('div.mini-tools'"), 'mini-player transport controls must have their own centered group');
 assert.ok(playerUi.includes("const tools = h('div.mini-tools', favBtn") && playerUi.includes("h('div.line', cover, info, transport, ...(miniSpectrum ? [miniSpectrum] : []), tools)"), 'mini analyzer must occupy its own lane between centered transport and right-side controls');
-assert.ok(css.includes('.mini .mini-tools .mini-spectrum canvas.spec { position:relative;') && css.includes('flex:1 1 100px'), 'mini-player spectrum must expand only inside the right tools group');
+assert.ok(css.includes('.mini .mini-tools .mini-spectrum canvas.spec { position:relative;') && css.includes('position:fixed !important') && css.includes('bottom:max(14px,env(safe-area-inset-bottom,14px)) !important'), 'mini-player must remain fixed above the viewport bottom edge');
 assert.ok(!css.includes('margin-left:clamp(280px,28vw,350px)') && css.includes('@media (max-width:720px) { .mini .mini-tools .mini-spectrum { display:none; }'), 'mini spectrum must not use viewport-based margins that can push it under transport controls and must yield on narrow windows');
 assert.ok(css.includes('.full .volrow {') && css.includes('border-radius:18px') && css.includes('border:1px solid rgba(255,255,255,.15)'), 'full-player volume control must be a rounded glass panel');
 assert.ok(equalizer.includes('sensitivityDb') && equalizer.includes('peakFall') && equalizer.includes('configure(values'), 'spectrum analyzer must expose persistent sensitivity and peak controls');
@@ -84,9 +84,10 @@ assert.ok(compactSpectrumContract(), 'mini spectrum must draw gradient bars befo
 function compactSpectrumContract() {
   const renderer = read('renderer/js/components.js');
   return renderer.includes("getPropertyValue('--a-rgb')") &&
-    renderer.includes("g.addColorStop(0, 'rgba(' + b + ',.96)')") &&
-    renderer.includes("g.addColorStop(.48, 'rgba(' + a + ',.98)')") &&
-    renderer.includes("g.addColorStop(1, 'rgba(' + b + ',.88)')") &&
+    renderer.includes("const phase = (performance.now() * 0.000035) % 1") &&
+    renderer.includes("g.addColorStop(.28, 'rgba(' + a + ',.98)')") &&
+    renderer.includes("g.addColorStop(.52, 'rgba(' + b + ',.96)')") &&
+    renderer.includes("g.addColorStop(.76, 'rgba(' + a + ',.92)')") &&
     !renderer.includes('const brightA = tint(a, .62), brightB = tint(b, .72)') &&
     renderer.includes("ctx.shadowColor = 'rgba(0,0,0,.62)'") &&
     renderer.indexOf('ctx.fillStyle = g;') < renderer.indexOf("ctx.fillStyle = 'rgba(255,255,255,.98)'");
@@ -194,3 +195,5 @@ assert.ok(css.includes(':focus-visible,') && css.includes('outline:none !importa
 assert.ok(css.includes('.mini {') && css.includes('backdrop-filter:blur(34px) saturate(1.72)') && css.includes('.mini::before') && css.includes('.mini:focus-within'), 'mini-player must use layered frosted glass with a subtle theme glow');
 
 assert.ok(sheets.includes("const eqStatus = h('div.grow', eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен')") && sheets.includes("eqStatus.textContent = eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен'"), 'EQ toolbar status must reflect the master enabled state initially and after every model change');
+
+assert.ok(equalizer.includes('resetBand(i)') && sheets.includes("classList") && sheets.includes("band-reset") && sheets.includes('eq.resetBand(i)'), 'each EQ band must expose an independent reset control');
