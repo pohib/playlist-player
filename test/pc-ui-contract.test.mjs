@@ -46,7 +46,7 @@ assert.ok(playerUi.includes('const prefsKey = () =>') && playerUi.includes('if (
 assert.ok(equalizer.includes('bands: 8') && equalizer.includes("'lowpass', 'highpass'"), 'desktop equalizer must provide eight bands and multiple filter types');
 assert.ok(sheets.includes("canvas.addEventListener('pointerdown'") && sheets.includes('eq.setFreq(dragBand'), 'equalizer response curve must be directly editable');
 assert.ok(css.includes('grid-template-columns:minmax(0,1.12fr) minmax(420px,.88fr)'), 'full player must use a wide desktop two-column layout');
-assert.ok(css.includes('.eq-pro-sheet .bands { grid-template-columns:repeat(8,minmax(0,1fr));'), 'desktop EQ bands must use the available window width');
+assert.ok(css.includes('.eq-pro-sheet .bands { grid-template-columns:repeat(4,minmax(230px,1fr))'), 'desktop EQ bands must use readable four-column cards');
 assert.ok(css.includes('.pl-head { width:100%; max-width:none; display:grid;'), 'playlist header must expand to desktop window width');
 assert.ok(css.includes('.dlpanel { width:100%; max-width:none;'), 'download panel must expand to desktop window width');
 assert.ok(css.includes('.metrics { width:100%; max-width:none;'), 'listening metrics must span the desktop content width');
@@ -62,7 +62,7 @@ assert.ok(css.includes('width:min(1280px,calc(100% - 48px))') && css.includes('l
 assert.ok(playerUi.includes('const patch = () =>') && playerUi.includes("p.on('state', patch)"), 'mini-player must patch playback state without replacing its DOM tree');
 assert.ok(playerUi.includes("h('div.transport-center'") && playerUi.includes("h('div.mini-tools'"), 'mini-player transport controls must have their own centered group');
 assert.ok(playerUi.includes("h('div.mini-tools', ...(miniSpectrum ? [miniSpectrum] : []), favBtn"), 'mini spectrum must sit inline immediately before the favorite button');
-assert.ok(css.includes('.mini .mini-spectrum canvas.spec { position:static;') && css.includes('width:min(390px,36%)'), 'mini-player spectrum must be a separate horizontally shortened strip');
+assert.ok(css.includes('.mini .mini-tools .mini-spectrum canvas.spec { position:static;') && css.includes('flex:0 0 124px'), 'mini-player spectrum must be an inline horizontally shortened strip');
 assert.ok(css.includes('flex:0 0 124px') && css.includes('.mini .mini-tools .mini-spectrum'), 'mini-player spectrum must be a short inline strip beside the favorite control');
 assert.ok(css.includes('.full .volrow {') && css.includes('border-radius:18px') && css.includes('border:1px solid rgba(255,255,255,.15)'), 'full-player volume control must be a rounded glass panel');
 assert.ok(equalizer.includes('sensitivityDb') && equalizer.includes('peakFall') && equalizer.includes('configure(values'), 'spectrum analyzer must expose persistent sensitivity and peak controls');
