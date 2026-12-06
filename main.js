@@ -146,6 +146,26 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });
   win.once('ready-to-show', () => win.show());
+  // DevTools доступны в установленной сборке: Ctrl+Shift+I или F12.
+  win.webContents.on('before-input-event', (event, input) => {
+    const key = String(input.key || '').toLowerCase();
+    const openDevTools = key === 'f12' || (key === 'i' && input.control && input.shift);
+    if (openDevTools && input.type === 'keyDown') {
+      event.preventDefault();
+      if (win && !win.isDestroyed()) win.webContents.openDevTools({ mode: 'detach' });
+    }
+  });
+  win.webContents.on('console-message', (_event, details) => {
+    if (details.level >= 2) {
+      console.error(`[renderer console] ${details.message} (${details.sourceId || 'unknown'}:${details.lineNumber || '?'})`);
+    }
+  });
+  win.webContents.on('render-process-gone', (_event, details) => {
+    console.error('[renderer process gone]', details);
+  });
+  win.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (isMainFrame) console.error('[renderer load failed]', { errorCode, errorDescription, validatedURL });
+  });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) e.preventDefault(); });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));

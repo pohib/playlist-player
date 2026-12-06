@@ -23,7 +23,11 @@
   window.__playlistBootReady = () => { panel.hidden = true; };
   window.__playlistBootFailed = (error) => show('Произошла ошибка при инициализации интерфейса.', error);
   window.addEventListener('error', (event) => {
-    show(event.message || 'Ошибка загрузки интерфейса.', event.error || event.message);
+    const location = event.filename
+      ? `\\nФайл: ${event.filename}\\nСтрока: ${event.lineno || '?'}\\nСтолбец: ${event.colno || '?'}`
+      : '';
+    const stack = event.error?.stack || event.message || 'Неизвестная ошибка';
+    show(event.message || 'Ошибка загрузки интерфейса.', `${stack}${location}`);
   });
   window.addEventListener('unhandledrejection', (event) => {
     show('Необработанная ошибка при запуске приложения.', event.reason);

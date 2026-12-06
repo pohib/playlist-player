@@ -84,3 +84,9 @@ assert.match(mainSource, /handle\('fs:url', async \(p\) => \{ await mediaReady;/
 
 assert.ok(read('renderer/js/player-ui.js').includes("stageHost.addEventListener('pointerup'"), 'full player must support swipe navigation on the cover');
 assert.ok(read('renderer/style.css').includes('@keyframes pc-cover-out-left'), 'cover swipe transitions must be animated');
+
+assert.match(read('main.js'), /key === 'f12' \|\| \(key === 'i' && input\.control && input\.shift\)/, 'installed Windows build must expose DevTools via F12 and Ctrl+Shift+I');
+assert.ok(read('main.js').includes("on('console-message'"), 'renderer console errors must be logged with source locations');
+assert.ok(read('main.js').includes("on('render-process-gone'"), 'renderer crashes must be logged');
+assert.ok(read('renderer/js/boot-guard.js').includes('event.filename'), 'startup diagnostics must include source filename');
+assert.ok(read('renderer/js/boot-guard.js').includes('event.lineno'), 'startup diagnostics must include source line');
