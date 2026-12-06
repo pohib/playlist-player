@@ -71,9 +71,9 @@ assert.ok(playerUi.includes('e.composedPath?.()') && playerUi.includes('controlC
 assert.ok(playerUi.includes("if (wasMounted) miniRoot.style.animation = 'none';"), 'switching tracks must not replay the mini-player entrance animation');
 assert.ok(css.includes('.scrim, .scrim .sheet, .scrim .sheet * { -webkit-app-region:no-drag; }'), 'sheet controls must remain clickable in frameless desktop windows');
 assert.ok(playerUi.includes("h('div.transport-center'") && playerUi.includes("h('div.mini-tools'"), 'mini-player transport controls must have their own centered group');
-assert.ok(playerUi.includes("h('div.line', cover, info, transport, ...(miniSpectrum ? [miniSpectrum] : []), tools)") && playerUi.includes("h('div.mini-tools', favBtn"), 'mini spectrum must sit between transport controls and the favorite button');
+assert.ok(playerUi.includes("h('div.mini-tools', ...(miniSpectrum ? [miniSpectrum] : []), favBtn") && playerUi.includes("h('div.line', cover, info, transport, tools)"), 'mini spectrum must live inside the flexible right-side tools zone, never in front of centered transport controls');
 assert.ok(css.includes('.mini .mini-spectrum canvas.spec { display:block;') && css.includes('flex:1 1 auto'), 'mini-player spectrum must expand as a flexible inline strip');
-assert.ok(css.includes('margin-left:clamp(280px,28vw,350px)') && css.includes('margin-right:14px'), 'mini-player spectrum must keep a clear gap after transport controls and before favorite');
+assert.ok(!css.includes('margin-left:clamp(280px,28vw,350px)') && css.includes('@media (max-width:720px) { .mini .mini-tools .mini-spectrum { display:none; }'), 'mini spectrum must not use viewport-based margins that can push it under transport controls and must yield on narrow windows');
 assert.ok(css.includes('.full .volrow {') && css.includes('border-radius:18px') && css.includes('border:1px solid rgba(255,255,255,.15)'), 'full-player volume control must be a rounded glass panel');
 assert.ok(equalizer.includes('sensitivityDb') && equalizer.includes('peakFall') && equalizer.includes('configure(values'), 'spectrum analyzer must expose persistent sensitivity and peak controls');
 assert.ok(sheets.includes("eq.captureAB('A')") && sheets.includes("eq.selectAB('B')"), 'equalizer UI must support A/B snapshots and switching');
@@ -84,9 +84,10 @@ assert.ok(compactSpectrumContract(), 'mini spectrum must draw gradient bars befo
 function compactSpectrumContract() {
   const renderer = read('renderer/js/components.js');
   return renderer.includes("getPropertyValue('--a-rgb')") &&
-    renderer.includes("g.addColorStop(0, 'rgba(' + b + ',.82)')") &&
-    renderer.includes("g.addColorStop(.48, 'rgba(' + a + ',.92)')") &&
-    renderer.indexOf('ctx.fillStyle = g;') < renderer.indexOf("ctx.fillStyle = 'rgba(255,255,255,.9)'");
+    renderer.includes('const brightA = tint(a, .62), brightB = tint(b, .72)') &&
+    renderer.includes("g.addColorStop(1, 'rgba(255,255,255,1)')") &&
+    renderer.includes("ctx.shadowColor = 'rgba(0,0,0,.62)'") &&
+    renderer.indexOf('ctx.fillStyle = g;') < renderer.indexOf("ctx.fillStyle = 'rgba(255,255,255,.98)'");
 }
 assert.ok(css.includes('height:clamp(210px,30vh,340px)') && css.includes('opacity:.88'), 'full-player spectrum must have a larger readable canvas');
 assert.ok(css.includes('grid-template-columns:repeat(4,minmax(0,1fr))') && css.includes('overflow-x:hidden'), 'EQ bands must fit four compact cards without horizontal scrolling');
@@ -171,7 +172,7 @@ assert.ok(sheets.includes("const resetButton = h('button.btn.sm.danger.eq-reset'
 assert.ok(css.includes('width:min(1840px,calc(100vw - 28px))') && css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'), 'EQ workbench must use available desktop width without card minimum-width overflow');
 assert.ok(css.includes('.eq-pro-sheet .eq-ab-buttons { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:10px; padding:6px 4px 4px; margin:0; }'), 'A/B controls must have consistent internal spacing and bottom padding');
 
-assert.ok(css.includes('.mini .mini-spectrum { position:relative; flex:1 1 180px;') && css.includes('background:linear-gradient(110deg,rgba(var(--b-rgb),.24)'), 'mini spectrum must have its own visible gradient surface and flexible bounded width');
+assert.ok(css.includes('.mini .mini-tools .mini-spectrum { position:relative; flex:1 1 100px;') && css.includes('grid-template-columns:58px minmax(120px, minmax(0, 1fr)) minmax(0, 1.35fr)'), 'mini spectrum must flex only inside the right tools zone while transport remains centered');
 assert.ok(css.includes('.full .fbg canvas.spec { z-index:2; height:clamp(210px,30vh,340px); opacity:.88;'), 'full player spectrum bars must be visible over the blurred backdrop, not only the peak contour');
 assert.ok(css.includes('border-color:rgba(255,255,255,.055) !important') && css.includes('.pcard:hover, .trow:hover'), 'hover treatment must avoid hard accent outlines and use soft glass lighting');
 assert.ok(sheets.includes("canvas.dataset.dragMode = event.altKey ? 'q' : 'curve'") && sheets.includes('Math.exp(delta * 0.012)'), 'EQ graph must support continuous Q adjustment by Alt-dragging the selected handle');
