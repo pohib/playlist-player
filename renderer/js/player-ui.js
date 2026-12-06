@@ -48,7 +48,7 @@ export function createMini(ctx) {
       h('button.ibtn', { title: 'Предыдущий', onclick: () => p.previous() }, icon('back', 22)),
       (playBtn = h('button.pbtn', { title: playing ? 'Пауза' : 'Играть', onclick: () => p.togglePlay() }, p.isLoading ? h('div.spin') : icon(playing ? 'pause' : 'play', 20))),
       h('button.ibtn', { title: 'Следующий', onclick: () => p.next() }, icon('fwd', 22)));
-    shuffleBtn = h('button.ibtn' + (p.shuffle ? '.on' : '.off'), { title: 'Перемешать', 'aria-pressed': String(p.shuffle), onclick: () => p.setShuffle(!p.shuffle) }, icon('shuffle', 18));
+    shuffleBtn = h('button.ibtn' + (p.shuffle ? '.on' : '.off'), { title: p.shuffle ? 'Перемешивание включено — следующие треки идут в случайном порядке' : 'Включить случайный порядок следующих треков', 'aria-label': p.shuffle ? 'Отключить перемешивание' : 'Включить перемешивание', 'aria-pressed': String(p.shuffle), onclick: () => p.setShuffle(!p.shuffle) }, icon('shuffle', 18));
     repeatBtn = h('button.ibtn' + (p.repeatMode !== 'off' ? '.on' : '.off'), { title: p.repeatMode === 'one' ? 'Повтор трека' : p.repeatMode === 'all' ? 'Повтор плейлиста' : 'Повтор выключен', 'aria-pressed': String(p.repeatMode !== 'off'), onclick: () => p.cycleRepeat() }, icon(p.repeatMode === 'one' ? 'repeat1' : 'repeat', 18));
     volumeBtn = h('button.ibtn', { title: 'Выключить звук', style: { width: '30px' }, onclick: () => p.setVolume(p.volume > 0 ? 0 : 1) }, icon(p.volume > 0 ? 'vol' : 'mute', 18));
     volSlider = h('input', { type: 'range', min: 0, max: 100, value: Math.round(p.volume * 100), 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 100); paintVolumeRange(volSlider, p.volume); } });
@@ -69,7 +69,7 @@ export function createMini(ctx) {
     coverNode?.classList.toggle('playing', playing && prefs.get('app.coverAnimation.enabled'));
     if (playBtn) { playBtn.title = playing ? 'Пауза' : 'Играть'; playBtn.replaceChildren(p.isLoading ? h('div.spin') : icon(playing ? 'pause' : 'play', 20)); }
     if (favBtn) { const favorite = ctx.lib.isFavorite(t); favBtn.classList.toggle('accent', favorite); favBtn.title = favorite ? 'Убрать из избранного' : 'В избранное'; favBtn.replaceChildren(icon(favorite ? 'heart-fill' : 'heart', 19)); }
-    if (shuffleBtn) { shuffleBtn.classList.toggle('on', p.shuffle); shuffleBtn.classList.toggle('off', !p.shuffle); shuffleBtn.setAttribute('aria-pressed', String(p.shuffle)); }
+    if (shuffleBtn) { shuffleBtn.classList.toggle('on', p.shuffle); shuffleBtn.classList.toggle('off', !p.shuffle); shuffleBtn.setAttribute('aria-pressed', String(p.shuffle)); shuffleBtn.title = p.shuffle ? 'Перемешивание включено — следующие треки идут в случайном порядке' : 'Включить случайный порядок следующих треков'; shuffleBtn.setAttribute('aria-label', p.shuffle ? 'Отключить перемешивание' : 'Включить перемешивание'); }
     if (repeatBtn) { const active = p.repeatMode !== 'off'; repeatBtn.classList.toggle('on', active); repeatBtn.classList.toggle('off', !active); repeatBtn.setAttribute('aria-pressed', String(active)); repeatBtn.title = p.repeatMode === 'one' ? 'Повтор трека' : p.repeatMode === 'all' ? 'Повтор плейлиста' : 'Повтор выключен'; repeatBtn.replaceChildren(icon(p.repeatMode === 'one' ? 'repeat1' : 'repeat', 18)); }
     if (volumeBtn) { volumeBtn.title = p.volume > 0 ? 'Выключить звук' : 'Включить звук'; volumeBtn.replaceChildren(icon(p.volume > 0 ? 'vol' : 'mute', 18)); }
     const err = info?.querySelector('.err');
