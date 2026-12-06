@@ -172,7 +172,7 @@ assert.ok(sheets.includes("const resetButton = h('button.btn.sm.danger.eq-reset'
 assert.ok(css.includes('width:min(1840px,calc(100vw - 28px))') && css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'), 'EQ workbench must use available desktop width without card minimum-width overflow');
 assert.ok(css.includes('.eq-pro-sheet .eq-ab-buttons { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:10px; padding:6px 4px 4px; margin:0; }'), 'A/B controls must have consistent internal spacing and bottom padding');
 
-assert.ok(css.includes('.mini .mini-tools .mini-spectrum { position:relative; flex:1 1 100px;') && css.includes('grid-template-columns:58px minmax(120px, minmax(0, 1fr)) minmax(0, 1.35fr)'), 'mini spectrum must flex only inside the right tools zone while transport remains centered');
+assert.ok(css.includes('.mini .mini-tools .mini-spectrum { position:relative; flex:1 1 100px;') && css.includes('grid-template-columns:58px minmax(0, 1fr) minmax(0, 1.35fr)'), 'mini spectrum must flex only inside the right tools zone while transport remains centered');
 assert.ok(css.includes('.full .fbg canvas.spec { z-index:2; height:clamp(210px,30vh,340px); opacity:.88;'), 'full player spectrum bars must be visible over the blurred backdrop, not only the peak contour');
 assert.ok(css.includes('border-color:rgba(255,255,255,.055) !important') && css.includes('.pcard:hover, .trow:hover'), 'hover treatment must avoid hard accent outlines and use soft glass lighting');
 assert.ok(sheets.includes("canvas.dataset.dragMode = event.altKey ? 'q' : 'curve'") && sheets.includes('Math.exp(delta * 0.012)'), 'EQ graph must support continuous Q adjustment by Alt-dragging the selected handle');
