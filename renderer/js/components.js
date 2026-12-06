@@ -57,11 +57,15 @@ function draw(c) {
   const styles = getComputedStyle(document.documentElement);
   const a = styles.getPropertyValue('--a-rgb').trim() || '255,77,143';
   const b = styles.getPropertyValue('--b-rgb').trim() || '120,97,255';
+  const tint = (rgb, whiteMix) => rgb.split(',').map((v) => Math.round(Number(v.trim()) * (1 - whiteMix) + 255 * whiteMix)).join(',');
+  // Keep the bars legible even when the user chooses the same accent for the page background.
+  const brightA = tint(a, .62), brightB = tint(b, .72);
   const g = ctx.createLinearGradient(0, hh, 0, 0);
-  g.addColorStop(0, 'rgba(' + b + ',.82)');
-  g.addColorStop(.48, 'rgba(' + a + ',.92)');
-  g.addColorStop(1, 'rgba(' + a + ',1)');
+  g.addColorStop(0, 'rgba(' + brightB + ',.96)');
+  g.addColorStop(.52, 'rgba(' + brightA + ',.98)');
+  g.addColorStop(1, 'rgba(255,255,255,1)');
   ctx.fillStyle = g;
+  ctx.shadowColor = 'rgba(0,0,0,.62)'; ctx.shadowBlur = 3 * dpr;
   for (let i = 0; i < count; i++) {
     const source = Math.min(BARS - 1, Math.floor((i + 0.5) * BARS / count));
     const bh = Math.max(2 * dpr, bars[source] * hh), x = i * (bw + gap);
@@ -70,7 +74,7 @@ function draw(c) {
     else ctx.rect(x, hh - bh, bw, bh);
     ctx.fill();
   }
-  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.98)';
   for (let i = 0; i < count; i++) {
     const source = Math.min(BARS - 1, Math.floor((i + 0.5) * BARS / count));
     const x = i * (bw + gap), py = hh - Math.max(2 * dpr, peaks[source] * hh);
