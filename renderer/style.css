@@ -883,7 +883,7 @@ input:not([type=range]), textarea, select {
 /* 1.6.11 — visible spectrum, compact mini-player geometry and quiet hover treatment. */
 /* Mini player uses a three-zone grid: metadata, fixed center transport, and right-side tools.
    The spectrum flexes inside the tools zone, so it can never slide under the transport. */
-.mini .line { display:grid; grid-template-columns:58px minmax(120px, minmax(0, 1fr)) minmax(0, 1.35fr); align-items:center; gap:12px; min-width:0; position:relative; }
+.mini .line { display:grid; grid-template-columns:58px minmax(0, 1fr) minmax(0, 1.35fr); align-items:center; gap:12px; min-width:0; position:relative; }
 .mini .info { min-width:0; width:auto; max-width:420px; }
 .mini .transport-center { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; align-items:center; justify-content:center; gap:8px; z-index:3; }
 .mini .mini-tools { grid-column:3; min-width:0; display:flex; align-items:center; justify-content:flex-end; gap:5px; margin:0; }
