@@ -115,8 +115,10 @@ button:disabled { opacity: .4; cursor: default; }
 
 /* ---- статистика прослушивания ---- */
 .recent { display: flex; gap: 12px; overflow-x: auto; padding: 2px 0 8px; }
-.rtile { width: 78px; flex: none; text-align: left; } .rtile .cover { border-radius: 13px; border: 1px solid rgba(255,255,255,.13); }
-.rtile .t { font-size: 12px; font-weight: 600; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .rtile .a { font-size: 11px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rtile { width: 156px; flex: none; display:flex; flex-direction:column; align-items:flex-start; gap:0; text-align:left; } .rtile .cover { width:78px; height:78px; border-radius:13px; border:1px solid rgba(255,255,255,.13); }
+.rtile .recent-meta { width:100%; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:2px; margin-top:7px; }
+.rtile .t { width:100%; font-size:12px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rtile .a { width:100%; font-size:11px; color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 520px; margin: 8px 0 4px; }
 .metric { padding: 12px 13px; border-radius: 16px; background: linear-gradient(135deg, rgba(255,255,255,.085), rgba(255,255,255,.025)); border: 1px solid rgba(var(--a-rgb), .18); }
 .metric .l { display: flex; gap: 6px; align-items: center; font-size: 9px; font-weight: 700; letter-spacing: .55px; color: rgba(255,255,255,.58); } .metric .v { font-size: 18px; font-weight: 700; margin-top: 8px; font-variant-numeric: tabular-nums; }
@@ -600,7 +602,12 @@ input:not([type=range]), textarea, select {
   .eq-pro-sheet .band .db { font-size:13px; white-space:nowrap; }
   .eq-pro-sheet .band .vslider { height:190px; width:42px; }
   .eq-pro-sheet .band .hz { font-size:13px; white-space:nowrap; }
-  .eq-pro-sheet .band .filter-type { width:100%; min-width:0; padding:7px 5px; border-radius:9px; font-size:11px; }
+  .eq-pro-sheet .band-values { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.eq-pro-sheet .band-value { min-width:0; display:flex; flex-direction:column; gap:4px; color:var(--text3); font-size:9px; letter-spacing:.2px; }
+.eq-pro-sheet .band-value span { white-space:nowrap; }
+.eq-pro-sheet .band-number { width:100%; min-width:0; box-sizing:border-box; padding:6px 5px; border-radius:8px; border:1px solid rgba(255,255,255,.1); background:rgba(0,0,0,.2); color:var(--text); font:600 11px var(--font); font-variant-numeric:tabular-nums; }
+.eq-pro-sheet .band-number:focus { outline:0; border-color:rgba(var(--a-rgb),.45); box-shadow:0 0 0 3px rgba(var(--a-rgb),.12),0 0 14px rgba(var(--a-rgb),.18); }
+.eq-pro-sheet .band .filter-type { width:100%; min-width:0; padding:7px 5px; border-radius:9px; font-size:11px; }
   .eq-pro-sheet .band input[type=range] { width:100%; }
   .eq-pro-sheet .presets { gap:9px; }
   .eq-pro-sheet .presets .chip { padding:9px 14px; }
