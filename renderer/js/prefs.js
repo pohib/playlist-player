@@ -9,7 +9,7 @@ export const ACCENTS = {
   mint: { title: 'Мятный', a: [51, 209, 168], b: [61, 168, 240] },
 };
 const DEFAULTS = {
-  'app.accentTheme': 'default', 'app.coverAnimation.enabled': true, 'app.keepScreenAwake': false,
+  'app.accentTheme': 'default', 'app.coverAnimation.enabled': true,
   'app.spectrum.playlist.enabled': false, 'app.spectrum.mini.enabled': false, 'app.spectrum.full.enabled': true,
   'app.listening.recent.enabled': false, 'app.listening.stats.enabled': false, 'player.volume': 1,
 };
