@@ -653,3 +653,26 @@ input:not([type=range]), textarea, select {
 .eqcurve { height:clamp(210px,28vh,320px); background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(0,0,0,.12)); border:1px solid rgba(255,255,255,.10); border-radius:18px; }
 .eq-live-spectrum { height:110px; border-radius:14px; background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(0,0,0,.16)); border:1px solid rgba(255,255,255,.09); }
 .eq-pro-sheet .band { background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.025)); border:1px solid rgba(255,255,255,.12); backdrop-filter:blur(20px) saturate(1.25); -webkit-backdrop-filter:blur(20px) saturate(1.25); }
+
+
+/* ===== PC 1.6.3: balanced mini-player and professional EQ controls ===== */
+@media (min-width:1000px) {
+  .mini { width:min(1120px,calc(100% - 48px)); padding:12px 20px 8px; }
+  .mini .line { position:relative; gap:14px; min-height:58px; }
+  .mini .info { flex:0 1 auto; width:min(38%,420px); min-width:250px; }
+  .mini .tt { font-size:16px; line-height:1.35; letter-spacing:-.15px; }
+  .mini .ta { font-size:13px; margin-top:3px; }
+  .mini .ctl { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); justify-content:center; gap:5px; white-space:nowrap; }
+  .mini .ctl .ibtn { width:40px; height:42px; }
+  .mini .ctl .pbtn { width:44px; height:44px; }
+  .mini .vol { margin-left:10px; }
+  .mini .vol input { width:100px; }
+  .mini canvas.spec { height:14px; margin-top:4px; opacity:.62; }
+}
+.band-actions { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; }
+.band-toggle { min-width:34px; height:24px; padding:0 8px; border-radius:7px; color:rgba(255,255,255,.52); font:700 10px ui-monospace,Consolas,monospace; letter-spacing:.3px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.045); transition:background .15s,border-color .15s,color .15s; }
+.band-toggle:hover { background:rgba(255,255,255,.10); color:#fff; }
+.band-toggle.active { color:#fff; border-color:rgba(var(--a-rgb),.52); background:linear-gradient(135deg,rgba(var(--a-rgb),.26),rgba(var(--b-rgb),.22)); box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 0 12px rgba(var(--a-rgb),.10); }
+.eq-pro-sheet .band:has(.band-bypass.active) { border-color:rgba(255,255,255,.08); }
+.eq-pro-sheet .band:has(.band-solo.active) { border-color:rgba(var(--a-rgb),.58); box-shadow:0 0 0 1px rgba(var(--a-rgb),.14),0 10px 24px rgba(var(--a-rgb),.08); }
+.eqcurve { user-select:none; }
