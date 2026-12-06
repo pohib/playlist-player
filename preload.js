@@ -28,7 +28,6 @@ contextBridge.exposeInMainWorld('api', {
   openExternal: call('shell:open'),
   readClipboard: call('clipboard:read'),
   writeClipboard: call('clipboard:write'),
-  setKeepAwake: call('power:keepAwake'),
   appInfo: call('app:info'),
   on: (ch, fn) => { const h = (_e, ...a) => fn(...a); ipcRenderer.on(ch, h); return () => ipcRenderer.removeListener(ch, h); },
 });
