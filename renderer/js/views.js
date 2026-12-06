@@ -96,7 +96,7 @@ export function renderHome(ctx, root) {
     const list = h('div.tracks');
     for (const hit of hits) {
       const t = hit.track;
-      list.append(trackRow(t, { ...rowOpts(ctx, hit.playlistId, ctx.lib.playlist(hit.playlistId)?.tracks || [t]), subtitle: hit.playlistTitle }), h('div.srch-sub', `в плейлисте «${hit.playlistTitle}»`));
+      list.append(trackRow(t, { ...rowOpts(ctx, hit.playlistId, ctx.lib.playlist(hit.playlistId)?.tracks || [t], { spectrum: false }), subtitle: hit.playlistTitle }), h('div.srch-sub', `в плейлисте «${hit.playlistTitle}»`));
     }
     inner.append(list); return;
   }
