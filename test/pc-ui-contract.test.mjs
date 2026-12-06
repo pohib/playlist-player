@@ -49,3 +49,10 @@ assert.doesNotMatch(sheets, /keepScreenAwake|Не давать экрану га
 assert.doesNotMatch(read('renderer/js/prefs.js'), /keepScreenAwake/, 'screen-awake preference must be removed from PC settings');
 assert.doesNotMatch(read('renderer/js/app.js'), /keepScreenAwake|setKeepAwake/, 'PC startup must not toggle display sleep');
 
+
+assert.ok(read('renderer/js/store.js').includes('async setTrackCover('), 'tracks must support persistent custom artwork');
+assert.ok(read('renderer/js/store.js').includes('async resetTrackCover('), 'tracks must support restoring original artwork');
+assert.ok(read('renderer/js/media.js').includes('t.customCoverPath ? fileUrl(t.customCoverPath)'), 'custom artwork must be used before source artwork');
+assert.ok(read('renderer/js/sheets.js').includes('Изменить обложку'), 'track editor must expose artwork editing');
+assert.doesNotMatch(read('main.js'), /powerSaveBlocker|power:keepAwake|blockerId/, 'display sleep prevention must be removed from main process');
+assert.doesNotMatch(read('preload.js'), /setKeepAwake|power:keepAwake/, 'display sleep prevention must be removed from preload bridge');
