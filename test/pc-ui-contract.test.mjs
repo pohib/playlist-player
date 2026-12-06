@@ -28,3 +28,9 @@ for (const file of ['README.md', 'build-windows.bat', 'renderer/js/views.js', 'r
 }
 assert.ok(css.includes('/* ===== Визуальная полировка PC-интерфейса ===== */'));
 console.log('All PC UI contract checks passed.');
+
+assert.ok(read('renderer/index.html').includes('js/boot-guard.js'), 'startup guard must load before the application module');
+assert.ok(read('renderer/index.html').includes('boot-loading'), 'HTML must show a visible startup state before app mount');
+assert.ok(read('renderer/js/app.js').includes('mount();\\n    buildTop();\\n    render();\\n    window.__app = ctx;\\n\\n    try {\\n      await initMedia();'), 'the UI must mount before asynchronous media initialization');
+assert.ok(read('renderer/js/app.js').includes('window.__playlistBootFailed?.(error)'), 'fatal boot errors must be surfaced to the user');
+assert.ok(read('renderer/style.css').includes('.boot-error[hidden]'), 'startup diagnostics must have a visible styled state');
