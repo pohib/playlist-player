@@ -22,6 +22,7 @@ analyser.level = -120;
 spectrum.update();
 assert.ok(Math.max(...spectrum.bars) < peak, 'bars should decay when the signal falls');
 assert.ok(Math.max(...spectrum.peaks) >= peak - 0.01, 'peak markers should decay slower than live bars');
+assert.ok(Math.max(...spectrum.peaks) > Math.max(...spectrum.bars), 'peak markers should remain above the released spectrum bars');
 spectrum.configure({ sensitivityDb: 0, smoothing: 0.72, peakFall: 0.0035 });
 spectrum.reset();
 assert.equal(Math.max(...spectrum.bars), 0, 'reset should clear live bars');
