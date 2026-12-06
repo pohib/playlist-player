@@ -621,6 +621,10 @@ input:not([type=range]), textarea, select {
   .eq-pro-sheet .bands { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
+.eq-pro-sheet .band-head { background:transparent; border:0; color:inherit; text-align:left; padding:0; cursor:pointer; border-radius:8px; }
+.eq-pro-sheet .band-head:hover .band-number { color:#fff; }
+.eq-pro-sheet .band.selected .band-head .band-number { color:var(--a); }
+.eq-pro-sheet .band-head:focus-visible { outline:2px solid rgba(var(--a-rgb),.55); outline-offset:3px; }
 .eqcurve { cursor:crosshair; touch-action:none; }
 .eqcurve.dragging { cursor:grabbing; }
 .filter-type { color:#fff; background:rgba(255,255,255,.075); border:1px solid rgba(255,255,255,.12); outline:0; }
