@@ -424,8 +424,22 @@ export function eqSheet(ctx) {
   let timer; const un = eq.onChange(() => { clearTimeout(timer); timer = setTimeout(() => { requestAnimationFrame(drawCurve); updateSliders(); }, 0); });
   const updateSliders = () => { eqStatus.textContent = eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен'; updateAB(); outputSlider.value = eq.outputGain; outputValue.textContent = `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`; s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; const showQ = !['lowshelf','highshelf','lowpass','highpass'].includes(eq.types[i]); const freqNumber = b.querySelector('.band-freq'), gainNumber = b.querySelector('.band-gain'), qNumber = b.querySelector('.band-q'); if (freqNumber) { const [minF, maxF] = eq.freqRange(i); freqNumber.min = minF.toFixed(1); freqNumber.max = maxF.toFixed(1); freqNumber.value = String(Math.round(eq.freqs[i])); } if (gainNumber) gainNumber.value = eq.gains[i].toFixed(1); if (qNumber) { qNumber.value = eq.q[i].toFixed(2); qNumber.closest('.band-q-value').hidden = !showQ; } b.querySelector('.filter-type').value = eq.types[i]; const qInput = b.querySelector('input[type=range]:last-of-type'); if (qInput) qInput.hidden = !showQ; const qValue = b.querySelector('.qvalue'), qLabel = b.querySelector('.q-label'); if (qValue) { qValue.hidden = !showQ; qValue.textContent = `Q ${eq.q[i].toFixed(2)}`; } if (qLabel) qLabel.hidden = !showQ; const slope = b.querySelector('.filter-slope'); if (slope) { slope.value = String(eq.slopes[i]); slope.hidden = !['lowpass','highpass'].includes(eq.types[i]); } const bypass = b.querySelector('.band-bypass'), solo = b.querySelector('.band-solo'); bypass?.classList.toggle('active', eq.bypassed[i]); bypass?.setAttribute('aria-pressed', String(eq.bypassed[i])); bypass && (bypass.title = eq.bypassed[i] ? 'Включить полосу' : 'Обойти полосу'); solo?.classList.toggle('active', eq.soloBand === i); solo?.setAttribute('aria-pressed', String(eq.soloBand === i)); solo && (solo.title = eq.soloBand === i ? 'Отключить Solo' : 'Прослушать только эту полосу'); const qv = b.querySelector('.qvalue'); if (qv) qv.textContent = `Q ${eq.q[i].toFixed(2)}`; const [lo, hi] = eq.freqRange(i); const ranges = b.querySelectorAll('input[type=range]'); if (ranges[0]) ranges[0].value = Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)); if (ranges[1]) ranges[1].value = Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)); });
     s.el.querySelectorAll('.presets .chip').forEach((c) => c.classList.toggle('on', c.firstChild?.textContent === eq.presetName)); updateSelectedBand(); };
+  const updateLevelMeters = () => {
+    const now = performance.now();
+    const update = (meter, value, meta, bar) => {
+      const level = meter?.update(now);
+      if (!level) return;
+      value.textContent = `Peak ${level.peakDb.toFixed(1)} dBFS`;
+      meta.textContent = `RMS ${level.rmsDb.toFixed(1)} · True peak ≈ ${level.truePeakDb.toFixed(1)} dBTP · Hold ${level.peakHoldDb.toFixed(1)}`;
+      bar.style.width = `${clamp((level.peakHoldDb + 60) / 60 * 100, 0, 100)}%`;
+      bar.parentElement.classList.toggle('risk', level.truePeakDb > -1);
+      bar.parentElement.classList.toggle('near', level.truePeakDb > -3 && level.truePeakDb <= -1);
+    };
+    update(ctx.player.inputLevel, inputMeterValue, inputMeterMeta, inputMeterBar);
+    update(ctx.player.outputLevel, outputMeterValue, outputMeterMeta, outputMeterBar);
+  };
   let analyzerFrame = 0;
-  const animateAnalyzer = () => { if (!s.el.isConnected) return; drawCurve(); analyzerFrame = requestAnimationFrame(animateAnalyzer); };
+  const animateAnalyzer = () => { if (!s.el.isConnected) return; updateLevelMeters(); drawCurve(); analyzerFrame = requestAnimationFrame(animateAnalyzer); };
   const oc = s.close; s.close = () => { cancelAnimationFrame(analyzerFrame); un(); oc(); }; render(); analyzerFrame = requestAnimationFrame(animateAnalyzer);
 }
 
