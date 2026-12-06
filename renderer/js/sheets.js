@@ -230,8 +230,12 @@ export function editPlaylistSheet(ctx, id) {
 }
 export function editTrackSheet(ctx, track, pid) {
   const t = h('input.field', { value: track.title, placeholder: 'Название' }), a = h('input.field', { value: track.artist, placeholder: 'Исполнитель' });
+  const cover = h('div.track-artwork-preview', trackCover(track, 88, 14));
+  const status = h('div.tiny.muted', track.customCoverPath ? 'Используется пользовательская обложка' : 'Используется исходная обложка трека');
+  const pick = async () => { try { const changed = await ctx.lib.setTrackCover(track.id, pid); if (changed) { const current = ctx.lib.playlist(pid)?.tracks.find((x) => x.id === track.id); if (current) { cover.replaceChildren(trackCover(current, 88, 14)); status.textContent = 'Пользовательская обложка сохранена'; } } } catch (e) { toast(errText(e), { error: true, title: 'Не удалось изменить обложку' }); } };
+  const reset = async () => { if (!await ctx.lib.resetTrackCover(track.id, pid)) return; const current = ctx.lib.playlist(pid)?.tracks.find((x) => x.id === track.id); if (current) cover.replaceChildren(trackCover(current, 88, 14)); status.textContent = 'Используется исходная обложка трека'; };
   const save = () => { ctx.lib.updateTrack(track.id, pid, t.value, a.value); s.close(); };
-  const s = sheet({ title: 'Изменить трек', size: 'sm', left: h('button.link', { onclick: () => s.close() }, 'Отмена'), right: h('button.link', { onclick: save }, 'Сохранить'), body: [t, a] });
+  const s = sheet({ title: 'Изменить трек', size: 'sm', left: h('button.link', { onclick: () => s.close() }, 'Отмена'), right: h('button.link', { onclick: save }, 'Сохранить'), body: [h('div.track-artwork-editor', cover, h('div.grow', status, h('div.row', h('button.btn.sm', { onclick: pick }, icon('image', 15), 'Изменить обложку'), track.customCoverPath ? h('button.btn.sm', { onclick: reset }, 'Сбросить') : null))), t, a] });
   [t, a].forEach((i) => i.addEventListener('keydown', (e) => e.key === 'Enter' && save()));
 }
 export function pickPlaylistSheet(ctx, { title = 'Выберите плейлист', exclude, onPick }) {
