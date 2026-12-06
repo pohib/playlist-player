@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateEqResponseDb, calculateHeadroom } from '../renderer/js/eq.js';
+import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateEqResponseDb, calculateHeadroom, LevelMeterModel } from '../renderer/js/eq.js';
 for (const q of [0.1, 0.25, 0.5, 1, 2, 8, 18]) assert.ok(Math.abs(octavesToQ(qToOctaves(q)) - q) < 1e-8, 'Q and octave bandwidth conversions should be reversible');
 assert.ok(qToOctaves(0.5) > qToOctaves(2), 'lower Q should represent a wider filter bandwidth');
 const wrappedPhase = unwrapPhaseRadians(Float32Array.from([170, -170, -150].map((v) => v * Math.PI / 180)));
@@ -183,3 +183,29 @@ const cutHeadroom = calculateHeadroom(Float32Array.from([-6,-3,-4]), 2);
 assert.ok(cutHeadroom.autoGainDb === 0 && cutHeadroom.clippingRiskDb === 0, 'a purely attenuating curve should not receive additional automatic gain');
 
 console.log('Spectrum and parametric EQ tests passed.');
+
+
+const levelMeter = new LevelMeterModel({ holdMs: 400, fallDbPerSecond: 20, oversample: 4 });
+const levelSamples = new Float32Array(16);
+levelSamples.fill(0.25);
+const levelAnalyser = { fftSize: levelSamples.length, getFloatTimeDomainData(target) { target.set(levelSamples); } };
+levelMeter.attach(levelAnalyser);
+const levelSnapshot = levelMeter.update(100);
+assert.ok(Math.abs(levelSnapshot.rmsDb - 20 * Math.log10(0.25)) < 1e-4, 'level meter RMS must be calculated from actual time-domain samples');
+assert.ok(Math.abs(levelSnapshot.peakDb - 20 * Math.log10(0.25)) < 1e-4, 'sample peak must reflect the actual waveform maximum');
+assert.ok(Math.abs(levelSnapshot.truePeakDb - levelSnapshot.peakDb) < 1e-4, 'a constant waveform must not invent inter-sample overs');
+levelSamples.fill(0.8);
+const louder = levelMeter.update(200);
+assert.ok(louder.truePeakDb > levelSnapshot.truePeakDb, 'true-peak estimate must follow a louder signal');
+assert.equal(louder.peakHoldDb, louder.truePeakDb, 'peak hold must capture a new maximum');
+levelSamples.fill(0.01);
+const released = levelMeter.update(800);
+assert.ok(released.peakHoldDb < louder.peakHoldDb, 'peak hold must decay after its hold interval');
+assert.ok(released.peakHoldDb >= released.truePeakDb, 'peak hold must never fall below the current true-peak estimate');
+levelMeter.reset();
+assert.equal(levelMeter.snapshot.peakHoldDb, -120, 'reset must clear peak hold and meter readings');
+const transientMeter = new LevelMeterModel();
+const transientSamples = new Float32Array([0, .2, .8, .2, 0, -.2, -.8, -.2]);
+transientMeter.attach({ fftSize: transientSamples.length, getFloatTimeDomainData(target) { target.set(transientSamples); } });
+const transient = transientMeter.update(10);
+assert.ok(transient.truePeakDb >= transient.peakDb, 'oversampled true peak must not be lower than sample peak');
