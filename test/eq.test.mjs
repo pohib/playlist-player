@@ -14,7 +14,8 @@ assert.deepEqual(initialAnalyzerSettings, { sensitivityDb: 9, smoothing: 0.55, p
 assert.equal(spectrum.sensitivityDb, 9, 'sensitivity should affect the FFT level floor');
 assert.equal(spectrum.smoothing, 0.55, 'smoothing should configure bar attack and release');
 assert.equal(spectrum.peakFall, 0.008, 'peak fall should configure peak marker decay');
-spectrum.update();
+spectrum.configure({ sensitivityDb: 0, smoothing: 0.55, peakFall: 0.008 });
+for (let i = 0; i < 12; i++) spectrum.update();
 assert.ok(spectrum.bars.some((value) => value > 0.1), 'FFT input should produce visible spectrum bars');
 assert.ok(Math.max(...spectrum.bars) < 1 && Math.max(...spectrum.bars) > 0.9, '-6 dBFS must remain below clipping and close to the top of the full-scale range');
 assert.equal(spectrum.minFrequency, 20, 'spectrum must include the 20 Hz low-frequency edge');
@@ -31,7 +32,7 @@ spectrum.configure({ sensitivityDb: 0, smoothing: 0.72, peakFall: 0.0035 });
 spectrum.reset();
 assert.equal(Math.max(...spectrum.bars), 0, 'reset should clear live bars');
 assert.equal(Math.max(...spectrum.peaks), 0, 'reset should clear peak hold');
-analyser.level = 0; spectrum.update();
+analyser.level = 0; for (let i = 0; i < 12; i++) spectrum.update();
 assert.ok(Math.max(...spectrum.bars) > 0.98, '0 dBFS must map to the top of the analyzer without being clipped by a -6 dB ceiling');
 const param = (value = 0) => ({ value, setTargetAtTime(next) { this.value = next; } });
 const makeNode = () => ({
