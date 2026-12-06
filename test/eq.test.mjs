@@ -55,7 +55,7 @@ assert.equal(eq.stages[0].wet.gain.value, 0, 'band bypass should mute its proces
 assert.equal(eq.stages[0].dry.gain.value, 1, 'band bypass should preserve the original signal');
 eq.setBypass(0, false);
 eq.setGain(2, 4); eq.captureAB('A');
-eq.setGain(2, -5); eq.captureAB('B');
+eq.setGain(2, -5); assert.equal(eq.abActive, null, 'editing after a snapshot should mark the current curve as modified'); eq.captureAB('B');
 assert.equal(eq.selectAB('A'), true, 'A/B should restore the saved A state');
 assert.equal(eq.gains[2], 4, 'A/B restore should bring back the full EQ curve');
 assert.equal(eq.selectAB('B'), true, 'A/B should restore the saved B state');
