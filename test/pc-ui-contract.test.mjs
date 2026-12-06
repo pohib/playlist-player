@@ -70,7 +70,7 @@ assert.ok(sheets.includes("eq.captureAB('A')") && sheets.includes("eq.selectAB('
 assert.ok(sheets.includes('new Float32Array(512)') && sheets.includes('20000])'), 'EQ response analyzer must render a dense logarithmic frequency grid');
 assert.ok(sheets.includes('const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum') && sheets.includes('requestAnimationFrame(animateAnalyzer)'), 'EQ graph must overlay the live spectrum at animation-frame cadence');
 assert.ok(sheets.includes('cancelAnimationFrame(analyzerFrame)'), 'EQ analyzer animation must stop when its window closes');
-assert.ok(sheets.includes('timestamp - lastGraphDraw >= 33'), 'expensive EQ response analysis and canvas redraw must be throttled');
+assert.ok(sheets.includes('timestamp - lastGraphDraw >= 33') && sheets.includes('updateLevelMeters();\n      drawCurve();'), 'EQ meter sampling and expensive canvas redraw must share a bounded 30fps update cadence');
 assert.ok(equalizer.includes('Array.isArray(analyserOrChannels)') && equalizer.includes('channelPeaks'), 'EQ level meters must aggregate stereo channels independently');
 assert.ok(equalizer.includes('setBypass(i, value)') && equalizer.includes('setSolo(i)'), 'each EQ band must support independent bypass and solo');
 assert.ok(equalizer.includes('this.stages[i].dry.gain') && equalizer.includes('this.stages[i].wet.gain'), 'EQ bands must use real dry/wet signal routing for bypass and solo');
