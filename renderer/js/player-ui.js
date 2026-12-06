@@ -92,13 +92,13 @@ export function openFullPlayer(ctx) {
   const play = h('button.pbtn.big', { onclick: () => p.togglePlay() }); const note = h('div.note');
   const sleepBtn = h('button.chip', { onclick: () => sleepSheet(ctx) }); const rateBtn = h('button.chip', { onclick: (e) => popMenu(e.currentTarget, [0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => ({ label: rateLabel(r), checked: p.playbackRate === r, onClick: () => p.setRate(r) }))) });
   const vol = h('input', { type: 'range', min: 0, max: 100, 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 100); paintVolumeRange(vol, p.volume); } }); const volIc = h('button.ibtn', { style: { width: '30px', height: '30px' }, onclick: () => p.setVolume(p.volume > 0 ? 0 : 1) });
-  const close = () => { if (closed) return; closed = true; root.classList.add('closing'); setTimeout(() => { root.remove(); unsubs.forEach((u) => u()); ctx.full = null; }, 230); };
+  const close = () => { if (closed) return; closed = true; document.body.classList.remove('full-player-open'); root.classList.add('closing'); setTimeout(() => { root.remove(); unsubs.forEach((u) => u()); ctx.full = null; }, 230); };
   const ftop = h('div.ftop', h('button.ibtn.round', { title: 'Свернуть', onclick: close }, icon('chev-d', 22)), h('div.lbl', 'СЕЙЧАС ИГРАЕТ'), h('button.ibtn.round', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)));
   const nav = (cls, ico, fn) => h('button.nav.' + cls, { onclick: fn }, icon(ico, 30));
   const body = h('div.fbody', stageHost, specHost, h('div.titles', h('div.tx', title, artist), favBtn),
     h('div.ctlcard', seek, h('div.times', tcur, tdur), h('div.transport', shuf, h('button.ibtn', { title: 'Предыдущий', onclick: () => p.previous() }, icon('back', 26)), play, h('button.ibtn', { title: 'Следующий', onclick: () => p.next() }, icon('fwd', 26)), rep)),
     h('div.volrow', volIc, vol), h('div.tools', h('button.chip', { onclick: () => queueSheet(ctx) }, icon('list', 14), 'Очередь'), sleepBtn, rateBtn, h('button.chip', { onclick: () => eqSheet(ctx) }, icon('eq', 14), 'Эквалайзер')), note);
-  root.append(fbg, ftop, body); document.body.append(root); ctx.full = { close };
+  root.append(fbg, ftop, body); document.body.append(root); document.body.classList.add('full-player-open'); ctx.full = { close };
 
   // Desktop equivalent of the iOS cover swipe: horizontal drag on the artwork
   // changes the track, while vertical gestures and controls keep their behavior.
