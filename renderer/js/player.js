@@ -48,10 +48,18 @@ export class Player {
     const preAn = ctx.createAnalyser(); preAn.fftSize = 8192; preAn.smoothingTimeConstant = 0; preAn.minDecibels = -110; preAn.maxDecibels = 0;
     const an = ctx.createAnalyser(); an.fftSize = 8192; an.smoothingTimeConstant = 0; an.minDecibels = -110; an.maxDecibels = 0;
     src.connect(preAn); preAn.connect(inp); out.connect(an); an.connect(ctx.destination);
+    const inputMeterSplitter = ctx.createChannelSplitter(2), outputMeterSplitter = ctx.createChannelSplitter(2);
+    const makeMeterChannels = (splitter) => [0, 1].map((channel) => {
+      const meterAnalyser = ctx.createAnalyser();
+      meterAnalyser.fftSize = 8192; meterAnalyser.smoothingTimeConstant = 0;
+      splitter.connect(meterAnalyser, channel);
+      return meterAnalyser;
+    });
+    src.connect(inputMeterSplitter); out.connect(outputMeterSplitter);
     this.preEqSpectrum.attach(preAn, ctx.sampleRate);
     this.spectrum.attach(an, ctx.sampleRate);
-    this.inputLevel.attach(preAn);
-    this.outputLevel.attach(an);
+    this.inputLevel.attach(makeMeterChannels(inputMeterSplitter));
+    this.outputLevel.attach(makeMeterChannels(outputMeterSplitter));
   }
 
   // ---------- управление ----------
