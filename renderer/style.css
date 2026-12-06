@@ -451,7 +451,9 @@ input:not([type=range]), textarea, select {
   .pcard { padding: 7px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  /* Keep interface feedback fluid; reduce only large/decorative motion. */
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .16s !important; }
+  .acover.playing, .acover.playing .sheen::before, .gtext, .eqbars i { animation:none !important; }
 }
 
 
@@ -1133,19 +1135,24 @@ body.full-player-open .mini { opacity:0 !important; visibility:hidden !important
 .eq-issue .chip { flex:0 0 auto; white-space:nowrap; }
 @media(max-width:620px){ .eq-issue { align-items:flex-start; flex-direction:column; } }
 
-@media (prefers-reduced-motion:no-preference) {
-  button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini, .mini .acover, .mini .mini-spectrum {
-    transition-property:background-color,background,box-shadow,border-color,color,opacity,transform,filter,backdrop-filter;
-    transition-duration:.24s;
-    transition-timing-function:cubic-bezier(.2,.75,.25,1);
-  }
-  .mini .mini-spectrum canvas.spec { transition:opacity .3s ease,filter .3s ease; }
-  .ibtn:hover:not(:disabled), .chip:hover:not(:disabled) { transition-duration:.18s; }
-  .card, .trow, .band, .rtile { transition-duration:.28s; }
-  .full .stage, .full .titles, .full .ctlcard, .full .volrow, .full .tools { transition:opacity .28s ease,transform .32s cubic-bezier(.2,.75,.25,1),filter .28s ease; }
+/* Keep interaction transitions on compositor-friendly properties only.
+   Animating gradients, CSS filters and backdrop-filter on many controls caused
+   repeated full-surface repaints in Electron and made motion look frame-limited. */
+button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini, .mini .acover {
+  transition-property:background-color,box-shadow,border-color,color,opacity,transform;
+  transition-duration:.2s;
+  transition-timing-function:cubic-bezier(.2,.75,.25,1);
+}
+.mini .mini-spectrum canvas.spec { transition:opacity .3s ease; }
+.ibtn:hover:not(:disabled), .chip:hover:not(:disabled) { transition-duration:.16s; }
+.card, .trow, .band, .rtile { transition-duration:.24s; }
+.full .stage, .full .titles, .full .ctlcard, .full .volrow, .full .tools {
+  transition:opacity .24s ease,transform .28s cubic-bezier(.2,.75,.25,1);
 }
 @media (prefers-reduced-motion:reduce) {
-  .mini, .mini *, .full, .full *, button, .card, .trow, .band, .sheet { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+  /* Retain smooth state feedback; suppress only large decorative loops. */
+  *, *::before, *::after { scroll-behavior:auto !important; transition-duration:.16s !important; }
+  .acover.playing, .acover.playing .sheen::before, .gtext, .eqbars i { animation:none !important; }
 }
 
 
@@ -1175,3 +1182,19 @@ body.full-player-open .mini { opacity:0 !important; visibility:hidden !important
 .eq-graph-key .eq-conflict-key::before { width:9px; height:9px; border-radius:3px; background:rgba(255,176,64,.55); }
 .eq-readout { overflow-wrap:anywhere; }
 @media (max-width:760px) { .eq-graph-key { gap:5px 10px; } .eq-readout { font-size:10px; } }
+
+
+/* ===== 1.6.26: compositor-friendly motion ===== */
+.mini, .mini:hover, .mini:focus-within {
+  transition-property:box-shadow,border-color,opacity,transform !important;
+  transition-duration:.24s !important;
+  transition-timing-function:cubic-bezier(.2,.75,.25,1) !important;
+}
+.mini:hover {
+  background:linear-gradient(125deg,rgba(12,13,28,.54),rgba(25,20,45,.48) 48%,rgba(34,20,58,.52)) !important;
+  -webkit-backdrop-filter:blur(42px) saturate(1.85) brightness(1) !important;
+  backdrop-filter:blur(42px) saturate(1.85) brightness(1) !important;
+}
+button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim {
+  transition-property:background-color,box-shadow,border-color,color,opacity,transform !important;
+}
