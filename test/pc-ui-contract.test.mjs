@@ -52,6 +52,8 @@ assert.ok(css.includes('.metrics { width:100%; max-width:none;'), 'listening met
 assert.ok(css.includes('.recent { display:grid; width:100%;'), 'recently played must use the available desktop width');
 assert.ok(equalizer.includes('export const BARS = 64') && equalizer.includes('this.peaks = new Float32Array(BARS)'), 'spectrum analyzer must use 64 FFT bands with peak hold');
 assert.ok(sheets.includes('new Float32Array(512)') && sheets.includes('20000])'), 'EQ response analyzer must render a dense logarithmic frequency grid');
+assert.ok(sheets.includes('const liveBars = ctx.player.spectrum?.bars') && sheets.includes('requestAnimationFrame(animateAnalyzer)'), 'EQ graph must overlay the live spectrum at animation-frame cadence');
+assert.ok(sheets.includes('cancelAnimationFrame(analyzerFrame)'), 'EQ analyzer animation must stop when its window closes');
 
 console.log('All PC UI contract checks passed.');
 
