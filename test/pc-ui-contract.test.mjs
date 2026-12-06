@@ -46,6 +46,9 @@ assert.ok(playerUi.includes('const prefsKey = () =>') && playerUi.includes('if (
 assert.ok(equalizer.includes('bands: 8') && equalizer.includes("'lowpass', 'highpass'"), 'desktop equalizer must provide eight bands and multiple filter types');
 assert.ok(sheets.includes("canvas.addEventListener('pointerdown'") && sheets.includes('eq.setFreq(dragBand'), 'equalizer response curve must be directly editable');
 assert.ok(sheets.includes('individual.forEach((response, band)') && sheets.includes('selectedBand'), 'EQ graph must expose individual filter responses and a focused selected band');
+assert.ok(sheets.includes('unwrapPhaseRadians(totalPhase)') && sheets.includes('eq-graph-toolbar') && sheets.includes('eq-phase-toggle') && sheets.includes('aria-pressed'), 'EQ graph must expose an accessible phase-response overlay with phase unwrapping');
+assert.ok(sheets.includes('const active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band)') && sheets.includes('if (active)'), 'summed EQ response must exclude disabled, bypassed and non-solo bands');
+assert.ok(equalizer.includes('export function unwrapPhaseRadians(values)'), 'phase unwrap helper must be available for deterministic unit tests');
 assert.ok(sheets.includes("canvas.addEventListener('wheel'") && sheets.includes('event.shiftKey'), 'EQ graph must support fine Q adjustment with Shift + mouse wheel');
 assert.ok(sheets.includes("if (!['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain"), 'low/high-pass graph handles must edit cutoff without applying an irrelevant gain value');
 assert.ok(css.includes('grid-template-columns:minmax(0,1.12fr) minmax(420px,.88fr)'), 'full player must use a wide desktop two-column layout');
@@ -55,7 +58,7 @@ assert.ok(css.includes('.dlpanel { width:100%; max-width:none;'), 'download pane
 assert.ok(css.includes('.metrics { width:100%; max-width:none;'), 'listening metrics must span the desktop content width');
 assert.ok(css.includes('.recent { display:grid; width:100%;'), 'recently played must use the available desktop width');
 assert.ok(views.includes("h('div.recent-meta', h('div.t', t.title), h('div.a', t.artist))") && css.includes('.rtile .recent-meta'), 'recently played cards must stack artist directly below the track title');
-assert.ok(sheets.includes('band-number band-freq') && sheets.includes('band-number band-gain') && sheets.includes('band-number band-q'), 'EQ bands must expose precise numeric frequency, gain and Q controls');
+assert.ok(sheets.includes('input.band-number.band-freq') && sheets.includes('input.band-number.band-gain') && sheets.includes('input.band-number.band-q'), 'EQ bands must expose precise numeric frequency, gain and Q controls');
 assert.ok(sheets.includes('freqNumber.min = minF.toFixed(1)') && sheets.includes('qNumber.closest(\'.band-q-value\').hidden = !showQ'), 'numeric EQ controls must follow frequency bounds and filter-specific Q visibility');
 assert.ok(equalizer.includes('export const BARS = 96') && equalizer.includes('this.peaks = new Float32Array(BARS)'), 'spectrum analyzer must use 96 FFT bands with peak hold');
 assert.ok(equalizer.includes('this.minFrequency = 20; this.maxFrequency = 20000') && equalizer.includes('this.minDb = -96; this.maxDb = 0'), 'spectrum analyzer must span 20 Hz–20 kHz and the full -96..0 dBFS range');
