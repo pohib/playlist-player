@@ -973,3 +973,52 @@ button:focus:not(:focus-visible), input:focus:not(:focus-visible), select:focus:
 @media (max-width:720px) {
   .mini .mini-spectrum { display:none !important; }
 }
+
+
+/* 1.6.17 — soft-focus bloom and deeper glass on the desktop mini-player. */
+:focus-visible,
+.eq-pro-sheet .band-head:focus-visible,
+.eq-pro-sheet .band .filter-slope:focus-visible {
+  outline:none !important;
+  outline-offset:0 !important;
+  border-color:rgba(var(--a-rgb),.24) !important;
+  box-shadow:0 0 0 1px rgba(var(--a-rgb),.16),0 0 12px 3px rgba(var(--a-rgb),.22),0 0 26px 7px rgba(var(--b-rgb),.10),inset 0 1px 0 rgba(255,255,255,.13) !important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.45);
+  backdrop-filter:blur(14px) saturate(1.45);
+  transition:box-shadow .22s ease,border-color .22s ease,background .22s ease;
+}
+.ibtn:hover:not(:disabled), .btn:hover:not(:disabled), .chip:hover:not(:disabled),
+.band-toggle:hover:not(:disabled), .win-control:hover:not(:disabled),
+.ibtn:focus-visible, .btn:focus-visible, .chip:focus-visible,
+.band-toggle:focus-visible, .win-control:focus-visible {
+  border-color:rgba(var(--a-rgb),.22) !important;
+  box-shadow:0 0 14px 2px rgba(var(--a-rgb),.17),inset 0 1px 0 rgba(255,255,255,.14) !important;
+}
+.pcard:hover, .trow:hover, .rtile:hover, .listrow:hover, .group:hover, .band:hover {
+  border-color:rgba(var(--a-rgb),.16) !important;
+  box-shadow:0 0 18px 2px rgba(var(--a-rgb),.12),0 12px 28px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.075) !important;
+}
+.mini {
+  position:relative; isolation:isolate; overflow:hidden;
+  border:1px solid rgba(255,255,255,.17) !important;
+  background:linear-gradient(125deg,rgba(255,255,255,.16),rgba(255,255,255,.075) 42%,rgba(var(--a-rgb),.105)),rgba(18,14,32,.48) !important;
+  -webkit-backdrop-filter:blur(34px) saturate(1.72);
+  backdrop-filter:blur(34px) saturate(1.72);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.055),0 14px 42px rgba(0,0,0,.25),0 0 34px rgba(var(--a-rgb),.10) !important;
+  transition:background .24s ease,box-shadow .24s ease,border-color .24s ease;
+}
+.mini::before {
+  content:""; position:absolute; inset:0; z-index:0; pointer-events:none;
+  background:radial-gradient(ellipse at 12% 0%,rgba(255,255,255,.12),transparent 48%),linear-gradient(105deg,rgba(var(--b-rgb),.055),transparent 48%,rgba(var(--a-rgb),.075));
+  opacity:.9;
+}
+.mini > * { position:relative; z-index:1; }
+.mini:hover {
+  border-color:rgba(255,255,255,.21) !important;
+  background:linear-gradient(125deg,rgba(255,255,255,.18),rgba(255,255,255,.085) 42%,rgba(var(--a-rgb),.13)),rgba(18,14,32,.52) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 18px 48px rgba(0,0,0,.28),0 0 42px rgba(var(--a-rgb),.14) !important;
+}
+.mini:focus-within {
+  border-color:rgba(var(--a-rgb),.22) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 14px 42px rgba(0,0,0,.25),0 0 26px 3px rgba(var(--a-rgb),.13) !important;
+}
