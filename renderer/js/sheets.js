@@ -441,8 +441,11 @@ export function eqSheet(ctx) {
   let analyzerFrame = 0, lastGraphDraw = 0;
   const animateAnalyzer = (timestamp = 0) => {
     if (!s.el.isConnected) return;
-    updateLevelMeters();
-    if (timestamp - lastGraphDraw >= 33) { drawCurve(); lastGraphDraw = timestamp; }
+    if (timestamp - lastGraphDraw >= 33) {
+      updateLevelMeters();
+      drawCurve();
+      lastGraphDraw = timestamp;
+    }
     analyzerFrame = requestAnimationFrame(animateAnalyzer);
   };
   const oc = s.close; s.close = () => { cancelAnimationFrame(analyzerFrame); un(); oc(); }; render(); analyzerFrame = requestAnimationFrame(animateAnalyzer);
