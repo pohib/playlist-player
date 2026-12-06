@@ -15,7 +15,7 @@ const errText = (e) => (e && e.message) || String(e);
 export function addMenuItems(ctx) {
   return [
     { label: 'Добавить по ссылке…', icon: 'link', onClick: () => importLinkSheet(ctx) },
-    { label: 'Добавить аудиофайлы…', icon: 'file-plus', onClick: () => addFiles(ctx) },
+    { label: 'Добавить аудиофайлы', icon: 'file-plus', onClick: () => addFiles(ctx) },
     { label: 'Добавить папку с музыкой…', icon: 'folder-plus', onClick: () => addFolders(ctx) },
     { label: 'Создать пустой плейлист', icon: 'plus-circle', onClick: async () => { const { promptDialog } = await import('./ui-core.js'); const n = await promptDialog({ title: 'Новый плейлист', placeholder: 'Название', ok: 'Создать' }); if (n != null) ctx.nav.open(ctx.lib.createLocal(n)); } },
     { divider: true },
@@ -50,7 +50,7 @@ export function playlistMenu(ctx, p, anchor) {
     { label: 'Играть', icon: 'play', onClick: () => playPlaylist(ctx, p.id) },
     { label: 'Перемешать', icon: 'shuffle', onClick: () => playPlaylist(ctx, p.id, true) },
     { divider: true },
-    !fav ? { label: 'Изменить…', icon: 'pencil', onClick: () => editPlaylistSheet(ctx, p.id) } : null,
+    !fav ? { label: 'Изменить', icon: 'pencil', onClick: () => editPlaylistSheet(ctx, p.id) } : null,
     !fav ? { label: p.isPinned ? 'Открепить' : 'Закрепить', icon: 'pin', onClick: () => ctx.lib.setPinned(p.id, !p.isPinned) } : null,
     { label: 'Дублировать', icon: 'copy', onClick: async () => { const id = await ctx.lib.duplicatePlaylist(p.id); if (id) toast('Копия создана.'); } },
     src ? { label: 'Обновить из источника', icon: 'refresh', onClick: () => syncAction(ctx, p.id) } : null,
@@ -125,11 +125,11 @@ export function trackMenu(ctx, t, pid, anchor) {
     ok ? { label: 'В конец очереди', icon: 'list-end', onClick: () => { ctx.player.enqueue(t); toast('Добавлено в очередь.'); } } : null,
     { label: fav ? 'Убрать из избранного' : 'В избранное', icon: fav ? 'heart-fill' : 'heart', onClick: () => ctx.lib.toggleFavorite(t) },
     { divider: true },
-    { label: 'Скопировать в плейлист…', icon: 'copy', onClick: () => pickPlaylistSheet(ctx, { title: 'Скопировать в…', exclude: pid, onPick: async (to) => { const n = await ctx.lib.transferTracks([t.id], pid, to, false); toast(n ? 'Трек скопирован.' : 'Этот трек уже есть в плейлисте.'); } }) },
-    pid !== FAVORITES_ID || true ? { label: 'Переместить в плейлист…', icon: 'arrow-up', onClick: () => pickPlaylistSheet(ctx, { title: 'Переместить в…', exclude: pid, onPick: async (to) => { await ctx.lib.transferTracks([t.id], pid, to, true); toast('Трек перемещён.'); } }) } : null,
+    { label: 'Скопировать в плейлист', icon: 'copy', onClick: () => pickPlaylistSheet(ctx, { title: 'Скопировать в…', exclude: pid, onPick: async (to) => { const n = await ctx.lib.transferTracks([t.id], pid, to, false); toast(n ? 'Трек скопирован.' : 'Этот трек уже есть в плейлисте.'); } }) },
+    pid !== FAVORITES_ID || true ? { label: 'Переместить в плейлист', icon: 'arrow-up', onClick: () => pickPlaylistSheet(ctx, { title: 'Переместить в…', exclude: pid, onPick: async (to) => { await ctx.lib.transferTracks([t.id], pid, to, true); toast('Трек перемещён.'); } }) } : null,
     { divider: true },
-    { label: 'Изменить название…', icon: 'pencil', onClick: () => editTrackSheet(ctx, t, pid) },
-    { label: ok ? 'Заменить / привязать звук…' : 'Привязать звук…', icon: 'link-plus', onClick: () => linkTrackSheet(ctx, pid, t) },
+    { label: 'Изменить название', icon: 'pencil', onClick: () => editTrackSheet(ctx, t, pid) },
+    { label: ok ? 'Заменить / привязать звук' : 'Привязать звук', icon: 'link-plus', onClick: () => linkTrackSheet(ctx, pid, t) },
     isOfflineTrack(t) ? { label: 'Удалить загрузку', icon: 'trash', onClick: async () => { await ctx.lib.removeDownload(t.id, pid); toast('Файл удалён с компьютера.'); } } : null,
     ext ? { label: 'Открыть в источнике', icon: 'ext', onClick: () => api().openExternal(ext) } : null,
     { divider: true },
@@ -197,7 +197,7 @@ export function playlistToolsMenu(ctx, p, anchor) {
   const src = !!(p.sourceURL || p.spotifyID);
   popMenu(anchor, [
     { label: 'Добавить аудиофайлы…', icon: 'file-plus', onClick: () => addFiles(ctx, p.id) },
-    { label: 'Добавить трек по ссылке…', icon: 'link', onClick: () => importLinkSheet(ctx, { forPlaylist: p.id }) },
+    { label: 'Добавить трек по ссылке', icon: 'link', onClick: () => importLinkSheet(ctx, { forPlaylist: p.id }) },
     { divider: true },
     { label: 'Сортировка', icon: 'sort', sub: [ { label: 'По названию', onClick: () => ctx.lib.sortTracks(p.id, 'title') }, { label: 'По исполнителю', onClick: () => ctx.lib.sortTracks(p.id, 'artist') },
       { label: 'По длительности', onClick: () => ctx.lib.sortTracks(p.id, 'duration') }, { label: 'В обратном порядке', onClick: () => ctx.lib.sortTracks(p.id, 'reverse') } ] },
