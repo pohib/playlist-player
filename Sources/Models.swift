@@ -26,6 +26,7 @@ struct Track: Identifiable, Codable {
     var folder: String?
     
     var coverFilename: String?
+    var customArtworkFilename: String?
     
     var isOfflineDownload: Bool?
     
@@ -162,6 +163,12 @@ enum AudioPaths {
         playlist.customCoverFilename.map { directory(for: playlist.id).appendingPathComponent($0) }
     }
     static func coverURL(for track: Track) -> URL? { resolve(track.coverFilename, folder: track.folder) }
+    static var trackArtworkDirectory: URL {
+        baseDirectory.appendingPathComponent("TrackArtwork", isDirectory: true)
+    }
+    static func trackArtworkURL(for track: Track) -> URL? {
+        track.customArtworkFilename.map { trackArtworkDirectory.appendingPathComponent($0) }
+    }
 }
 
 
