@@ -784,3 +784,9 @@ input:not([type=range]), textarea, select {
 .mini .mini-tools .mini-spectrum {
   padding:0; border:0; border-radius:0; background:transparent; box-shadow:none;
 }
+
+.eq-pro-sheet .eq-ab-buttons { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.eq-pro-sheet .eq-ab-buttons .chip { min-width:48px; }
+.eq-pro-sheet .eq-ab-buttons .chip:disabled { opacity:.38; cursor:not-allowed; }
+.eq-pro-sheet .eq-ab-buttons .chip.on { border-color:var(--a); box-shadow:0 0 0 1px color-mix(in srgb,var(--a) 24%,transparent),0 0 16px color-mix(in srgb,var(--a) 18%,transparent); }
+.eq-pro-sheet .eqcurve { min-height:260px; }
