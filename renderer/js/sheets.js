@@ -184,7 +184,7 @@ export function eqSheet(ctx) {
       const type = h('select.filter-type', { title: 'Тип фильтра', onchange: (e) => eq.setType(i, e.target.value) },
         ...[['peaking','Bell'],['lowshelf','Low shelf'],['highshelf','High shelf'],['notch','Notch'],['lowpass','Low-pass'],['highpass','High-pass']].map(([v,n]) => h('option', { value:v }, n)));
       type.value = eq.types[i];
-      return h('div.band', h('div.band-head', h('span.band-number', `B${i+1}`), h('div.db', (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB')), sl, type, h('div.hz', fmtHz(eq.freqs[i]) + ' Hz'), h('div.lbl2', 'ЧАСТОТА'), fr, q ? h('div.lbl2', 'Q / ШИРИНА') : null, q);
+      return h('div.band', h('div.band-head', h('span.band-number', `B${i+1}`), h('div.db', (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB')), sl, type, h('div.hz', fmtHz(eq.freqs[i]) + ' Hz'), h('div.lbl2', 'ЧАСТОТА'), fr, q ? h('div.qvalue', `Q ${eq.q[i].toFixed(2)}`) : null, q ? h('div.lbl2', 'Q / ШИРИНА') : null, q);
     }));
     s.setBody([
       h('div.group', h('div.rowi', icon('eq', 20), h('div.grow', 'Эквалайзер включён'), toggle(eq.enabled, (v) => eq.setEnabled(v)))),
@@ -196,7 +196,7 @@ export function eqSheet(ctx) {
     requestAnimationFrame(drawCurve);
   };
   let timer; const un = eq.onChange(() => { clearTimeout(timer); timer = setTimeout(() => { requestAnimationFrame(drawCurve); updateSliders(); }, 0); });
-  const updateSliders = () => { outputSlider.value = eq.outputGain; outputValue.textContent = `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`; s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; b.querySelector('.filter-type').value = eq.types[i]; const [lo, hi] = eq.freqRange(i); const ranges = b.querySelectorAll('input[type=range]'); if (ranges[0]) ranges[0].value = Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)); if (ranges[1]) ranges[1].value = Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)); });
+  const updateSliders = () => { outputSlider.value = eq.outputGain; outputValue.textContent = `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`; s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; b.querySelector('.filter-type').value = eq.types[i]; const qv = b.querySelector('.qvalue'); if (qv) qv.textContent = `Q ${eq.q[i].toFixed(2)}`; const [lo, hi] = eq.freqRange(i); const ranges = b.querySelectorAll('input[type=range]'); if (ranges[0]) ranges[0].value = Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)); if (ranges[1]) ranges[1].value = Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)); });
     s.el.querySelectorAll('.presets .chip').forEach((c) => c.classList.toggle('on', c.firstChild?.textContent === eq.presetName)); };
   const oc = s.close; s.close = () => { un(); oc(); }; render();
   eq.onChange(() => {}); // ре-рендер структуры не нужен: только обновление значений
