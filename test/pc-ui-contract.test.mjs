@@ -213,3 +213,9 @@ assert.ok(sheets.includes('graphReadout.textContent') && sheets.includes('Сум
 assert.ok(sheets.includes('event.shiftKey) { selectedBand = hit.i; eq.setBypass(hit.i, !eq.bypassed[hit.i])'), 'Shift-clicking a band marker must toggle its bypass without dragging the curve');
 assert.ok(sheets.includes('eq-band-legend') && sheets.includes('Выбрать полосу B'), 'EQ graph must expose direct band selection controls');
 assert.ok(css.includes('.eq-band-legend') && css.includes('.eq-readout'), 'EQ contribution legend and readout must be styled');
+
+assert.ok(equalizer.includes('analyzeBandInteraction') && equalizer.includes('withoutSelectedDb') && equalizer.includes('cancellationDb'), 'EQ DSP analysis must calculate the counterfactual response and opposing-band compensation');
+assert.ok(sheets.includes('Контрфактическая АЧХ') && sheets.includes('withoutSelectedDb'), 'EQ graph must overlay the response with the selected band removed');
+assert.ok(sheets.includes('rgba(255,176,64,.105)') && sheets.includes('встречные коррекции'), 'EQ graph must highlight frequency regions with opposing boosts and cuts');
+assert.ok(sheets.includes('компенсация:') && sheets.includes('без B'), 'EQ hover inspector must expose cancellation and selected-band bypass comparison');
+assert.ok(css.includes('.eq-graph-key') && css.includes('.eq-conflict-key'), 'EQ graph must explain the counterfactual curve and conflict-region overlay');
