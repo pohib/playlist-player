@@ -156,7 +156,7 @@ export function eqSheet(ctx) {
   const eq = ctx.player.eq; const s = sheet({ title: 'Параметрический эквалайзер', size: 'lg' });
   s.el.classList.add('eq-pro-sheet');
   const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.bands }, () => Array.from({ length: 4 }, () => off.createBiquadFilter()));
-  const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку для изменения частоты и усиления. Боковые маркеры выбранной Bell/Notch-полосы меняют ширину Q; Alt + перетаскивание или Shift + колесо мыши — точную добротность.' }); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512);
+  const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку или боковые маркеры ширины Q. Стрелки меняют частоту и усиление, Shift + стрелки — Q, Home сбрасывает выбранную полосу.' }); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512);
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     const butterworthQ = { 12:[0.7071], 24:[0.5412,1.3065], 36:[0.5176,0.7071,1.9319], 48:[0.5098,0.6013,0.8999,2.5629] };
@@ -234,6 +234,13 @@ export function eqSheet(ctx) {
   });
   canvas.addEventListener('pointermove', (event) => { if (dragBand == null) return; const pt = graphValues(event); if (canvas.dataset.dragMode === 'q-width') { const center = Math.log(eq.freqs[dragBand] / EQ.minF) / Math.log(EQ.maxF / EQ.minF); const halfOctaves = Math.max(.005, Math.abs(pt.x - center) * Math.log(EQ.maxF / EQ.minF) / Math.LN2); eq.setQ(dragBand, octavesToQ(halfOctaves * 2)); } else { eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x)); if (canvas.dataset.dragMode === 'q') { const delta = Number(canvas.dataset.dragStartY) - event.clientY; eq.setQ(dragBand, Number(canvas.dataset.dragStartQ) * Math.exp(delta * 0.012)); } else if (!['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, (0.5 - pt.y) * 2 * EQ.maxGain); } });
   canvas.addEventListener('wheel', (event) => { if (!event.shiftKey || ['lowpass','highpass','lowshelf','highshelf'].includes(eq.types[selectedBand])) return; event.preventDefault(); eq.setQ(selectedBand, eq.q[selectedBand] * Math.exp(-Math.sign(event.deltaY) * .08)); }, { passive: false });
+  canvas.addEventListener('keydown', (event) => {
+    const i = selectedBand, type = eq.types[i], fine = event.shiftKey ? 0.25 : 1;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); const direction = event.key === 'ArrowRight' ? 1 : -1; eq.setFreq(i, eq.freqs[i] * Math.pow(2, direction * .08 * fine)); }
+    else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && event.shiftKey && !['lowpass','highpass','lowshelf','highshelf'].includes(type)) { event.preventDefault(); eq.setQ(i, eq.q[i] * Math.exp((event.key === 'ArrowUp' ? 1 : -1) * .12)); }
+    else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { if (['lowpass','highpass'].includes(type)) return; event.preventDefault(); eq.setGain(i, eq.gains[i] + (event.key === 'ArrowUp' ? 1 : -1) * fine); }
+    else if (event.key === 'Home') { event.preventDefault(); eq.setFreq(i, EQ.defaultFreqs[i]); eq.setGain(i, 0); eq.setQ(i, .707); }
+  });
   const endGraphDrag = () => { dragBand = null; canvas.classList.remove('dragging'); delete canvas.dataset.dragMode; delete canvas.dataset.dragStartY; delete canvas.dataset.dragStartQ; delete canvas.dataset.qHandle; };
   canvas.addEventListener('pointerup', endGraphDrag); canvas.addEventListener('pointercancel', endGraphDrag);
   const outputValue = h('div.tiny.muted', `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`);
