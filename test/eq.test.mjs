@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues } from '../renderer/js/eq.js';
+import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateEqResponseDb, calculateHeadroom } from '../renderer/js/eq.js';
 for (const q of [0.1, 0.25, 0.5, 1, 2, 8, 18]) assert.ok(Math.abs(octavesToQ(qToOctaves(q)) - q) < 1e-8, 'Q and octave bandwidth conversions should be reversible');
 assert.ok(qToOctaves(0.5) > qToOctaves(2), 'lower Q should represent a wider filter bandwidth');
 const wrappedPhase = unwrapPhaseRadians(Float32Array.from([170, -170, -150].map((v) => v * Math.PI / 180)));
@@ -151,5 +151,25 @@ assert.equal(bandReset.slopes[4], 12, 'band reset should restore default slope')
 assert.equal(bandReset.bypassed[4], false, 'band reset should clear bypass');
 assert.equal(bandReset.soloBand, null, 'band reset should clear solo on the reset band');
 assert.equal(bandReset.resetBand(99), false, 'invalid band index should be rejected');
+
+
+const flatState = { enabled:true, gains:Array(EQ.bands).fill(0), freqs:[...EQ.defaultFreqs], q:Array(EQ.bands).fill(1), types:Array(EQ.bands).fill('peaking'), slopes:Array(EQ.bands).fill(12), bypassed:Array(EQ.bands).fill(false), soloBand:null };
+const flatResponse = calculateEqResponseDb(flatState, { sampleRate:48000, points:2048 });
+assert.ok(Math.max(...flatResponse.responseDb.map(Math.abs)) < 1e-4, 'flat EQ response should remain at 0 dB');
+const boostedState = { ...flatState, gains:[0,0,6,0,0,0,0,0] };
+const boostedResponse = calculateEqResponseDb(boostedState, { sampleRate:48000, points:2048 });
+assert.ok(Math.max(...boostedResponse.responseDb) > 5.8, 'peaking band response should reflect its real positive gain');
+const bypassedResponse = calculateEqResponseDb({ ...boostedState, bypassed:[false,false,true,false,false,false,false,false] }, { sampleRate:48000 });
+assert.ok(Math.max(...bypassedResponse.responseDb.map(Math.abs)) < 1e-4, 'BYP must remove the band from headroom calculation');
+const soloResponse = calculateEqResponseDb({ ...boostedState, soloBand:1 }, { sampleRate:48000 });
+assert.ok(Math.max(...soloResponse.responseDb) < 1e-4, 'Solo must analyze only the selected band rather than all boosts');
+const disabledResponse = calculateEqResponseDb({ ...boostedState, enabled:false }, { sampleRate:48000 });
+assert.ok(Math.max(...disabledResponse.responseDb.map(Math.abs)) < 1e-4, 'disabled master EQ must have a flat response for headroom');
+const safeHeadroom = calculateHeadroom(Float32Array.from([0,6,2]), 0);
+assert.ok(Math.abs(safeHeadroom.autoGainDb + 7) < 1e-6 && Math.abs(safeHeadroom.outputPeakDb + 1) < 1e-6, 'automatic headroom must compensate the measured peak to the -1 dBFS target');
+const unsafeHeadroom = calculateHeadroom(Float32Array.from([0,6,2]), 6);
+assert.ok(Math.abs(unsafeHeadroom.clippingRiskDb - 6) < 1e-6 && Math.abs(unsafeHeadroom.recommendedOutputGainDb) < 1e-6, 'manual output gain must be included in the headroom recommendation');
+const cutHeadroom = calculateHeadroom(Float32Array.from([-6,-3,-4]), 2);
+assert.ok(cutHeadroom.autoGainDb === 0 && cutHeadroom.clippingRiskDb === 0, 'a purely attenuating curve should not receive additional automatic gain');
 
 console.log('Spectrum and parametric EQ tests passed.');
