@@ -627,3 +627,5 @@ input:not([type=range]), textarea, select {
 .eqcurve.dragging { cursor:grabbing; }
 .filter-type { color:#fff; background:rgba(255,255,255,.075); border:1px solid rgba(255,255,255,.12); outline:0; }
 .filter-type option { color:#171326; background:#fff; }
+
+.eq-pro-sheet .qvalue { color:rgba(255,255,255,.82); font:600 11px ui-monospace,Consolas,monospace; text-align:center; font-variant-numeric:tabular-nums; }
