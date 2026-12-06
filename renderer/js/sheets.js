@@ -156,14 +156,18 @@ export function eqSheet(ctx) {
   const eq = ctx.player.eq; const s = sheet({ title: 'Параметрический эквалайзер', size: 'lg', left: h('button.link.danger', { onclick: () => eq.reset() }, 'Сбросить') });
   s.el.classList.add('eq-pro-sheet');
   const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.bands }, () => off.createBiquadFilter());
-  const canvas = h('canvas.eqcurve'); const liveSpectrum = spectrumCanvas('eq-live-spectrum'); const freqs = new Float32Array(160).map((_, i) => 20 * Math.pow(1000, i / 159)); const mag = new Float32Array(160), ph = new Float32Array(160);
+  const canvas = h('canvas.eqcurve'); const liveSpectrum = spectrumCanvas('eq-live-spectrum'); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512);
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; canvas.width = Math.max(1, r.width * d); canvas.height = Math.max(1, r.height * d); const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     filters.forEach((f, i) => { f.type = eq.types[i]; f.frequency.value = eq.freqs[i]; f.Q.value = eq.q[i]; f.gain.value = eq.enabled && !['lowpass', 'highpass'].includes(eq.types[i]) ? eq.gains[i] : 0; });
-    const tot = new Float32Array(160).fill(1); filters.forEach((f) => { f.getFrequencyResponse(freqs, mag, ph); for (let i = 0; i < 160; i++) tot[i] *= mag[i]; });
-    c.clearRect(0, 0, W, H); c.strokeStyle = 'rgba(255,255,255,.09)'; c.lineWidth = d; c.beginPath(); for (const db of [-12, -6, 0, 6, 12]) { const y = H / 2 - (db / 15) * (H / 2); c.moveTo(0, y); c.lineTo(W, y); } c.stroke();
+    const tot = new Float32Array(512).fill(1); filters.forEach((f) => { f.getFrequencyResponse(freqs, mag, ph); for (let i = 0; i < 512; i++) tot[i] *= mag[i]; });
+    c.clearRect(0, 0, W, H); c.font = `${10 * d}px Segoe UI, sans-serif`; c.lineWidth = d;
+    const xAt = (f) => Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W;
+    c.strokeStyle = 'rgba(255,255,255,.105)'; c.fillStyle = 'rgba(255,255,255,.48)'; c.beginPath();
+    for (const db of [-18, -12, -6, 0, 6, 12, 18]) { const y = H / 2 - (db / 18) * (H / 2); c.moveTo(0, y); c.lineTo(W, y); c.fillText(`${db} dB`, 7 * d, y - 3 * d); }
+    for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) { const x = xAt(f); c.moveTo(x, 0); c.lineTo(x, H); c.fillText(f >= 1000 ? `${f / 1000}k` : `${f}`, Math.min(W - 28 * d, x + 3 * d), H - 5 * d); } c.stroke();
     const grad = c.createLinearGradient(0, 0, W, 0); const st = getComputedStyle(document.documentElement); grad.addColorStop(0, st.getPropertyValue('--a')); grad.addColorStop(1, st.getPropertyValue('--b'));
-    c.beginPath(); tot.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -15, 15); const x = (i / 159) * W, y = H / 2 - (db / 15) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+    c.beginPath(); tot.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -18, 18); const x = (i / 511) * W, y = H / 2 - (db / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
     c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
     eq.freqs.forEach((freq, i) => { const x = Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W; const y = H / 2 - (eq.gains[i] / (2 * EQ.maxGain)) * H; c.beginPath(); c.arc(x, y, 6 * d, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 2 * d; c.strokeStyle = i % 2 ? st.getPropertyValue('--b') : st.getPropertyValue('--a'); c.stroke(); });
   };
@@ -199,7 +203,6 @@ export function eqSheet(ctx) {
   const updateSliders = () => { outputSlider.value = eq.outputGain; outputValue.textContent = `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`; s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; b.querySelector('.filter-type').value = eq.types[i]; const qv = b.querySelector('.qvalue'); if (qv) qv.textContent = `Q ${eq.q[i].toFixed(2)}`; const [lo, hi] = eq.freqRange(i); const ranges = b.querySelectorAll('input[type=range]'); if (ranges[0]) ranges[0].value = Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)); if (ranges[1]) ranges[1].value = Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)); });
     s.el.querySelectorAll('.presets .chip').forEach((c) => c.classList.toggle('on', c.firstChild?.textContent === eq.presetName)); };
   const oc = s.close; s.close = () => { un(); oc(); }; render();
-  eq.onChange(() => {}); // ре-рендер структуры не нужен: только обновление значений
 }
 
 // ======================= таймер сна =======================
