@@ -19,8 +19,8 @@ export function addMenuItems(ctx) {
     { label: 'Добавить папку с музыкой…', icon: 'folder-plus', onClick: () => addFolders(ctx) },
     { label: 'Создать пустой плейлист', icon: 'plus-circle', onClick: async () => { const { promptDialog } = await import('./ui-core.js'); const n = await promptDialog({ title: 'Новый плейлист', placeholder: 'Название', ok: 'Создать' }); if (n != null) ctx.nav.open(ctx.lib.createLocal(n)); } },
     { divider: true },
-    { label: 'Плейлисты из Яндекс Музыки…', icon: 'music-list', onClick: async () => { const r = await api().ym.status(); r.ok && r.v.connected ? yandexAccountSheet(ctx) : toast('Подключи Яндекс в настройках, чтобы увидеть свои плейлисты.', { error: true, title: 'Нужен вход' }); } },
-    { label: 'Плейлисты из Spotify…', icon: 'music-list', onClick: async () => { const r = await api().sp.status(); r.ok && r.v.connected ? spotifyAccountSheet(ctx) : toast('Подключи Spotify в настройках: нужен Client ID и вход.', { error: true, title: 'Нужен вход' }); } },
+    { label: 'Плейлисты из Яндекс Музыки…', icon: 'music-list', onClick: async () => { const r = await api().ym.status(); r.ok && r.v.connected ? yandexAccountSheet(ctx) : toast('Подключите Яндекс в настройках, чтобы увидеть свои плейлисты.', { error: true, title: 'Нужен вход' }); } },
+    { label: 'Плейлисты из Spotify…', icon: 'music-list', onClick: async () => { const r = await api().sp.status(); r.ok && r.v.connected ? spotifyAccountSheet(ctx) : toast('Подключите Spotify в настройках: нужен Client ID и вход.', { error: true, title: 'Нужен вход' }); } },
   ];
 }
 export async function addFiles(ctx, toPlaylist = null) {
@@ -61,7 +61,7 @@ export function playlistMenu(ctx, p, anchor) {
 
 function emptyState(ctx) {
   return h('div.empty', h('div.art', h('div', icon('music', 54))),
-    h('div', h('h2', 'Твоя музыка — здесь'), h('p', 'Добавь публичный плейлист VK или Яндекс Музыки по ссылке либо собери библиотеку из аудиофайлов на компьютере.')),
+    h('div', h('h2', 'Ваша музыка — здесь'), h('p', 'Добавьте публичный плейлист VK или Яндекс Музыки по ссылке либо соберите библиотеку из аудиофайлов на компьютере.')),
     h('div.actions', h('button.btn.grad.block', { onclick: () => importLinkSheet(ctx) }, icon('link', 18), 'Добавить по ссылке'),
       h('button.btn.block', { onclick: () => addFolders(ctx) }, icon('folder-plus', 18), 'Выбрать папку с музыкой'),
       h('button.btn.block', { onclick: () => addFiles(ctx) }, icon('file-plus', 18), 'Выбрать аудиофайлы')),
@@ -114,7 +114,7 @@ export function renderHome(ctx, root) {
 export function rowOpts(ctx, pid, queueList, extra = {}) {
   const p = ctx.player;
   return { player: p, lib: ctx.lib, playlistId: pid, spectrum: prefs.get('app.spectrum.playlist.enabled'),
-    onPlay: (t) => { const list = queueList.filter(isPlayable); const i = list.findIndex((x) => x.id === t.id); if (i < 0) return toast('У трека нет источника звука. Привяжи файл или ссылку VK через меню «⋯».', { error: true }); p.play(list, i); },
+    onPlay: (t) => { const list = queueList.filter(isPlayable); const i = list.findIndex((x) => x.id === t.id); if (i < 0) return toast('У трека нет источника звука. Привяжите файл или ссылку VK через меню «⋯».', { error: true }); p.play(list, i); },
     onMenu: (e, t, anchor) => trackMenu(ctx, t, pid, anchor || { x: e.clientX, y: e.clientY }), ...extra };
 }
 export function trackMenu(ctx, t, pid, anchor) {

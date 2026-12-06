@@ -22,4 +22,4 @@ assert.ok(css.includes('backdrop-filter: blur(30px) saturate(1.35)'), 'download 
 assert.ok(css.includes('backdrop-filter: blur(18px) saturate(1.2)'), 'track rows must use glass blur');
 assert.ok(css.includes('backdrop-filter: blur(36px) saturate(1.4)'), 'modal sheets must use glass blur');
 
-console.log('All PC UI contract checks passed.');
+const informalAddress = /\\b(ты|тебе|тебя|твой|твоя|твои|твоё|твоего|твоей|твоим|твою|можешь|нажми|выбери|введи|открой|перезапусти|укажи|подключи|перетащи|добавь|вставь|сохрани|проверь|запусти|перейди|скачай|установи|создай|авторизуйся|выйди|привяжи|попробуй|посмотри|включи|отключи)\\b/i;\nfor (const file of ['README.md', 'build-windows.bat', 'renderer/js/views.js', 'renderer/js/sheets.js']) {\n  assert.doesNotMatch(read(file), informalAddress, `informal second-person wording must not appear in ${file}`);\n}\nassert.ok(css.includes('/* ===== Визуальная полировка PC-интерфейса ===== */'));\n\nconsole.log('All PC UI contract checks passed.');

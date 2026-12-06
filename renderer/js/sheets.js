@@ -62,11 +62,11 @@ export function settingsSheet(ctx) {
               h('button.btn.sm', { onclick: () => api().writeClipboard(loginState.code).then(() => toast('Код скопирован.')) }, icon('copy', 15), 'Копировать'),
               h('button.btn.sm.grad', { onclick: () => api().openExternal(loginState.url) }, icon('ext', 15), 'Открыть страницу Яндекса'),
               h('button.btn.sm', { onclick: () => api().ym.cancelLogin() }, 'Отмена'))),
-          h('div.help', 'Введи этот код на странице Яндекса. Приложение автоматически завершит вход после подтверждения.')]
+          h('div.help', 'Введите этот код на странице Яндекса. Приложение автоматически завершит вход после подтверждения.')]
         : [row('log-in', 'Войти через Яндекс ID', h('button.btn.sm.grad', { onclick: startYandex }, 'Войти'), 'Нужен для воспроизведения треков и приватных плейлистов'),];
     const spBlock = [
       h('div.rowi', h('div.grow', h('div.tiny.muted', 'Client ID'), h('input.field', { value: sp.clientId || '', placeholder: 'Spotify Client ID', style: { marginTop: '6px' }, onchange: async (e) => { await api().sp.setClientId(e.target.value); load(); } }))),
-      h('div.help', 'Client ID создаётся в Spotify Developer Dashboard. Добавь в приложении Redirect URI: ', h('span.kbd', { style: { userSelect: 'text' } }, sp.redirect || 'http://127.0.0.1:8888/callback'),
+      h('div.help', 'Client ID создаётся в Spotify Developer Dashboard. Добавьте в настройках приложения Redirect URI: ', h('span.kbd', { style: { userSelect: 'text' } }, sp.redirect || 'http://127.0.0.1:8888/callback'),
         ' ', h('button.link', { onclick: () => api().writeClipboard(sp.redirect).then(() => toast('Redirect URI скопирован.')) }, 'копировать')),
       sp.connected ? row('check-circle', 'Spotify подключён', h('button.btn.sm.danger', { onclick: async () => { await api().sp.logout(); load(); toast('Spotify отключён.'); } }, 'Отключить Spotify'))
         : row('log-in', 'Подключить Spotify', h('button.btn.sm.grad', { onclick: startSpotify }, 'Войти'), 'Откроется браузер для подтверждения'),
@@ -235,7 +235,7 @@ export function editTrackSheet(ctx, track, pid) {
   const s = sheet({ title: 'Изменить трек', size: 'sm', left: h('button.link', { onclick: () => s.close() }, 'Отмена'), right: h('button.link', { onclick: save }, 'Сохранить'), body: [t, a] });
   [t, a].forEach((i) => i.addEventListener('keydown', (e) => e.key === 'Enter' && save()));
 }
-export function pickPlaylistSheet(ctx, { title = 'Выбери плейлист', exclude, onPick }) {
+export function pickPlaylistSheet(ctx, { title = 'Выберите плейлист', exclude, onPick }) {
   const s = sheet({ title, size: 'sm', right: h('button.link', { onclick: () => s.close() }, 'Отмена') });
   const rows = ctx.lib.ordered.filter((p) => p.id !== exclude).map((p) => h('button.listrow', { onclick: () => { s.close(); onPick(p.id); } },
     h('div.pcover', { style: { width: '42px', borderRadius: '9px' } }, playlistCover(p)), h('div.grow', h('div.t', p.title), h('div.s', `${p.tracks.length} треков`))));
