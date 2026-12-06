@@ -151,3 +151,10 @@ assert.ok(read('renderer/js/app.js').includes('window-controls'), 'desktop title
 assert.ok(playerUi.includes("h('div.ta', t.artist || 'Неизвестный исполнитель')"), 'mini-player must always show the track artist');
 assert.ok(css.includes('.win-control.close:hover') && css.includes('rgba(31,26,54,.68)'), 'desktop controls and mini-player must use the glass theme');
 assert.ok(read('main.js').includes("failed to load index.html"), 'main process must log HTML load failures');
+
+assert.ok(components.includes('const count = Math.max(1, Math.min(BARS, Math.floor(w / Math.max(2, 2 * dpr))))'), 'spectrum renderer must reduce bar count for narrow canvases');
+assert.ok(components.includes('Math.max(0, Math.min(bw / 2, 3 * dpr))'), 'roundRect radius must never become negative');
+assert.ok(playerUi.includes("h('div.line', cover, info, transport, ...(miniSpectrum ? [miniSpectrum] : []), tools)"), 'mini spectrum must sit between transport controls and the like/tools group');
+assert.ok(equalizer.includes('butterworthQ') && equalizer.includes('this.filterChains') && equalizer.includes('setSlope(i, value)'), 'EQ must implement true cascaded low/high-pass slopes');
+assert.ok(sheets.includes('filter-slope') && sheets.includes('eq.slopes[i] / 12'), 'EQ sheet must expose the active low/high-pass slope');
+assert.ok(css.includes('margin:0 14px 0 clamp(126px,15vw,220px)') && css.includes('flex:1 1 auto'), 'mini spectrum must fill the gap with safe spacing from transport and favorite controls');
