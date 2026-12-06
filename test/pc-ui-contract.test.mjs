@@ -82,7 +82,7 @@ assert.ok(playerUi.includes("h('div.transport-center'") && playerUi.includes("h(
 assert.ok(playerUi.includes("const tools = h('div.mini-tools', favBtn") && playerUi.includes("h('div.line', cover, info, transport, ...(miniSpectrum ? [miniSpectrum] : []), tools)"), 'mini analyzer must occupy its own lane between centered transport and right-side controls');
 assert.ok(playerUi.includes("document.body.classList.add('full-player-open')") && playerUi.includes("document.body.classList.remove('full-player-open')") && css.includes('body.full-player-open .mini'), 'mini-player must hide while the full player is open and return when it closes');
 assert.ok(css.includes('grid-template-columns:58px minmax(150px,1fr) auto minmax(100px,.62fr) auto') && css.includes('.mini .mini-spectrum { grid-column:4;') && css.includes('.mini .mini-tools { grid-column:5;'), 'mini spectrum must have a dedicated grid lane between transport and right-side controls');
-assert.ok(css.includes('width:min(1720px,calc(100% - clamp(24px,4vw,72px)))') && css.includes('backdrop-filter:blur(42px) saturate(1.85) brightness(1.08)'), 'mini-player must scale with the window and use a translucent frosted-glass surface');
+assert.ok(css.includes('width:min(1720px,calc(100% - clamp(24px,4vw,72px)))') && css.includes('backdrop-filter:blur(42px) saturate(1.85) brightness(1)'), 'mini-player must scale with the window and use a translucent frosted-glass surface');
 assert.ok(css.includes('transition-property:background-color,box-shadow,border-color,color,opacity,transform') && !css.includes('transition-property:background-color,background,box-shadow,border-color,color,opacity,transform,filter,backdrop-filter'), 'UI motion must avoid expensive animated gradients and CSS filters');
 assert.ok(css.includes('@media (prefers-reduced-motion:reduce)') && css.includes('transition-duration:.16s !important') && !css.includes('transition-duration: .01ms !important'), 'reduced-motion preference must not collapse all interface transitions to effectively zero duration');
 assert.ok(css.includes('1.6.26: compositor-friendly motion') && css.includes('.mini:hover') && css.includes('transition-property:box-shadow,border-color,opacity,transform !important'), 'mini-player hover must not animate its glass background or backdrop filter');
@@ -111,6 +111,9 @@ assert.ok(css.includes('.win-control[aria-label="Свернуть окно"]::be
 assert.ok(css.includes('--glass-outline:rgba(255,255,255,.085)') && css.includes('inset 0 1px 0 var(--glass-inner)'), 'app surfaces must use unified soft glass outlines and shadows');
 
 // Keep the spectrum geometry, gradient rendering, and EQ keyboard interaction contracts in the release gate.
+assert.ok(read('renderer/js/player.js').includes('src.connect(preAn); preAn.connect(inp); out.connect(an); an.connect(ctx.destination)') && read('renderer/js/player.js').includes('this.preEqSpectrum.attach(preAn, ctx.sampleRate)'), 'audio graph must measure source before EQ and processed output separately');
+assert.ok(read('renderer/js/components.js').includes('spectrumSrc.preEqSpectrum?.update()'), 'pre-EQ spectrum must update in the same animation loop as the post-EQ analyzer');
+assert.ok(sheets.includes('spectrumModeToggle') && sheets.includes("spectrumMode = ({ post:'pre', pre:'compare', compare:'post' })[spectrumMode]") && sheets.includes('trace(preBars') && sheets.includes('trace(postBars'), 'EQ graph must switch between pre-EQ, post-EQ and comparison spectrum views');
 console.log('All PC UI contract checks passed.');
 
 // Parse every shipped JavaScript module before packaging. The previous renderer startup
