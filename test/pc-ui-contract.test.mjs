@@ -58,7 +58,12 @@ assert.ok(equalizer.includes('setBypass(i, value)') && equalizer.includes('setSo
 assert.ok(equalizer.includes('this.stages[i].dry.gain') && equalizer.includes('this.stages[i].wet.gain'), 'EQ bands must use real dry/wet signal routing for bypass and solo');
 assert.ok(sheets.includes('band-bypass') && sheets.includes('band-solo'), 'EQ interface must expose bypass and solo controls for each band');
 assert.ok(css.includes('width:min(1280px,calc(100% - 48px))') && css.includes('left:50%; top:50%; transform:translate(-50%,-50%)'), 'wide desktop mini player must center transport controls independently of track metadata');
-assert.ok(css.includes('.mini canvas.spec { height:14px;'), 'mini-player spectrum must remain visually secondary to transport controls');
+assert.ok(playerUi.includes('const patch = () =>') && playerUi.includes("p.on('state', patch)"), 'mini-player must patch playback state without replacing its DOM tree');
+assert.ok(playerUi.includes("h('div.transport-center'") && playerUi.includes("h('div.mini-tools'"), 'mini-player transport controls must have their own centered group');
+assert.ok(css.includes('.mini .mini-spectrum canvas.spec { position:static;') && css.includes('width:min(390px,36%)'), 'mini-player spectrum must be a separate horizontally shortened strip');
+assert.ok(css.includes('.full .volrow {') && css.includes('border-radius:18px') && css.includes('border:1px solid rgba(255,255,255,.15)'), 'full-player volume control must be a rounded glass panel');
+assert.ok(equalizer.includes('sensitivityDb') && equalizer.includes('peakFall') && equalizer.includes('configure(values'), 'spectrum analyzer must expose persistent sensitivity and peak controls');
+assert.ok(sheets.includes('analyzerSettings') && sheets.includes('Сглаживание движения'), 'equalizer UI must expose analyzer tuning controls');
 
 console.log('All PC UI contract checks passed.');
 
