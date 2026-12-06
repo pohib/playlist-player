@@ -72,7 +72,7 @@ export function trackRow(track, opts) {
   const { player, lib } = opts; const cur = player.currentTrack?.id === track.id; const playing = cur && player.isPlaying;
   const row = h('div.trow' + (cur ? '.cur' : '') + (playing ? '.pl' : '') + (!isPlayable(track) ? '.nofile' : ''), { 'data-id': track.id, oncontextmenu: (e) => { e.preventDefault(); opts.onMenu?.(e, track); } });
   if (cur) row.append(h('div.glow'));
-  if (opts.spectrum) { row.append(spectrumCanvas('spec'), h('div.veil')); }
+  if (opts.spectrum && cur) { row.append(spectrumCanvas('spec'), h('div.veil')); }
   const edit = opts.edit;
   if (edit) {
     if (edit.drag) { const g = h('span.grip', { draggable: 'true' }, icon('grip', 16)); g.addEventListener('dragstart', (e) => { row.classList.add('dragging'); e.dataTransfer.setData('text/track', track.id); e.dataTransfer.effectAllowed = 'move'; edit.drag.start?.(track.id); });
