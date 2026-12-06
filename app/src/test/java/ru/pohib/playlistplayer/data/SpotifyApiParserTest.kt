@@ -55,7 +55,7 @@ class SpotifyApiParserTest {
 
     @Test
     fun buildsSpotifyPlaylistWebLinksOnlyForValidIds() {
-        assertEquals("https://open.spotify.com/playlist/abc123", spotifyPlaylistWebUrl("0123456789012345678901"))
+        assertEquals("https://open.spotify.com/playlist/0123456789012345678901", spotifyPlaylistWebUrl("0123456789012345678901"))
         assertNull(spotifyPlaylistWebUrl("bad/id"))
         assertNull(spotifyPlaylistWebUrl(""))
     }
