@@ -52,6 +52,25 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Remove outdated assets from the rolling PC release
+        if: github.ref == 'refs/heads/pc-port'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = gh release view pc-port-latest --json assets --jq '.assets[].name' 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            foreach ($asset in $assets) {
+              if ($asset) {
+                Write-Host "Removing outdated release asset: $asset"
+                gh release delete-asset pc-port-latest "$asset" --yes
+                if ($LASTEXITCODE -ne 0) { throw "Failed to remove release asset: $asset" }
+              }
+            }
+          } else {
+            Write-Host "Rolling release does not exist yet; nothing to clean."
+          }
+
       - name: Publish latest PC build to GitHub Releases
         if: github.ref == 'refs/heads/pc-port'
         uses: softprops/action-gh-release@v2
