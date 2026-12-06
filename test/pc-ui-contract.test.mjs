@@ -70,6 +70,8 @@ assert.ok(sheets.includes("eq.captureAB('A')") && sheets.includes("eq.selectAB('
 assert.ok(sheets.includes('new Float32Array(512)') && sheets.includes('20000])'), 'EQ response analyzer must render a dense logarithmic frequency grid');
 assert.ok(sheets.includes('const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum') && sheets.includes('requestAnimationFrame(animateAnalyzer)'), 'EQ graph must overlay the live spectrum at animation-frame cadence');
 assert.ok(sheets.includes('cancelAnimationFrame(analyzerFrame)'), 'EQ analyzer animation must stop when its window closes');
+assert.ok(sheets.includes('timestamp - lastGraphDraw >= 100'), 'expensive EQ response analysis and canvas redraw must be throttled');
+assert.ok(equalizer.includes('Array.isArray(analyserOrChannels)') && equalizer.includes('channelPeaks'), 'EQ level meters must aggregate stereo channels independently');
 assert.ok(equalizer.includes('setBypass(i, value)') && equalizer.includes('setSolo(i)'), 'each EQ band must support independent bypass and solo');
 assert.ok(equalizer.includes('this.stages[i].dry.gain') && equalizer.includes('this.stages[i].wet.gain'), 'EQ bands must use real dry/wet signal routing for bypass and solo');
 assert.ok(sheets.includes('band-bypass') && sheets.includes('band-solo'), 'EQ interface must expose bypass and solo controls for each band');
@@ -115,7 +117,9 @@ assert.ok(read('renderer/js/player.js').includes('src.connect(preAn); preAn.conn
 assert.ok(read('renderer/js/components.js').includes('spectrumSrc.preEqSpectrum?.update()'), 'pre-EQ spectrum must update in the same animation loop as the post-EQ analyzer');
 assert.ok(sheets.includes('spectrumModeToggle') && sheets.includes("spectrumMode = ({ post:'pre', pre:'compare', compare:'post' })[spectrumMode]") && sheets.includes('trace(preBars') && sheets.includes('trace(postBars'), 'EQ graph must switch between pre-EQ, post-EQ and comparison spectrum views');
 assert.ok(read('renderer/js/ui-core.js').includes('syncSheetVisibility') && read('renderer/js/ui-core.js').includes("classList.toggle('modal-sheet-open', stack.length > 0)"), 'opening any sheet must track modal visibility across nested sheets');
-assert.ok(css.includes('body.modal-sheet-open .mini') && css.includes('visibility:hidden') && css.includes('z-index:1000 !important'), 'modal settings and queue must fully cover the mini-player');
+assert.ok(css.includes('body.modal-sheet-open .mini') && css.includes('body.context-menu-open .mini') && css.includes('visibility:hidden') && css.includes('z-index:1200 !important'), 'modal sheets and track/playlist action menus must fully cover the mini-player');
+assert.ok(read('renderer/js/ui-core.js').includes("classList.add('context-menu-open')") && read('renderer/js/ui-core.js').includes("classList.remove('context-menu-open')"), 'opening and closing track/playlist action menus must manage their overlay state');
+assert.ok(css.includes('z-index: 1300;') && css.includes('z-index: 1301;'), 'track and playlist action menus must stack above the mini-player');
 assert.ok(css.includes('max-height:calc(100dvh - 24px)') && css.includes('overflow-y:auto !important') && css.includes('.scrim > .sheet .sb'), 'modal sheets must remain inside the viewport and scroll internally on short windows');
 console.log('All PC UI contract checks passed.');
 
