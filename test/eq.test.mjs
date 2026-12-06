@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians } from '../renderer/js/eq.js';
+import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction } from '../renderer/js/eq.js';
 for (const q of [0.1, 0.25, 0.5, 1, 2, 8, 18]) assert.ok(Math.abs(octavesToQ(qToOctaves(q)) - q) < 1e-8, 'Q and octave bandwidth conversions should be reversible');
 assert.ok(qToOctaves(0.5) > qToOctaves(2), 'lower Q should represent a wider filter bandwidth');
 const wrappedPhase = unwrapPhaseRadians(Float32Array.from([170, -170, -150].map((v) => v * Math.PI / 180)));
@@ -7,6 +7,23 @@ assert.ok(Math.abs(wrappedPhase[1] * 180 / Math.PI - 190) < 1e-4, 'phase unwrap 
 assert.ok(Math.abs(wrappedPhase[2] * 180 / Math.PI - 210) < 1e-4, 'phase unwrap should preserve continuity across successive bins');
 const negativeWrappedPhase = unwrapPhaseRadians(Float32Array.from([-170, 170].map((v) => v * Math.PI / 180)));
 assert.ok(Math.abs(negativeWrappedPhase[1] * 180 / Math.PI + 190) < 1e-4, 'phase unwrap should remove a negative wrap discontinuity');
+
+const magnitude = (db) => 10 ** (db / 20);
+const interaction = analyzeBandInteraction(
+  [Float32Array.of(magnitude(6), magnitude(3)), Float32Array.of(magnitude(-4), magnitude(-2)), Float32Array.of(magnitude(2), magnitude(1))],
+  [true, true, true], 0
+);
+assert.ok(Math.abs(interaction.totalDb[0] - 4) < 1e-4, 'serial EQ bands should sum their dB contributions');
+assert.ok(Math.abs(interaction.withoutSelectedDb[0] + 2) < 1e-4, 'counterfactual response should remove only the selected active band');
+assert.ok(Math.abs(interaction.boostDb[0] - 8) < 1e-4 && Math.abs(interaction.cutDb[0] - 4) < 1e-4, 'interaction analysis should separate boosts and cuts');
+assert.ok(Math.abs(interaction.cancellationDb[0] - 4) < 1e-4, 'opposing boost and cut should report their shared cancellation amount');
+const bypassedInteraction = analyzeBandInteraction(
+  [Float32Array.of(magnitude(6)), Float32Array.of(magnitude(-4))], [false, true], 0
+);
+assert.equal(bypassedInteraction.totalDb[0], -4, 'bypassed bands must not affect total response');
+assert.equal(bypassedInteraction.withoutSelectedDb[0], -4, 'bypassed selected band should leave counterfactual response unchanged');
+assert.equal(bypassedInteraction.cancellationDb[0], 0, 'inactive bands must not create false interaction warnings');
+
 
 const spectrum = new SpectrumModel();
 assert.equal(BARS, 96, 'desktop spectrum should expose a detailed 96-band logarithmic spectrum');
