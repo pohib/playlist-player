@@ -12,6 +12,6 @@
 
 ## Сборка Windows
 
-- `PlaylistPlayer-1.5.4-nsis.exe` — установщик.
-- `PlaylistPlayer-1.5.4-portable.exe` — portable-версия.
+- EXE с `Setup` в имени — установщик.
+- второй EXE — portable-версия.
 - Последняя сборка: https://github.com/pohib/playlist-player/releases/tag/pc-port-latest
