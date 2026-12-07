@@ -41,8 +41,10 @@ export function importLinkSheet(ctx, { forPlaylist = null } = {}) {
 export function settingsSheet(ctx) {
   const s = sheet({ title: 'Настройки', size: 'lg' });
   let ym = { connected: false }, sp = { connected: false, clientId: '', redirect: '' }, info = {}, loginState = null;
+  let updateInfo = null, updateBusy = false, updateReady = false, updateProgress = null, updateError = '';
   const unsub = api().on('ym:code', (c) => { loginState = { ...c, waiting: true }; render(); });
-  const origClose = s.close; s.close = () => { unsub(); origClose(); };
+  const unsubUpdate = api().on('app:update:progress', (progress) => { updateProgress = progress; render(); });
+  const origClose = s.close; s.close = () => { unsub(); unsubUpdate(); origClose(); };
   const row = (ico, label, control, help) => h('div.rowi', icon(ico, 20), h('div.grow', h('div', label), help ? h('div.tiny.muted', help) : null), control);
   const onPref = (k) => (v) => { prefs.set(k, v); ctx.refresh(); };
 
@@ -54,6 +56,16 @@ export function settingsSheet(ctx) {
     const swatches = h('div.swatches', Object.entries(ACCENTS).map(([k, t]) => h('button.sw' + (prefs.get('app.accentTheme') === k ? '.on' : ''), { onclick: () => { prefs.set('app.accentTheme', k); render(); } },
       h('i', { style: { background: `linear-gradient(135deg, rgb(${t.a}), rgb(${t.b}))` } }, prefs.get('app.accentTheme') === k ? icon('check', 20) : null), t.title)));
     const rates = [0.75, 1, 1.25, 1.5, 2];
+    const updateStatus = updateBusy ? (updateProgress?.total ? `Загрузка: ${Math.floor(updateProgress.downloaded / updateProgress.total * 100)}%` : 'Проверка / подготовка…')
+      : updateError || (updateInfo ? (updateInfo.hasUpdate ? `Доступна версия ${updateInfo.latestVersion}` : 'Установлена последняя версия') : 'Проверяйте наличие новых версий вручную.');
+    const updatePercent = updateProgress?.total ? Math.min(100, Math.floor(updateProgress.downloaded / updateProgress.total * 100)) : 0;
+    const updateBlock = [
+      row('refresh', 'Проверить обновления', h('button.btn.sm', { disabled: updateBusy, onclick: checkUpdates }, updateBusy ? 'Проверка…' : 'Проверить'), updateStatus),
+      updateInfo?.hasUpdate ? h('div.rowi', h('div.grow', h('div', `Playlist Player ${updateInfo.latestVersion}`), h('div.tiny.muted', updateInfo.releaseNotes || 'Новая версия доступна для установки.')),
+        h('button.btn.sm.grad', { disabled: updateBusy || updateReady, onclick: downloadUpdate }, updateReady ? 'Скачано' : updateBusy ? 'Загрузка…' : 'Скачать')) : null,
+      updateBusy && updateProgress?.total ? h('div.update-progress', h('i', { style: { width: `${updatePercent}%` } })) : null,
+      updateReady ? row('check-circle', 'Обновление готово', h('button.btn.sm.grad', { onclick: installUpdate }, 'Установить и перезапустить'), 'Приложение закроется, запустится установщик Windows и сохранит вашу библиотеку.') : null
+    ].filter(Boolean);
     const yandexBlock = ym.connected
       ? [row('check-circle', 'Яндекс подключён', h('button.btn.sm.danger', { onclick: async () => { await api().ym.logout(); loginState = null; load(); toast('Аккаунт Яндекс отключён.'); } }, 'Выйти из Яндекса'))]
       : loginState?.waiting
@@ -85,9 +97,30 @@ export function settingsSheet(ctx) {
       h('div.group', h('div.gh', 'Spotify'), ...spBlock),
       h('div.group', h('div.gh', 'О приложении'),
         row('music', `Playlist Player Desktop ${info.version || ''}`, null, info.platform),
+        ...updateBlock,
         info.dataPath ? h('div.rowi', icon('folder', 20), h('div.grow', h('div', 'Папка данных'), h('div.tiny.muted', { style: { userSelect: 'text', wordBreak: 'break-all' } }, info.dataPath))) : null,
         h('div.help', 'Горячие клавиши: ', h('span.kbd', 'Пробел'), ' пауза · ', h('span.kbd', '← →'), ' перемотка · ', h('span.kbd', 'Ctrl+← →'), ' трек · ', h('span.kbd', '↑ ↓'), ' громкость · ', h('span.kbd', 'Ctrl+F'), ' поиск · ', h('span.kbd', 'Ctrl+L'), ' добавить по ссылке · ', h('span.kbd', 'Ctrl+E'), ' эквалайзер.')),
     ]);
+  }
+  async function checkUpdates() {
+    updateBusy = true; updateError = ''; updateProgress = null; render();
+    try {
+      updateInfo = await unwrap(api().updates.check());
+      updateReady = false;
+      if (updateInfo.hasUpdate) toast(`Доступна версия ${updateInfo.latestVersion}.`);
+      else toast('Установлена последняя версия Playlist Player.');
+    } catch (error) { updateError = errText(error); toast(updateError, { error: true }); }
+    finally { updateBusy = false; render(); }
+  }
+  async function downloadUpdate() {
+    updateBusy = true; updateProgress = null; updateError = ''; render();
+    try { await unwrap(api().updates.download()); updateReady = true; toast('Обновление скачано и проверено.'); }
+    catch (error) { updateError = errText(error); toast(updateError, { error: true }); }
+    finally { updateBusy = false; render(); }
+  }
+  async function installUpdate() {
+    try { await unwrap(api().updates.install()); }
+    catch (error) { updateError = errText(error); toast(updateError, { error: true }); render(); }
   }
   async function startYandex() {
     loginState = { waiting: true, code: '…', url: '' }; render();
