@@ -15,6 +15,9 @@ const equalizer = read('renderer/js/eq.js');
 const css = read('renderer/style.css');
 
 assert.ok(components.includes("if (opts.spectrum && cur)"), 'playlist spectrum must be attached only to the current track row');
+const playback = read('renderer/js/player.js');
+assert.ok(playback.includes('this.audio.preservesPitch = true') && playback.includes('this.audio.webkitPreservesPitch = true'), 'desktop playback speed must preserve pitch across Chromium variants');
+assert.match(playback, /Math\.min\(2, Math\.max\(0\.5, rate\)\)/, 'desktop playback speed must stay in the supported 0.5x–2x range');
 assert.ok(views.includes("{ spectrum: false }"), 'global search rows must not render playlist spectrum');
 assert.ok(sheets.includes('const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum') && sheets.includes('canvas.eqcurve') && !sheets.includes('eq-live-spectrum'), 'live FFT analyzer must be integrated into the EQ response graph without a duplicate standalone panel');
 assert.ok(!css.includes('.eq-live-spectrum'), 'obsolete standalone spectrum panel styling must be removed');
