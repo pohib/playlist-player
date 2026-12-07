@@ -1,0 +1,19 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { compareVersions, selectReleaseAsset } = require('../main/app-updater');
+
+assert.equal(compareVersions('1.6.32', '1.6.31'), 1);
+assert.equal(compareVersions('1.6.31', '1.6.31'), 0);
+assert.equal(compareVersions('1.6.9', '1.6.31'), -1);
+
+const digest = 'a'.repeat(64);
+const assets = [
+  { name: 'Playlist.Player.1.6.32.exe', browser_download_url: 'https://github.com/pohib/playlist-player/releases/download/pc-port-latest/Playlist.Player.1.6.32.exe', digest: `sha256:${digest}`, size: 1024 },
+  { name: 'Playlist.Player.Setup.1.6.32.exe', browser_download_url: 'https://github.com/pohib/playlist-player/releases/download/pc-port-latest/Playlist.Player.Setup.1.6.32.exe', digest: `sha256:${digest}`, size: 2048 }
+];
+assert.equal(selectReleaseAsset(assets, true).version, '1.6.32');
+assert.equal(selectReleaseAsset(assets, false).name, 'Playlist.Player.Setup.1.6.32.exe');
+assert.throws(() => selectReleaseAsset([], false), /не найден установщик/);
+assert.throws(() => selectReleaseAsset([{ ...assets[0], digest: '' }], true), /SHA-256/);
+assert.throws(() => selectReleaseAsset([{ ...assets[0], browser_download_url: 'https://evil.example/update.exe' }], true), /недопустимую ссылку/);
+console.log('All PC updater checks passed.');
