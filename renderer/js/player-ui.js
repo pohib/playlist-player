@@ -51,7 +51,7 @@ export function createMini(ctx) {
     shuffleBtn = h('button.ibtn' + (p.shuffle ? '.on' : '.off'), { title: p.shuffle ? 'Перемешивание включено — следующие треки идут в случайном порядке' : 'Включить случайный порядок следующих треков', 'aria-label': p.shuffle ? 'Отключить перемешивание' : 'Включить перемешивание', 'aria-pressed': String(p.shuffle), onclick: () => p.setShuffle(!p.shuffle) }, icon('shuffle', 18));
     repeatBtn = h('button.ibtn' + (p.repeatMode !== 'off' ? '.on' : '.off'), { title: p.repeatMode === 'one' ? 'Повтор трека' : p.repeatMode === 'all' ? 'Повтор плейлиста' : 'Повтор выключен', 'aria-pressed': String(p.repeatMode !== 'off'), onclick: () => p.cycleRepeat() }, icon(p.repeatMode === 'one' ? 'repeat1' : 'repeat', 18));
     volumeBtn = h('button.ibtn', { title: 'Выключить звук', style: { width: '30px' }, onclick: () => p.setVolume(p.volume > 0 ? 0 : 1) }, icon(p.volume > 0 ? 'vol' : 'mute', 18));
-    volSlider = h('input', { type: 'range', min: 0, max: 100, value: Math.round(p.volume * 100), 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 100); paintVolumeRange(volSlider, p.volume); } });
+    volSlider = h('input', { type: 'range', min: 0, max: 1000, step: 1, value: Math.round(p.volume * 1000), 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 1000); paintVolumeRange(volSlider, p.volume); } });
     const miniSpectrum = spec ? h('div.mini-spectrum', spectrumCanvas()) : null;
     const tools = h('div.mini-tools', favBtn, shuffleBtn, repeatBtn, h('button.ibtn', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)), h('div.vol', volumeBtn, volSlider));
     miniRoot = h('div.mini' + (playing ? '.playing' : ''), { onclick: (e) => { const path = e.composedPath?.() || []; const controlClick = path.some((node) => node instanceof Element && node.matches('button,input')); if (!controlClick && !e.target.closest('button,input')) ctx.openFull(); } },
@@ -76,7 +76,7 @@ export function createMini(ctx) {
     if (p.errorMessage && !err) info.append(h('div.err', { style: { textAlign: 'left' } }, p.errorMessage));
     else if (!p.errorMessage && err) err.remove();
     else if (err) err.textContent = p.errorMessage;
-    if (volSlider) { volSlider.value = Math.round(p.volume * 100); paintVolumeRange(volSlider, p.volume); }
+    if (volSlider) { volSlider.value = Math.round(p.volume * 1000); paintVolumeRange(volSlider, p.volume); }
   };
   const time = () => { if (prog) { const d = p.duration || 0; prog.style.width = (d > 0 ? clamp(p.currentTime / d, 0, 1) * 100 : 0) + '%'; } };
   p.on('state', patch); p.on('time', time); ctx.lib.on('change', patch);
@@ -91,7 +91,7 @@ export function openFullPlayer(ctx) {
   const shuf = h('button.ibtn', { title: 'Перемешать', onclick: () => p.setShuffle(!p.shuffle) }, icon('shuffle', 21)); const rep = h('button.ibtn', { title: 'Повтор', onclick: () => p.cycleRepeat() });
   const play = h('button.pbtn.big', { onclick: () => p.togglePlay() }); const note = h('div.note');
   const sleepBtn = h('button.chip', { onclick: () => sleepSheet(ctx) }); const rateBtn = h('button.chip', { onclick: (e) => popMenu(e.currentTarget, [0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => ({ label: rateLabel(r), checked: p.playbackRate === r, onClick: () => p.setRate(r) }))) });
-  const vol = h('input', { type: 'range', min: 0, max: 100, 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 100); paintVolumeRange(vol, p.volume); } }); const volIc = h('button.ibtn', { style: { width: '30px', height: '30px' }, onclick: () => p.setVolume(p.volume > 0 ? 0 : 1) });
+  const vol = h('input', { type: 'range', min: 0, max: 1000, step: 1, 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 1000); paintVolumeRange(vol, p.volume); } }); const volIc = h('button.ibtn', { style: { width: '30px', height: '30px' }, onclick: () => p.setVolume(p.volume > 0 ? 0 : 1) });
   const close = () => { if (closed) return; closed = true; document.body.classList.remove('full-player-open'); root.classList.add('closing'); setTimeout(() => { root.remove(); unsubs.forEach((u) => u()); ctx.full = null; }, 230); };
   const ftop = h('div.ftop', h('button.ibtn.round', { title: 'Свернуть', onclick: close }, icon('chev-d', 22)), h('div.lbl', 'СЕЙЧАС ИГРАЕТ'), h('button.ibtn.round', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)));
   const nav = (cls, ico, fn) => h('button.nav.' + cls, { onclick: fn }, icon(ico, 30));
@@ -145,7 +145,7 @@ export function openFullPlayer(ctx) {
     shuf.className = 'ibtn ' + (p.shuffle ? 'on' : 'off'); rep.className = 'ibtn ' + (p.repeatMode !== 'off' ? 'on' : 'off'); rep.replaceChildren(icon(p.repeatMode === 'one' ? 'repeat1' : 'repeat', 21));
     rateBtn.replaceChildren(icon('gauge', 14), rateLabel(p.playbackRate)); rateBtn.classList.toggle('on', p.playbackRate !== 1);
     const sl = p.sleepRemaining != null ? formatTime(p.sleepRemaining) : p.sleepAfterTrack ? 'после трека' : null; sleepBtn.replaceChildren(icon('moon', 14), sl ? `Сон · ${sl}` : 'Таймер сна'); sleepBtn.classList.toggle('on', !!sl);
-    vol.value = Math.round(p.volume * 100); paintVolumeRange(vol, p.volume); volIc.replaceChildren(icon(p.volume > 0 ? 'vol' : 'mute', 18));
+    vol.value = Math.round(p.volume * 1000); paintVolumeRange(vol, p.volume); volIc.replaceChildren(icon(p.volume > 0 ? 'vol' : 'mute', 18));
     note.textContent = p.errorMessage || ''; note.style.color = p.errorMessage ? '#ff6b6b' : '';
     tick();
   };
