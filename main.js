@@ -5,6 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const { MediaServer } = require('./main/media-server');
+const updater = require('./main/app-updater');
 const { VKClient, expandShort } = require('./main/vk');
 const yandex = require('./main/yandex');
 const spotify = require('./main/spotify');
@@ -15,6 +16,8 @@ const media = new MediaServer();
 let mediaReady = Promise.resolve();
 const vk = new VKClient();
 let win = null;
+let pendingUpdate = null;
+let downloadedUpdate = null;
 
 const U = (...p) => path.join(app.getPath('userData'), ...p);
 const DIRS = { playlists: () => U('Playlists'), cache: () => U('StreamCache'), covers: () => U('covers'), kv: () => U('data') };
@@ -127,6 +130,24 @@ handle('dialog:image', async () => {
   const dest = path.join(DIRS.covers(), crypto.randomUUID() + path.extname(r.filePaths[0]).toLowerCase());
   fs.copyFileSync(r.filePaths[0], dest);
   return dest;
+});
+
+// ---------- App updates ----------
+handle('app:update:check', async () => {
+  pendingUpdate = await updater.checkForUpdate(app.getVersion());
+  downloadedUpdate = null;
+  return pendingUpdate;
+});
+handle('app:update:download', async () => {
+  if (!pendingUpdate?.hasUpdate) throw new Error('Сначала проверьте наличие обновлений.');
+  downloadedUpdate = await updater.downloadUpdate(pendingUpdate, app.getPath('temp'), (progress) => {
+    if (win && !win.isDestroyed()) win.webContents.send('app:update:progress', progress);
+  });
+  return { ready: true, version: pendingUpdate.latestVersion };
+});
+handle('app:update:install', async () => {
+  if (!downloadedUpdate || !pendingUpdate) throw new Error('Сначала скачайте обновление.');
+  return updater.launchUpdate(downloadedUpdate, pendingUpdate.portable, () => app.quit());
 });
 
 // ---------- Misc ----------
