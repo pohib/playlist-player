@@ -13,6 +13,7 @@ protocol PlaybackBackend: AnyObject {
     var currentTime: Double { get }
     var duration: Double { get }
     var rate: Float { get set }
+    var volume: Float { get set }
     func play()
     func pause()
     func seek(to seconds: Double)
@@ -26,6 +27,7 @@ final class EngineBackend: PlaybackBackend {
     private(set) var duration: Double = 0
     
     var rate: Float = 1 { didSet { timePitch.rate = rate } }
+    var volume: Float = 1 { didSet { engine.mainMixerNode.outputVolume = min(1, max(0, volume)) } }
 
     private let engine = AVAudioEngine()
     private let node = AVAudioPlayerNode()
@@ -319,6 +321,7 @@ final class StreamBackend: PlaybackBackend {
     }
 
     private let player = AVPlayer()
+    var volume: Float = 1 { didSet { player.volume = min(1, max(0, volume)) } }
     private var endObserver: NSObjectProtocol?
     private var statusObserver: NSKeyValueObservation?
     private var spectrumMix: AVAudioMix?
