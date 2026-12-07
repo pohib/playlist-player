@@ -246,3 +246,8 @@ assert.ok(sheets.includes('Контрфактическая АЧХ') && sheets.i
 assert.ok(sheets.includes('rgba(255,176,64,.105)') && sheets.includes('встречные коррекции'), 'EQ graph must highlight frequency regions with opposing boosts and cuts');
 assert.ok(sheets.includes('компенсация:') && sheets.includes('без B'), 'EQ hover inspector must expose cancellation and selected-band bypass comparison');
 assert.ok(css.includes('.eq-graph-key') && css.includes('.eq-conflict-key'), 'EQ graph must explain the counterfactual curve and conflict-region overlay');
+
+assert.ok(playerUi.includes("document.body.append(windowControls)") && playerUi.includes("controlsParent.insertBefore(windowControls"), 'Windows titlebar controls must be promoted above the body-level full player and restored after closing it');
+assert.ok(css.includes('position:fixed; top:9px; right:12px; z-index:2100;'), 'Windows titlebar controls must stay pinned above the full player');
+assert.ok(read('main.js').includes("handle('app:update:check'") && read('preload.js').includes('updates: { check:'), 'Windows settings must expose the update-check IPC bridge');
+assert.ok(read('main/app-updater.js').includes('SHA-256') && read('main/app-updater.js').includes('pc-port-latest'), 'Windows updater must validate the rolling release and downloaded asset digest');
