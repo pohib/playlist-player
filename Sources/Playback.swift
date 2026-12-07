@@ -44,6 +44,10 @@ final class EngineBackend: PlaybackBackend {
         self.spectrum = spectrum
         engine.attach(node)
         engine.attach(timePitch)
+        // A larger overlap gives AVAudioUnitTimePitch more context for transients
+        // and reduces grain/phase artifacts at slow playback rates.
+        timePitch.overlap = 16
+        timePitch.pitch = 0
         engine.attach(eq.unit)
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange,
                                                object: engine, queue: .main) { [weak self] _ in
@@ -339,6 +343,9 @@ final class StreamBackend: PlaybackBackend {
 
         let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
         let item = AVPlayerItem(asset: asset)
+        // Streaming sources need the same pitch-preserving path as local files.
+        // Spectral processing is slower than time-domain but cleaner for music.
+        item.audioTimePitchAlgorithm = .spectral
         duration = 0
         if let o = endObserver { NotificationCenter.default.removeObserver(o) }
         endObserver = NotificationCenter.default.addObserver(
