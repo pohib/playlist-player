@@ -12,7 +12,7 @@ export class Player {
   constructor(library) {
     this.lib = library; this.ev = emitter();
     this.eq = new EqualizerModel(); this.spectrum = new SpectrumModel(); this.preEqSpectrum = new SpectrumModel();
-    this.inputLevel = new LevelMeterModel(); this.outputLevel = new LevelMeterModel();\n    this.inputLevel = new LevelMeterModel(); this.outputLevel = new LevelMeterModel();
+    this.inputLevel = new LevelMeterModel(); this.outputLevel = new LevelMeterModel();
     this.queue = []; this.originalQueue = []; this.position = 0; this.currentTrack = null;
     this.isPlaying = false; this.isLoading = false; this.errorMessage = null;
     this.playbackRate = 1; this.shuffle = false; this.repeatMode = 'off';
