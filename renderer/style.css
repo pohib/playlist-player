@@ -507,6 +507,8 @@ input:not([type=range]), textarea, select {
 
 /* ===== Themed desktop titlebar and refined glass surfaces ===== */
 .topbar { padding-right: 10px; }
+.update-progress { height:6px; margin:0 16px 12px; overflow:hidden; border-radius:999px; background:rgba(255,255,255,.09); }
+.update-progress i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--a),var(--b)); box-shadow:0 0 12px rgba(var(--a-rgb),.35); transition:width .18s ease; }
 .window-controls { position:fixed; top:9px; right:12px; z-index:2100; display:flex; align-items:stretch; gap:4px; height:34px; flex:none; padding:3px; margin-left:4px; border-radius:12px; background:rgba(255,255,255,.045); border:1px solid rgba(255,255,255,.075); -webkit-app-region:no-drag; }
 .win-control { width:36px; height:26px; display:grid; place-items:center; border-radius:8px; color:rgba(255,255,255,.78); font:500 17px/1 "Segoe UI",sans-serif; transition:background .16s,color .16s,transform .16s; -webkit-app-region:no-drag; }
 .win-control:hover { color:#fff; background:rgba(255,255,255,.12); }
