@@ -86,13 +86,20 @@ export function createMini(ctx) {
 // ======================= полный плеер =======================
 export function openFullPlayer(ctx) {
   const p = ctx.player; let closed = false; let lastTrackId = null, lastPlaying = null;
-  const root = h('div.full'); const fbg = h('div.fbg'); const stageHost = h('div.stage'); const specHost = h('div');
+  const root = h('div.full');
+  const windowControls = document.querySelector('#app .window-controls');
+  const controlsParent = windowControls?.parentNode;
+  const controlsNext = windowControls?.nextSibling;
+  if (windowControls) document.body.append(windowControls);
+  const fbg = h('div.fbg'); const stageHost = h('div.stage'); const specHost = h('div');
   const title = h('h2'), artist = h('div.ar'), favBtn = h('button.ibtn'); const seek = seekBar(p); const tcur = h('span'), tdur = h('span');
   const shuf = h('button.ibtn', { title: 'Перемешать', onclick: () => p.setShuffle(!p.shuffle) }, icon('shuffle', 21)); const rep = h('button.ibtn', { title: 'Повтор', onclick: () => p.cycleRepeat() });
   const play = h('button.pbtn.big', { onclick: () => p.togglePlay() }); const note = h('div.note');
   const sleepBtn = h('button.chip', { onclick: () => sleepSheet(ctx) }); const rateBtn = h('button.chip', { onclick: (e) => popMenu(e.currentTarget, [0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => ({ label: rateLabel(r), checked: p.playbackRate === r, onClick: () => p.setRate(r) }))) });
   const vol = h('input', { type: 'range', min: 0, max: 1000, step: 1, 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 1000); paintVolumeRange(vol, p.volume); } }); const volIc = h('button.ibtn', { style: { width: '30px', height: '30px' }, onclick: () => p.setVolume(p.volume > 0 ? 0 : 1) });
-  const close = () => { if (closed) return; closed = true; document.body.classList.remove('full-player-open'); root.classList.add('closing'); setTimeout(() => { root.remove(); unsubs.forEach((u) => u()); ctx.full = null; }, 230); };
+  const close = () => { if (closed) return; closed = true; document.body.classList.remove('full-player-open');
+    if (windowControls && controlsParent?.isConnected) controlsParent.insertBefore(windowControls, controlsNext?.parentNode === controlsParent ? controlsNext : null);
+    root.classList.add('closing'); setTimeout(() => { root.remove(); unsubs.forEach((u) => u()); ctx.full = null; }, 230); };
   const ftop = h('div.ftop', h('button.ibtn.round', { title: 'Свернуть', onclick: close }, icon('chev-d', 22)), h('div.lbl', 'СЕЙЧАС ИГРАЕТ'), h('button.ibtn.round', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)));
   const nav = (cls, ico, fn) => h('button.nav.' + cls, { onclick: fn }, icon(ico, 30));
   const body = h('div.fbody', stageHost, specHost, h('div.titles', h('div.tx', title, artist), favBtn),
