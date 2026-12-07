@@ -53,7 +53,7 @@ async function checkForUpdate(currentVersion, options = {}) {
     latestVersion: asset.version,
     hasUpdate: compareVersions(asset.version, currentVersion) > 0,
     releaseName: release.name || 'Playlist Player PC',
-    releaseNotes: String(release.body || '').replace(/^#[^\n]*\n?/gm, '').trim(),
+    releaseNotes: (() => { const body = String(release.body || ''); const sections = body.split(/\\n(?=##\\s+\\d)/); return (sections.find((section) => section.includes(asset.version)) || sections[0] || '').replace(/^#[^\\n]*\\n?/gm, '').trim().slice(0, 900); })(),
     releaseUrl: release.html_url || 'https://github.com/pohib/playlist-player/releases/tag/pc-port-latest',
     portable,
     ...asset
@@ -101,11 +101,13 @@ async function downloadUpdate(update, tempDirectory, onProgress = () => {}) {
 
 function launchUpdate(file, portable, quit = () => {}) {
   if (!file || !fs.existsSync(file)) throw new Error('Файл обновления не найден. Повторите загрузку.');
-  const child = spawn(file, [], { detached: true, stdio: 'ignore', windowsHide: false });
-  child.once('error', (error) => { throw error; });
-  child.unref();
-  quit();
-  return true;
+  const env = { ...process.env };
+  if (portable) delete env.PORTABLE_EXECUTABLE_FILE;
+  return new Promise((resolve, reject) => {
+    const child = spawn(file, [], { detached: true, stdio: 'ignore', windowsHide: false, env });
+    child.once('error', reject);
+    child.once('spawn', () => { child.unref(); quit(); resolve(true); });
+  });
 }
 
 module.exports = { compareVersions, selectReleaseAsset, checkForUpdate, downloadUpdate, launchUpdate };
