@@ -31,6 +31,15 @@ final class PlayerManager: ObservableObject {
     @Published var playbackRate: Float = 1.0 {
         didSet { if !isAppleMusicActive { active.rate = playbackRate } }
     }
+    @Published var volume: Double = UserDefaults.standard.object(forKey: "player.volume") as? Double ?? 1.0 {
+        didSet {
+            let normalized = min(1, max(0, volume))
+            if normalized != volume { volume = normalized }
+            UserDefaults.standard.set(normalized, forKey: "player.volume")
+            if !isAppleMusicActive { active.volume = Float(normalized) }
+        }
+    }
+    @Published private(set) var volumeAvailable = true
     
     @Published private(set) var sleepAfterTrack = false
     @Published private(set) var sleepTimerMinutes: Int?
@@ -81,6 +90,7 @@ final class PlayerManager: ObservableObject {
         let engine = EngineBackend(eq: EqualizerModel.shared, spectrum: SpectrumModel.shared)
         engineBackend = engine
         active = engine
+        engine.volume = Float(volume)
 
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default)
@@ -386,6 +396,7 @@ final class PlayerManager: ObservableObject {
                     if Task.isCancelled { return }
                     active.stop()
                     isAppleMusicActive = true
+                    volumeAvailable = false
                     appleMusicPlayer.queue = ApplicationMusicPlayer.Queue(for: [song])
                     try await appleMusicPlayer.prepareToPlay()
                     try await appleMusicPlayer.play()
@@ -434,6 +445,7 @@ final class PlayerManager: ObservableObject {
     private func start(_ playable: Playable) throws {
         playbackIntent = true
         isAppleMusicActive = false
+        volumeAvailable = true
         switch playable {
         case .file(let url):
             if active !== engineBackend { active.stop(); active = engineBackend }
@@ -445,6 +457,7 @@ final class PlayerManager: ObservableObject {
             fxAvailable = false
         }
         active.rate = playbackRate
+        active.volume = Float(volume)
         active.play()
         loaded = true
         isLoading = false
