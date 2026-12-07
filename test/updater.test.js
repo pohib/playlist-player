@@ -24,7 +24,7 @@ assert.throws(() => selectReleaseAsset([{ ...assets[0], browser_download_url: 'h
       json: async () => ({
         name: 'Playlist Player PC — latest',
         html_url: 'https://github.com/pohib/playlist-player/releases/tag/pc-port-latest',
-        body: '# Playlist Player for Windows\\n\\n## 1.6.32\\n\\nNew feature\\n\\n## 1.6.31\\nOld notes',
+        body: '# Playlist Player for Windows\n\n## 1.6.32\n\nNew feature\n\n## 1.6.31\nOld notes',
         assets
       })
     })
