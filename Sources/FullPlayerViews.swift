@@ -327,7 +327,7 @@ struct FullPlayerView: View {
                     .buttonStyle(SoftButtonStyle())
                 Menu {
                     Picker("Скорость", selection: $player.playbackRate) {
-                        ForEach([Float(0.75), 1.0, 1.25, 1.5, 2.0], id: \.self) { r in
+                        ForEach([Float(0.5), 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { r in
                             Text(rateLabel(r)).tag(r)
                         }
                     }
