@@ -315,6 +315,20 @@ struct FullPlayerView: View {
                 }
                 .font(.title2)
                 .foregroundStyle(Color.white)
+
+                HStack(spacing: 10) {
+                    Image(systemName: player.volume > 0 ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22)
+                    Slider(value: $player.volume, in: 0...1, step: 0.001)
+                        .tint(Theme.accentA)
+                        .disabled(!player.volumeAvailable)
+                        .accessibilityLabel("Громкость")
+                    Text("\(Int((player.volume * 100).rounded()))%")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(width: 38, alignment: .trailing)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
