@@ -53,7 +53,7 @@ async function checkForUpdate(currentVersion, options = {}) {
     latestVersion: asset.version,
     hasUpdate: compareVersions(asset.version, currentVersion) > 0,
     releaseName: release.name || 'Playlist Player PC',
-    releaseNotes: (() => { const body = String(release.body || ''); const sections = body.split(/\\n(?=##\\s+\\d)/); return (sections.find((section) => section.includes(asset.version)) || sections[0] || '').replace(/^#[^\\n]*\\n?/gm, '').trim().slice(0, 900); })(),
+    releaseNotes: (() => { const body = String(release.body || ''); const sections = body.split(/\n(?=##\s+\d)/); return (sections.find((section) => section.includes(asset.version)) || sections[0] || '').replace(/^#[^\n]*\n?/gm, '').trim().slice(0, 900); })(),
     releaseUrl: release.html_url || 'https://github.com/pohib/playlist-player/releases/tag/pc-port-latest',
     portable,
     ...asset
