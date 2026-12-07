@@ -2055,6 +2055,8 @@ private fun PlaylistPlayerApp(
                 positionMs = positionMs,
                 durationMs = durationMs,
                 playbackSpeed = playbackSpeed,
+                volume = volume,
+                onVolumeChange = onVolumeChange,
                 queueTracks = queueTracks,
                 queueIndex = queueIndex,
                 onSelectQueueItem = onSelectQueueItem,
@@ -4839,7 +4841,7 @@ private fun FullPlayerDialog(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(if (volume > 0f) Icons.Default.VolumeUp else Icons.Default.VolumeOff, "Громкость", tint = Color.White.copy(alpha = 0.72f))
                     Slider(value = volume, onValueChange = onVolumeChange, valueRange = 0f..1f, steps = 999, modifier = Modifier.weight(1f))
-                    Text("${(volume * 100f).roundToInt()}%", color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(38.dp))
+                    Text("${(volume * 100f).toInt()}%", color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(38.dp))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     HapticTextButton(onClick = { showQueue = true }, hapticsEnabled = hapticsEnabled) {
