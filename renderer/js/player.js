@@ -22,7 +22,7 @@ export class Player {
     this.intent = false; this.loaded = false; this.failureStreak = 0; this.loadToken = 0;
     this.history = []; this.recordedTrackId = null; this.lastTick = Date.now(); this.lastHistorySave = 0;
 
-    const a = this.audio = new Audio(); a.crossOrigin = 'anonymous'; a.preload = 'auto'; a.volume = this.volume; a.preservesPitch = true;
+    const a = this.audio = new Audio(); a.crossOrigin = 'anonymous'; a.preload = 'auto'; a.volume = this.volume; a.preservesPitch = true; a.mozPreservesPitch = true; a.webkitPreservesPitch = true;
     a.addEventListener('ended', () => this.trackEnded());
     a.addEventListener('error', () => { if (a.src && this.intent !== null && this.isLoading !== 'resolving') this.playbackFailed(a.error?.message || 'не удалось воспроизвести файл'); });
     a.addEventListener('loadedmetadata', () => { if (Number.isFinite(a.duration) && a.duration > 0) { this.duration = a.duration; if (this.currentTrack && !this.currentTrack.duration) this.lib.setDuration(this.currentTrack.id, a.duration); this.emitState(); } });
@@ -90,7 +90,7 @@ export class Player {
     else this.seek(0);
   }
   seek(s) { const t = Math.max(0, s); try { this.audio.currentTime = t; } catch {} this.currentTime = t; this.ev.emit('time'); }
-  setRate(r) { this.playbackRate = r; this.audio.playbackRate = r; this.audio.preservesPitch = true; this.emitState(); }
+  setRate(r) { const rate = Number(r); if (!Number.isFinite(rate)) return; this.playbackRate = Math.min(2, Math.max(0.5, rate)); this.audio.preservesPitch = true; this.audio.mozPreservesPitch = true; this.audio.webkitPreservesPitch = true; this.audio.playbackRate = this.playbackRate; this.emitState(); }
   setVolume(v) { this.volume = Math.min(1, Math.max(0, v)); this.audio.volume = this.volume; prefs.set('player.volume', this.volume); this.emitState(); }
   setShuffle(v) { if (this.shuffle === v) return; this.shuffle = v; this.applyShuffle(); this.emitState(); }
   cycleRepeat() { this.repeatMode = { off: 'all', all: 'one', one: 'off' }[this.repeatMode]; this.emitState(); }
@@ -158,7 +158,7 @@ export class Player {
       const r = await unwrap(api().resolve(track));
       if (token !== this.loadToken) return;
       this.isLoading = true;
-      this.audio.src = r.url; this.audio.playbackRate = this.playbackRate; this.audio.preservesPitch = true;
+      this.audio.src = r.url; this.audio.preservesPitch = true; this.audio.mozPreservesPitch = true; this.audio.webkitPreservesPitch = true; this.audio.playbackRate = this.playbackRate;
       await this.audio.play();
       if (token !== this.loadToken) return;
       this.loaded = true; this.isLoading = false; this.isPlaying = true; this.failureStreak = 0; this.errorMessage = null;
