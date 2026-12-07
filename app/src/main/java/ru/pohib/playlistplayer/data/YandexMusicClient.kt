@@ -212,7 +212,7 @@ class YandexMusicClient(private val context: Context? = null) {
         val uid = account.optString("uid").takeIf { it.isNotBlank() && it != "null" }
             ?: throw IllegalStateException("Не удалось определить ID аккаунта Яндекс Музыки.")
         val raw = get("/users/$uid/playlists/list").optJSONArray("result") ?: JSONArray()
-        return buildList {
+        val playlists = buildList {
             for (index in 0 until raw.length()) {
                 val item = raw.optJSONObject(index) ?: continue
                 val kind = item.optString("kind").takeIf { it.isNotBlank() && it != "null" } ?: continue
@@ -230,6 +230,21 @@ class YandexMusicClient(private val context: Context? = null) {
                 )
             }
         }
+
+        // «Мне нравится» не во всех ответах /playlists/list присутствует как обычный плейлист.
+        // В настольной и iOS-версиях он добавляется отдельно через likes/tracks.
+        val likedCount = if (playlists.any { it.id == "$uid:3" }) {
+            null
+        } else {
+            runCatching {
+                get("/users/$uid/likes/tracks")
+                    .optJSONObject("result")
+                    ?.optJSONObject("library")
+                    ?.optJSONArray("tracks")
+                    ?.length() ?: 0
+            }.getOrDefault(0)
+        }
+        return appendYandexLikedPlaylist(uid, playlists, likedCount)
     }
 
     private fun get(path: String): JSONObject = execute(
@@ -322,4 +337,23 @@ class YandexMusicClient(private val context: Context? = null) {
         }
         return null
     }
+}
+
+/** Mirrors the desktop/iOS fallback for accounts where likes are omitted from playlists/list. */
+internal fun appendYandexLikedPlaylist(
+    uid: String,
+    playlists: List<YandexAccountPlaylist>,
+    likedTrackCount: Int?
+): List<YandexAccountPlaylist> {
+    val result = playlists.toMutableList()
+    if (result.none { it.id == "$uid:3" }) {
+        result += YandexAccountPlaylist(
+            id = "$uid:3",
+            title = "Мне нравится",
+            url = "https://music.yandex.ru/users/$uid/playlists/3",
+            trackCount = (likedTrackCount ?: 0).coerceAtLeast(0),
+            coverUrl = null
+        )
+    }
+    return result.sortedBy { it.title.lowercase(java.util.Locale.ROOT) }
 }
