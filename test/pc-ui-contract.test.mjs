@@ -249,5 +249,6 @@ assert.ok(css.includes('.eq-graph-key') && css.includes('.eq-conflict-key'), 'EQ
 
 assert.ok(playerUi.includes("document.body.append(windowControls)") && playerUi.includes("controlsParent.insertBefore(windowControls"), 'Windows titlebar controls must be promoted above the body-level full player and restored after closing it');
 assert.ok(css.includes('position:fixed; top:9px; right:12px; z-index:2100;'), 'Windows titlebar controls must stay pinned above the full player');
+assert.ok(css.includes('body.win .topbar { padding-right:144px; }') && css.includes('body.win .full .ftop { padding-right:148px !important; }'), 'titlebar controls must reserve space in the main and full-player headers');
 assert.ok(read('main.js').includes("handle('app:update:check'") && read('preload.js').includes('updates: { check:'), 'Windows settings must expose the update-check IPC bridge');
 assert.ok(read('main/app-updater.js').includes('SHA-256') && read('main/app-updater.js').includes('pc-port-latest'), 'Windows updater must validate the rolling release and downloaded asset digest');
