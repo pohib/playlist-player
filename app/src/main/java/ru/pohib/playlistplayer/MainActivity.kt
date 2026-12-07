@@ -1014,13 +1014,14 @@ class MainActivity : ComponentActivity() {
                 },
                 onSpeedChange = {
                     playbackSpeed = when (playbackSpeed) {
+                        0.5f -> 0.75f
                         0.75f -> 1f
                         1f -> 1.25f
                         1.25f -> 1.5f
                         1.5f -> 2f
-                        else -> 0.75f
+                        else -> 0.5f
                     }
-                    controller?.setPlaybackParameters(PlaybackParameters(playbackSpeed))
+                    controller?.setPlaybackParameters(PlaybackParameters(playbackSpeed, 1f))
                 },
                 onSelectQueueItem = { index -> startQueueTrack(queueTracks, index) },
                 onRemoveQueueItem = { index ->
@@ -1250,7 +1251,7 @@ class MainActivity : ComponentActivity() {
         volume = state.volume
         playbackSpeed = state.playbackSpeed
         player.volume = volume
-        player.setPlaybackParameters(PlaybackParameters(playbackSpeed))
+        player.setPlaybackParameters(PlaybackParameters(playbackSpeed, 1f))
 
         val activeTrack = restoredTracks[restoredIndex]
         if (player.currentMediaItem?.mediaId == activeTrack.id) {
