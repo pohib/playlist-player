@@ -236,6 +236,8 @@ assert.ok(equalizer.includes('findResponseIssues') && sheets.includes('Выра�
 assert.ok(css.includes('.eq-issues') && css.includes('.eq-issue'), 'EQ response recommendations must have a dedicated responsive panel');
 assert.ok(sheets.includes('calculateHeadroom(interaction.totalDb, eq.outputGain)') && sheets.includes('headroomApply') && sheets.includes('целевой −1 dBFS'), 'EQ UI must report measured response headroom and offer an explicit output-gain correction');
 assert.ok(equalizer.includes('calculateEqResponseDb') && equalizer.includes('this.headroom = calculateHeadroom(response.responseDb, this.outputGain)') && equalizer.includes('Math.pow(10, this.outputGain / 20)'), 'EQ model must calculate headroom diagnostics without applying automatic attenuation to the signal');
+assert.ok(equalizer.includes('const autoGainDb = 0') && equalizer.includes('const outputPeakDb = peakResponseDb + Number(outputGainDb || 0)'), 'headroom must reflect the actual non-auto-compensated output level');
+assert.ok(sheets.includes('Output Gain ${eq.outputGain >= 0') && !sheets.includes('автокомпенсация ${headroom.autoGainDb'), 'EQ headroom UI must not present hypothetical automatic attenuation as applied gain');
 assert.ok(sheets.includes('Контрфактическая АЧХ') && sheets.includes('withoutSelectedDb'), 'EQ graph must overlay the response with the selected band removed');
 assert.ok(sheets.includes('rgba(255,176,64,.105)') && sheets.includes('встречные коррекции'), 'EQ graph must highlight frequency regions with opposing boosts and cuts');
 assert.ok(sheets.includes('компенсация:') && sheets.includes('без B'), 'EQ hover inspector must expose cancellation and selected-band bypass comparison');
