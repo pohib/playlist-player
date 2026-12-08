@@ -433,13 +433,19 @@ export function eqSheet(ctx) {
   const outputSlider = h('input', { type: 'range', min: -18, max: 18, step: .5, value: eq.outputGain, 'aria-label': 'Выходной уровень', oninput: (e) => eq.setOutputGain(Number(e.target.value)) });
   const outputControl = h('div.group', h('div.gh', 'Выходной уровень'), h('div.rowi', h('div.grow', outputValue), outputSlider));
   const resetButton = h('button.btn.sm.danger.eq-reset', { type: 'button', onclick: () => { eq.reset(); selectedBand = 0; updateSliders(); toast('Эквалайзер возвращён к плоскому профилю.'); } }, 'Сбросить настройки');
-  const abA = h('button.chip', { onclick: () => eq.selectAB('A') }, 'A');
-  const abB = h('button.chip', { onclick: () => eq.selectAB('B') }, 'B');
-  const abSaveA = h('button.chip', { onclick: () => eq.captureAB('A') }, 'Сохранить A');
-  const abSaveB = h('button.chip', { onclick: () => eq.captureAB('B') }, 'Сохранить B');
+  const abA = h('button.chip', { type: 'button', 'aria-label': 'Загрузить сохранённое состояние A', onclick: () => eq.selectAB('A') }, 'A · пусто');
+  const abB = h('button.chip', { type: 'button', 'aria-label': 'Загрузить сохранённое состояние B', onclick: () => eq.selectAB('B') }, 'B · пусто');
+  const abSaveA = h('button.chip', { type: 'button', 'aria-label': 'Сохранить текущие настройки в слот A', onclick: () => eq.captureAB('A') }, 'Сохранить A');
+  const abSaveB = h('button.chip', { type: 'button', 'aria-label': 'Сохранить текущие настройки в слот B', onclick: () => eq.captureAB('B') }, 'Сохранить B');
   const abControls = h('div.group.eq-ab', h('div.gh', 'Сравнение настроек A/B'), h('div.eq-ab-buttons', abA, abB, abSaveA, abSaveB));
   const updateAB = () => {
     abA.disabled = !eq.abSnapshots.A; abB.disabled = !eq.abSnapshots.B;
+    abA.textContent = eq.abSnapshots.A ? 'A · сохранено' : 'A · пусто';
+    abB.textContent = eq.abSnapshots.B ? 'B · сохранено' : 'B · пусто';
+    abA.title = eq.abSnapshots.A ? 'Загрузить сохранённую конфигурацию A' : 'Слот A ещё не сохранён';
+    abB.title = eq.abSnapshots.B ? 'Загрузить сохранённую конфигурацию B' : 'Слот B ещё не сохранён';
+    abSaveA.textContent = eq.abSnapshots.A ? 'Перезаписать A' : 'Сохранить A';
+    abSaveB.textContent = eq.abSnapshots.B ? 'Перезаписать B' : 'Сохранить B';
     abA.classList.toggle('on', eq.abActive === 'A'); abB.classList.toggle('on', eq.abActive === 'B');
     abSaveA.classList.toggle('on', !!eq.abSnapshots.A); abSaveB.classList.toggle('on', !!eq.abSnapshots.B);
   };
