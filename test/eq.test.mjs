@@ -161,7 +161,6 @@ assert.equal(bandReset.q[4], 1, 'band reset should restore Q');
 assert.equal(bandReset.types[4], 'peaking', 'band reset should restore Bell filter');
 assert.equal(bandReset.slopes[4], 12, 'band reset should restore default slope');
 assert.equal(bandReset.bypassed[4], false, 'band reset should clear bypass');
-assert.equal(bandReset.soloBand, null, 'band reset should clear solo on the reset band');
 assert.equal(bandReset.resetBand(99), false, 'invalid band index should be rejected');
 bandReset.setSolo(4); assert.equal(bandReset.resetBand(4), true, 'a soloed band should still be resettable');
 assert.equal(bandReset.soloBand, null, 'resetting the soloed band must clear its solo state');
