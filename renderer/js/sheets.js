@@ -464,7 +464,7 @@ export function eqSheet(ctx) {
   let pendingGraphPointer = null, hoverReadoutIndex = -1, hoverReadoutBand = -1, hoverReadoutSnapshot = null, hoverReadoutPhase = null;
   const graphReadout = h('div.eq-readout', 'Наведите на график, чтобы увидеть вклад выбранной полосы.');
   let issueSignature = null;
-  const issuePanel = h('div.eq-issues');
+  const issuePanel = h('div.eq-issues', h('div.eq-issues-head', h('strong', 'Анализ отклика'), h('span.tiny.muted', 'Предложения не применяются автоматически')), h('div.eq-issues-empty tiny muted', 'Подготовка анализа отклика…'));
   const graphValues = (event) => { const r = canvas.getBoundingClientRect(); return { x: clamp((event.clientX - r.left) / Math.max(1, r.width), 0, 1), y: clamp((event.clientY - r.top) / Math.max(1, r.height), 0, 1) }; };
   const qHandleXs = (band) => { const center = eq.freqs[band], half = qToOctaves(eq.q[band]) / 2; return [center / Math.pow(2, half), center * Math.pow(2, half)].map((f) => clamp(Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF), 0, 1)); };
   const bandLegend = h('div.eq-band-legend');
@@ -625,7 +625,7 @@ export function eqSheet(ctx) {
           h('label.band-value', h('span', 'Частота · Hz'), h('input.band-number.band-freq', { type: 'number', min: lo.toFixed(1), max: hi.toFixed(1), step: '1', value: Math.round(eq.freqs[i]), onchange: (e) => eq.setFreq(i, Number(e.target.value)) })),
           h('label.band-value', h('span', 'Усиление · dB'), h('input.band-number.band-gain', { type: 'number', min: -EQ.maxGain, max: EQ.maxGain, step: '0.5', value: eq.gains[i].toFixed(1), onchange: (e) => eq.setGain(i, Number(e.target.value)) })),
           h('label.band-value.band-q-value', { hidden: !showQ }, h('span', 'Q'), h('input.band-number.band-q', { type: 'number', min: EQ.minQ, max: EQ.maxQ, step: '0.05', value: eq.q[i].toFixed(2), onchange: (e) => eq.setQ(i, Number(e.target.value)) }))),
-        h('div.hz', fmtHz(eq.freqs[i]) + ' Hz'), h('div.lbl2', 'ЧАСТОТА'), fr, h('div.qvalue', { hidden: !showQ }, `Q ${eq.q[i].toFixed(2)}`), h('div.lbl2.q-label', { hidden: !showQ }, 'Q / ШИРИНА'), q);
+        h('div.band-param-controls', h('div.band-param.band-frequency', h('div.band-param-heading', h('span.lbl2', 'ЧАСТОТА'), h('span.hz', fmtHz(eq.freqs[i]) + ' Hz')), fr), h('div.band-param.band-q', h('div.band-param-heading', h('span.lbl2.q-label', { hidden: !showQ }, 'Q'), h('span.qvalue', { hidden: !showQ }, `Q ${eq.q[i].toFixed(2)}`)), q)));
     }));
     renderBandLegend();
     s.setBody([
