@@ -3,7 +3,7 @@ import { h, formatTime, clamp, uuid, unwrap } from './util.js';
 import { icon } from './icons.js';
 import { sheet, toast, toggle, confirmDialog, promptDialog, popMenu } from './ui-core.js';
 import { prefs, ACCENTS } from './prefs.js';
-import { EQ, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateHeadroom, spectrumLevelToDbfs, spectrumDbfsToY, spectrumDbfsToResponseY } from './eq.js';
+import { EQ, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateHeadroom, spectrumLevelToDbfs, spectrumDbfsToY } from './eq.js';
 import { playlistCover, trackCover, spectrumCanvas } from './components.js';
 import { FAVORITES_ID, isPlayable } from './store.js';
 
