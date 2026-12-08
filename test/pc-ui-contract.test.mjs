@@ -342,7 +342,7 @@ assert.ok(views.includes("label: 'Скачать'") && views.includes('ctx.dl.st
 assert.ok(downloads.includes('startTrack(pid, trackId)') && downloads.includes('this.start(pid, [trackId])'), 'download manager must support single-track jobs');
 assert.ok(sheets.includes('api().updates.status()') && sheets.includes('updateReady = Boolean(u.v.ready'), 'settings must restore downloaded updater state when reopened');
 
-assert.ok(sheets.includes("['bandpass','Band-pass']") && sheets.includes("const bandPass = eq.types[i] === 'bandpass'") && sheets.includes('gain.hidden = bandPass'), 'band-pass filter must expose its type while hiding inapplicable gain controls');
+assert.ok(sheets.includes("['bandpass','Band-pass']") && sheets.includes("const bandPass = eq.types[i] === 'bandpass'") && sheets.includes('gain.hidden = gainless'), 'band-pass filter must expose its type while hiding inapplicable gain controls');
 assert.ok(equalizer.includes("'bandpass'") && equalizer.includes('const BAND_TYPES'), 'EQ model must accept band-pass as a persisted filter type');
 
 assert.ok(sheets.includes("h('div.gh', 'Диапазон шкалы dBFS')") && sheets.includes('fontWeight:800') && sheets.includes("'Диапазон шкалы dBFS · ${label}'"), 'each player spectrum dBFS range must be a separate titled settings group with a bold current value');
