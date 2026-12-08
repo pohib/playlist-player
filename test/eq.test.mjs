@@ -113,6 +113,15 @@ assert.equal(restoredEq.freqs[persistentPoint], 9300, 'restored custom point mus
 assert.equal(restoredEq.gains[persistentPoint], -3.5, 'restored custom point must retain its gain');
 if (previousStorage === undefined) delete globalThis.localStorage; else globalThis.localStorage = previousStorage;
 
+const customPresetEq = new EqualizerModel();
+const customPresetIndex = customPresetEq.addBand(9400, 5);
+assert.ok(customPresetEq.saveUserPreset('Custom 9-band'), 'user presets should accept dynamically expanded EQ states');
+customPresetEq.reset();
+customPresetEq.applyPreset('Custom 9-band');
+assert.equal(customPresetEq.gains.length, EQ.bands + 1, 'loading a user preset must restore its custom band count');
+assert.equal(customPresetEq.freqs[customPresetIndex], 9400, 'loading a user preset must restore the custom point frequency');
+assert.equal(customPresetEq.gains[customPresetIndex], 5, 'loading a user preset must restore the custom point gain');
+
 const headroomEq = new EqualizerModel();
 headroomEq.build(audioContext);
 headroomEq.setGain(2, 6);
