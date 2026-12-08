@@ -1178,6 +1178,16 @@ button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini, .mini 
 .eq-pro-sheet .eqcurve { touch-action:pan-y; }
 
 
+/* EQ spectrum analyzer tuning controls */
+.eq-pro-sheet .eq-spectrum-settings { border:1px solid rgba(255,255,255,.085); border-radius:12px; background:rgba(255,255,255,.025); padding:7px 10px; }
+.eq-pro-sheet .eq-spectrum-settings summary { color:var(--muted); font:600 11px/1.4 "Segoe UI",sans-serif; cursor:pointer; user-select:none; }
+.eq-pro-sheet .eq-spectrum-settings[open] summary { color:var(--text); margin-bottom:9px; }
+.eq-pro-sheet .eq-spectrum-settings-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 16px; }
+.eq-pro-sheet .eq-spectrum-control { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:5px 9px; min-width:0; color:var(--muted); font:500 10px/1.35 "Segoe UI",sans-serif; }
+.eq-pro-sheet .eq-spectrum-control input { grid-column:1 / -1; width:100%; min-width:0; accent-color:var(--a); }
+.eq-pro-sheet .eq-spectrum-control output { color:var(--text); font-variant-numeric:tabular-nums; }
+@media (max-width:680px) { .eq-pro-sheet .eq-spectrum-settings-grid { grid-template-columns:1fr; gap:8px; } }
+ 
 /* EQ per-band contribution inspector */
 .eq-band-legend { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:9px 2px 2px; }
 .eq-band-chip { min-width:38px; padding:6px 10px; border:1px solid rgba(255,255,255,.12); border-radius:999px; color:var(--text); background:rgba(255,255,255,.045); font:600 11px/1.1 "Segoe UI",sans-serif; cursor:pointer; transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease; }
