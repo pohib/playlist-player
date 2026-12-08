@@ -96,7 +96,7 @@ export function calculateEqPhaseResponseRadians(state, { sampleRate = 48000, poi
   const maxFrequency = Math.min(EQ.maxF, sampleRate * 0.49);
   const butterworthQ = { 12:[.7071], 24:[.5412,1.3065], 36:[.5176,.7071,1.9319], 48:[.5098,.6013,.8999,2.5629] };
   const chains = [];
-  if (state.enabled !== false) for (let band = 0; band < EQ.bands; band++) {
+  if (state.enabled !== false) for (let band = 0; band < Math.min(EQ.maxBands, state.gains?.length || EQ.bands); band++) {
     if (state.bypassed?.[band]) continue;
     if (state.soloBand != null && state.soloBand !== band) continue;
     const type = state.types?.[band] || 'peaking';
@@ -134,7 +134,7 @@ export function calculateEqResponseDb(state, { sampleRate = 48000, points = 2048
   const butterworthQ={12:[.7071],24:[.5412,1.3065],36:[.5176,.7071,1.9319],48:[.5098,.6013,.8999,2.5629]};
   const active=state.enabled!==false;
   const chains=[];
-  if(active) for(let band=0;band<EQ.bands;band++) {
+  if(active) for(let band=0;band<Math.min(EQ.maxBands,state.gains?.length||EQ.bands);band++) {
     if(state.bypassed?.[band]) continue;
     if(state.soloBand!=null && state.soloBand!==band) continue;
     const type=state.types?.[band]||'peaking', frequency=state.freqs?.[band]||EQ.defaultFreqs[band], q=state.q?.[band]||1, gain=Number(state.gains?.[band])||0;
@@ -168,9 +168,10 @@ export function calculateHeadroom(responseDb, outputGainDb=0, ceilingDb=-1) {
   return { peakResponseDb, autoGainDb, outputPeakDb, headroomDb, clippingRiskDb, recommendedOutputGainDb, limited: unclamped < -18 };
 }
 
-export const EQ = { defaultFreqs: [32, 90, 220, 520, 1200, 3000, 7200, 16000], maxGain: 18, minF: 20, maxF: 20000, minQ: 0.1, maxQ: 18, bands: 8 };
+export const EQ = { defaultFreqs: [32, 90, 220, 520, 1200, 3000, 7200, 16000], maxGain: 18, minF: 20, maxF: 20000, minQ: 0.1, maxQ: 18, bands: 8, maxBands: 16 };
 const BAND_TYPES = ['peaking', 'lowshelf', 'highshelf', 'notch', 'lowpass', 'highpass'];
-const expandLegacyBands = (values, fallback) => values?.length === 8 ? [...values] : values?.length === 5 ? [values[0], values[0], values[1], values[2], values[3], values[3], values[4], values[4]] : [...fallback];
+const expandLegacyBands = (values, fallback) => values?.length === 8 || (values?.length >= 1 && values.length <= EQ.maxBands) ? [...values] : values?.length === 5 ? [values[0], values[0], values[1], values[2], values[3], values[3], values[4], values[4]] : [...fallback];
+const normalizeBandArray = (values, fallback, map = (value) => value) => (Array.isArray(values) && values.length >= 1 && values.length <= EQ.maxBands ? values : fallback).map(map);
 export const EQ_PRESETS = [
   { name: 'Плоский', gains: [0, 0, 0, 0, 0] }, { name: 'Бас', gains: [6, 4, 0, -1, -2] }, { name: 'Высокие', gains: [-2, -1, 0, 4, 6] },
   { name: 'Вокал', gains: [-2, 0, 4, 3, -1] }, { name: 'Рок', gains: [5, 3, -2, 3, 5] }, { name: 'Поп', gains: [-1, 3, 4, 2, -1] },
@@ -181,12 +182,29 @@ const KEY = 'eq.state.v1';
 export class EqualizerModel {
   constructor() {
     this.enabled = true; this.gains = Array(EQ.bands).fill(0); this.freqs = [...EQ.defaultFreqs]; this.q = Array(EQ.bands).fill(1); this.types = Array(EQ.bands).fill('peaking'); this.slopes = Array(EQ.bands).fill(12); this.bypassed = Array(EQ.bands).fill(false); this.soloBand = null; this.presetName = null; this.userPresets = []; this.outputGain = 0;
-    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) Object.assign(this, { enabled: s.enabled ?? true, gains: expandLegacyBands(s.gains, this.gains),
-      freqs: (s.freqs?.length === EQ.bands ? s.freqs : this.freqs).map((f) => clamp(f, EQ.minF, EQ.maxF)), q: expandLegacyBands(s.q, this.q).map((v) => clamp(v, EQ.minQ, EQ.maxQ)),
-      types: s.types?.length === EQ.bands ? s.types.map((v) => BAND_TYPES.includes(v) ? v : 'peaking') : this.types,
-      slopes: s.slopes?.length === EQ.bands ? s.slopes.map((v) => [12,24,36,48].includes(Number(v)) ? Number(v) : 12) : this.slopes,
-      bypassed: s.bypassed?.length === EQ.bands ? s.bypassed.map(Boolean) : this.bypassed,
-      outputGain: clamp(Number(s.outputGain) || 0, -18, 18), presetName: s.presetName ?? null, userPresets: (s.userPresets || []).map((p) => ({ ...p, gains: expandLegacyBands(p.gains, this.gains), freqs: p.freqs?.length === EQ.bands ? [...p.freqs] : [...this.freqs], q: expandLegacyBands(p.q, this.q), types: p.types?.length === EQ.bands ? p.types : this.types, slopes: p.slopes?.length === EQ.bands ? p.slopes.map((v) => [12,24,36,48].includes(Number(v)) ? Number(v) : 12) : this.slopes, bypassed: p.bypassed?.length === EQ.bands ? p.bypassed.map(Boolean) : this.bypassed })) }); } catch {}
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s) {
+        const gains = expandLegacyBands(s.gains, this.gains);
+        const defaults = { gains, freqs: gains.map((_, i) => EQ.defaultFreqs[i] || Math.sqrt((EQ.defaultFreqs.at(-1) || 16000) * EQ.maxF)), q: gains.map(() => 1), types: gains.map(() => 'peaking'), slopes: gains.map(() => 12), bypassed: gains.map(() => false) };
+        const normalizePreset = (p) => {
+          const pg = expandLegacyBands(p.gains, defaults.gains);
+          return { ...p, gains: pg, freqs: normalizeBandArray(p.freqs, pg.map((_, i) => defaults.freqs[i]), (v) => clamp(Number(v) || EQ.minF, EQ.minF, EQ.maxF)), q: normalizeBandArray(p.q, pg.map(() => 1), (v) => clamp(Number(v) || 1, EQ.minQ, EQ.maxQ)), types: normalizeBandArray(p.types, pg.map(() => 'peaking'), (v) => BAND_TYPES.includes(v) ? v : 'peaking'), slopes: normalizeBandArray(p.slopes, pg.map(() => 12), (v) => [12,24,36,48].includes(Number(v)) ? Number(v) : 12), bypassed: normalizeBandArray(p.bypassed, pg.map(() => false), Boolean) };
+        };
+        Object.assign(this, {
+          enabled: s.enabled ?? true, gains,
+          freqs: normalizeBandArray(s.freqs, defaults.freqs, (v) => clamp(Number(v) || EQ.minF, EQ.minF, EQ.maxF)),
+          q: normalizeBandArray(s.q, defaults.q, (v) => clamp(Number(v) || 1, EQ.minQ, EQ.maxQ)),
+          types: normalizeBandArray(s.types, defaults.types, (v) => BAND_TYPES.includes(v) ? v : 'peaking'),
+          slopes: normalizeBandArray(s.slopes, defaults.slopes, (v) => [12,24,36,48].includes(Number(v)) ? Number(v) : 12),
+          bypassed: normalizeBandArray(s.bypassed, defaults.bypassed, Boolean),
+          outputGain: clamp(Number(s.outputGain) || 0, -18, 18), presetName: s.presetName ?? null,
+          userPresets: (s.userPresets || []).map(normalizePreset)
+        });
+        const count = this.gains.length;
+        for (const key of ['freqs','q','types','slopes','bypassed']) if (this[key].length !== count) this[key] = defaults[key].slice();
+      }
+    } catch {}
     this.nodes = null; this.stages = null; this.input = null; this.pre = null; this.headroom = calculateHeadroom(new Float32Array([0]), 0); this.listeners = new Set(); this.abSnapshots = { A: null, B: null }; this.abActive = null;
   }
   get allPresets() { return [...EQ_PRESETS, ...this.userPresets]; }
@@ -199,7 +217,7 @@ export class EqualizerModel {
     this.input = ctx.createGain(); let previous = this.input;
     this.nodes = []; this.stages = [];
     this.filterChains = [];
-    for (let i = 0; i < EQ.bands; i++) {
+    for (let i = 0; i < EQ.maxBands; i++) {
       const chain = Array.from({ length: 4 }, () => ctx.createBiquadFilter());
       const dry = ctx.createGain(), wet = ctx.createGain(), sum = ctx.createGain();
       previous.connect(dry);
@@ -216,17 +234,18 @@ export class EqualizerModel {
     const t = this.nodes[0].context.currentTime;
     const butterworthQ = { 12:[0.7071], 24:[0.5412,1.3065], 36:[0.5176,0.7071,1.9319], 48:[0.5098,0.6013,0.8999,2.5629] };
     this.nodes.forEach((_, i) => {
-      const chain = this.filterChains[i], type = this.types[i], isSlope = type === 'lowpass' || type === 'highpass';
-      const activeStages = isSlope ? this.slopes[i] / 12 : 1, solo = this.soloBand === i;
+      const chain = this.filterChains[i], active = i < this.gains.length;
+      const type = active ? this.types[i] : 'peaking', isSlope = type === 'lowpass' || type === 'highpass';
+      const activeStages = isSlope ? this.slopes[i] / 12 : 1, solo = active && this.soloBand === i;
       chain.forEach((f, stage) => {
         f.type = solo ? (stage === 0 ? 'bandpass' : 'peaking') : (stage < activeStages ? type : 'peaking');
-        f.frequency.setTargetAtTime(this.freqs[i], t, 0.01);
-        f.Q.setTargetAtTime(isSlope && !solo && stage < activeStages ? butterworthQ[this.slopes[i]][stage] : this.q[i], t, 0.01);
-        f.gain.setTargetAtTime(!solo && stage === 0 && !isSlope ? this.gains[i] : 0, t, 0.01);
+        f.frequency.setTargetAtTime(active ? this.freqs[i] : 1000, t, 0.01);
+        f.Q.setTargetAtTime(active ? (isSlope && !solo && stage < activeStages ? butterworthQ[this.slopes[i]][stage] : this.q[i]) : 1, t, 0.01);
+        f.gain.setTargetAtTime(active && !solo && stage === 0 && !isSlope ? this.gains[i] : 0, t, 0.01);
       });
-      const soloOther = this.soloBand != null && !solo, bypass = !this.enabled || this.bypassed[i] || soloOther;
+      const soloOther = this.soloBand != null && !solo, bypass = !active || !this.enabled || this.bypassed[i] || soloOther;
       this.stages[i].dry.gain.setTargetAtTime(bypass ? 1 : 0, t, 0.01);
-      this.stages[i].wet.gain.setTargetAtTime(this.enabled && !this.bypassed[i] && (this.soloBand == null || solo) ? 1 : 0, t, 0.01);
+      this.stages[i].wet.gain.setTargetAtTime(active && this.enabled && !this.bypassed[i] && (this.soloBand == null || solo) ? 1 : 0, t, 0.01);
     });
     const response = calculateEqResponseDb(this, { sampleRate: this.nodes[0].context.sampleRate || 48000, points: 1024 });
     this.headroom = calculateHeadroom(response.responseDb, this.outputGain);
@@ -237,13 +256,32 @@ export class EqualizerModel {
   setEnabled(v) { this.enabled = v; this.save(); }
   setOutputGain(v) { const n = clamp(Math.round(v * 2) / 2, -18, 18); if (n === this.outputGain) return; this.outputGain = n; this.save(); }
   setGain(i, v) { const g = clamp(Math.round(v * 2) / 2, -EQ.maxGain, EQ.maxGain); if (g === this.gains[i]) return; this.presetName = null; this.gains[i] = g; this.save(); }
-  freqRange(i) { return [i === 0 ? EQ.minF : Math.max(EQ.minF, this.freqs[i - 1] * 1.025), i === EQ.bands - 1 ? EQ.maxF : Math.min(EQ.maxF, this.freqs[i + 1] / 1.025)]; }
+  freqRange(i) { return [i === 0 ? EQ.minF : Math.max(EQ.minF, this.freqs[i - 1] * 1.025), i === this.gains.length - 1 ? EQ.maxF : Math.min(EQ.maxF, this.freqs[i + 1] / 1.025)]; }
+  addBand(frequency = null, gain = 0) {
+    if (this.gains.length >= EQ.maxBands) return -1;
+    const freq = clamp(Number(frequency) || Math.sqrt(EQ.minF * EQ.maxF), EQ.minF, EQ.maxF);
+    const index = this.freqs.findIndex((value) => value > freq);
+    const at = index < 0 ? this.gains.length : index;
+    const left = at ? this.freqs[at - 1] : EQ.minF, right = at < this.freqs.length ? this.freqs[at] : EQ.maxF;
+    const safeFreq = clamp(freq, left * (at ? 1.025 : 1), right / (at < this.freqs.length ? 1.025 : 1));
+    const values = { gains: clamp(Math.round(Number(gain || 0) * 2) / 2, -EQ.maxGain, EQ.maxGain), freqs: safeFreq, q: 1, types: 'peaking', slopes: 12, bypassed: false };
+    for (const [key, value] of Object.entries(values)) this[key].splice(at, 0, value);
+    this.soloBand = this.soloBand == null ? null : this.soloBand >= at ? this.soloBand + 1 : this.soloBand;
+    this.presetName = null; this.save(); return at;
+  }
+  removeBand(i) {
+    if (!Number.isInteger(i) || i < 0 || i >= this.gains.length || this.gains.length <= 1) return false;
+    for (const key of ['gains','freqs','q','types','slopes','bypassed']) this[key].splice(i, 1);
+    if (this.soloBand === i) this.soloBand = null; else if (this.soloBand != null && this.soloBand > i) this.soloBand--;
+    this.presetName = null; this.save(); return true;
+  }
   setFreq(i, f) { const [lo, hi] = this.freqRange(i); const n = clamp(f, lo, hi); if (Math.abs(n - this.freqs[i]) < 0.1) return; this.presetName = null; this.freqs[i] = n; this.save(); }
   setQ(i, v) { this.presetName = null; this.q[i] = clamp(v, EQ.minQ, EQ.maxQ); this.save(); }
   resetBand(i) {
-    if (!Number.isInteger(i) || i < 0 || i >= EQ.bands) return false;
+    if (!Number.isInteger(i) || i < 0 || i >= this.gains.length) return false;
     const [lo, hi] = this.freqRange(i);
-    this.gains[i] = 0; this.freqs[i] = clamp(EQ.defaultFreqs[i], lo, hi); this.q[i] = 1;
+    const defaultFrequency = EQ.defaultFreqs[i] || Math.sqrt(lo * hi);
+    this.gains[i] = 0; this.freqs[i] = clamp(defaultFrequency, lo, hi); this.q[i] = 1;
     this.types[i] = 'peaking'; this.slopes[i] = 12; this.bypassed[i] = false;
     if (this.soloBand === i) this.soloBand = null;
     this.presetName = null; this.save(); return true;
@@ -262,14 +300,14 @@ export class EqualizerModel {
   setSlope(i, value) { const n = [12,24,36,48].includes(Number(value)) ? Number(value) : 12; if (this.slopes[i] === n) return; this.slopes[i] = n; this.presetName = null; this.save(); }
   setBypass(i, value) { if (this.bypassed[i] === !!value) return; this.bypassed[i] = !!value; this.presetName = null; this.save(); }
   copyBand(i) {
-    if (!Number.isInteger(i) || i < 0 || i >= EQ.bands) return null;
+    if (!Number.isInteger(i) || i < 0 || i >= this.gains.length) return null;
     return { gain: this.gains[i], freq: this.freqs[i], q: this.q[i], type: this.types[i], slope: this.slopes[i], bypassed: this.bypassed[i] };
   }
   pasteBand(i, source) {
-    if (!Number.isInteger(i) || i < 0 || i >= EQ.bands || !source || typeof source !== 'object') return false;
+    if (!Number.isInteger(i) || i < 0 || i >= this.gains.length || !source || typeof source !== 'object') return false;
     const type = BAND_TYPES.includes(source.type) ? source.type : 'peaking';
     const [lo, hi] = this.freqRange(i);
-    this.freqs[i] = clamp(Number(source.freq) || EQ.defaultFreqs[i], lo, hi);
+    this.freqs[i] = clamp(Number(source.freq) || EQ.defaultFreqs[i] || Math.sqrt(lo * hi), lo, hi);
     this.gains[i] = clamp(Math.round((Number(source.gain) || 0) * 2) / 2, -EQ.maxGain, EQ.maxGain);
     this.q[i] = clamp(Number(source.q) || 1, EQ.minQ, EQ.maxQ);
     this.types[i] = type;
@@ -288,7 +326,7 @@ export class EqualizerModel {
   selectAB(slot) {
     const state = this.abSnapshots[slot]; if (!state || (slot !== 'A' && slot !== 'B')) return false;
     this.enabled = state.enabled; this.gains = [...state.gains]; this.freqs = [...state.freqs]; this.q = [...state.q];
-    this.types = [...state.types]; this.slopes = [...(state.slopes || Array(EQ.bands).fill(12))]; this.bypassed = [...state.bypassed]; this.outputGain = state.outputGain; this.soloBand = Number.isInteger(state.soloBand) && state.soloBand >= 0 && state.soloBand < EQ.bands ? state.soloBand : null;
+    this.types = [...state.types]; this.slopes = [...(state.slopes || Array(EQ.bands).fill(12))]; this.bypassed = [...state.bypassed]; this.outputGain = state.outputGain; this.soloBand = Number.isInteger(state.soloBand) && state.soloBand >= 0 && state.soloBand < this.gains.length ? state.soloBand : null;
     this.presetName = null; this.save(true); this.abActive = slot; this.listeners.forEach((fn) => fn()); return true;
   }
   deleteUserPreset(name) { this.userPresets = this.userPresets.filter((p) => p.name !== name); if (this.presetName === name) this.presetName = null; this.save(); }
