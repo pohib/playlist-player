@@ -79,6 +79,10 @@ class ReleaseVersionTests(unittest.TestCase):
             "профилей vk удалён",
             localize_subject("Compact iOS library filters and remove VK profile import", "", "Changed").lower(),
         )
+        self.assertIn(
+            "спектр анализируется реже",
+            localize_subject("perf(ios): throttle spectrum processing and pause idle audio analysis", "perf").lower(),
+        )
 
     def test_changelog_deduplicates_repeated_entries(self):
         notes = changelog_section("1.5.6", [

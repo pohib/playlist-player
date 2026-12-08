@@ -14,6 +14,7 @@ on:
       - "CHANGELOG.md"
       - "scripts/release.py"
       - "tests/test_release.py"
+      - "tests/test_ios_performance.py"
       - ".github/workflows/build-ios.yml"
   workflow_dispatch:
     inputs:
@@ -43,7 +44,9 @@ jobs:
           python-version: "3.13"
 
       - name: Test release versioning
-        run: python3 -m unittest tests.test_release
+        run: |
+          python3 -m unittest tests.test_release
+          python3 -m unittest tests.test_ios_performance
 
       - name: Prepare semantic version and changelog
         id: prepare

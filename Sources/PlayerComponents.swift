@@ -377,7 +377,7 @@ struct SpectrumAnalyzerBackground: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isActive)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isActive)) { timeline in
             Canvas { context, size in
                 guard size.width > 0, size.height > 0 else { return }
                 let count = SpectrumModel.barCount

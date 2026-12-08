@@ -35,6 +35,7 @@ final class EngineBackend: PlaybackBackend {
     private let eq: EqualizerModel
     private let spectrum: SpectrumModel
     private let analyzer = SpectrumAnalyzer(bars: SpectrumModel.barCount)
+    private var spectrumTapInstalled = false
     private var file: AVAudioFile?
     private var connectedFormat: AVAudioFormat?
     private var startFrame: AVAudioFramePosition = 0
@@ -67,6 +68,8 @@ final class EngineBackend: PlaybackBackend {
 
     func load(url: URL) throws {
         generation += 1
+        engine.pause()
+        removeSpectrumTap()
         node.stop()
         isPlaying = false
         let f = try AVAudioFile(forReading: url)
@@ -80,6 +83,7 @@ final class EngineBackend: PlaybackBackend {
 
     func play() {
         guard file != nil else { return }
+        installSpectrumTap()
         if !engine.isRunning { try? engine.start() }
         node.play()
         isPlaying = true
@@ -88,6 +92,8 @@ final class EngineBackend: PlaybackBackend {
     func pause() {
         lastTime = currentTime
         node.pause()
+        engine.pause()
+        removeSpectrumTap()
         isPlaying = false
     }
 
@@ -100,12 +106,18 @@ final class EngineBackend: PlaybackBackend {
         startFrame = AVAudioFramePosition(target * f.processingFormat.sampleRate)
         lastTime = target
         schedule(from: startFrame)
-        if wasPlaying { node.play() }
+        if wasPlaying {
+            installSpectrumTap()
+            if !engine.isRunning { try? engine.start() }
+            node.play()
+        }
     }
 
     func stop() {
         generation += 1
         node.stop()
+        engine.pause()
+        removeSpectrumTap()
         isPlaying = false
         lastTime = 0
     }
@@ -116,26 +128,32 @@ final class EngineBackend: PlaybackBackend {
         let same = connectedFormat.map {
             $0.sampleRate == format.sampleRate && $0.channelCount == format.channelCount
         } ?? false
-        if !same || !engine.isRunning {
-            engine.mainMixerNode.removeTap(onBus: 0)
-            if engine.isRunning { engine.stop() }
-            engine.connect(node, to: timePitch, format: format)
-            engine.connect(timePitch, to: eq.unit, format: format)
-            engine.connect(eq.unit, to: engine.mainMixerNode, format: format)
-            installTap()
-            engine.prepare()
-            connectedFormat = format
-        }
-        if !engine.isRunning { try engine.start() }
+        guard !same else { return }
+        engine.pause()
+        removeSpectrumTap()
+        engine.stop()
+        engine.connect(node, to: timePitch, format: format)
+        engine.connect(timePitch, to: eq.unit, format: format)
+        engine.connect(eq.unit, to: engine.mainMixerNode, format: format)
+        engine.prepare()
+        connectedFormat = format
     }
 
-    private func installTap() {
+    private func installSpectrumTap() {
+        guard !spectrumTapInstalled else { return }
         let analyzer = self.analyzer
         let sink = self.spectrum
-        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 512, format: nil) { buffer, _ in
+        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 2048, format: nil) { buffer, _ in
             guard let bars = analyzer.analyze(buffer) else { return }
             DispatchQueue.main.async { sink.push(bars) }
         }
+        spectrumTapInstalled = true
+    }
+
+    private func removeSpectrumTap() {
+        guard spectrumTapInstalled else { return }
+        engine.mainMixerNode.removeTap(onBus: 0)
+        spectrumTapInstalled = false
     }
 
     private func schedule(from frame: AVAudioFramePosition) {
@@ -148,6 +166,8 @@ final class EngineBackend: PlaybackBackend {
             DispatchQueue.main.async {
                 guard let self, self.generation == gen else { return }
                 self.isPlaying = false
+                self.engine.pause()
+                self.removeSpectrumTap()
                 self.onEnded?()
             }
         }
@@ -157,14 +177,20 @@ final class EngineBackend: PlaybackBackend {
     private func recoverFromConfigChange() {
         guard let f = file else { return }
         let wasPlaying = isPlaying
-        let t = lastTime
+        let t = currentTime
         generation += 1
+        engine.pause()
+        removeSpectrumTap()
         node.stop()
         connectedFormat = nil
         try? prepareGraph(for: f.processingFormat)
         startFrame = AVAudioFramePosition(t * f.processingFormat.sampleRate)
         schedule(from: startFrame)
-        if wasPlaying { node.play() }
+        if wasPlaying {
+            installSpectrumTap()
+            if !engine.isRunning { try? engine.start() }
+            node.play()
+        }
     }
 }
 
@@ -175,7 +201,8 @@ private final class StreamSpectrumTapContext {
     private var format: AVAudioFormat?
     private var pcmBuffer: AVAudioPCMBuffer?
     private var bufferCapacities: [UInt32] = []
-    private let analysisChunkFrames: AVAudioFrameCount = 768
+    private let analysisChunkFrames: AVAudioFrameCount = 2048
+    private var accumulatedFrames = 0
 
     init(spectrum: SpectrumModel) {
         self.spectrum = spectrum
@@ -187,12 +214,14 @@ private final class StreamSpectrumTapContext {
             self.format = nil
             pcmBuffer = nil
             bufferCapacities = []
+            accumulatedFrames = 0
             return
         }
 
         buffer.frameLength = analysisChunkFrames
         self.format = format
         pcmBuffer = buffer
+        accumulatedFrames = 0
         bufferCapacities = UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList)
             .map(\.mDataByteSize)
     }
@@ -201,6 +230,7 @@ private final class StreamSpectrumTapContext {
         format = nil
         pcmBuffer = nil
         bufferCapacities = []
+        accumulatedFrames = 0
     }
 
     func consume(_ sourceList: UnsafeMutablePointer<AudioBufferList>, frameCount: CMItemCount) {
@@ -212,13 +242,12 @@ private final class StreamSpectrumTapContext {
 
         let totalFrames = Int(frameCount)
         let chunkFrames = Int(analysisChunkFrames)
-        var offset = 0
+        var sourceOffset = 0
 
-        while offset < totalFrames {
-            let count = min(chunkFrames, totalFrames - offset)
-            pcm.frameLength = AVAudioFrameCount(count)
-
+        while sourceOffset < totalFrames {
+            let count = min(chunkFrames - accumulatedFrames, totalFrames - sourceOffset)
             var validChunk = true
+
             for index in 0..<source.count {
                 guard let sourceData = source[index].mData,
                       let destinationData = destination[index].mData else {
@@ -226,24 +255,42 @@ private final class StreamSpectrumTapContext {
                     break
                 }
                 let bytesPerFrame = Int(source[index].mDataByteSize) / totalFrames
-                let byteOffset = offset * bytesPerFrame
+                let sourceByteOffset = sourceOffset * bytesPerFrame
+                let destinationByteOffset = accumulatedFrames * bytesPerFrame
                 let byteCount = count * bytesPerFrame
                 guard bytesPerFrame > 0,
-                      byteOffset + byteCount <= Int(source[index].mDataByteSize),
-                      byteCount <= Int(bufferCapacities[index]) else {
+                      sourceByteOffset + byteCount <= Int(source[index].mDataByteSize),
+                      destinationByteOffset + byteCount <= Int(bufferCapacities[index]) else {
                     validChunk = false
                     break
                 }
-                memcpy(destinationData, sourceData.advanced(by: byteOffset), byteCount)
-                destination[index].mDataByteSize = UInt32(byteCount)
+                memcpy(destinationData.advanced(by: destinationByteOffset),
+                       sourceData.advanced(by: sourceByteOffset), byteCount)
+                destination[index].mDataByteSize = UInt32(destinationByteOffset + byteCount)
             }
 
-            if validChunk, let values = analyzer.analyze(pcm) {
+            guard validChunk else {
+                accumulatedFrames = 0
+                for index in 0..<destination.count {
+                    destination[index].mDataByteSize = bufferCapacities[index]
+                }
+                return
+            }
+
+            accumulatedFrames += count
+            sourceOffset += count
+            guard accumulatedFrames == chunkFrames else { continue }
+
+            pcm.frameLength = analysisChunkFrames
+            if let values = analyzer.analyze(pcm) {
                 DispatchQueue.main.async { [weak spectrum = self.spectrum] in
                     spectrum?.push(values)
                 }
             }
-            offset += count
+            accumulatedFrames = 0
+            for index in 0..<destination.count {
+                destination[index].mDataByteSize = bufferCapacities[index]
+            }
         }
     }
 }

@@ -1,0 +1,52 @@
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCES = ROOT / "Sources"
+
+
+class IOSPerformanceContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.playback = (SOURCES / "Playback.swift").read_text(encoding="utf-8")
+        cls.components = (SOURCES / "PlayerComponents.swift").read_text(encoding="utf-8")
+        cls.full_player = (SOURCES / "FullPlayerViews.swift").read_text(encoding="utf-8")
+        cls.equalizer = (SOURCES / "Equalizer.swift").read_text(encoding="utf-8")
+
+    def test_local_audio_spectrum_tap_only_runs_during_playback(self):
+        engine = self.playback.split("final class EngineBackend", 1)[1].split(
+            "private final class StreamSpectrumTapContext", 1
+        )[0]
+        self.assertIn("private var spectrumTapInstalled = false", engine)
+        self.assertIn("bufferSize: 2048", engine)
+        pause = engine.split("func pause()", 1)[1].split("func seek(", 1)[0]
+        stop = engine.split("func stop()", 1)[1].split("private func prepareGraph", 1)[0]
+        self.assertIn("engine.pause()", pause)
+        self.assertIn("removeSpectrumTap()", pause)
+        self.assertIn("engine.pause()", stop)
+        self.assertIn("removeSpectrumTap()", stop)
+        self.assertIn("installSpectrumTap()", engine.split("func play()", 1)[1].split("func pause()", 1)[0])
+
+    def test_stream_spectrum_accumulates_a_full_fft_window(self):
+        self.assertIn("analysisChunkFrames: AVAudioFrameCount = 2048", self.playback)
+        self.assertIn("private var accumulatedFrames = 0", self.playback)
+        self.assertIn("accumulatedFrames += count", self.playback)
+        self.assertIn("guard accumulatedFrames == chunkFrames else { continue }", self.playback)
+        self.assertIn("pcm.frameLength = analysisChunkFrames", self.playback)
+
+    def test_spectrum_canvas_uses_a_bounded_frame_rate(self):
+        self.assertIn("minimumInterval: 1.0 / 30.0, paused: !isActive", self.components)
+        self.assertNotIn("minimumInterval: 1.0 / 60.0, paused: !isActive", self.components)
+
+    def test_full_player_backdrop_uses_a_smaller_decoded_cover(self):
+        self.assertIn("TrackCover(track: player.currentTrack, size: 520, corner: 0)", self.full_player)
+        self.assertNotIn("TrackCover(track: player.currentTrack, size: 700, corner: 0)", self.full_player)
+
+    def test_fft_band_scratch_storage_is_reused(self):
+        self.assertIn("private var dbs: [Float]", self.equalizer)
+        self.assertNotIn("var dbs = [Float](repeating: -120, count: bars)", self.equalizer)
+
+
+if __name__ == "__main__":
+    unittest.main()

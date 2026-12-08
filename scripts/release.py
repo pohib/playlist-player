@@ -125,6 +125,8 @@ def localize_subject(subject: str, prefix: str, category_hint: str | None = None
             "Исправлен шаблон перевода заметок о выпусках на русский язык.",
         "repair queue handling":
             "Исправлена обработка очереди воспроизведения.",
+        "throttle spectrum processing and pause idle audio analysis":
+            "Снижена нагрузка на iPhone: спектр анализируется реже, а аудиоанализатор отключается на паузе.",
     }
     if key in exact:
         return exact[key]

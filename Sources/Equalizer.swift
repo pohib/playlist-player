@@ -248,6 +248,7 @@ final class SpectrumAnalyzer {
     private var real = [Float](repeating: 0, count: SpectrumAnalyzer.n / 2)
     private var imag = [Float](repeating: 0, count: SpectrumAnalyzer.n / 2)
     private var mags = [Float](repeating: 0, count: SpectrumAnalyzer.n / 2)
+    private var dbs: [Float]
     private var ref: Float = 40
     private var analyzedSampleRate: Double = 0
     private var frequencyBands: [(lower: Int, upper: Int, correction: Float)] = []
@@ -255,6 +256,7 @@ final class SpectrumAnalyzer {
 
     init(bars: Int) {
         self.bars = bars
+        dbs = [Float](repeating: -120, count: bars)
         setup = vDSP_create_fftsetup(11, FFTRadix(kFFTRadix2))!
         var w = [Float](repeating: 0, count: SpectrumAnalyzer.n)
         vDSP_hann_window(&w, vDSP_Length(SpectrumAnalyzer.n), Int32(vDSP_HANN_NORM))
@@ -303,7 +305,6 @@ final class SpectrumAnalyzer {
             analyzedSampleRate = buffer.format.sampleRate
         }
 
-        var dbs = [Float](repeating: -120, count: bars)
         for (band, range) in frequencyBands.enumerated() {
             var peak: Float = 0
             for index in range.lower...range.upper {
