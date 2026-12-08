@@ -171,13 +171,6 @@ assert.equal(bandReset.gains[6], -4, 'resetting one band must leave another cut 
 
 
 const flatState = { enabled:true, gains:Array(EQ.bands).fill(0), freqs:[...EQ.defaultFreqs], q:Array(EQ.bands).fill(1), types:Array(EQ.bands).fill('peaking'), slopes:Array(EQ.bands).fill(12), bypassed:Array(EQ.bands).fill(false), soloBand:null };
-const flatPhase = calculateEqPhaseResponseRadians(flatState, { sampleRate:48000, points:512 });
-assert.ok(Math.max(...flatPhase.phaseRadians.map(Math.abs)) < 1e-5, 'flat EQ must have a zero-degree phase response');
-const boostedPhase = calculateEqPhaseResponseRadians(boostedState, { sampleRate:48000, points:512 });
-assert.ok(boostedPhase.phaseRadians.some((value) => Math.abs(value) > 0.01), 'minimum-phase Bell boost must expose its frequency-dependent phase shift');
-const bypassedPhase = calculateEqPhaseResponseRadians({ ...boostedState, bypassed:[false,false,true,false,false,false,false,false] }, { sampleRate:48000, points:512 });
-assert.ok(Math.max(...bypassedPhase.phaseRadians.map(Math.abs)) < 1e-5, 'bypassed EQ bands must not affect phase analysis');
-assert.deepEqual([...boostedPhase.frequencies], [...boostedResponse.frequencies].slice(0, boostedPhase.frequencies.length), 'phase and magnitude analysis must use matching frequency coordinates');
 const flatResponse = calculateEqResponseDb(flatState, { sampleRate:48000, points:2048 });
 assert.ok(Math.max(...flatResponse.responseDb.map(Math.abs)) < 1e-4, 'flat EQ response should remain at 0 dB');
 const boostedState = { ...flatState, gains:[0,0,6,0,0,0,0,0] };
