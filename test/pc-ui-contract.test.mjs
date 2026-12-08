@@ -256,10 +256,12 @@ assert.ok(read('main.js').includes("handle('app:update:check'") && read('preload
 assert.ok(read('main/app-updater.js').includes('SHA-256') && read('main/app-updater.js').includes('pc-port-latest'), 'Windows updater must validate the rolling release and downloaded asset digest');
 
 assert.ok(read('renderer/js/player-ui.js').includes("h('div.mini-seek-row'") && read('renderer/js/player-ui.js').includes("'aria-label': 'Позиция воспроизведения'"), 'wide mini-player must expose an accessible interactive seek slider');
-assert.ok(read('renderer/js/player-ui.js').includes('p.seek(d * (Number(e.target.value) / 1000))') && read('renderer/js/player-ui.js').includes('!seeking'), 'mini seek must commit the selected position and avoid overwriting the drag preview');
+assert.ok(read('renderer/js/player-ui.js').includes('const commitMiniSeek = (input)') && read('renderer/js/player-ui.js').includes('p.seek(d * clamp(value / 1000, 0, 1))') && read('renderer/js/player-ui.js').includes('!seeking'), 'mini seek must commit the selected position and avoid overwriting the drag preview');
 assert.ok(read('renderer/style.css').includes('@media (max-width:999px) { .mini .mini-seek-row { display:none !important; }'), 'mini seek slider must stay hidden when the compact layout has insufficient space');
 
 assert.ok(sheets.includes('const graphPoints = 1024') && sheets.includes('i / (graphPoints - 1)'), 'EQ response and phase graph must use a higher-resolution shared frequency grid');
+assert.ok(sheets.includes('function traceSmoothCurve(ctx, values, yAt, width)') && sheets.includes('ctx.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, p2.x, p2.y)') && sheets.includes('const low = Math.min(p1.y, p2.y), high = Math.max(p1.y, p2.y)'), 'EQ, phase and spectrum traces must use shape-preserving cubic interpolation without overshoot');
+
 assert.ok(playerUi.includes('requestAnimationFrame(animateSeek)') && playerUi.includes('p.audio?.currentTime'), 'mini-player seek rendering must sample audio time at display frame cadence');
 assert.ok(playerUi.includes("oncontextmenu: (e) => { e.preventDefault(); }") && playerUi.includes('if (e.button !== 0) { e.preventDefault(); return; }'), 'secondary mouse clicks must not interrupt or move the mini seek slider');
 assert.ok(css.includes('body.win .scrim:has(> .eq-pro-sheet)') && css.includes('max-height:calc(100dvh - 68px)'), 'EQ sheet must reserve the native Windows caption-button region');
