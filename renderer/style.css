@@ -1371,3 +1371,6 @@ button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini {
 .eq-curve-stack canvas { grid-area:1 / 1; }
 .eq-curve-stack .eqcurve { position:relative; z-index:1; display:block; }
 .eq-curve-stack .eq-spectrum-overlay { position:absolute; z-index:2; inset:0; width:100%; height:100%; border:0; border-radius:inherit; background:transparent; pointer-events:none; }
+
+/* Avoid one GPU backdrop-filter surface per EQ band: retain the glass look with a single translucent paint layer. */
+.eq-pro-sheet .band { -webkit-backdrop-filter:none; backdrop-filter:none; }
