@@ -3,6 +3,7 @@ import { h, gradientFor, formatTime } from './util.js';
 import { icon } from './icons.js';
 import { coverSrc, fileUrl } from './media.js';
 import { isPlayable, isOfflineTrack } from './store.js';
+import { prefs } from './prefs.js';
 import { BARS, spectrumLevelToDbfs, spectrumDbfsToMeterHeight } from './eq.js';
 
 // ---------- обложки ----------
@@ -37,6 +38,13 @@ export function animatedCover(track, playing, radius) {
 
 // ---------- спектр ----------
 const canvases = new Set(); let loopOn = false; let spectrumSrc = null;
+const SPECTRUM_RANGE_PREFS = { mini:'app.spectrum.range.mini', full:'app.spectrum.range.full', playlist:'app.spectrum.range.playlist' };
+prefs.on('change', (key, value) => {
+  const surface = Object.keys(SPECTRUM_RANGE_PREFS).find((name) => SPECTRUM_RANGE_PREFS[name] === key);
+  if (!surface) return;
+  const rangeDb = Math.max(24, Math.min(192, Number(value) || 96));
+  for (const canvas of canvases) if (canvas.surface === surface) canvas.rangeDb = rangeDb;
+});
 export function bindSpectrum(player) { spectrumSrc = player; }
 function loop() {
   if (!canvases.size) { loopOn = false; return; }
@@ -90,8 +98,10 @@ function draw(c) {
     }
   }
 }
-export function spectrumCanvas(cls = '') {
-  const el = h('canvas.spec' + (cls ? '.' + cls : '')); canvases.add({ el, ctx: el.getContext('2d'), rangeDb:96 });
+export function spectrumCanvas(cls = '', surface = 'mini') {
+  const target = Object.hasOwn(SPECTRUM_RANGE_PREFS, surface) ? surface : 'mini';
+  const el = h('canvas.spec' + (cls ? '.' + cls : ''));
+  canvases.add({ el, ctx: el.getContext('2d'), surface:target, rangeDb:prefs.get(SPECTRUM_RANGE_PREFS[target]) || 96 });
   if (!loopOn) { loopOn = true; requestAnimationFrame(loop); }
   return el;
 }
@@ -106,7 +116,7 @@ export function trackRow(track, opts) {
   const { player, lib } = opts; const cur = player.currentTrack?.id === track.id; const playing = cur && player.isPlaying;
   const row = h('div.trow' + (cur ? '.cur' : '') + (playing ? '.pl' : '') + (!isPlayable(track) ? '.nofile' : ''), { 'data-id': track.id, oncontextmenu: (e) => { e.preventDefault(); opts.onMenu?.(e, track); } });
   if (cur) row.append(h('div.glow'));
-  if (opts.spectrum && cur) { row.append(spectrumCanvas('spec'), h('div.veil')); }
+  if (opts.spectrum && cur) { row.append(spectrumCanvas('spec', 'playlist'), h('div.veil')); }
   const edit = opts.edit;
   if (edit) {
     if (edit.drag) { const g = h('span.grip', { draggable: 'true' }, icon('grip', 16)); g.addEventListener('dragstart', (e) => { row.classList.add('dragging'); e.dataTransfer.setData('text/track', track.id); e.dataTransfer.effectAllowed = 'move'; edit.drag.start?.(track.id); });

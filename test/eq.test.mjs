@@ -133,6 +133,9 @@ const audioContext = {
 };
 const eq = new EqualizerModel();
 const [input, output] = eq.build(audioContext);
+eq.setGain(0, 1.26); assert.equal(eq.gains[0], 1.3, 'EQ gain controls must resolve to 0.1 dB precision');
+eq.setGain(0, -1.26); assert.equal(eq.gains[0], -1.3, 'negative EQ gain must use the same symmetric 0.1 dB precision');
+eq.setGain(0, 0);
 assert.ok(input && output, 'EQ graph should expose an input and output node');
 assert.equal(eq.stages.length, EQ.maxBands, 'EQ graph should preallocate independent dry/wet stages for up to sixteen bands');
 assert.equal(eq.filterChains.length, EQ.maxBands, 'each available EQ slot should own a four-stage filter chain');

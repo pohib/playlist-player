@@ -133,7 +133,21 @@ export function settingsSheet(ctx) {
         row('eq', 'Анимация обложки', toggle(prefs.get('app.coverAnimation.enabled'), onPref('app.coverAnimation.enabled')), 'Мягкий блик и свечение у играющего трека'),
         row('wave', 'Спектр в списке треков', toggle(prefs.get('app.spectrum.playlist.enabled'), onPref('app.spectrum.playlist.enabled'))),
         row('wave', 'Спектр в мини-плеере', toggle(prefs.get('app.spectrum.mini.enabled'), onPref('app.spectrum.mini.enabled'))),
-        row('wave', 'Спектр в полном плеере', toggle(prefs.get('app.spectrum.full.enabled'), onPref('app.spectrum.full.enabled')))),
+        row('wave', 'Спектр в полном плеере', toggle(prefs.get('app.spectrum.full.enabled'), onPref('app.spectrum.full.enabled'))),
+        h('div.tiny.muted', 'Диапазон шкалы dBFS для каждого спектра настраивается независимо.'),
+        ...[
+          ['app.spectrum.range.playlist', 'Диапазон dBFS · список треков'],
+          ['app.spectrum.range.mini', 'Диапазон dBFS · мини-плеер'],
+          ['app.spectrum.range.full', 'Диапазон dBFS · полный плеер']
+        ].map(([key, label]) => {
+          const initial = Math.max(24, Math.min(192, Number(prefs.get(key)) || 96));
+          const output = h('output', { style:{ minWidth:'92px', textAlign:'right', fontVariantNumeric:'tabular-nums' } }, `−${initial}…0 dBFS`);
+          const slider = h('input', { type:'range', min:24, max:192, step:24, value:initial, 'aria-label':label, style:{ width:'min(190px, 30vw)' }, oninput:(event) => {
+            const next = Math.max(24, Math.min(192, Number(event.target.value) || 96));
+            prefs.set(key, next); output.textContent = `−${next}…0 dBFS`;
+          } });
+          return row('sliders', label, h('div', { style:{ display:'flex', alignItems:'center', gap:'10px', minWidth:0 } }, slider, output));
+        })),
       h('div.group', h('div.gh', 'Главный экран'),
         row('clock', 'Недавно прослушанное', toggle(prefs.get('app.listening.recent.enabled'), onPref('app.listening.recent.enabled')), 'Компактная лента последних треков в библиотеке.'),
         row('gauge', 'Время и запуски треков', toggle(prefs.get('app.listening.stats.enabled'), onPref('app.listening.stats.enabled')), 'Сводка времени прослушивания и запусков за 7 дней.')),
@@ -226,8 +240,27 @@ const fmtHz = (f) => (f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 0 : 1).replace
 function vslider(value, onInput) {
   const el = h('div.vslider', h('div.tr'), h('div.zero')); const fl = h('div.fl'), kn = h('div.kn'); el.append(fl, kn);
   const set = (v) => { const y = (1 - (v + EQ.maxGain) / (2 * EQ.maxGain)) * 100; kn.style.top = y + '%'; const mid = 50; fl.style.top = Math.min(y, mid) + '%'; fl.style.height = Math.abs(y - mid) + '%'; };
-  const at = (e) => { const r = el.getBoundingClientRect(); return clamp((1 - (e.clientY - r.top) / r.height) * 2 * EQ.maxGain - EQ.maxGain, -EQ.maxGain, EQ.maxGain); };
-  el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); onInput(at(e)); const mv = (ev) => onInput(at(ev)); const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); });
+  let dragRect = null, pendingY = null, frame = 0;
+  const flush = () => {
+    frame = 0;
+    if (pendingY == null || !dragRect) return;
+    const y = pendingY; pendingY = null;
+    onInput(clamp((1 - (y - dragRect.top) / Math.max(1, dragRect.height)) * 2 * EQ.maxGain - EQ.maxGain, -EQ.maxGain, EQ.maxGain));
+  };
+  const schedule = (clientY) => { pendingY = clientY; if (!frame) frame = requestAnimationFrame(flush); };
+  el.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    dragRect = el.getBoundingClientRect(); el.setPointerCapture(event.pointerId);
+    schedule(event.clientY);
+    const move = (next) => schedule(next.clientY);
+    const finish = (next) => {
+      if (next?.clientY != null) pendingY = next.clientY;
+      if (frame) cancelAnimationFrame(frame);
+      flush(); dragRect = null;
+      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', finish); el.removeEventListener('pointercancel', finish);
+    };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', finish); el.addEventListener('pointercancel', finish);
+  });
   el.addEventListener('dblclick', () => onInput(0)); el.set = set; set(value); return el;
 }
 export function eqSheet(ctx) {
@@ -640,7 +673,7 @@ export function eqSheet(ctx) {
         sl, type, slope,
         h('div.band-values',
           h('label.band-value', h('span', 'Частота · Hz'), h('input.band-number.band-freq', { type: 'number', min: lo.toFixed(1), max: hi.toFixed(1), step: '1', value: Math.round(eq.freqs[i]), onchange: (e) => eq.setFreq(i, Number(e.target.value)) })),
-          h('label.band-value', h('span', 'Усиление · dB'), h('input.band-number.band-gain', { type: 'number', min: -EQ.maxGain, max: EQ.maxGain, step: '0.5', value: eq.gains[i].toFixed(1), onchange: (e) => eq.setGain(i, Number(e.target.value)) })),
+          h('label.band-value', h('span', 'Усиление · dB'), h('input.band-number.band-gain', { type: 'number', min: -EQ.maxGain, max: EQ.maxGain, step: '0.1', value: eq.gains[i].toFixed(1), onchange: (e) => eq.setGain(i, Number(e.target.value)) })),
           h('label.band-value.band-q-value', { hidden: !showQ }, h('span', 'Q'), h('input.band-number.band-q', { type: 'number', min: EQ.minQ, max: EQ.maxQ, step: '0.05', value: eq.q[i].toFixed(2), onchange: (e) => eq.setQ(i, Number(e.target.value)) }))),
         h('div.band-param-controls', h('div.band-param.band-frequency', h('div.band-param-heading', h('span.lbl2', 'ЧАСТОТА'), h('span.hz', fmtHz(eq.freqs[i]) + ' Hz')), fr), h('div.band-param.band-q', h('div.band-param-heading', h('span.lbl2.q-label', { hidden: !showQ }, 'Q'), h('span.qvalue', { hidden: !showQ }, `Q ${eq.q[i].toFixed(2)}`)), q)));
     }));

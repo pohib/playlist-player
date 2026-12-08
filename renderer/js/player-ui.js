@@ -60,7 +60,7 @@ export function createMini(ctx) {
     repeatBtn = h('button.ibtn' + (p.repeatMode !== 'off' ? '.on' : '.off'), { title: p.repeatMode === 'one' ? 'Повтор трека' : p.repeatMode === 'all' ? 'Повтор плейлиста' : 'Повтор выключен', 'aria-pressed': String(p.repeatMode !== 'off'), onclick: () => p.cycleRepeat() }, icon(p.repeatMode === 'one' ? 'repeat1' : 'repeat', 18));
     volumeBtn = h('button.ibtn', { title: 'Выключить звук', style: { width: '30px' }, onclick: () => p.setVolume(p.volume > 0 ? 0 : 1) }, icon(p.volume > 0 ? 'vol' : 'mute', 18));
     volSlider = h('input', { type: 'range', min: 0, max: 1000, step: 1, value: Math.round(p.volume * 1000), 'aria-label': 'Громкость', oninput: (e) => { p.setVolume(e.target.value / 1000); paintVolumeRange(volSlider, p.volume); } });
-    const miniSpectrum = spec ? h('div.mini-spectrum', spectrumCanvas()) : null;
+    const miniSpectrum = spec ? h('div.mini-spectrum', spectrumCanvas('', 'mini')) : null;
     const tools = h('div.mini-tools', favBtn, shuffleBtn, repeatBtn, h('button.ibtn', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)), h('div.vol', volumeBtn, volSlider));
     miniRoot = h('div.mini' + (playing ? '.playing' : ''), { onclick: (e) => { const path = e.composedPath?.() || []; const controlClick = path.some((node) => node instanceof Element && node.matches('button,input')); if (!controlClick && !e.target.closest('button,input')) ctx.openFull(); } },
       h('div.line', cover, info, transport, ...(miniSpectrum ? [miniSpectrum] : []), tools),
@@ -178,7 +178,7 @@ export function openFullPlayer(ctx) {
     if (t.id !== lastTrackId || playing !== lastPlaying) {
       if (t.id !== lastTrackId) {
         const src = coverSrc(t); fbg.replaceChildren(h('div.blur', { style: { backgroundImage: src ? `url("${src}")` : 'none' } }), h('div.glow'));
-        if (prefs.get('app.spectrum.full.enabled')) fbg.append(spectrumCanvas());
+        if (prefs.get('app.spectrum.full.enabled')) fbg.append(spectrumCanvas('', 'full'));
         specHost.replaceChildren(); title.textContent = t.title; artist.textContent = t.artist; stageHost.replaceChildren(h('div.frame'), nav('l', 'chev-l', () => p.previousTrack()), animatedCover(t, playing && anim, '13%'), nav('r', 'chev-r', () => p.next()));
         lastTrackId = t.id;
       } else { const c = stageHost.querySelector('.acover'); c?.classList.toggle('playing', playing && anim); }

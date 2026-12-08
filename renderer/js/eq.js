@@ -257,7 +257,7 @@ export class EqualizerModel {
   }
   setEnabled(v) { this.enabled = v; this.save(); }
   setOutputGain(v) { const n = clamp(Math.round(v * 2) / 2, -18, 18); if (n === this.outputGain) return; this.outputGain = n; this.save(); }
-  setGain(i, v) { const g = clamp(Math.round(v * 2) / 2, -EQ.maxGain, EQ.maxGain); if (g === this.gains[i]) return; this.presetName = null; this.gains[i] = g; this.save(); }
+  setGain(i, v) { const g = clamp(Math.round(v * 10) / 10, -EQ.maxGain, EQ.maxGain); if (g === this.gains[i]) return; this.presetName = null; this.gains[i] = g; this.save(); }
   freqRange(i) { return [i === 0 ? EQ.minF : Math.max(EQ.minF, this.freqs[i - 1] * 1.025), i === this.gains.length - 1 ? EQ.maxF : Math.min(EQ.maxF, this.freqs[i + 1] / 1.025)]; }
   addBand(frequency = null, gain = 0) {
     if (this.gains.length >= EQ.maxBands) return -1;
