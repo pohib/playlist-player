@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Readable } = require('stream');
+const { net } = require('electron');
 const { pipeline } = require('stream/promises');
 const { UA, AppError, fetchT } = require('./util');
 const { hlsToFile } = require('./hls');
@@ -62,7 +63,7 @@ async function readMetadata(files, coversDir) {
 
 async function downloadToFile(url, headers, dest, signal) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-  const r = await fetchT(url, { headers: { 'User-Agent': UA, ...headers }, signal }, 60000);
+  const r = await net.fetch(url, { headers: { 'User-Agent': UA, ...headers }, signal, redirect: 'follow' });
   if (!r.ok || !r.body) throw new AppError(`Не удалось скачать трек (HTTP ${r.status}).`);
   const ct = r.headers.get('content-type') || '';
   if (/text|html|json/.test(ct)) throw new AppError('Источник не отдал аудиофайл.');

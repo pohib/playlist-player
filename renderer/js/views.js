@@ -130,6 +130,8 @@ export function trackMenu(ctx, t, pid, anchor) {
     { divider: true },
     { label: 'Изменить название', icon: 'pencil', onClick: () => editTrackSheet(ctx, t, pid) },
     { label: ok ? 'Заменить / привязать звук' : 'Привязать звук', icon: 'link-plus', onClick: () => linkTrackSheet(ctx, pid, t) },
+    !isOfflineTrack(t) && downloadable(pl).some((item) => item.id === t.id)
+      ? { label: 'Скачать', icon: 'download', onClick: () => { ctx.dl.startTrack(pid, t.id); toast(`Начата загрузка: «${t.title}».`); } } : null,
     isOfflineTrack(t) ? { label: 'Удалить загрузку', icon: 'trash', onClick: async () => { await ctx.lib.removeDownload(t.id, pid); toast('Файл удалён с компьютера.'); } } : null,
     ext ? { label: 'Открыть в источнике', icon: 'ext', onClick: () => api().openExternal(ext) } : null,
     { divider: true },

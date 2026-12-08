@@ -94,8 +94,10 @@ export function settingsSheet(ctx) {
   const onPref = (k) => (v) => { prefs.set(k, v); ctx.refresh(); };
 
   async function load() {
-    const [a, b, c] = await Promise.all([api().ym.status(), api().sp.status(), api().appInfo()]);
-    ym = a.ok ? a.v : ym; sp = b.ok ? b.v : sp; info = c.ok ? c.v : {}; render();
+    const [a, b, c, u] = await Promise.all([api().ym.status(), api().sp.status(), api().appInfo(), api().updates.status()]);
+    ym = a.ok ? a.v : ym; sp = b.ok ? b.v : sp; info = c.ok ? c.v : {};
+    if (u.ok && u.v) { updateInfo = u.v.pendingUpdate || updateInfo; updateReady = Boolean(u.v.ready && updateInfo?.hasUpdate); }
+    render();
   }
   function render() {
     const swatches = h('div.swatches', Object.entries(ACCENTS).map(([k, t]) => h('button.sw' + (prefs.get('app.accentTheme') === k ? '.on' : ''), { onclick: () => { prefs.set('app.accentTheme', k); render(); } },

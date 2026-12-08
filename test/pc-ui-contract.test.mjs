@@ -333,3 +333,9 @@ assert.ok(sheets.includes('const bandCurvePaths = new Array(eq.gains.length)') &
 assert.ok(sheets.includes('graphSnapshot.responsePaths') && sheets.includes('c.stroke(responsePaths.totalPath)') && sheets.includes('c.stroke(responsePaths.withoutPath)'), 'aggregate and counterfactual EQ curves must reuse cached 1024-point paths for the current response snapshot');
 assert.ok(sheets.includes('const buildPresetList = () =>') && sheets.includes('eq.saveUserPreset(p.name)') && sheets.includes('presetListEl.replaceWith(next)'), 'user presets must be overwritable and the visible preset list must refresh in place after additions or deletions');
 assert.ok(sheets.includes('eq.freqs[band], eq.gains[band], eq.q[band], eq.types[band], eq.slopes[band], eq.bypassed[band]') && sheets.includes('cachedPath.key !== pathKey'), 'individual EQ path cache must invalidate when the band DSP parameters, bypass/solo state, range or graph geometry changes');
+
+const views = fs.readFileSync(new URL('../renderer/js/views.js', import.meta.url), 'utf8');
+const downloads = fs.readFileSync(new URL('../renderer/js/downloads.js', import.meta.url), 'utf8');
+assert.ok(views.includes("label: 'Скачать'") && views.includes('ctx.dl.startTrack(pid, t.id)'), 'each downloadable track must expose an individual download action');
+assert.ok(downloads.includes('startTrack(pid, trackId)') && downloads.includes('this.start(pid, [trackId])'), 'download manager must support single-track jobs');
+assert.ok(sheets.includes('api().updates.status()') && sheets.includes('updateReady = Boolean(u.v.ready'), 'settings must restore downloaded updater state when reopened');

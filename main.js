@@ -18,6 +18,15 @@ const vk = new VKClient();
 let win = null;
 let pendingUpdate = null;
 let downloadedUpdate = null;
+const UPDATE_STATE_FILE = U('update-state.json');
+function saveUpdateState() {
+  try { fs.mkdirSync(path.dirname(UPDATE_STATE_FILE), { recursive: true }); const tmp = UPDATE_STATE_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify({ pendingUpdate, downloadedUpdate })); fs.renameSync(tmp, UPDATE_STATE_FILE); }
+  catch (error) { console.error('[updater] cannot persist state:', error); }
+}
+function restoreUpdateState() {
+  try { const state = JSON.parse(fs.readFileSync(UPDATE_STATE_FILE, 'utf8')); pendingUpdate = state.pendingUpdate || null; downloadedUpdate = state.downloadedUpdate && fs.existsSync(state.downloadedUpdate) ? state.downloadedUpdate : null; if (!downloadedUpdate && state.downloadedUpdate) saveUpdateState(); }
+  catch { pendingUpdate = null; downloadedUpdate = null; }
+}
 
 const U = (...p) => path.join(app.getPath('userData'), ...p);
 const DIRS = { playlists: () => U('Playlists'), cache: () => U('StreamCache'), covers: () => U('covers'), kv: () => U('data') };
@@ -133,21 +142,21 @@ handle('dialog:image', async () => {
 });
 
 // ---------- App updates ----------
+handle('app:update:status', () => {
+  if (downloadedUpdate && !fs.existsSync(downloadedUpdate)) downloadedUpdate = null;
+  return { pendingUpdate, ready: Boolean(downloadedUpdate && pendingUpdate), version: pendingUpdate?.latestVersion || null };
+});
 handle('app:update:check', async () => {
-  pendingUpdate = await updater.checkForUpdate(app.getVersion());
-  downloadedUpdate = null;
-  return pendingUpdate;
+  pendingUpdate = await updater.checkForUpdate(app.getVersion()); downloadedUpdate = null; saveUpdateState(); return pendingUpdate;
 });
 handle('app:update:download', async () => {
   if (!pendingUpdate?.hasUpdate) throw new Error('Сначала проверьте наличие обновлений.');
-  downloadedUpdate = await updater.downloadUpdate(pendingUpdate, app.getPath('temp'), (progress) => {
-    if (win && !win.isDestroyed()) win.webContents.send('app:update:progress', progress);
-  });
-  return { ready: true, version: pendingUpdate.latestVersion };
+  downloadedUpdate = await updater.downloadUpdate(pendingUpdate, app.getPath('temp'), (progress) => { if (win && !win.isDestroyed()) win.webContents.send('app:update:progress', progress); });
+  saveUpdateState(); return { ready: true, version: pendingUpdate.latestVersion };
 });
 handle('app:update:install', async () => {
   if (!downloadedUpdate || !pendingUpdate) throw new Error('Сначала скачайте обновление.');
-  return updater.launchUpdate(downloadedUpdate, pendingUpdate.portable, () => app.quit());
+  return updater.launchUpdate(downloadedUpdate, pendingUpdate.portable, () => app.exit(0));
 });
 
 // ---------- Misc ----------
@@ -209,6 +218,7 @@ else {
     // Повторная очистка при следующем старте убирает файлы, которые Windows
     // могла удерживать во время установки/завершения предыдущего процесса.
     updater.cleanupUpdateFiles(app.getPath('temp'), process.execPath);
+    restoreUpdateState();
     if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]));
     else Menu.setApplicationMenu(null);
 

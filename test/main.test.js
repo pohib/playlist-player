@@ -6,7 +6,7 @@ const mainSource = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8'
 if (!mainSource.includes("titleBarOverlay: { color: '#120c1e', symbolColor: '#ffffff', height: 44 }")) throw new Error('Windows must use native Electron titleBarOverlay controls');
 if (!mainSource.includes("handle('window:theme'") || !mainSource.includes('win.setTitleBarOverlay({ color, symbolColor:')) throw new Error('Windows native titlebar must accept validated theme colors');
 const orig = Module._load;
-Module._load = function (req, ...a) { if (req === 'electron') return { app: { getPath: () => os.tmpdir() }, safeStorage: { isEncryptionAvailable: () => false } }; return orig.call(this, req, ...a); };
+Module._load = function (req, ...a) { if (req === 'electron') return { app: { getPath: () => os.tmpdir() }, net: { fetch: (...args) => global.fetch(...args) }, safeStorage: { isEncryptionAvailable: () => false } }; return orig.call(this, req, ...a); };
 const { MediaServer } = require('../main/media-server'); const { VKClient, decodeHTML } = require('../main/vk'); const yandex = require('../main/yandex');
 let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.error('  ✗', m); } else console.log('  ✓', m); };
 const get = (url, headers = {}) => new Promise((res, rej) => http.get(url, { headers }, (r) => { const c = []; r.on('data', (d) => c.push(d)); r.on('end', () => res({ status: r.statusCode, headers: r.headers, body: Buffer.concat(c) })); }).on('error', rej));

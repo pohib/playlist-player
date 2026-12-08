@@ -8,9 +8,10 @@ export class DownloadManager {
   job(pid) { return this.jobs.get(pid) || null; }
   isActive(pid) { return this.jobs.has(pid); }
 
-  start(pid) {
+  start(pid, trackIds = null) {
     const p = this.lib.playlist(pid); if (!p || this.jobs.has(pid)) return;
-    const todo = downloadable(p).filter((t) => !t.localPath).map((t) => t.id);
+    const selected = trackIds ? new Set(trackIds) : null;
+    const todo = downloadable(p).filter((t) => !t.localPath && (!selected || selected.has(t.id))).map((t) => t.id);
     if (!todo.length) return;
     const job = { total: todo.length, done: 0, failed: 0, current: null, cancelled: false, jobId: null, lastError: null };
     this.jobs.set(pid, job); this.ev.emit('change', pid);
@@ -27,6 +28,8 @@ export class DownloadManager {
       this.jobs.delete(pid); this.ev.emit('change', pid); this.ev.emit('finish', pid, job);
     })();
   }
+  startTrack(pid, trackId) { this.start(pid, [trackId]); }
+
   cancel(pid) { const j = this.jobs.get(pid); if (j) { j.cancelled = true; if (j.jobId) window.api.cancelDownload(j.jobId); } }
 
   /** Состояние для панели: сколько скачано / доступно. */
