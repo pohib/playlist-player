@@ -385,21 +385,21 @@ export function findResponseIssues(frequencies, responseDb, { thresholdDb = 3, m
 export const BARS = 96;
 // Spectrum bars use a sensitivity-dependent normalized floor; these helpers recover
 // the calibrated dBFS value and project it into an independently selectable visible range.
-export const spectrumLevelToDbfs = (level, sensitivityDb = 0) => { const span = 96 + clamp(Number(sensitivityDb) || 0, -24, 24); return clamp(Number(level) * span - span, -120, 0); };
+export const spectrumLevelToDbfs = (level, sensitivityDb = 0) => { const span = 192 + clamp(Number(sensitivityDb) || 0, -24, 24); return clamp(Number(level) * span - span, -192, 0); };
 export const spectrumDbfsToY = (dbfs, rangeDb = 96, height = 1) => {
-  const range = clamp(Number(rangeDb) || 96, 24, 96);
+  const range = clamp(Number(rangeDb) || 96, 24, 192);
   return height - clamp((Number(dbfs) + range) / range, 0, 1) * height;
 };
 export class SpectrumModel {
   constructor() {
     this.bars = new Float32Array(BARS); this.peaks = new Float32Array(BARS); this.analyser = null; this.buf = null; this.sr = 48000;
-    this.minFrequency = 20; this.maxFrequency = 20000; this.minDb = -96; this.maxDb = 0;
+    this.minFrequency = 20; this.maxFrequency = 20000; this.minDb = -192; this.maxDb = 0;
     this.sensitivityDb = 0; this.smoothing = 0.72; this.peakFall = 0.0035; this.rangeDb = 96; this.edges = null; this.lastUpdateMs = null;
     try { const saved = JSON.parse(localStorage.getItem('spectrum.settings.v1') || 'null'); if (saved) {
       this.sensitivityDb = clamp(Number(saved.sensitivityDb) || 0, -24, 24);
       this.smoothing = clamp(Number(saved.smoothing) || 0.72, 0.1, 0.95);
       this.peakFall = clamp(Number(saved.peakFall) || 0.0035, 0.001, 0.02);
-      this.rangeDb = clamp(Number(saved.rangeDb) || 96, 24, 96);
+      this.rangeDb = clamp(Number(saved.rangeDb) || 96, 24, 192);
     } } catch {}
   }
   attach(analyser, sr) {
@@ -412,7 +412,7 @@ export class SpectrumModel {
     if (values.sensitivityDb != null) {
       const nextSensitivity = clamp(Number(values.sensitivityDb), -24, 24);
       if (nextSensitivity !== this.sensitivityDb) {
-        const previousSpan = 96 + this.sensitivityDb, nextSpan = 96 + nextSensitivity;
+        const previousSpan = 192 + this.sensitivityDb, nextSpan = 192 + nextSensitivity;
         for (let i = 0; i < BARS; i++) {
           this.bars[i] = clamp((this.bars[i] * previousSpan - previousSpan + nextSpan) / nextSpan, 0, 1);
           this.peaks[i] = clamp((this.peaks[i] * previousSpan - previousSpan + nextSpan) / nextSpan, 0, 1);
@@ -422,7 +422,7 @@ export class SpectrumModel {
     }
     if (values.smoothing != null) this.smoothing = clamp(Number(values.smoothing), 0.1, 0.95);
     if (values.peakFall != null) this.peakFall = clamp(Number(values.peakFall), 0.001, 0.02);
-    if (values.rangeDb != null) this.rangeDb = clamp(Number(values.rangeDb), 24, 96);
+    if (values.rangeDb != null) this.rangeDb = clamp(Number(values.rangeDb), 24, 192);
     try { localStorage.setItem('spectrum.settings.v1', JSON.stringify({ sensitivityDb: this.sensitivityDb, smoothing: this.smoothing, peakFall: this.peakFall, rangeDb: this.rangeDb })); } catch {}
     return { sensitivityDb: this.sensitivityDb, smoothing: this.smoothing, peakFall: this.peakFall, rangeDb: this.rangeDb };
   }

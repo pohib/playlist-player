@@ -261,7 +261,7 @@ export function eqSheet(ctx) {
       makeSpectrumSetting('Чувствительность', 'sensitivityDb', -24, 24, 1, (v) => `${v > 0 ? '+' : ''}${Number(v).toFixed(0)} dB`),
       makeSpectrumSetting('Сглаживание', 'smoothing', 0.1, 0.95, 0.05, (v) => Number(v).toFixed(2)),
       makeSpectrumSetting('Спад пиков', 'peakFall', 0.001, 0.02, 0.001, (v) => Number(v).toFixed(3)),
-      makeSpectrumSetting('Диапазон шкалы dBFS', 'rangeDb', 24, 96, 6, (v) => `−${Number(v).toFixed(0)}…0 dBFS`)));
+      makeSpectrumSetting('Диапазон шкалы dBFS', 'rangeDb', 24, 192, 12, (v) => `−${Number(v).toFixed(0)}…0 dBFS`)));
   const spectrumModeLabels = { post:'Спектр: после EQ', pre:'Спектр: до EQ', compare:'Спектр: сравнение' };
   const spectrumModeToggle = h('button.chip.eq-spectrum-mode', { type:'button', title:'Переключить спектр до EQ, после EQ или сравнение', 'aria-label':spectrumModeLabels[spectrumMode], onclick: () => { spectrumMode = ({ post:'pre', pre:'compare', compare:'post' })[spectrumMode]; spectrumModeToggle.textContent = spectrumModeLabels[spectrumMode]; spectrumModeToggle.setAttribute('aria-label', spectrumModeLabels[spectrumMode]); spectrumModeToggle.classList.toggle('on', spectrumMode === 'compare'); drawGraph(); } }, spectrumModeLabels[spectrumMode]);
   let graphCacheKey = null, lastDrawSignature = null;
@@ -411,22 +411,34 @@ export function eqSheet(ctx) {
       if (!active) c.setLineDash([3 * d, 4 * d]);
       c.stroke(cachedPath.stroke); c.setLineDash([]); c.globalAlpha = 1;
     });
-    c.beginPath(); traceSmoothCurve(c, totalDb, (db) => projectResponseY(db, H), W);
-    c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
+    // Cache the aggregate, counterfactual and phase paths for this response snapshot.
+    // Selection/theme redraws reuse the full 1024-point geometry instead of rebuilding it.
+    const responsePathKey = `${W}:${H}:${graphRangeDb}`;
+    let responsePaths = graphSnapshot.responsePaths;
+    if (!responsePaths || responsePaths.key !== responsePathKey) {
+      const totalPath = new Path2D();
+      traceSmoothCurve(totalPath, totalDb, (db) => projectResponseY(db, H), W);
+      const totalFillPath = new Path2D(totalPath); totalFillPath.lineTo(W, H / 2); totalFillPath.lineTo(0, H / 2); totalFillPath.closePath();
+      const withoutPath = new Path2D();
+      traceSmoothCurve(withoutPath, interaction.withoutSelectedDb, (db) => projectResponseY(db, H), W);
+      responsePaths = graphSnapshot.responsePaths = { key:responsePathKey, totalPath, totalFillPath, withoutPath, phasePath:null, phaseLimit:180 };
+    }
+    c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(responsePaths.totalPath); c.globalAlpha = .16; c.fillStyle = grad; c.fill(responsePaths.totalFillPath); c.globalAlpha = 1;
     // Контрфактическая АЧХ: результат при обходе выбранной полосы.
-    if (graphSnapshot && eq.enabled && !eq.bypassed[selectedBand] && (eq.soloBand == null || eq.soloBand === selectedBand)) {
-      const without = graphSnapshot.interaction.withoutSelectedDb;
-      c.beginPath(); traceSmoothCurve(c, without, (db) => projectResponseY(db, H), W);
-      c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.35 * d; c.setLineDash([6 * d, 4 * d]); c.stroke(); c.setLineDash([]);
+    if (eq.enabled && !eq.bypassed[selectedBand] && (eq.soloBand == null || eq.soloBand === selectedBand)) {
+      c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.35 * d; c.setLineDash([6 * d, 4 * d]); c.stroke(responsePaths.withoutPath); c.setLineDash([]);
     }
     if (showPhase) {
-      const unwrapped = graphSnapshot.phase;
-      let phaseLimit = 180;
-      for (const value of unwrapped) phaseLimit = Math.max(phaseLimit, Math.abs(value * 180 / Math.PI));
-      phaseLimit = Math.min(1440, Math.ceil(phaseLimit / 90) * 90);
-      const phaseY = (radians) => H / 2 - clamp(radians * 180 / Math.PI, -phaseLimit, phaseLimit) / phaseLimit * (H / 2);
-      c.save(); c.strokeStyle = 'rgba(255,255,255,.86)'; c.lineWidth = 1.55 * d; c.setLineDash([5 * d, 4 * d]); c.beginPath();
-      traceSmoothCurve(c, unwrapped, phaseY, W); c.stroke(); c.setLineDash([]);
+      if (!responsePaths.phasePath) {
+        let phaseLimit = 180;
+        for (const value of graphSnapshot.phase) phaseLimit = Math.max(phaseLimit, Math.abs(value * 180 / Math.PI));
+        phaseLimit = Math.min(1440, Math.ceil(phaseLimit / 90) * 90);
+        const phasePath = new Path2D();
+        traceSmoothCurve(phasePath, graphSnapshot.phase, (radians) => H / 2 - clamp(radians * 180 / Math.PI, -phaseLimit, phaseLimit) / phaseLimit * (H / 2), W);
+        responsePaths.phasePath = phasePath; responsePaths.phaseLimit = phaseLimit;
+      }
+      const phaseLimit = responsePaths.phaseLimit;
+      c.save(); c.strokeStyle = 'rgba(255,255,255,.86)'; c.lineWidth = 1.55 * d; c.setLineDash([5 * d, 4 * d]); c.stroke(responsePaths.phasePath); c.setLineDash([]);
       c.strokeStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke();
       c.font = `${9 * d}px Segoe UI, sans-serif`; c.fillStyle = 'rgba(255,255,255,.72)'; c.textAlign = 'right';
       c.fillText(`+${Math.round(phaseLimit)}°`, W - 7 * d, 11 * d); c.fillText('0°', W - 7 * d, H / 2 - 3 * d); c.fillText(`−${Math.round(phaseLimit)}°`, W - 7 * d, H - 5 * d); c.textAlign = 'left'; c.restore();
