@@ -623,7 +623,7 @@ export function eqSheet(ctx) {
   let analyzerFrame = 0, lastGraphDraw = 0;
   // Lightweight opt-in profiling, readable in DevTools with window.__eqPerf.snapshot().
   // Samples are bounded and no console output or per-frame DOM updates are performed.
-  const eqPerfSamples = { raf: [], render: [], meters: [], graph: [], spectrum: [], hover: [] };
+  const eqPerfSamples = { raf: [], renderInterval: [], render: [], meters: [], graph: [], spectrum: [], hover: [] };
   let eqPerfLastRaf = 0, eqPerfPrevious = window.__eqPerf;
   const recordEqPerf = (key, value) => {
     const samples = eqPerfSamples[key]; samples.push(value);
@@ -643,9 +643,9 @@ export function eqSheet(ctx) {
           p95Ms:Number(sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.95)-1)].toFixed(2)),
           maxMs:Number(sorted[sorted.length-1].toFixed(2)), samples:values.length };
       };
-      return { rafFps:Number((1000/(eqPerfSamples.raf.reduce((sum,v)=>sum+v,0)/Math.max(1,eqPerfSamples.raf.length))).toFixed(1)),
-        renderFps:Number((1000/(eqPerfSamples.render.reduce((sum,v)=>sum+v,0)/Math.max(1,eqPerfSamples.render.length))).toFixed(1)),
-        stages:Object.fromEntries(Object.entries(eqPerfSamples).filter(([key])=>!['raf','render'].includes(key)).map(([key,values])=>[key,summarize(values)])) };
+      const fps = (values) => values.length ? Number((1000/(values.reduce((sum,v)=>sum+v,0)/values.length)).toFixed(1)) : 0;
+      return { rafFps:fps(eqPerfSamples.raf), renderFps:fps(eqPerfSamples.renderInterval),
+        stages:Object.fromEntries(Object.entries(eqPerfSamples).filter(([key])=>!['raf','renderInterval'].includes(key)).map(([key,values])=>[key,summarize(values)])) };
     }
   };
   window.__eqPerf = eqPerfApi;
@@ -654,6 +654,7 @@ export function eqSheet(ctx) {
     if (eqPerfLastRaf) recordEqPerf('raf', timestamp - eqPerfLastRaf);
     eqPerfLastRaf = timestamp;
     if (timestamp - lastGraphDraw >= 33) {
+      if (lastGraphDraw) recordEqPerf('renderInterval', timestamp - lastGraphDraw);
       const renderStarted = performance.now();
       measureEqStage('meters', updateLevelMeters);
       measureEqStage('graph', drawCurve);
