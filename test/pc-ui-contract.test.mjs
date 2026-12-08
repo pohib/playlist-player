@@ -345,7 +345,7 @@ assert.ok(sheets.includes('api().updates.status()') && sheets.includes('updateRe
 assert.ok(sheets.includes("['bandpass','Band-pass']") && sheets.includes("const bandPass = eq.types[i] === 'bandpass'") && sheets.includes('gain.hidden = gainless'), 'band-pass filter must expose its type while hiding inapplicable gain controls');
 assert.ok(equalizer.includes("'bandpass'") && equalizer.includes('const BAND_TYPES'), 'EQ model must accept band-pass as a persisted filter type');
 
-assert.ok(sheets.includes("h('div.gh', 'Диапазон шкалы dBFS')") && sheets.includes('fontWeight:800') && sheets.includes("'Диапазон шкалы dBFS · ${label}'"), 'each player spectrum dBFS range must be a separate titled settings group with a bold current value');
+assert.ok(sheets.includes("h('div.gh', 'Диапазон шкалы dBFS')") && sheets.includes('fontWeight:800') && sheets.includes('`Диапазон шкалы dBFS · ${label}`'), 'each player spectrum dBFS range must be a separate titled settings group with a bold current value');
 assert.ok(sheets.includes(".eq-spectrum-control-range") && css.includes('.eq-spectrum-control-range > span { color:var(--text); font-weight:800; }') && css.includes('.eq-spectrum-control output { color:var(--text); font-weight:800;'), 'EQ analyzer dBFS setting label and current value must be visually emphasized');
 assert.ok(sheets.includes('qToOctaves(EQ.minQ) - qToOctaves(eq.q[i])') && sheets.includes('octavesToQ(width)') && sheets.includes('qToOctaves(eq.q[i]).toFixed(2)'), 'EQ Q control must expose and directly control octave bandwidth without changing the underlying Q DSP parameter');
 
