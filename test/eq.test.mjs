@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateEqResponseDb, calculateHeadroom, calculateEqPhaseResponseRadians, LevelMeterModel } from '../renderer/js/eq.js';
+import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateEqResponseDb, calculateHeadroom, calculateEqPhaseResponseRadians, LevelMeterModel, estimateTruePeak } from '../renderer/js/eq.js';
 for (const q of [0.1, 0.25, 0.5, 1, 2, 8, 18]) assert.ok(Math.abs(octavesToQ(qToOctaves(q)) - q) < 1e-8, 'Q and octave bandwidth conversions should be reversible');
 assert.ok(qToOctaves(0.5) > qToOctaves(2), 'lower Q should represent a wider filter bandwidth');
 const wrappedPhase = unwrapPhaseRadians(Float32Array.from([170, -170, -150].map((v) => v * Math.PI / 180)));
@@ -203,6 +203,15 @@ assert.ok(cutHeadroom.autoGainDb === 0 && cutHeadroom.clippingRiskDb === 0, 'a p
 
 console.log('Spectrum and parametric EQ tests passed.');
 
+
+const peakTone = Float32Array.from({ length: 256 }, (_, i) => Math.sin(2 * Math.PI * 0.4375 * i + 0.31));
+const peakToneSamplePeak = Math.max(...peakTone.map(Math.abs));
+const peakToneInterpolated = estimateTruePeak(peakTone, 8);
+assert.ok(peakToneInterpolated >= peakToneSamplePeak, 'band-limited inter-sample reconstruction must never under-report the sample peak');
+assert.ok(peakToneInterpolated > peakToneSamplePeak + 0.005, 'high-frequency test tone should expose an inter-sample peak missed by sample-peak metering');
+assert.ok(Math.abs(estimateTruePeak(new Float32Array(32).fill(0.375), 4) - 0.375) < 1e-5, 'windowed-sinc reconstruction must preserve a constant signal');
+assert.equal(estimateTruePeak(new Float32Array(0), 4), 0, 'empty buffers should produce a zero linear peak');
+assert.ok(estimateTruePeak(Float32Array.from([0, 0.5, 0, -0.5, 0]), 4) >= 0.5, 'transient reconstruction must retain the original sample peak');
 
 const levelMeter = new LevelMeterModel({ holdMs: 400, fallDbPerSecond: 20, oversample: 4 });
 const levelSamples = new Float32Array(16);
