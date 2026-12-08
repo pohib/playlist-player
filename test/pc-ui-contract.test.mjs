@@ -246,7 +246,7 @@ assert.ok(sheets.includes("const eqStatus = h('div.grow', eq.enabled ? 'Эква
 assert.ok(equalizer.includes('resetBand(i)') && sheets.includes("classList") && sheets.includes("band-reset") && sheets.includes('eq.resetBand(i)'), 'each EQ band must expose an independent reset control');
 
 assert.ok(/phase:\s*unwrapPhaseRadians\(totalPhase\)/.test(sheets) && sheets.includes('graphSnapshot.phase[index]') && sheets.includes('фаза: ${') && sheets.includes('hoverReadoutPhase !== showPhase'), 'EQ graph must retain the unwrapped phase response and expose the phase at the hovered frequency');
-assert.ok(sheets.includes('graphRangeDb, showPhase, width, height') && sheets.includes('traceSmoothCurve(c, totalDb, (db) => H / 2 - (clamp(db, -graphRangeDb, graphRangeDb) / graphRangeDb) * (H / 2), W)'), 'changing the dB range must reproject the cached summed EQ response without recalculating DSP');
+assert.ok(sheets.includes('graphRangeDb, showPhase, width, height') && sheets.includes('traceSmoothCurve(c, totalDb, (db) => projectResponseY(db, H), W)') && sheets.includes('traceSmoothCurve(c, without, (db) => projectResponseY(db, H), W)'), 'changing the dB range must reproject cached summed and counterfactual EQ responses without recalculating DSP');
 assert.ok(sheets.includes('graphReadout.textContent') && sheets.includes('итог:'), 'EQ graph hover readout must expose selected-band contribution and total response');
 assert.ok(sheets.includes('event.shiftKey) { selectedBand = hit.i; eq.setBypass(hit.i, !eq.bypassed[hit.i])'), 'Shift-clicking a band marker must toggle its bypass without dragging the curve');
 assert.ok(sheets.includes('eq-band-legend') && sheets.includes('Выбрать полосу B'), 'EQ graph must expose direct band selection controls');
