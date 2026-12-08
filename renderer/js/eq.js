@@ -371,13 +371,41 @@ export class SpectrumModel {
 
 
 /**
- * Real-signal level meter. True-peak is a 4x cubic interpolation estimate,
- * not a standards-certified ITU-R BS.1770 oversampled limiter measurement.
+ * Estimate inter-sample peaks with windowed-sinc reconstruction.
+ * This is a practical 4x/8x meter estimate, not a standards-certified
+ * ITU-R BS.1770 measurement or a substitute for a compliant true-peak meter.
  */
+export function estimateTruePeak(samples, oversample = 4, radius = 8) {
+  const data = samples || [];
+  if (!data.length) return 0;
+  const factor = Math.max(2, Math.min(16, Math.floor(Number(oversample) || 4)));
+  const taps = Math.max(4, Math.min(12, Math.floor(Number(radius) || 8)));
+  const sinc = (value) => Math.abs(value) < 1e-9 ? 1 : Math.sin(Math.PI * value) / (Math.PI * value);
+  let peak = 0;
+  for (let i = 0; i < data.length; i++) {
+    for (let step = 0; step < factor; step++) {
+      const position = i + step / factor, center = Math.floor(position);
+      let weighted = 0, weightSum = 0;
+      for (let sampleIndex = center - taps + 1; sampleIndex <= center + taps; sampleIndex++) {
+        const distance = position - sampleIndex, normalized = Math.abs(distance) / taps;
+        if (normalized >= 1) continue;
+        const window = 0.42 + 0.5 * Math.cos(Math.PI * normalized) + 0.08 * Math.cos(2 * Math.PI * normalized);
+        const weight = sinc(distance) * window;
+        const boundedIndex = Math.max(0, Math.min(data.length - 1, sampleIndex));
+        const sample = Number.isFinite(data[boundedIndex]) ? data[boundedIndex] : 0;
+        weighted += sample * weight; weightSum += weight;
+      }
+      const reconstructed = Math.abs(weightSum) > 1e-9 ? weighted / weightSum : 0;
+      peak = Math.max(peak, Math.abs(reconstructed));
+    }
+  }
+  return peak;
+}
+
 export class LevelMeterModel {
   constructor({ holdMs = 450, fallDbPerSecond = 18, oversample = 4 } = {}) {
     this.analysers = []; this.samples = []; this.holdMs = holdMs; this.fallDbPerSecond = fallDbPerSecond;
-    this.oversample = Math.max(2, Math.floor(oversample)); this.peakHoldDb = -120; this.peakHoldUntil = 0; this.lastUpdate = 0;
+    this.oversample = Math.max(2, Math.min(16, Math.floor(Number(oversample) || 4))); this.peakHoldDb = -120; this.peakHoldUntil = 0; this.lastUpdate = 0;
     this.snapshot = { rmsDb: -120, peakDb: -120, truePeakDb: -120, peakHoldDb: -120, crestDb: 0, leftPeakDb: -120, rightPeakDb: -120 };
   }
   attach(analyserOrChannels) {
@@ -397,14 +425,8 @@ export class LevelMeterModel {
       for (let i = 0; i < data.length; i++) {
         const current = Number.isFinite(data[i]) ? data[i] : 0;
         sumSquares += current * current; sampleCount++; channelPeak = Math.max(channelPeak, Math.abs(current));
-        const y0 = i > 0 ? data[i - 1] : current, y1 = current;
-        const y2 = i + 1 < data.length ? data[i + 1] : current, y3 = i + 2 < data.length ? data[i + 2] : y2;
-        for (let step = 1; step < this.oversample; step++) {
-          const t = step / this.oversample, t2 = t * t, t3 = t2 * t;
-          const interpolated = 0.5 * ((2 * y1) + (-y0 + y2) * t + (2 * y0 - 5 * y1 + 4 * y2 - y3) * t2 + (-y0 + 3 * y1 - 3 * y2 + y3) * t3);
-          channelTruePeak = Math.max(channelTruePeak, Math.abs(interpolated));
-        }
       }
+      channelTruePeak = estimateTruePeak(data, this.oversample);
       channelTruePeak = Math.max(channelTruePeak, channelPeak); channelPeaks.push(channelPeak);
       samplePeak = Math.max(samplePeak, channelPeak); truePeak = Math.max(truePeak, channelTruePeak);
     }
