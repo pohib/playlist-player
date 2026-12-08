@@ -163,6 +163,14 @@ customPresetEq.applyPreset('Custom 9-band');
 assert.equal(customPresetEq.gains.length, EQ.bands + 1, 'loading a user preset must restore its custom band count');
 assert.equal(customPresetEq.freqs[customPresetIndex], 9400, 'loading a user preset must restore the custom point frequency');
 assert.equal(customPresetEq.gains[customPresetIndex], 5, 'loading a user preset must restore the custom point gain');
+customPresetEq.setGain(customPresetIndex, -2.5);
+customPresetEq.setFreq(customPresetIndex, 8700);
+assert.ok(customPresetEq.saveUserPreset('Custom 9-band'), 'saving an existing user preset name should overwrite it with the current EQ state');
+assert.equal(customPresetEq.userPresets.filter((preset) => preset.name === 'Custom 9-band').length, 1, 'overwriting a user preset must not create duplicate entries');
+customPresetEq.reset();
+customPresetEq.applyPreset('Custom 9-band');
+assert.equal(customPresetEq.gains[customPresetIndex], -2.5, 'overwritten user presets must persist edited gain values');
+assert.equal(customPresetEq.freqs[customPresetIndex], 8700, 'overwritten user presets must persist edited frequency values');
 
 const headroomEq = new EqualizerModel();
 headroomEq.build(audioContext);
