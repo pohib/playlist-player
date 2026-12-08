@@ -30,7 +30,7 @@ export function analyzeBandInteraction(responses, activeBands, selectedBand = 0)
     const values = new Float32Array(length);
     for (let i = 0; i < length; i++) {
       const magnitude = Number(response[i]);
-      values[i] = activeBands[band] && Number.isFinite(magnitude) && magnitude > 0
+      values[i] = Number.isFinite(magnitude) && magnitude > 0
         ? 20 * Math.log10(magnitude) : 0;
     }
     return values;
