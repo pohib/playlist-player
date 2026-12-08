@@ -269,6 +269,30 @@ assert.ok(peakToneInterpolated > peakToneSamplePeak + 0.005, 'high-frequency tes
 assert.ok(Math.abs(estimateTruePeak(new Float32Array(32).fill(0.375), 4) - 0.375) < 1e-5, 'windowed-sinc reconstruction must preserve a constant signal');
 assert.equal(estimateTruePeak(new Float32Array(0), 4), 0, 'empty buffers should produce a zero linear peak');
 assert.ok(estimateTruePeak(Float32Array.from([0, 0.5, 0, -0.5, 0]), 4) >= 0.5, 'transient reconstruction must retain the original sample peak');
+const referenceTruePeak = (samples, factor = 4, taps = 8) => {
+  const sinc = (value) => Math.abs(value) < 1e-9 ? 1 : Math.sin(Math.PI * value) / (Math.PI * value);
+  let peak = 0;
+  for (let i = 0; i < samples.length; i++) for (let step = 0; step < factor; step++) {
+    const fraction = step / factor; let weighted = 0, weightSum = 0;
+    for (let offset = -taps + 1; offset <= taps; offset++) {
+      const distance = fraction - offset, normalized = Math.abs(distance) / taps;
+      const weight = normalized >= 1 ? 0 : sinc(distance) * (0.42 + 0.5 * Math.cos(Math.PI * normalized) + 0.08 * Math.cos(2 * Math.PI * normalized));
+      const sample = samples[Math.max(0, Math.min(samples.length - 1, i + offset))] || 0;
+      weighted += sample * weight; weightSum += weight;
+    }
+    peak = Math.max(peak, Math.abs(weighted / weightSum));
+  }
+  return peak;
+};
+for (const length of [17, 128, 1024]) {
+  const samples = Float32Array.from({ length }, (_, i) => Math.sin(i * 0.371) * Math.cos(i * 0.071) * (i % 13 === 0 ? 1 : 0.73));
+  const reference = referenceTruePeak(samples, 4, 8);
+  assert.ok(Math.abs(estimateTruePeak(samples, 4, 8) - reference) < 1e-6, 'optimized sinc reconstruction must preserve the previous bounded-edge true-peak result');
+  const hinted = Math.max(...samples.map(Math.abs));
+  assert.ok(Math.abs(estimateTruePeak(samples, 4, 8, hinted) - reference) < 1e-6, 'meter-provided sample peak hint must not alter true-peak accuracy');
+}
+const nonFinitePeak = estimateTruePeak(Float32Array.from([0, NaN, 0.4, Infinity, -0.2]), 4);
+assert.ok(Number.isFinite(nonFinitePeak) && nonFinitePeak >= 0.4, 'true-peak reconstruction must safely sanitize non-finite samples');
 
 const levelMeter = new LevelMeterModel({ holdMs: 400, fallDbPerSecond: 20, oversample: 4 });
 const levelSamples = new Float32Array(16);
