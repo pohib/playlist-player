@@ -391,6 +391,7 @@ export function eqSheet(ctx) {
     if (hoverOverlayDirty) requestAnimationFrame(drawHoverOverlay);
   };
   let selectedBand = 0, dragBand = null, copiedBand = null, graphSnapshot = null, hoverIndex = null;
+  let pendingGraphPointer = null;
   const graphReadout = h('div.eq-readout', 'Наведите на график, чтобы увидеть вклад выбранной полосы.');
   let issueSignature = null;
   const issuePanel = h('div.eq-issues');
@@ -457,23 +458,33 @@ export function eqSheet(ctx) {
     if (!event.altKey && !['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, clamp((0.5 - pt.y) * 2 * graphRangeDb, -EQ.maxGain, EQ.maxGain));
     canvas.dataset.dragMode = event.altKey ? 'q' : 'curve'; canvas.dataset.dragStartY = String(event.clientY); canvas.dataset.dragStartQ = String(eq.q[dragBand]);
   });
+  // Pointer events can arrive much faster than the display refresh rate.
+  // Keep only the newest coordinates and process them once in the analyzer RAF.
   canvas.addEventListener('pointermove', (event) => {
-    const pt = graphValues(event);
+    pendingGraphPointer = { x:event.offsetX, y:event.offsetY, clientY:event.clientY };
+  });
+  const processGraphPointer = () => {
+    const pointer = pendingGraphPointer;
+    if (!pointer) return;
+    pendingGraphPointer = null;
+    const pt = dragBand == null
+      ? { x:clamp(pointer.x / Math.max(1, canvas.clientWidth), 0, 1), y:clamp(pointer.y / Math.max(1, canvas.clientHeight), 0, 1) }
+      : graphValues({ clientX:pointer.x + canvas.getBoundingClientRect().left, clientY:pointer.clientY });
     if (dragBand == null) {
-      if (graphSnapshot) {
-        const index = Math.max(0, Math.min(graphPoints - 1, Math.round(pt.x * (graphPoints - 1))));
-        if (hoverIndex !== index) { hoverIndex = index; hoverOverlayDirty = true; requestAnimationFrame(drawHoverOverlay); }
-        const frequency = freqs[index], data = graphSnapshot.interaction;
-        const bandDb = data.bandDb[selectedBand][index], totalDb = data.totalDb[index], withoutDb = data.withoutSelectedDb[index], cancelDb = data.cancellationDb[index];
-        const signed = (value) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
-        const phaseText = showPhase && graphSnapshot.phase ? `  ·  фаза: ${(graphSnapshot.phase[index] * 180 / Math.PI).toFixed(1)}°` : '';
-        graphReadout.textContent = `${fmtHz(frequency)} Hz  ·  B${selectedBand + 1}: ${signed(bandDb)} dB  ·  итог: ${signed(totalDb)} dB  ·  без B${selectedBand + 1}: ${signed(withoutDb)} dB  ·  компенсация: ${cancelDb.toFixed(1)} dB${phaseText}`;
-      }
+      if (!graphSnapshot) return;
+      const index = Math.max(0, Math.min(graphPoints - 1, Math.round(pt.x * (graphPoints - 1))));
+      if (hoverIndex !== index) { hoverIndex = index; hoverOverlayDirty = true; }
+      const frequency = freqs[index], data = graphSnapshot.interaction;
+      const bandDb = data.bandDb[selectedBand][index], totalDb = data.totalDb[index], withoutDb = data.withoutSelectedDb[index], cancelDb = data.cancellationDb[index];
+      const signed = (value) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
+      const phaseText = showPhase && graphSnapshot.phase ? `  ·  фаза: ${(graphSnapshot.phase[index] * 180 / Math.PI).toFixed(1)}°` : '';
+      const readout = `${fmtHz(frequency)} Hz  ·  B${selectedBand + 1}: ${signed(bandDb)} dB  ·  итог: ${signed(totalDb)} dB  ·  без B${selectedBand + 1}: ${signed(withoutDb)} dB  ·  компенсация: ${cancelDb.toFixed(1)} dB${phaseText}`;
+      if (graphReadout.textContent !== readout) graphReadout.textContent = readout;
       return;
     }
-    if (canvas.dataset.dragMode === 'q-width') { const center = Math.log(eq.freqs[dragBand] / EQ.minF) / Math.log(EQ.maxF / EQ.minF); const halfOctaves = Math.max(.005, Math.abs(pt.x - center) * Math.log(EQ.maxF / EQ.minF) / Math.LN2); eq.setQ(dragBand, octavesToQ(halfOctaves * 2)); } else { eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x)); if (canvas.dataset.dragMode === 'q') { const delta = Number(canvas.dataset.dragStartY) - event.clientY; eq.setQ(dragBand, Number(canvas.dataset.dragStartQ) * Math.exp(delta * 0.012)); } else if (!['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, clamp((0.5 - pt.y) * 2 * graphRangeDb, -EQ.maxGain, EQ.maxGain)); }
-  });
-  canvas.addEventListener('pointerleave', () => { hoverIndex = null; hoverOverlayDirty = true; graphReadout.textContent = 'Наведите на график, чтобы увидеть вклад выбранной полосы.'; requestAnimationFrame(drawHoverOverlay); });
+    if (canvas.dataset.dragMode === 'q-width') { const center = Math.log(eq.freqs[dragBand] / EQ.minF) / Math.log(EQ.maxF / EQ.minF); const halfOctaves = Math.max(.005, Math.abs(pt.x - center) * Math.log(EQ.maxF / EQ.minF) / Math.LN2); eq.setQ(dragBand, octavesToQ(halfOctaves * 2)); } else { eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x)); if (canvas.dataset.dragMode === 'q') { const delta = Number(canvas.dataset.dragStartY) - pointer.clientY; eq.setQ(dragBand, Number(canvas.dataset.dragStartQ) * Math.exp(delta * 0.012)); } else if (!['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, clamp((0.5 - pt.y) * 2 * graphRangeDb, -EQ.maxGain, EQ.maxGain)); }
+  };
+  canvas.addEventListener('pointerleave', () => { pendingGraphPointer = null; hoverIndex = null; hoverOverlayDirty = true; graphReadout.textContent = 'Наведите на график, чтобы увидеть вклад выбранной полосы.'; });
   canvas.addEventListener('wheel', (event) => { if (!event.shiftKey || ['lowpass','highpass','lowshelf','highshelf'].includes(eq.types[selectedBand])) return; event.preventDefault(); eq.setQ(selectedBand, eq.q[selectedBand] * Math.exp(-Math.sign(event.deltaY) * .08)); }, { passive: false });
   canvas.addEventListener('keydown', (event) => {
     const i = selectedBand, type = eq.types[i], fine = event.shiftKey ? 0.25 : 1;
@@ -711,6 +722,7 @@ export function eqSheet(ctx) {
       lastMeterUpdate = timestamp;
     }
     measureEqStage('spectrum', drawSpectrumOverlay);
+    if (pendingGraphPointer) measureEqStage('hover', processGraphPointer);
     if (hoverOverlayDirty) measureEqStage('hover', drawHoverOverlay);
     analyzerFrame = requestAnimationFrame(animateAnalyzer);
   };
