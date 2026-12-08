@@ -160,6 +160,9 @@ assert.equal(bandReset.slopes[4], 12, 'band reset should restore default slope')
 assert.equal(bandReset.bypassed[4], false, 'band reset should clear bypass');
 assert.equal(bandReset.soloBand, null, 'band reset should clear solo on the reset band');
 assert.equal(bandReset.resetBand(99), false, 'invalid band index should be rejected');
+bandReset.setGain(2, 5); bandReset.setGain(6, -4);
+assert.equal(bandReset.gains[2], 5, 'resetting one band must leave another boosted band unchanged');
+assert.equal(bandReset.gains[6], -4, 'resetting one band must leave another cut band unchanged');
 
 
 const flatState = { enabled:true, gains:Array(EQ.bands).fill(0), freqs:[...EQ.defaultFreqs], q:Array(EQ.bands).fill(1), types:Array(EQ.bands).fill('peaking'), slopes:Array(EQ.bands).fill(12), bypassed:Array(EQ.bands).fill(false), soloBand:null };
