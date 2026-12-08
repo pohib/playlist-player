@@ -237,7 +237,7 @@ export function eqSheet(ctx) {
     headroomDetails.textContent = headroom.clippingRiskDb > 0.05 ? `Выходной уровень превышает целевой −1 dBFS на ${headroom.clippingRiskDb.toFixed(1)} dB. Рекомендуется уменьшить ручное усиление.` : `Запас относительно целевого −1 dBFS: ${headroom.headroomDb.toFixed(1)} dB. Оценка для входа 0 dBFS, не true-peak анализ.`;
     headroomApply.disabled = headroom.clippingRiskDb <= 0.05 || headroom.limited || Math.abs(headroomRecommendation-eq.outputGain)<0.24;
     headroomApply.textContent = headroomApply.disabled ? 'Запас по уровню достаточен' : `Установить Output Gain ${headroomRecommendation.toFixed(1)} dB`;
-    graphSnapshot = { individual, total: tot, interaction };
+    graphSnapshot = { individual, total: tot, interaction, phase: unwrapPhaseRadians(totalPhase) };
     c.clearRect(0, 0, W, H); c.font = `${10 * d}px Segoe UI, sans-serif`; c.lineWidth = d;
     const xAt = (f) => Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W;
     c.strokeStyle = 'rgba(255,255,255,.105)'; c.fillStyle = 'rgba(255,255,255,.48)'; c.beginPath();
@@ -290,7 +290,7 @@ export function eqSheet(ctx) {
       c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.35 * d; c.setLineDash([6 * d, 4 * d]); c.stroke(); c.setLineDash([]);
     }
     if (showPhase) {
-      const unwrapped = unwrapPhaseRadians(totalPhase);
+      const unwrapped = graphSnapshot.phase;
       let phaseLimit = 180;
       for (const value of unwrapped) phaseLimit = Math.max(phaseLimit, Math.abs(value * 180 / Math.PI));
       phaseLimit = Math.min(1440, Math.ceil(phaseLimit / 90) * 90);
@@ -407,7 +407,8 @@ export function eqSheet(ctx) {
         const frequency = freqs[index], data = graphSnapshot.interaction;
         const bandDb = data.bandDb[selectedBand][index], totalDb = data.totalDb[index], withoutDb = data.withoutSelectedDb[index], cancelDb = data.cancellationDb[index];
         const signed = (value) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
-        graphReadout.textContent = `${fmtHz(frequency)} Hz  ·  B${selectedBand + 1}: ${signed(bandDb)} dB  ·  итог: ${signed(totalDb)} dB  ·  без B${selectedBand + 1}: ${signed(withoutDb)} dB  ·  компенсация: ${cancelDb.toFixed(1)} dB`;
+        const phaseText = showPhase && graphSnapshot.phase ? `  ·  фаза: ${(graphSnapshot.phase[index] * 180 / Math.PI).toFixed(1)}°` : '';
+        graphReadout.textContent = `${fmtHz(frequency)} Hz  ·  B${selectedBand + 1}: ${signed(bandDb)} dB  ·  итог: ${signed(totalDb)} dB  ·  без B${selectedBand + 1}: ${signed(withoutDb)} dB  ·  компенсация: ${cancelDb.toFixed(1)} dB${phaseText}`;
       }
       return;
     }
