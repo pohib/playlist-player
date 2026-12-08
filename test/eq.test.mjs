@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateEqResponseDb, calculateHeadroom, calculateEqPhaseResponseRadians, LevelMeterModel, estimateTruePeak } from '../renderer/js/eq.js';
+import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateEqResponseDb, calculateHeadroom, calculateEqPhaseResponseRadians, LevelMeterModel, estimateTruePeak, spectrumLevelToDbfs, spectrumDbfsToY } from '../renderer/js/eq.js';
 for (const q of [0.1, 0.25, 0.5, 1, 2, 8, 18]) assert.ok(Math.abs(octavesToQ(qToOctaves(q)) - q) < 1e-8, 'Q and octave bandwidth conversions should be reversible');
 assert.ok(qToOctaves(0.5) > qToOctaves(2), 'lower Q should represent a wider filter bandwidth');
 const wrappedPhase = unwrapPhaseRadians(Float32Array.from([170, -170, -150].map((v) => v * Math.PI / 180)));
@@ -35,6 +35,12 @@ assert.equal(findResponseIssues(issueFrequencies, new Float32Array(9), { thresho
 
 const spectrum = new SpectrumModel();
 assert.equal(BARS, 96, 'desktop spectrum should expose a detailed 96-band logarithmic spectrum');
+assert.equal(spectrumLevelToDbfs(1, 0), 0, 'full-scale spectrum level should map to 0 dBFS');
+assert.equal(spectrumLevelToDbfs(0, 0), -96, 'zero spectrum level should map to the -96 dBFS floor');
+assert.equal(spectrumLevelToDbfs(0.5, 9), -57, 'spectrum sensitivity offset must be reversed when displaying calibrated dBFS');
+assert.equal(spectrumDbfsToY(-24, 24, 120), 0, 'selected spectrum range top must map to 0 dBFS');
+assert.equal(spectrumDbfsToY(-12, 24, 120), 60, 'selected spectrum range midpoint must map to half canvas height');
+assert.equal(spectrumDbfsToY(-48, 24, 120), 120, 'levels below the selected spectrum range must clamp at its bottom edge');
 const analyser = {
   frequencyBinCount: 1024,
   level: -6,
@@ -42,7 +48,13 @@ const analyser = {
 };
 spectrum.attach(analyser, 48000);
 const initialAnalyzerSettings = spectrum.configure({ sensitivityDb: 9, smoothing: 0.55, peakFall: 0.008 });
-assert.deepEqual(initialAnalyzerSettings, { sensitivityDb: 9, smoothing: 0.55, peakFall: 0.008 }, 'analyzer controls should retain independent settings');
+assert.deepEqual(initialAnalyzerSettings, { sensitivityDb: 9, smoothing: 0.55, peakFall: 0.008, rangeDb: 96 }, 'analyzer controls should retain independent settings and preserve the legacy full-scale range by default');
+assert.equal(spectrum.rangeDb, 96, 'the spectrum range should default to the previous full -96..0 dBFS view');
+spectrum.configure({ rangeDb: 42 });
+assert.equal(spectrum.rangeDb, 42, 'spectrum dBFS range should be independently configurable');
+assert.equal(spectrum.configure({ rangeDb: 120 }).rangeDb, 96, 'spectrum dBFS range should clamp to its supported maximum');
+assert.equal(spectrum.configure({ rangeDb: 18 }).rangeDb, 24, 'spectrum dBFS range should clamp to its supported minimum');
+spectrum.configure({ rangeDb:96 });
 assert.equal(spectrum.sensitivityDb, 9, 'sensitivity should affect the FFT level floor');
 assert.equal(spectrum.smoothing, 0.55, 'smoothing should configure bar attack and release');
 assert.equal(spectrum.peakFall, 0.008, 'peak fall should configure peak marker decay');

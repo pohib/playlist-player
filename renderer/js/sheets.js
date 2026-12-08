@@ -3,7 +3,7 @@ import { h, formatTime, clamp, uuid, unwrap } from './util.js';
 import { icon } from './icons.js';
 import { sheet, toast, toggle, confirmDialog, promptDialog, popMenu } from './ui-core.js';
 import { prefs, ACCENTS } from './prefs.js';
-import { EQ, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateHeadroom } from './eq.js';
+import { EQ, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateHeadroom, spectrumLevelToDbfs, spectrumDbfsToY } from './eq.js';
 import { playlistCover, trackCover, spectrumCanvas } from './components.js';
 import { FAVORITES_ID, isPlayable } from './store.js';
 
@@ -241,7 +241,7 @@ export function eqSheet(ctx) {
       h('div.eq-level-track', inputMeterBar), inputMeterMeta),
     h('div.eq-level-meter', h('div.eq-level-heading', h('b', 'Выход · после EQ'), outputMeterValue),
       h('div.eq-level-track', outputMeterBar), outputMeterMeta));
-  const spectrumSettings = ctx.player.spectrum?.configure?.() || { sensitivityDb:0, smoothing:0.72, peakFall:0.0035 };
+  const spectrumSettings = ctx.player.spectrum?.configure?.() || { sensitivityDb:0, smoothing:0.72, peakFall:0.0035, rangeDb:96 };
   const makeSpectrumSetting = (label, key, min, max, step, format) => {
     const value = h('output', format(spectrumSettings[key]));
     const control = h('input', { type:'range', min, max, step, value:spectrumSettings[key], oninput:(event) => {
@@ -258,7 +258,8 @@ export function eqSheet(ctx) {
     h('div.eq-spectrum-settings-grid',
       makeSpectrumSetting('Чувствительность', 'sensitivityDb', -24, 24, 1, (v) => `${v > 0 ? '+' : ''}${Number(v).toFixed(0)} dB`),
       makeSpectrumSetting('Сглаживание', 'smoothing', 0.1, 0.95, 0.05, (v) => Number(v).toFixed(2)),
-      makeSpectrumSetting('Спад пиков', 'peakFall', 0.001, 0.02, 0.001, (v) => Number(v).toFixed(3))));
+      makeSpectrumSetting('Спад пиков', 'peakFall', 0.001, 0.02, 0.001, (v) => Number(v).toFixed(3)),
+      makeSpectrumSetting('Диапазон шкалы dBFS', 'rangeDb', 24, 96, 6, (v) => `−${Number(v).toFixed(0)}…0 dBFS`)));
   const spectrumModeLabels = { post:'Спектр: после EQ', pre:'Спектр: до EQ', compare:'Спектр: сравнение' };
   const spectrumModeToggle = h('button.chip.eq-spectrum-mode', { type:'button', title:'Переключить спектр до EQ, после EQ или сравнение', 'aria-label':spectrumModeLabels[spectrumMode], onclick: () => { spectrumMode = ({ post:'pre', pre:'compare', compare:'post' })[spectrumMode]; spectrumModeToggle.textContent = spectrumModeLabels[spectrumMode]; spectrumModeToggle.setAttribute('aria-label', spectrumModeLabels[spectrumMode]); spectrumModeToggle.classList.toggle('on', spectrumMode === 'compare'); drawGraph(); } }, spectrumModeLabels[spectrumMode]);
   let graphCacheKey = null, lastDrawSignature = null;
@@ -606,7 +607,9 @@ export function eqSheet(ctx) {
     const postBars = postSpectrum?.bars, preBars = preSpectrum?.bars, peakBars = postSpectrum?.peaks;
     const liveBars = spectrumMode === 'pre' ? preBars : postBars;
     if (!liveBars?.length) return;
-    const yAt = (v) => H - clamp(v, 0, 1) * H;
+    const spectrumRangeDb = postSpectrum?.rangeDb ?? 96;
+    const spectrumSensitivityDb = postSpectrum?.sensitivityDb ?? 0;
+    const yAt = (v) => spectrumDbfsToY(spectrumLevelToDbfs(v, spectrumSensitivityDb), spectrumRangeDb, H);
     if (!spectrumGradient) {
       spectrumGradient = c.createLinearGradient(0, 0, W, 0);
       spectrumGradient.addColorStop(0, spectrumThemeA);
@@ -626,7 +629,7 @@ export function eqSheet(ctx) {
     else trace(liveBars, 'rgba(255,255,255,.84)', 1.25);
     if (spectrumMode !== 'pre' && peakBars?.length) trace(peakBars, 'rgba(255,255,255,.42)', .8);
     c.font = (9 * d) + 'px Segoe UI, sans-serif'; c.fillStyle = 'rgba(255,255,255,.58)'; c.textAlign = 'right';
-    c.fillText('0 dBFS', W - 7 * d, 11 * d); c.fillText('-48', W - 7 * d, H / 2); c.fillText('-96', W - 7 * d, H - 5 * d); c.textAlign = 'left';
+    c.fillText('0 dBFS', W - 7 * d, 11 * d); c.fillText(`-${Math.round(spectrumRangeDb / 2)}`, W - 7 * d, H / 2); c.fillText(`-${Math.round(spectrumRangeDb)}`, W - 7 * d, H - 5 * d); c.textAlign = 'left';
   };
   // Cursor feedback is painted separately: moving the pointer must not repaint
   // the 1024-point EQ/phase curves or rebuild their cached DSP response.

@@ -307,6 +307,8 @@ assert.ok(sheets.includes("'aria-label': 'Загрузить сохранённ�
 
 assert.ok(sheets.includes('const curveYBuffers = new WeakMap()') && sheets.includes('curveYBuffers.get(ctx)'), 'smooth spectrum traces must reuse typed-array scratch buffers instead of allocating every frame');
 assert.ok(sheets.includes('const spectrumContext = spectrumOverlay.getContext(\'2d\')') && sheets.includes('refreshSpectrumSize()') && sheets.includes('spectrumResizeObserver?.observe(spectrumOverlay)'), 'EQ spectrum canvas context and geometry must be cached and refreshed by ResizeObserver');
+assert.ok(sheets.includes("makeSpectrumSetting('Диапазон шкалы dBFS', 'rangeDb', 24, 96, 6") && sheets.includes('spectrumLevelToDbfs(v, spectrumSensitivityDb)') && sheets.includes('spectrumDbfsToY(') && sheets.includes('Math.round(spectrumRangeDb)'), 'live spectrum must expose its own persistent dBFS range independently of the EQ response scale');
+assert.ok(equalizer.includes('spectrumLevelToDbfs') && equalizer.includes('spectrumDbfsToY') && equalizer.includes('rangeDb: this.rangeDb'), 'spectrum range projection must be independently tested and persisted by SpectrumModel');
 assert.ok(sheets.includes('if (!spectrumGradient)') && sheets.includes('refreshSpectrumTheme()') && sheets.includes('spectrumThemeObserver?.observe'), 'EQ spectrum gradient and theme colors must be cached until size or theme changes');
 
 
