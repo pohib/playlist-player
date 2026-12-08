@@ -48,9 +48,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertNotIn("var dbs = [Float](repeating: -120, count: bars)", self.equalizer)
 
     def test_playback_clock_updates_are_isolated_from_player_layouts(self):
-        full_view = self.full_player.split("struct FullPlayerView: View", 1)[1].split(
-            "\\nstruct SleepTimerSheet", 1
-        )[0]
+        full_view = self.full_player.split("struct FullPlayerView: View", 1)[1].split("struct SleepTimerSheet: View", 1)[0]
         self.assertNotIn("@EnvironmentObject var clock: PlaybackClock", full_view)
         self.assertIn("FullPlayerSeekBar()", full_view)
         self.assertIn("FullPlayerStatusLine()", full_view)
