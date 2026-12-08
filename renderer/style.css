@@ -1327,3 +1327,17 @@ button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini {
 @media (max-width:999px) { .mini .mini-seek-row { display:none !important; } }
 
 @media (min-width:1000px) { .mini .mprog { display:none; } }
+
+/* Per-band reset affordance. */
+.eq-pro-sheet .band-toggle.band-reset {
+  min-width:30px; width:30px; padding:0; color:rgba(255,255,255,.72);
+  border-color:rgba(255,255,255,.16); background:rgba(255,255,255,.055);
+}
+.eq-pro-sheet .band-toggle.band-reset:hover {
+  color:#fff; border-color:rgba(var(--a-rgb),.48);
+  background:linear-gradient(135deg,rgba(var(--a-rgb),.20),rgba(var(--b-rgb),.16));
+  box-shadow:0 0 12px rgba(var(--a-rgb),.14),inset 0 1px rgba(255,255,255,.12);
+}
+.eq-pro-sheet .band-toggle.band-reset:focus-visible {
+  outline:2px solid rgba(var(--a-rgb),.72); outline-offset:2px;
+}
