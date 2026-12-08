@@ -13,6 +13,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
         cls.components = (SOURCES / "PlayerComponents.swift").read_text(encoding="utf-8")
         cls.full_player = (SOURCES / "FullPlayerViews.swift").read_text(encoding="utf-8")
         cls.equalizer = (SOURCES / "Equalizer.swift").read_text(encoding="utf-8")
+        cls.theme = (SOURCES / "Theme.swift").read_text(encoding="utf-8")
 
     def test_local_audio_spectrum_tap_only_runs_during_playback(self):
         engine = self.playback.split("final class EngineBackend", 1)[1].split(
@@ -46,6 +47,12 @@ class IOSPerformanceContractTests(unittest.TestCase):
     def test_fft_band_scratch_storage_is_reused(self):
         self.assertIn("private var dbs: [Float]", self.equalizer)
         self.assertNotIn("var dbs = [Float](repeating: -120, count: bars)", self.equalizer)
+
+    def test_remote_track_artwork_is_downsampled_and_cached(self):
+        self.assertIn("CGImageSourceCreateWithData(data as CFData, nil)", self.theme)
+        self.assertIn("kCGImageSourceThumbnailMaxPixelSize: maxPixelSize", self.theme)
+        self.assertIn("CachedRemoteImage(url: url, targetSize: size)", self.theme)
+        self.assertNotIn("AsyncImage(url: url)", self.theme)
 
     def test_playback_clock_updates_are_isolated_from_player_layouts(self):
         full_view = self.full_player.split("struct FullPlayerView: View", 1)[1].split("struct SleepTimerSheet: View", 1)[0]

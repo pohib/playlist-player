@@ -129,6 +129,8 @@ def localize_subject(subject: str, prefix: str, category_hint: str | None = None
             "Снижена нагрузка на iPhone: спектр анализируется реже, а аудиоанализатор отключается на паузе.",
         "isolate playback clock updates from player views":
             "Обновление времени воспроизведения изолировано от основного интерфейса плеера, чтобы не перерисовывать обложку и элементы управления на каждом тике.",
+        "downsample and cache remote track artwork":
+            "Удалённые обложки уменьшаются до фактического размера отображения и повторно используются из кэша, снижая расход памяти при прокрутке библиотеки.",
     }
     if key in exact:
         return exact[key]

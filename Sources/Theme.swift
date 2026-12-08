@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import ImageIO
+import Foundation
 
 enum AccentTheme: String, CaseIterable, Identifiable {
     case systemDefault = "default"
@@ -182,7 +183,7 @@ enum LocalImageCache {
     }()
 
     private static func cacheKey(for url: URL, maxPixelSize: Int) -> NSString {
-        "\(url.path)#\(maxPixelSize)" as NSString
+        "\(url.absoluteString)#\(maxPixelSize)" as NSString
     }
 
     static func cachedImage(at url: URL, targetSize: CGFloat) -> UIImage? {
@@ -215,6 +216,37 @@ enum LocalImageCache {
         }
         return loaded
     }
+
+    static func loadRemoteImage(at url: URL, targetSize: CGFloat) async -> UIImage? {
+        let maxPixelSize = max(1, Int((targetSize * 3).rounded(.up)))
+        let key = cacheKey(for: url, maxPixelSize: maxPixelSize)
+        if let cached = cache.object(forKey: key) { return cached }
+
+        guard let (data, _) = try? await URLSession.shared.data(from: url),
+              !Task.isCancelled else { return nil }
+        let loaded = await Task.detached(priority: .utility) {
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+                return nil as UIImage?
+            }
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+            ]
+            guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+                return nil as UIImage?
+            }
+            return UIImage(cgImage: image)
+        }.value
+
+        if let loaded {
+            let cost = loaded.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+            cache.setObject(loaded, forKey: key, cost: cost)
+        }
+        return loaded
+    }
+
 }
 
 private struct CachedLocalImage<Placeholder: View>: View {
@@ -244,6 +276,33 @@ private struct CachedLocalImage<Placeholder: View>: View {
     }
 }
 
+private struct CachedRemoteImage<Placeholder: View>: View {
+    let url: URL
+    let targetSize: CGFloat
+    @ViewBuilder let placeholder: () -> Placeholder
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                placeholder()
+            }
+        }
+        .task(id: url) {
+            image = nil
+            if let cached = LocalImageCache.cachedImage(at: url, targetSize: targetSize) {
+                image = cached
+                return
+            }
+            let loaded = await LocalImageCache.loadRemoteImage(at: url, targetSize: targetSize)
+            guard !Task.isCancelled else { return }
+            image = loaded
+        }
+    }
+}
+
 struct TrackCover: View {
     let track: Track?
     let size: CGFloat
@@ -262,12 +321,8 @@ struct TrackCover: View {
             } else if let url = AudioPaths.coverURL(for: t), FileManager.default.fileExists(atPath: url.path) {
                 CachedLocalImage(url: url, targetSize: size) { placeholder(t.artist + t.title) }
             } else if let s = t.coverURL, let url = URL(string: s) {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    } else {
-                        placeholder(t.artist + t.title)
-                    }
+                CachedRemoteImage(url: url, targetSize: size) {
+                    placeholder(t.artist + t.title)
                 }
             } else {
                 placeholder(t.artist + t.title)

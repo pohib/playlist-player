@@ -87,6 +87,10 @@ class ReleaseVersionTests(unittest.TestCase):
             "изолировано от основного интерфейса",
             localize_subject("perf(ios): isolate playback clock updates from player views", "perf").lower(),
         )
+        self.assertIn(
+            "уменьшаются до фактического размера",
+            localize_subject("perf(ios): downsample and cache remote track artwork", "perf").lower(),
+        )
 
     def test_changelog_deduplicates_repeated_entries(self):
         notes = changelog_section("1.5.6", [
