@@ -384,8 +384,14 @@ export function findResponseIssues(frequencies, responseDb, { thresholdDb = 3, m
 
 export const BARS = 96;
 // Spectrum bars use a sensitivity-dependent normalized floor; these helpers recover
-// the calibrated dBFS value and project it into an independently selectable visible range.
+// calibrated dBFS values and project them either into a standalone meter range or
+// onto the EQ response graph's shared signed dB axis.
 export const spectrumLevelToDbfs = (level, sensitivityDb = 0) => { const span = 192 + clamp(Number(sensitivityDb) || 0, -24, 24); return clamp(Number(level) * span - span, -192, 0); };
+export const spectrumDbfsToResponseY = (dbfs, responseRangeDb = 18, height = 1) => {
+  const range = clamp(Number(responseRangeDb) || 18, 6, 24);
+  const level = clamp(Number(dbfs) || 0, -range, 0);
+  return height / 2 - (level / range) * (height / 2);
+};
 export const spectrumDbfsToY = (dbfs, rangeDb = 96, height = 1) => {
   const range = clamp(Number(rangeDb) || 96, 24, 192);
   return height - clamp((Number(dbfs) + range) / range, 0, 1) * height;

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateEqResponseDb, calculateHeadroom, calculateEqPhaseResponseRadians, LevelMeterModel, estimateTruePeak, spectrumLevelToDbfs, spectrumDbfsToY } from '../renderer/js/eq.js';
+import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateEqResponseDb, calculateHeadroom, calculateEqPhaseResponseRadians, LevelMeterModel, estimateTruePeak, spectrumLevelToDbfs, spectrumDbfsToY, spectrumDbfsToResponseY } from '../renderer/js/eq.js';
 for (const q of [0.1, 0.25, 0.5, 1, 2, 8, 18]) assert.ok(Math.abs(octavesToQ(qToOctaves(q)) - q) < 1e-8, 'Q and octave bandwidth conversions should be reversible');
 assert.ok(qToOctaves(0.5) > qToOctaves(2), 'lower Q should represent a wider filter bandwidth');
 const wrappedPhase = unwrapPhaseRadians(Float32Array.from([170, -170, -150].map((v) => v * Math.PI / 180)));
@@ -44,6 +44,11 @@ assert.equal(spectrumDbfsToY(-24, 24, 120), 120, 'selected spectrum range floor 
 assert.equal(spectrumDbfsToY(-48, 24, 120), 120, 'levels below the selected spectrum range must clamp at its bottom edge');
 assert.equal(spectrumDbfsToY(-192, 192, 120), 120, 'the expanded spectrum floor must map to the bottom edge');
 assert.equal(spectrumDbfsToY(-96, 192, 120), 60, 'the expanded spectrum midpoint must retain its correct vertical position');
+assert.equal(spectrumDbfsToResponseY(0, 18, 120), 60, '0 dBFS must align with the 0 dB EQ response line');
+assert.equal(spectrumDbfsToResponseY(-9, 18, 120), 90, '-9 dBFS must occupy the lower half of an ±18 dB EQ viewport');
+assert.equal(spectrumDbfsToResponseY(-18, 18, 120), 120, 'the selected negative dBFS range must reach the bottom of the matching EQ viewport');
+assert.equal(spectrumDbfsToResponseY(-24, 6, 120), 120, 'dBFS values below the selected EQ scale must clamp at the graph floor');
+assert.equal(spectrumDbfsToResponseY(-6, 6, 120), 120, 'changing the EQ vertical scale must update the dBFS graph projection one-to-one');
 const analyser = {
   frequencyBinCount: 1024,
   level: -6,
