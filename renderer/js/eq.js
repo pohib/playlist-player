@@ -442,6 +442,7 @@ export class SpectrumModel {
  * ITU-R BS.1770 measurement or a substitute for a compliant true-peak meter.
  */
 const TRUE_PEAK_KERNELS = new Map();
+const TRUE_PEAK_PADDED_SAMPLES = new WeakMap();
 function truePeakKernel(factor, taps) {
   const key = factor + ':' + taps;
   let kernels = TRUE_PEAK_KERNELS.get(key);
@@ -460,22 +461,34 @@ function truePeakKernel(factor, taps) {
   TRUE_PEAK_KERNELS.set(key, kernels);
   return kernels;
 }
-export function estimateTruePeak(samples, oversample = 4, radius = 8) {
+export function estimateTruePeak(samples, oversample = 4, radius = 8, samplePeakHint = null) {
   const data = samples || [];
   if (!data.length) return 0;
   const factor = Math.max(2, Math.min(16, Math.floor(Number(oversample) || 4)));
   const taps = Math.max(4, Math.min(12, Math.floor(Number(radius) || 8)));
   const kernels = truePeakKernel(factor, taps);
-  let peak = 0;
+  // Integer-phase sinc samples are exactly the original samples.
+  let peak = Number.isFinite(samplePeakHint) ? Math.max(0, samplePeakHint) : 0;
+  let padded = TRUE_PEAK_PADDED_SAMPLES.get(data);
+  const paddedLength = data.length + taps * 2 - 1;
+  if (!padded || padded.length !== paddedLength) {
+    padded = new Float64Array(paddedLength);
+    TRUE_PEAK_PADDED_SAMPLES.set(data, padded);
+  }
+  let samplePeak = peak;
   for (let i = 0; i < data.length; i++) {
-    for (let step = 0; step < factor; step++) {
+    const value = Number.isFinite(data[i]) ? data[i] : 0;
+    padded[i + taps - 1] = value;
+    if (!Number.isFinite(samplePeakHint)) samplePeak = Math.max(samplePeak, Math.abs(value));
+  }
+  padded.fill(padded[taps - 1], 0, taps - 1);
+  padded.fill(padded[taps + data.length - 2], taps + data.length - 1);
+  peak = Math.max(peak, samplePeak);
+  for (let i = 0; i < data.length; i++) {
+    for (let step = 1; step < factor; step++) {
       const kernel = kernels[step], weights = kernel.weights;
-      let weighted = 0, index = 0;
-      for (let offset = -taps + 1; offset <= taps; offset++) {
-        const boundedIndex = Math.max(0, Math.min(data.length - 1, i + offset));
-        const sample = Number.isFinite(data[boundedIndex]) ? data[boundedIndex] : 0;
-        weighted += sample * weights[index++];
-      }
+      let weighted = 0;
+      for (let offset = 0; offset < weights.length; offset++) weighted += padded[i + offset] * weights[offset];
       const reconstructed = Math.abs(kernel.weightSum) > 1e-9 ? weighted / kernel.weightSum : 0;
       peak = Math.max(peak, Math.abs(reconstructed));
     }
@@ -508,7 +521,7 @@ export class LevelMeterModel {
         const current = Number.isFinite(data[i]) ? data[i] : 0;
         sumSquares += current * current; sampleCount++; channelPeak = Math.max(channelPeak, Math.abs(current));
       }
-      if (measureTruePeak) measuredTruePeak = Math.max(measuredTruePeak, estimateTruePeak(data, this.oversample));
+      if (measureTruePeak) measuredTruePeak = Math.max(measuredTruePeak, estimateTruePeak(data, this.oversample, 8, channelPeak));
       channelPeaks.push(channelPeak);
       samplePeak = Math.max(samplePeak, channelPeak);
     }
