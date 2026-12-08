@@ -621,18 +621,57 @@ export function eqSheet(ctx) {
     update(ctx.player.outputLevel, outputMeterValue, outputMeterMeta, outputMeterBar);
   };
   let analyzerFrame = 0, lastGraphDraw = 0;
+  // Lightweight opt-in profiling, readable in DevTools with window.__eqPerf.snapshot().
+  // Samples are bounded and no console output or per-frame DOM updates are performed.
+  const eqPerfSamples = { raf: [], render: [], meters: [], graph: [], spectrum: [], hover: [] };
+  let eqPerfLastRaf = 0, eqPerfPrevious = window.__eqPerf;
+  const recordEqPerf = (key, value) => {
+    const samples = eqPerfSamples[key]; samples.push(value);
+    if (samples.length > 120) samples.shift();
+  };
+  const measureEqStage = (key, callback) => {
+    const started = performance.now();
+    try { return callback(); }
+    finally { recordEqPerf(key, performance.now() - started); }
+  };
+  const eqPerfApi = {
+    snapshot() {
+      const summarize = (values) => {
+        if (!values.length) return { avgMs:0, p95Ms:0, maxMs:0, samples:0 };
+        const sorted = [...values].sort((a,b) => a-b);
+        return { avgMs:Number((values.reduce((sum,v)=>sum+v,0)/values.length).toFixed(2)),
+          p95Ms:Number(sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.95)-1)].toFixed(2)),
+          maxMs:Number(sorted[sorted.length-1].toFixed(2)), samples:values.length };
+      };
+      return { rafFps:Number((1000/(eqPerfSamples.raf.reduce((sum,v)=>sum+v,0)/Math.max(1,eqPerfSamples.raf.length))).toFixed(1)),
+        renderFps:Number((1000/(eqPerfSamples.render.reduce((sum,v)=>sum+v,0)/Math.max(1,eqPerfSamples.render.length))).toFixed(1)),
+        stages:Object.fromEntries(Object.entries(eqPerfSamples).filter(([key])=>!['raf','render'].includes(key)).map(([key,values])=>[key,summarize(values)])) };
+    }
+  };
+  window.__eqPerf = eqPerfApi;
   const animateAnalyzer = (timestamp = 0) => {
     if (!s.el.isConnected) return;
+    if (eqPerfLastRaf) recordEqPerf('raf', timestamp - eqPerfLastRaf);
+    eqPerfLastRaf = timestamp;
     if (timestamp - lastGraphDraw >= 33) {
-      updateLevelMeters();
-      drawCurve();
-      drawSpectrumOverlay();
-      drawHoverOverlay();
+      const renderStarted = performance.now();
+      measureEqStage('meters', updateLevelMeters);
+      measureEqStage('graph', drawCurve);
+      measureEqStage('spectrum', drawSpectrumOverlay);
+      measureEqStage('hover', drawHoverOverlay);
+      recordEqPerf('render', performance.now() - renderStarted);
       lastGraphDraw = timestamp;
     }
     analyzerFrame = requestAnimationFrame(animateAnalyzer);
   };
-  const oc = s.close; s.close = () => { cancelAnimationFrame(analyzerFrame); un(); oc(); }; render(); analyzerFrame = requestAnimationFrame(animateAnalyzer);
+  const oc = s.close; s.close = () => {
+    cancelAnimationFrame(analyzerFrame); un();
+    if (window.__eqPerf === eqPerfApi) {
+      if (eqPerfPrevious === undefined) delete window.__eqPerf;
+      else window.__eqPerf = eqPerfPrevious;
+    }
+    oc();
+  }; render(); analyzerFrame = requestAnimationFrame(animateAnalyzer);
 }
 
 // ======================= таймер сна =======================
