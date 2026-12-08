@@ -105,6 +105,8 @@ assert.ok(css.includes('1.6.26: compositor-friendly motion') && css.includes('.m
 assert.ok(!css.includes('margin-left:clamp(280px,28vw,350px)') && css.includes('@media (max-width:720px) { .mini .mini-tools .mini-spectrum { display:none; }'), 'mini spectrum must not use viewport-based margins that can push it under transport controls and must yield on narrow windows');
 assert.ok(css.includes('.full .volrow {') && css.includes('border-radius:18px') && css.includes('border:1px solid rgba(255,255,255,.15)'), 'full-player volume control must be a rounded glass panel');
 assert.ok(equalizer.includes('sensitivityDb') && equalizer.includes('peakFall') && equalizer.includes('configure(values'), 'spectrum analyzer must expose persistent sensitivity and peak controls');
+assert.ok(equalizer.includes('this.truePeakIntervalMs = 100') && equalizer.includes('lastTruePeakUpdate') && equalizer.includes('const measureTruePeak ='), 'expensive windowed-sinc true-peak reconstruction must be rate-limited while sample peak and RMS remain live');
+assert.ok(equalizer.includes('const TRUE_PEAK_KERNELS = new Map()') && equalizer.includes('function truePeakKernel(factor, taps)'), 'true-peak sinc and window coefficients must be precomputed and reused instead of evaluating trigonometric functions for every audio sample');
 assert.ok(sheets.includes("eq.captureAB('A')") && sheets.includes("eq.selectAB('B')"), 'equalizer UI must support A/B snapshots and switching');
 assert.ok(css.includes('grid-template-columns:repeat(4,minmax(230px,1fr))') && css.includes('width:min(1680px,calc(100vw - 48px))'), 'EQ workbench must expand and use readable four-column band cards');
 
