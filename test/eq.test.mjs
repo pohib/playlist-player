@@ -71,13 +71,13 @@ const makeRateModel = () => {
   return { model, source };
 };
 const sixtyFps = makeRateModel(), oneTwentyFps = makeRateModel();
-for (let frame = 0; frame < 60; frame++) sixtyFps.model.update(frame * 1000 / 60);
-for (let frame = 0; frame < 120; frame++) oneTwentyFps.model.update(frame * 1000 / 120);
+for (let frame = 0; frame <= 60; frame++) sixtyFps.model.update(frame * 1000 / 60);
+for (let frame = 0; frame <= 120; frame++) oneTwentyFps.model.update(frame * 1000 / 120);
 assert.ok(Math.abs(sixtyFps.model.bars[40] - oneTwentyFps.model.bars[40]) < 1e-4, 'spectrum attack and release must be frame-rate independent at 60 and 120 Hz');
 assert.ok(Math.abs(sixtyFps.model.peaks[40] - oneTwentyFps.model.peaks[40]) < 1e-4, 'spectrum peak hold must be frame-rate independent at 60 and 120 Hz');
 sixtyFps.source.level = -120; oneTwentyFps.source.level = -120;
-for (let frame = 60; frame < 120; frame++) sixtyFps.model.update(frame * 1000 / 60);
-for (let frame = 120; frame < 240; frame++) oneTwentyFps.model.update(frame * 1000 / 120);
+for (let frame = 61; frame <= 120; frame++) sixtyFps.model.update(frame * 1000 / 60);
+for (let frame = 121; frame <= 240; frame++) oneTwentyFps.model.update(frame * 1000 / 120);
 assert.ok(Math.abs(sixtyFps.model.bars[40] - oneTwentyFps.model.bars[40]) < 1e-4, 'spectrum release must decay at the same rate on different refresh rates');
 assert.ok(Math.abs(sixtyFps.model.peaks[40] - oneTwentyFps.model.peaks[40]) < 1e-4, 'peak markers must decay at the same rate on different refresh rates');
 
