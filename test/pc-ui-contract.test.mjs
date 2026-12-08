@@ -338,3 +338,6 @@ const downloads = fs.readFileSync(new URL('../renderer/js/downloads.js', import.
 assert.ok(views.includes("label: 'Скачать'") && views.includes('ctx.dl.startTrack(pid, t.id)'), 'each downloadable track must expose an individual download action');
 assert.ok(downloads.includes('startTrack(pid, trackId)') && downloads.includes('this.start(pid, [trackId])'), 'download manager must support single-track jobs');
 assert.ok(sheets.includes('api().updates.status()') && sheets.includes('updateReady = Boolean(u.v.ready'), 'settings must restore downloaded updater state when reopened');
+
+assert.ok(sheets.includes("['bandpass','Band-pass']") && sheets.includes("const bandPass = eq.types[i] === 'bandpass'") && sheets.includes('gain.hidden = bandPass'), 'band-pass filter must expose its type while hiding inapplicable gain controls');
+assert.ok(equalizer.includes("'bandpass'") && equalizer.includes('const BAND_TYPES'), 'EQ model must accept band-pass as a persisted filter type');

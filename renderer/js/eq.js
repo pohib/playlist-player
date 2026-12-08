@@ -169,7 +169,7 @@ export function calculateHeadroom(responseDb, outputGainDb=0, ceilingDb=-1) {
 }
 
 export const EQ = { defaultFreqs: [32, 90, 220, 520, 1200, 3000, 7200, 16000], maxGain: 18, minF: 20, maxF: 20000, minQ: 0.1, maxQ: 18, bands: 8, maxBands: 16 };
-const BAND_TYPES = ['peaking', 'lowshelf', 'highshelf', 'notch', 'lowpass', 'highpass'];
+const BAND_TYPES = ['peaking', 'lowshelf', 'highshelf', 'notch', 'bandpass', 'lowpass', 'highpass'];
 const expandLegacyBands = (values, fallback) => values?.length === 8 || (values?.length > 8 && values.length <= EQ.maxBands) ? [...values] : values?.length === 5 ? [values[0], values[0], values[1], values[2], values[3], values[3], values[4], values[4]] : [...fallback];
 const normalizeBandArray = (values, fallback, map = (value) => value) => (Array.isArray(values) && values.length >= 1 && values.length <= EQ.maxBands ? values : fallback).map(map);
 export const EQ_PRESETS = [

@@ -131,11 +131,19 @@ const audioContext = {
   createGain() { return { gain: param(1), connect(target) { this.connections ||= []; this.connections.push(target); } }; },
   createBiquadFilter() { return makeNode(); },
 };
+const bandPassResponse = calculateEqResponseDb({ enabled: true, gains: [0], freqs: [1000], q: [2], types: ['bandpass'], slopes: [12], bypassed: [false], soloBand: null }, { sampleRate: 48000, points: 2048 });
+const bandPassPeak = Math.max(...bandPassResponse.responseDb);
+const nearest = (frequency) => { let index = 0, distance = Infinity; for (let i = 0; i < bandPassResponse.frequencies.length; i++) { const next = Math.abs(Math.log(bandPassResponse.frequencies[i] / frequency)); if (next < distance) { distance = next; index = i; } } return bandPassResponse.responseDb[index]; };
+assert.ok(bandPassPeak > -0.5 && nearest(100) < -15 && nearest(10000) < -15, 'band-pass response must pass its center frequency and attenuate both sides');
+const bandPassPhase = calculateEqPhaseResponseRadians({ enabled: true, gains: [0], freqs: [1000], q: [2], types: ['bandpass'], slopes: [12], bypassed: [false], soloBand: null }, { sampleRate: 48000, points: 256 });
+assert.ok([...bandPassPhase.phaseRadians].every(Number.isFinite), 'band-pass phase response must remain finite and unwrapped');
+
 const eq = new EqualizerModel();
 const [input, output] = eq.build(audioContext);
 eq.setGain(0, 1.26); assert.equal(eq.gains[0], 1.3, 'EQ gain controls must resolve to 0.1 dB precision');
 eq.setGain(0, -1.26); assert.equal(eq.gains[0], -1.3, 'negative EQ gain must use the same symmetric 0.1 dB precision');
 eq.setGain(0, 0);
+eq.setType(0, 'bandpass'); assert.equal(eq.types[0], 'bandpass', 'band-pass must be a supported editable filter type'); eq.setType(0, 'peaking');
 assert.ok(input && output, 'EQ graph should expose an input and output node');
 assert.equal(eq.stages.length, EQ.maxBands, 'EQ graph should preallocate independent dry/wet stages for up to sixteen bands');
 assert.equal(eq.filterChains.length, EQ.maxBands, 'each available EQ slot should own a four-stage filter chain');
