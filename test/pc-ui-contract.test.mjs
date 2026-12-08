@@ -229,6 +229,8 @@ assert.ok(sheets.includes('graphSnapshot = { individual, total: tot, interaction
 assert.ok(sheets.includes('graphReadout.textContent') && sheets.includes('итог:'), 'EQ graph hover readout must expose selected-band contribution and total response');
 assert.ok(sheets.includes('event.shiftKey) { selectedBand = hit.i; eq.setBypass(hit.i, !eq.bypassed[hit.i])'), 'Shift-clicking a band marker must toggle its bypass without dragging the curve');
 assert.ok(sheets.includes('eq-band-legend') && sheets.includes('Выбрать полосу B'), 'EQ graph must expose direct band selection controls');
+assert.ok(sheets.includes('eq.addBand(frequency, gain)') && sheets.includes('eq.addBand()') && sheets.includes('eq.removeBand(selectedBand)') && sheets.includes("canvas.addEventListener('dblclick'"), 'EQ UI must create graph points by double-click or button and remove the selected point');
+assert.ok(sheets.includes('Array.from({ length: eq.gains.length }') && sheets.includes('filters.slice(0, eq.gains.length)'), 'EQ graph and band cards must follow the dynamic point count');
 assert.ok(css.includes('.eq-band-legend') && css.includes('.eq-readout'), 'EQ contribution legend and readout must be styled');
 
 assert.ok(equalizer.includes('analyzeBandInteraction') && equalizer.includes('withoutSelectedDb') && equalizer.includes('cancellationDb'), 'EQ DSP analysis must calculate the counterfactual response and opposing-band compensation');
