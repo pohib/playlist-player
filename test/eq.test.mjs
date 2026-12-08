@@ -102,6 +102,17 @@ assert.equal(dynamicEq.gains.length, EQ.maxBands, 'maximum band count must remai
 assert.equal(dynamicEq.removeBand(0), true, 'custom EQ should support removing a point after reaching maximum capacity');
 assert.equal(dynamicEq.gains.length, EQ.maxBands - 1, 'removing a point should free a slot for a future point');
 
+const previousStorage = globalThis.localStorage;
+const persistedValues = new Map();
+globalThis.localStorage = { getItem(key) { return persistedValues.get(key) || null; }, setItem(key, value) { persistedValues.set(key, value); } };
+const persistentEq = new EqualizerModel();
+const persistentPoint = persistentEq.addBand(9300, -3.5);
+const restoredEq = new EqualizerModel();
+assert.equal(restoredEq.gains.length, EQ.bands + 1, 'user-created points must survive application restarts');
+assert.equal(restoredEq.freqs[persistentPoint], 9300, 'restored custom point must retain its frequency');
+assert.equal(restoredEq.gains[persistentPoint], -3.5, 'restored custom point must retain its gain');
+if (previousStorage === undefined) delete globalThis.localStorage; else globalThis.localStorage = previousStorage;
+
 const headroomEq = new EqualizerModel();
 headroomEq.build(audioContext);
 headroomEq.setGain(2, 6);
