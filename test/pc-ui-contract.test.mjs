@@ -82,6 +82,7 @@ assert.ok(sheets.includes('lastDrawSignature') && sheets.includes('if (drawSigna
 assert.ok(sheets.includes('drawSpectrumOverlay') && sheets.includes('eq-spectrum-overlay') && sheets.includes('graphCanvasStack'), 'live spectrum must render on an independent overlay without repainting static EQ curves');
 assert.ok(!sheets.includes('const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum;\n    const postBars'), 'static EQ graph painter must not sample or draw live spectrum data');
 assert.ok(read('renderer/style.css').includes('.eq-curve-stack .eq-spectrum-overlay') && read('renderer/style.css').includes('pointer-events:none'), 'spectrum overlay must not intercept EQ graph editing gestures');
+assert.ok(read('renderer/style.css').includes('.eq-pro-sheet .band { -webkit-backdrop-filter:none; backdrop-filter:none; }'), 'EQ band cards must avoid multiple expensive GPU backdrop-filter surfaces');
 assert.ok(sheets.includes('const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum') && sheets.includes('requestAnimationFrame(animateAnalyzer)'), 'EQ graph must overlay the live spectrum at animation-frame cadence');
 assert.ok(sheets.includes('cancelAnimationFrame(analyzerFrame)'), 'EQ analyzer animation must stop when its window closes');
 assert.ok(sheets.includes('timestamp - lastGraphDraw >= 33') && /updateLevelMeters\(\);\s*drawCurve\(\);/.test(sheets), 'EQ meter sampling and expensive canvas redraw must share a bounded 30fps update cadence');
