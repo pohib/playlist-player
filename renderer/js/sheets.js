@@ -292,7 +292,17 @@ export function eqSheet(ctx) {
       headroomDetails.textContent = headroom.clippingRiskDb > 0.05 ? `Выходной уровень превышает целевой −1 dBFS на ${headroom.clippingRiskDb.toFixed(1)} dB. Рекомендуется уменьшить ручное усиление.` : `Запас относительно целевого −1 dBFS: ${headroom.headroomDb.toFixed(1)} dB. Оценка для входа 0 dBFS, не true-peak анализ.`;
       headroomApply.disabled = headroom.clippingRiskDb <= 0.05 || headroom.limited || Math.abs(headroomRecommendation-eq.outputGain)<0.24;
       headroomApply.textContent = headroomApply.disabled ? 'Запас по уровню достаточен' : `Установить Output Gain ${headroomRecommendation.toFixed(1)} dB`;
-      graphSnapshot = { individual, total: tot, interaction, phase: unwrapPhaseRadians(totalPhase) };
+      const individualDb = individual.map((response) => { const db = new Float32Array(graphPoints); for (let i = 0; i < graphPoints; i++) db[i] = 20 * Math.log10(Math.max(1e-12, response[i])); return db; });
+      const totalDb = new Float32Array(graphPoints);
+      for (let i = 0; i < graphPoints; i++) totalDb[i] = 20 * Math.log10(Math.max(1e-12, tot[i]));
+      const conflictSpans = [];
+      let conflictStart = -1;
+      for (let i = 0; i <= graphPoints; i++) {
+        const conflict = i < graphPoints && interaction.boostDb[i] >= 3 && interaction.cutDb[i] >= 3 && interaction.cancellationDb[i] >= 3;
+        if (conflict && conflictStart < 0) conflictStart = i;
+        else if (!conflict && conflictStart >= 0) { conflictSpans.push([conflictStart, i - 1]); conflictStart = -1; }
+      }
+      graphSnapshot = { individual, individualDb, total: tot, totalDb, conflictSpans, activeBands, interaction, phase: unwrapPhaseRadians(totalPhase) };
       const issues = eq.enabled ? findResponseIssues(freqs, interaction.totalDb, { thresholdDb: 3, minOctaves: .4, maxIssues: 3 }) : [];
       const nextSignature = issues.map((item) => item.kind + ':' + item.index + ':' + item.levelDb.toFixed(1)).join('|') + '|' + activeBands.map((active, band) => active ? band + ':' + eq.freqs[band] + ':' + eq.gains[band] : '').join(',');
       if (nextSignature !== issueSignature) {
@@ -322,8 +332,7 @@ export function eqSheet(ctx) {
       }
       graphCacheKey = cacheKey;
     }
-    const { individual, total: tot, interaction } = graphSnapshot;
-    const activeBands = eq.gains.map((_, band) => eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band));
+    const { individual, individualDb, total: tot, totalDb, conflictSpans, activeBands, interaction } = graphSnapshot;
     c.clearRect(0, 0, W, H); c.font = `${10 * d}px Segoe UI, sans-serif`; c.lineWidth = d;
     const xAt = (f) => Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W;
     c.strokeStyle = 'rgba(255,255,255,.105)'; c.fillStyle = 'rgba(255,255,255,.48)'; c.beginPath();
@@ -331,21 +340,19 @@ export function eqSheet(ctx) {
     for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) { const x = xAt(f); c.moveTo(x, 0); c.lineTo(x, H); c.fillText(f >= 1000 ? `${f / 1000}k` : `${f}`, Math.min(W - 28 * d, x + 3 * d), H - 5 * d); } c.stroke();
     // Янтарные зоны отмечают частоты, где активные полосы одновременно
     // усиливают и ослабляют сигнал и частично компенсируют друг друга.
-    if (graphSnapshot) {
+    if (conflictSpans.length) {
       c.save(); c.fillStyle = 'rgba(255,176,64,.105)';
-      for (let i = 0; i < graphPoints; i++) {
-        const data = graphSnapshot.interaction;
-        if (data.boostDb[i] >= 3 && data.cutDb[i] >= 3 && data.cancellationDb[i] >= 3) {
-          const x = (i / (graphPoints - 1)) * W; c.fillRect(x, 0, Math.max(1, W / (graphPoints - 1) + 1), H);
-        }
+      for (const [start, end] of conflictSpans) {
+        const x1 = start / (graphPoints - 1) * W, x2 = (end + 1) / (graphPoints - 1) * W;
+        c.fillRect(x1, 0, Math.max(1, x2 - x1), H);
       }
       c.restore();
     }
     const grad = c.createLinearGradient(0, 0, W, 0); const st = getComputedStyle(document.documentElement); grad.addColorStop(0, st.getPropertyValue('--a')); grad.addColorStop(1, st.getPropertyValue('--b'));
-    individual.forEach((response, band) => {
-      const active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
+    individualDb.forEach((responseDb, band) => {
+      const active = activeBands[band];
       const color = band % 2 ? st.getPropertyValue('--b').trim() : st.getPropertyValue('--a').trim();
-      c.beginPath(); traceSmoothCurve(c, response, (m) => { const db = clamp(20 * Math.log10(m), -graphRangeDb, graphRangeDb); return H / 2 - (db / graphRangeDb) * (H / 2); }, W);
+      c.beginPath(); traceSmoothCurve(c, responseDb, (db) => H / 2 - (clamp(db, -graphRangeDb, graphRangeDb) / graphRangeDb) * (H / 2), W);
       if (band === selectedBand) { c.save(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = active ? .13 : .035; c.fillStyle = color; c.fill(); c.restore(); }
       c.strokeStyle = band === selectedBand ? color : 'rgba(255,255,255,.32)'; c.lineCap = 'round'; c.lineJoin = 'round';
       c.globalAlpha = band === selectedBand ? (active ? 1 : .38) : (active ? .52 : .16);
@@ -353,7 +360,7 @@ export function eqSheet(ctx) {
       if (!active) c.setLineDash([3 * d, 4 * d]);
       c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
     });
-    c.beginPath(); traceSmoothCurve(c, tot, (m) => { const db = clamp(20 * Math.log10(m), -graphRangeDb, graphRangeDb); return H / 2 - (db / graphRangeDb) * (H / 2); }, W);
+    c.beginPath(); traceSmoothCurve(c, totalDb, (db) => H / 2 - (clamp(db, -graphRangeDb, graphRangeDb) / graphRangeDb) * (H / 2), W);
     c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
     // Контрфактическая АЧХ: результат при обходе выбранной полосы.
     if (graphSnapshot && eq.enabled && !eq.bypassed[selectedBand] && (eq.soloBand == null || eq.soloBand === selectedBand)) {
