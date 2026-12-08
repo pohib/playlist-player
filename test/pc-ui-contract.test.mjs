@@ -263,3 +263,6 @@ assert.ok(css.includes('.eq-pro-sheet .band-toggle.band-reset:hover') && css.inc
 
 assert.ok(sheets.includes("canvas.addEventListener('dblclick'") && sheets.includes("selectedBand = nearest.i; eq.resetBand(nearest.i)"), 'double-clicking a graph point must reset only that EQ band');
 assert.ok(sheets.includes('Автоматически громкость не меняется; рекомендация применяется только вручную.'), 'headroom guidance must clearly distinguish diagnostics from automatic gain changes');
+
+assert.ok(sheets.includes("A · сохранено") && sheets.includes("A · пусто") && sheets.includes("'Перезаписать A'") && sheets.includes("'Перезаписать B'"), 'A/B slots must clearly expose empty, saved and overwrite states');
+assert.ok(sheets.includes("'aria-label': 'Загрузить сохранённое состояние A'") && sheets.includes("'aria-label': 'Сохранить текущие настройки в слот B'"), 'A/B controls must have descriptive accessible labels');
