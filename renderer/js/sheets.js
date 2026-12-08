@@ -136,20 +136,20 @@ export function settingsSheet(ctx) {
         row('wave', 'Спектр в списке треков', toggle(prefs.get('app.spectrum.playlist.enabled'), onPref('app.spectrum.playlist.enabled'))),
         row('wave', 'Спектр в мини-плеере', toggle(prefs.get('app.spectrum.mini.enabled'), onPref('app.spectrum.mini.enabled'))),
         row('wave', 'Спектр в полном плеере', toggle(prefs.get('app.spectrum.full.enabled'), onPref('app.spectrum.full.enabled'))),
-        h('div.tiny.muted', 'Диапазон шкалы dBFS для каждого спектра настраивается независимо.'),
-        ...[
-          ['app.spectrum.range.playlist', 'Диапазон dBFS · список треков'],
-          ['app.spectrum.range.mini', 'Диапазон dBFS · мини-плеер'],
-          ['app.spectrum.range.full', 'Диапазон dBFS · полный плеер']
-        ].map(([key, label]) => {
-          const initial = Math.max(24, Math.min(192, Number(prefs.get(key)) || 96));
-          const output = h('output', { style:{ minWidth:'92px', textAlign:'right', fontVariantNumeric:'tabular-nums' } }, `−${initial}…0 dBFS`);
-          const slider = h('input', { type:'range', min:24, max:192, step:24, value:initial, 'aria-label':label, style:{ width:'min(190px, 30vw)' }, oninput:(event) => {
-            const next = Math.max(24, Math.min(192, Number(event.target.value) || 96));
-            prefs.set(key, next); output.textContent = `−${next}…0 dBFS`;
-          } });
-          return row('sliders', label, h('div', { style:{ display:'flex', alignItems:'center', gap:'10px', minWidth:0 } }, slider, output));
-        })),
+        h('div.tiny.muted', 'Диапазон шкалы dBFS для каждого спектра настраивается независимо.')),
+      ...[
+        ['app.spectrum.range.playlist', 'Список треков'],
+        ['app.spectrum.range.mini', 'Мини-плеер'],
+        ['app.spectrum.range.full', 'Полный плеер']
+      ].map(([key, label]) => {
+        const initial = Math.max(24, Math.min(192, Number(prefs.get(key)) || 96));
+        const output = h('output', { style:{ minWidth:'92px', textAlign:'right', fontVariantNumeric:'tabular-nums', fontWeight:800 } }, `−${initial}…0 dBFS`);
+        const slider = h('input', { type:'range', min:24, max:192, step:24, value:initial, 'aria-label':`Диапазон шкалы dBFS · ${label}`, style:{ width:'min(190px, 30vw)' }, oninput:(event) => {
+          const next = Math.max(24, Math.min(192, Number(event.target.value) || 96));
+          prefs.set(key, next); output.textContent = `−${next}…0 dBFS`;
+        } });
+        return h('div.group', h('div.gh', 'Диапазон шкалы dBFS'), row('sliders', label, h('div', { style:{ display:'flex', alignItems:'center', gap:'10px', minWidth:0 } }, slider, output)));
+      }),
       h('div.group', h('div.gh', 'Главный экран'),
         row('clock', 'Недавно прослушанное', toggle(prefs.get('app.listening.recent.enabled'), onPref('app.listening.recent.enabled')), 'Компактная лента последних треков в библиотеке.'),
         row('gauge', 'Время и запуски треков', toggle(prefs.get('app.listening.stats.enabled'), onPref('app.listening.stats.enabled')), 'Сводка времени прослушивания и запусков за 7 дней.')),
@@ -305,7 +305,7 @@ export function eqSheet(ctx) {
       if (key === 'rangeDb') spectrumRangeDb = updated.rangeDb;
       value.textContent = format(updated[key]);
     } });
-    return h('label.eq-spectrum-control', h('span', label), control, value);
+    return h('label.eq-spectrum-control' + (key === 'rangeDb' ? '.eq-spectrum-control-range' : ''), h('span', label), control, value);
   };
   const spectrumSettingsPanel = h('details.eq-spectrum-settings',
     h('summary', 'Настройки спектроанализатора'),
@@ -660,7 +660,7 @@ export function eqSheet(ctx) {
     const bands = h('div.bands', Array.from({ length: eq.gains.length }, (_, i) => {
       const [lo, hi] = eq.freqRange(i); const bandPass = eq.types[i] === 'bandpass'; const sl = vslider(eq.gains[i], (v) => eq.setGain(i, v)); sl.hidden = bandPass;
       const fr = h('input', { type: 'range', min: 0, max: 1000, value: Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)), oninput: (e) => eq.setFreq(i, lo * Math.pow(hi / lo, e.target.value / 1000)) });
-      const q = h('input', { type: 'range', min: 0, max: 1000, title: 'Добротность', value: Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)), oninput: (e) => eq.setQ(i, EQ.minQ * Math.pow(EQ.maxQ / EQ.minQ, e.target.value / 1000)) });
+      const q = h('input', { type: 'range', min: 0, max: 1000, title: 'Ширина полосы · октавы', value: Math.round(1000 * (qToOctaves(EQ.minQ) - qToOctaves(eq.q[i])) / (qToOctaves(EQ.minQ) - qToOctaves(EQ.maxQ))), oninput: (e) => { const width = qToOctaves(EQ.minQ) - Number(e.target.value) / 1000 * (qToOctaves(EQ.minQ) - qToOctaves(EQ.maxQ)); eq.setQ(i, octavesToQ(width)); } });
       const showQ = !['lowshelf', 'highshelf', 'lowpass', 'highpass'].includes(eq.types[i]);
       const type = h('select.filter-type', { title: 'Тип фильтра', onchange: (e) => eq.setType(i, e.target.value) },
         ...[['peaking','Bell'],['lowshelf','Low shelf'],['highshelf','High shelf'],['notch','Notch'],['bandpass','Band-pass'],['lowpass','Low-pass'],['highpass','High-pass']].map(([v,n]) => h('option', { value:v }, n)));
@@ -677,7 +677,7 @@ export function eqSheet(ctx) {
           h('label.band-value', h('span', 'Частота · Hz'), h('input.band-number.band-freq', { type: 'number', min: lo.toFixed(1), max: hi.toFixed(1), step: '1', value: Math.round(eq.freqs[i]), onchange: (e) => eq.setFreq(i, Number(e.target.value)) })),
           (() => { const gain = h('label.band-value', h('span', 'Усиление · dB'), h('input.band-number.band-gain', { type: 'number', min: -EQ.maxGain, max: EQ.maxGain, step: '0.1', value: eq.gains[i].toFixed(1), onchange: (e) => eq.setGain(i, Number(e.target.value)) })); gain.hidden = bandPass; return gain; })(),
           h('label.band-value.band-q-value', { hidden: !showQ }, h('span', 'Q'), h('input.band-number.band-q', { type: 'number', min: EQ.minQ, max: EQ.maxQ, step: '0.05', value: eq.q[i].toFixed(2), onchange: (e) => eq.setQ(i, Number(e.target.value)) }))),
-        h('div.band-param-controls', h('div.band-param.band-frequency', h('div.band-param-heading', h('span.lbl2', 'ЧАСТОТА'), h('span.hz', fmtHz(eq.freqs[i]) + ' Hz')), fr), h('div.band-param.band-q', h('div.band-param-heading', h('span.lbl2.q-label', { hidden: !showQ }, 'Q'), h('span.qvalue', { hidden: !showQ }, `Q ${eq.q[i].toFixed(2)}`)), q)));
+        h('div.band-param-controls', h('div.band-param.band-frequency', h('div.band-param-heading', h('span.lbl2', 'ЧАСТОТА'), h('span.hz', fmtHz(eq.freqs[i]) + ' Hz')), fr), h('div.band-param.band-q', h('div.band-param-heading', h('span.lbl2.q-label', { hidden: !showQ }, 'Q'), h('span.qvalue', { hidden: !showQ }, `Q ${eq.q[i].toFixed(2)} · ${qToOctaves(eq.q[i]).toFixed(2)} oct`)), q)));
     }));
     renderBandLegend();
     s.setBody([
@@ -692,7 +692,7 @@ export function eqSheet(ctx) {
   };
   let timer; const un = eq.onChange(() => { clearTimeout(timer); timer = setTimeout(() => { requestAnimationFrame(drawGraph); updateSliders(); }, 0); });
   let renderedBandCount = 0;
-  const updateSliders = () => { if (renderedBandCount !== eq.gains.length) { render(); return; } const nextPresetSignature = getPresetSignature(); if (nextPresetSignature !== presetSignature && presetListEl?.isConnected) { const next = buildPresetList(); presetListEl.replaceWith(next); presetListEl = next; presetSignature = nextPresetSignature; } eqStatus.textContent = eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен'; updateAB(); outputSlider.value = eq.outputGain; outputValue.textContent = `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`; s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; const showQ = !['lowshelf','highshelf','lowpass','highpass'].includes(eq.types[i]); const freqNumber = b.querySelector('.band-freq'), gainNumber = b.querySelector('.band-gain'), qNumber = b.querySelector('.band-q'); if (freqNumber) { const [minF, maxF] = eq.freqRange(i); freqNumber.min = minF.toFixed(1); freqNumber.max = maxF.toFixed(1); freqNumber.value = String(Math.round(eq.freqs[i])); } if (gainNumber) gainNumber.value = eq.gains[i].toFixed(1); if (qNumber) { qNumber.value = eq.q[i].toFixed(2); qNumber.closest('.band-q-value').hidden = !showQ; } b.querySelector('.filter-type').value = eq.types[i]; const qInput = b.querySelector('.band-q input[type=range]'); if (qInput) qInput.hidden = !showQ; const qValue = b.querySelector('.qvalue'), qLabel = b.querySelector('.q-label'); if (qValue) { qValue.hidden = !showQ; qValue.textContent = `Q ${eq.q[i].toFixed(2)}`; } if (qLabel) qLabel.hidden = !showQ; const slope = b.querySelector('.filter-slope'); if (slope) { slope.value = String(eq.slopes[i]); slope.hidden = !['lowpass','highpass'].includes(eq.types[i]); } const bypass = b.querySelector('.band-bypass'), solo = b.querySelector('.band-solo'); bypass?.classList.toggle('active', eq.bypassed[i]); bypass?.setAttribute('aria-pressed', String(eq.bypassed[i])); bypass && (bypass.title = eq.bypassed[i] ? 'Включить полосу' : 'Обойти полосу'); solo?.classList.toggle('active', eq.soloBand === i); solo?.setAttribute('aria-pressed', String(eq.soloBand === i)); solo && (solo.title = eq.soloBand === i ? 'Отключить Solo' : 'Прослушать только эту полосу'); const qv = b.querySelector('.qvalue'); if (qv) qv.textContent = `Q ${eq.q[i].toFixed(2)}`; const [lo, hi] = eq.freqRange(i); const ranges = b.querySelectorAll('input[type=range]'); if (ranges[0]) ranges[0].value = Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)); if (ranges[1]) ranges[1].value = Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)); });
+  const updateSliders = () => { if (renderedBandCount !== eq.gains.length) { render(); return; } const nextPresetSignature = getPresetSignature(); if (nextPresetSignature !== presetSignature && presetListEl?.isConnected) { const next = buildPresetList(); presetListEl.replaceWith(next); presetListEl = next; presetSignature = nextPresetSignature; } eqStatus.textContent = eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен'; updateAB(); outputSlider.value = eq.outputGain; outputValue.textContent = `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`; s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; const showQ = !['lowshelf','highshelf','lowpass','highpass'].includes(eq.types[i]); const freqNumber = b.querySelector('.band-freq'), gainNumber = b.querySelector('.band-gain'), qNumber = b.querySelector('.band-q'); if (freqNumber) { const [minF, maxF] = eq.freqRange(i); freqNumber.min = minF.toFixed(1); freqNumber.max = maxF.toFixed(1); freqNumber.value = String(Math.round(eq.freqs[i])); } if (gainNumber) gainNumber.value = eq.gains[i].toFixed(1); if (qNumber) { qNumber.value = eq.q[i].toFixed(2); qNumber.closest('.band-q-value').hidden = !showQ; } b.querySelector('.filter-type').value = eq.types[i]; const qInput = b.querySelector('.band-q input[type=range]'); if (qInput) qInput.hidden = !showQ; const qValue = b.querySelector('.qvalue'), qLabel = b.querySelector('.q-label'); if (qValue) { qValue.hidden = !showQ; qValue.textContent = `Q ${eq.q[i].toFixed(2)} · ${qToOctaves(eq.q[i]).toFixed(2)} oct`; } if (qLabel) qLabel.hidden = !showQ; const slope = b.querySelector('.filter-slope'); if (slope) { slope.value = String(eq.slopes[i]); slope.hidden = !['lowpass','highpass'].includes(eq.types[i]); } const bypass = b.querySelector('.band-bypass'), solo = b.querySelector('.band-solo'); bypass?.classList.toggle('active', eq.bypassed[i]); bypass?.setAttribute('aria-pressed', String(eq.bypassed[i])); bypass && (bypass.title = eq.bypassed[i] ? 'Включить полосу' : 'Обойти полосу'); solo?.classList.toggle('active', eq.soloBand === i); solo?.setAttribute('aria-pressed', String(eq.soloBand === i)); solo && (solo.title = eq.soloBand === i ? 'Отключить Solo' : 'Прослушать только эту полосу'); const qv = b.querySelector('.qvalue'); if (qv) qv.textContent = `Q ${eq.q[i].toFixed(2)} · ${qToOctaves(eq.q[i]).toFixed(2)} oct`; const [lo, hi] = eq.freqRange(i); const ranges = b.querySelectorAll('input[type=range]'); if (ranges[0]) ranges[0].value = Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)); if (ranges[1]) ranges[1].value = Math.round(1000 * (qToOctaves(EQ.minQ) - qToOctaves(eq.q[i])) / (qToOctaves(EQ.minQ) - qToOctaves(EQ.maxQ))); });
     s.el.querySelectorAll('.presets .chip').forEach((c) => c.classList.toggle('on', c.firstChild?.textContent === eq.presetName)); updateSelectedBand(); };
   const spectrumContext = spectrumOverlay.getContext('2d');
   let spectrumWidth = 0, spectrumHeight = 0, spectrumDpr = 0, spectrumGradient = null;

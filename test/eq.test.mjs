@@ -407,3 +407,5 @@ const stereoSnapshot = stereoMeter.update(50);
 assert.ok(Math.abs(stereoSnapshot.rmsDb - 20 * Math.log10(Math.sqrt((0.25 ** 2 + 0.25 ** 2 + 0.5 ** 2 + 0.5 ** 2) / 4))) < 1e-4, 'stereo RMS must aggregate channel energy without phase cancellation');
 assert.ok(Math.abs(stereoSnapshot.leftPeakDb - stereoSnapshot.rightPeakDb) < 1e-6, 'stereo meter must expose independent left and right channel peaks');
 assert.ok(Math.abs(stereoSnapshot.peakDb - 20 * Math.log10(0.5)) < 1e-4, 'anti-phase stereo must retain the real per-channel peak instead of cancelling to silence');
+
+for (const q of [0.1, 0.25, 0.5, 1, 2, 8, 18]) { const octaves = qToOctaves(q); assert.ok(Math.abs(octavesToQ(octaves) - q) < 1e-8, 'Q-to-octave bandwidth conversion must be reversible across the supported range'); }
