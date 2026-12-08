@@ -464,7 +464,7 @@ export function eqSheet(ctx) {
   let pendingGraphPointer = null, hoverReadoutIndex = -1, hoverReadoutBand = -1, hoverReadoutSnapshot = null, hoverReadoutPhase = null;
   const graphReadout = h('div.eq-readout', 'Наведите на график, чтобы увидеть вклад выбранной полосы.');
   let issueSignature = null;
-  const issuePanel = h('div.eq-issues', h('div.eq-issues-head', h('strong', 'Анализ отклика'), h('span.tiny.muted', 'Предложения не применяются автоматически')), h('div.eq-issues-empty tiny muted', 'Подготовка анализа отклика…'));
+  const issuePanel = h('div.eq-issues', h('div.eq-issues-head', h('strong', 'Анализ отклика'), h('span.tiny.muted', 'Предложения не применяются автоматически')), h('div.eq-issues-empty.tiny.muted', 'Подготовка анализа отклика…'));
   const graphValues = (event) => { const r = canvas.getBoundingClientRect(); return { x: clamp((event.clientX - r.left) / Math.max(1, r.width), 0, 1), y: clamp((event.clientY - r.top) / Math.max(1, r.height), 0, 1) }; };
   const qHandleXs = (band) => { const center = eq.freqs[band], half = qToOctaves(eq.q[band]) / 2; return [center / Math.pow(2, half), center * Math.pow(2, half)].map((f) => clamp(Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF), 0, 1)); };
   const bandLegend = h('div.eq-band-legend');

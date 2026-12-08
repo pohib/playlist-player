@@ -1379,7 +1379,7 @@ button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini {
 
 /* EQ stability: keep the response-analysis slot reserved so new peak findings
    never push the band cards vertically while the user is adjusting controls. */
-.eq-pro-sheet .eq-issues { min-height:196px; box-sizing:border-box; align-content:start; }
+.eq-pro-sheet .eq-issues { height:196px; min-height:196px; box-sizing:border-box; align-content:start; overflow-y:auto; }
 .eq-pro-sheet .eq-issues-empty { min-height:112px; display:flex; align-items:center; color:var(--text3); font-size:11px; }
 .eq-pro-sheet .band-param-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; width:100%; align-items:start; }
 .eq-pro-sheet .band-param { min-width:0; min-height:38px; display:flex; flex-direction:column; gap:5px; }
@@ -1387,4 +1387,4 @@ button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini {
 .eq-pro-sheet .band-param .hz,.eq-pro-sheet .band-param .qvalue { font-size:11px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .eq-pro-sheet .band-param input[type=range] { margin:2px 0 0; }
 .eq-pro-sheet .band-param .q-label[hidden],.eq-pro-sheet .band-param .qvalue[hidden] { visibility:hidden; }
-@media(max-width:620px){ .eq-pro-sheet .eq-issues { min-height:236px; } .eq-pro-sheet .eq-issues-empty { min-height:152px; } }
+@media(max-width:620px){ .eq-pro-sheet .eq-issues { height:236px; min-height:236px; } .eq-pro-sheet .eq-issues-empty { min-height:152px; } }
