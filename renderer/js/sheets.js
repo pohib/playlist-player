@@ -189,7 +189,7 @@ export function eqSheet(ctx) {
   const eq = ctx.player.eq; const s = sheet({ title: 'Параметрический эквалайзер', size: 'lg' });
   s.el.classList.add('eq-pro-sheet');
   const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.maxBands }, () => Array.from({ length: 4 }, () => off.createBiquadFilter()));
-  const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку и маркеры Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, Ctrl+C копирует её, Ctrl+V вставляет, B — bypass, S — solo, Home — сброс; правая кнопка мыши по точке — сброс полосы.' }); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512); let showPhase = false;
+  const graphPoints = 1024; const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку и маркеры Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, Ctrl+C копирует её, Ctrl+V вставляет, B — bypass, S — solo, Home — сброс; правая кнопка мыши по точке — сброс полосы.' }); const freqs = new Float32Array(graphPoints).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / (graphPoints - 1))); const mag = new Float32Array(graphPoints), ph = new Float32Array(graphPoints); let showPhase = false;
   const phaseToggle = h('button.chip.eq-phase-toggle', { type:'button', 'aria-pressed':'false', onclick: () => { showPhase = !showPhase; phaseToggle.classList.toggle('on', showPhase); phaseToggle.setAttribute('aria-pressed', String(showPhase)); phaseToggle.textContent = showPhase ? 'Фаза: вкл' : 'Фаза: выкл'; drawCurve(); } }, 'Фаза: выкл');
   let spectrumMode = 'post';
   let headroomRecommendation = eq.outputGain;
@@ -219,14 +219,14 @@ export function eqSheet(ctx) {
       f.Q.value = slope && !solo && stage < active ? butterworthQ[eq.slopes[i]][stage] : eq.q[i];
       f.gain.value = eq.enabled && !eq.bypassed[i] && (eq.soloBand == null || solo) && !slope && !solo && stage === 0 ? eq.gains[i] : 0;
     }));
-    const tot = new Float32Array(512).fill(1), totalPhase = new Float32Array(512);
+    const tot = new Float32Array(graphPoints).fill(1), totalPhase = new Float32Array(graphPoints);
     const individual = filters.slice(0, eq.gains.length).map((chain, band) => {
-      const response = new Float32Array(512).fill(1), active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
+      const response = new Float32Array(graphPoints).fill(1), active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
       chain.forEach((f) => {
         f.getFrequencyResponse(freqs, mag, ph);
-        for (let i = 0; i < 512; i++) { response[i] *= mag[i]; if (active) totalPhase[i] += ph[i]; }
+        for (let i = 0; i < graphPoints; i++) { response[i] *= mag[i]; if (active) totalPhase[i] += ph[i]; }
       });
-      if (active) for (let i = 0; i < 512; i++) tot[i] *= response[i];
+      if (active) for (let i = 0; i < graphPoints; i++) tot[i] *= response[i];
       return response;
     });
     const activeBands = eq.gains.map((_, band) => eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band));
@@ -247,10 +247,10 @@ export function eqSheet(ctx) {
     // усиливают и ослабляют сигнал и частично компенсируют друг друга.
     if (graphSnapshot) {
       c.save(); c.fillStyle = 'rgba(255,176,64,.105)';
-      for (let i = 0; i < 512; i++) {
+      for (let i = 0; i < graphPoints; i++) {
         const data = graphSnapshot.interaction;
         if (data.boostDb[i] >= 3 && data.cutDb[i] >= 3 && data.cancellationDb[i] >= 3) {
-          const x = (i / 511) * W; c.fillRect(x, 0, Math.max(1, W / 511 + 1), H);
+          const x = (i / (graphPoints - 1)) * W; c.fillRect(x, 0, Math.max(1, W / (graphPoints - 1) + 1), H);
         }
       }
       c.restore();
@@ -259,7 +259,7 @@ export function eqSheet(ctx) {
     individual.forEach((response, band) => {
       const active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
       const color = band % 2 ? st.getPropertyValue('--b').trim() : st.getPropertyValue('--a').trim();
-      c.beginPath(); response.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -18, 18); const x = (i / 511) * W, y = H / 2 - (db / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+      c.beginPath(); response.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -18, 18); const x = (i / (graphPoints - 1)) * W, y = H / 2 - (db / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
       if (band === selectedBand) { c.save(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = active ? .13 : .035; c.fillStyle = color; c.fill(); c.restore(); }
       c.strokeStyle = band === selectedBand ? color : 'rgba(255,255,255,.32)';
       c.globalAlpha = band === selectedBand ? (active ? 1 : .38) : (active ? .52 : .16);
@@ -281,12 +281,12 @@ export function eqSheet(ctx) {
       c.font = (9 * d) + 'px Segoe UI, sans-serif'; c.fillStyle = 'rgba(255,255,255,.58)'; c.textAlign = 'right';
       c.fillText('0 dBFS', W - 7 * d, 11 * d); c.fillText('-48', W - 7 * d, H / 2); c.fillText('-96', W - 7 * d, H - 5 * d); c.textAlign = 'left';
     }
-    c.beginPath(); tot.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -18, 18); const x = (i / 511) * W, y = H / 2 - (db / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+    c.beginPath(); tot.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -18, 18); const x = (i / (graphPoints - 1)) * W, y = H / 2 - (db / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
     c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
     // Контрфактическая АЧХ: результат при обходе выбранной полосы.
     if (graphSnapshot && eq.enabled && !eq.bypassed[selectedBand] && (eq.soloBand == null || eq.soloBand === selectedBand)) {
       const without = graphSnapshot.interaction.withoutSelectedDb;
-      c.beginPath(); without.forEach((db, i) => { const x = (i / 511) * W, y = H / 2 - (clamp(db, -18, 18) / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+      c.beginPath(); without.forEach((db, i) => { const x = (i / (graphPoints - 1)) * W, y = H / 2 - (clamp(db, -18, 18) / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
       c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.35 * d; c.setLineDash([6 * d, 4 * d]); c.stroke(); c.setLineDash([]);
     }
     if (showPhase) {
