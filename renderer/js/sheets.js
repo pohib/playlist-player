@@ -27,11 +27,13 @@ function traceSmoothCurve(ctx, values, yAt, width) {
   if (count === 1) return;
   for (let i = 0; i < count - 1; i++) {
     const x1 = i * stepX, x2 = (i + 1) * stepX;
-    const y0 = ys[Math.max(0, i - 1)], y1 = ys[i];
-    const y2 = ys[i + 1], y3 = ys[Math.min(count - 1, i + 2)];
+    const y0 = ys[i === 0 ? 0 : i - 1], y1 = ys[i];
+    const y2 = ys[i + 1], y3 = ys[i + 2 < count ? i + 2 : count - 1];
     const low = Math.min(y1, y2), high = Math.max(y1, y2);
-    const cp1x = x1 + ((i + 1) * stepX - Math.max(0, i - 1) * stepX) / 6;
-    const cp2x = x2 - (Math.min(count - 1, i + 2) * stepX - i * stepX) / 6;
+    // Uniform sample spacing makes the original endpoint-aware control-point
+    // distances constant; use direct offsets instead of repeated min/max work.
+    const cp1x = x1 + (i === 0 ? stepX / 6 : stepX / 3);
+    const cp2x = x2 - (i === count - 2 ? stepX / 6 : stepX / 3);
     const cp1y = clamp(y1 + (y2 - y0) / 6, low, high);
     const cp2y = clamp(y2 - (y3 - y1) / 6, low, high);
     ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x2, y2);
@@ -263,6 +265,37 @@ export function eqSheet(ctx) {
   const spectrumModeLabels = { post:'Спектр: после EQ', pre:'Спектр: до EQ', compare:'Спектр: сравнение' };
   const spectrumModeToggle = h('button.chip.eq-spectrum-mode', { type:'button', title:'Переключить спектр до EQ, после EQ или сравнение', 'aria-label':spectrumModeLabels[spectrumMode], onclick: () => { spectrumMode = ({ post:'pre', pre:'compare', compare:'post' })[spectrumMode]; spectrumModeToggle.textContent = spectrumModeLabels[spectrumMode]; spectrumModeToggle.setAttribute('aria-label', spectrumModeLabels[spectrumMode]); spectrumModeToggle.classList.toggle('on', spectrumMode === 'compare'); drawGraph(); } }, spectrumModeLabels[spectrumMode]);
   let graphCacheKey = null, lastDrawSignature = null;
+  // The frequency/dB grid is independent of the live EQ response. Rasterize it
+  // once per canvas size and vertical range, then composite it for each curve update.
+  let graphGridCanvas = null, graphGridKey = null;
+  const getGraphGrid = (width, height, d) => {
+    const key = width + ':' + height + ':' + graphRangeDb;
+    if (key === graphGridKey && graphGridCanvas) return graphGridCanvas;
+    if (!graphGridCanvas) graphGridCanvas = document.createElement('canvas');
+    graphGridCanvas.width = width; graphGridCanvas.height = height;
+    const grid = graphGridCanvas.getContext('2d');
+    grid.clearRect(0, 0, width, height);
+    grid.font = `${10 * d}px Segoe UI, sans-serif`;
+    grid.lineWidth = d;
+    grid.strokeStyle = 'rgba(255,255,255,.105)';
+    grid.fillStyle = 'rgba(255,255,255,.48)';
+    grid.beginPath();
+    for (const db of [-graphRangeDb, -graphRangeDb * 2 / 3, -graphRangeDb / 3, 0, graphRangeDb / 3, graphRangeDb * 2 / 3, graphRangeDb]) {
+      const y = height / 2 - (db / graphRangeDb) * (height / 2);
+      grid.moveTo(0, y); grid.lineTo(width, y);
+      grid.fillText(`${Number(db.toFixed(1))} dB`, 7 * d, y - 3 * d);
+    }
+    const logRange = Math.log(EQ.maxF / EQ.minF);
+    for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) {
+      const x = Math.log(f / EQ.minF) / logRange * width;
+      grid.moveTo(x, 0); grid.lineTo(x, height);
+      grid.fillText(f >= 1000 ? `${f / 1000}k` : `${f}`, Math.min(width - 28 * d, x + 3 * d), height - 5 * d);
+    }
+    grid.stroke();
+    graphGridKey = key;
+    return graphGridCanvas;
+  };
+  let graphGradient = null, graphGradientKey = '';
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     const cacheKey = JSON.stringify([eq.enabled, eq.soloBand, eq.outputGain, selectedBand, eq.freqs, eq.gains, eq.q, eq.types, eq.slopes, eq.bypassed]);
@@ -332,11 +365,8 @@ export function eqSheet(ctx) {
       graphCacheKey = cacheKey;
     }
     const { individualDb, totalDb, conflictSpans, activeBands, interaction } = graphSnapshot;
-    c.clearRect(0, 0, W, H); c.font = `${10 * d}px Segoe UI, sans-serif`; c.lineWidth = d;
+    c.clearRect(0, 0, W, H); c.drawImage(getGraphGrid(W, H, d), 0, 0); c.lineWidth = d;
     const xAt = (f) => Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W;
-    c.strokeStyle = 'rgba(255,255,255,.105)'; c.fillStyle = 'rgba(255,255,255,.48)'; c.beginPath();
-    for (const db of [-graphRangeDb, -graphRangeDb * 2 / 3, -graphRangeDb / 3, 0, graphRangeDb / 3, graphRangeDb * 2 / 3, graphRangeDb]) { const y = H / 2 - (db / graphRangeDb) * (H / 2); c.moveTo(0, y); c.lineTo(W, y); c.fillText(`${Number(db.toFixed(1))} dB`, 7 * d, y - 3 * d); }
-    for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) { const x = xAt(f); c.moveTo(x, 0); c.lineTo(x, H); c.fillText(f >= 1000 ? `${f / 1000}k` : `${f}`, Math.min(W - 28 * d, x + 3 * d), H - 5 * d); } c.stroke();
     // Янтарные зоны отмечают частоты, где активные полосы одновременно
     // усиливают и ослабляют сигнал и частично компенсируют друг друга.
     if (conflictSpans.length) {
@@ -347,7 +377,15 @@ export function eqSheet(ctx) {
       }
       c.restore();
     }
-    const grad = c.createLinearGradient(0, 0, W, 0); const st = getComputedStyle(document.documentElement); grad.addColorStop(0, st.getPropertyValue('--a')); grad.addColorStop(1, st.getPropertyValue('--b'));
+    const st = getComputedStyle(document.documentElement);
+    const colorA = st.getPropertyValue('--a').trim(), colorB = st.getPropertyValue('--b').trim();
+    const nextGradientKey = W + ':' + colorA + ':' + colorB;
+    if (!graphGradient || graphGradientKey !== nextGradientKey) {
+      graphGradient = c.createLinearGradient(0, 0, W, 0);
+      graphGradient.addColorStop(0, colorA); graphGradient.addColorStop(1, colorB);
+      graphGradientKey = nextGradientKey;
+    }
+    const grad = graphGradient;
     individualDb.forEach((responseDb, band) => {
       const active = activeBands[band];
       const color = band % 2 ? st.getPropertyValue('--b').trim() : st.getPropertyValue('--a').trim();
