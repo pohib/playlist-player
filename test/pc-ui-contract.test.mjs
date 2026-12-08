@@ -261,6 +261,7 @@ assert.ok(read('renderer/style.css').includes('@media (max-width:999px) { .mini 
 
 assert.ok(sheets.includes('const graphPoints = 1024') && sheets.includes('i / (graphPoints - 1)'), 'EQ response and phase graph must use a higher-resolution shared frequency grid');
 assert.ok(sheets.includes('function traceSmoothCurve(ctx, values, yAt, width)') && sheets.includes('ctx.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, p2.x, p2.y)') && sheets.includes('const low = Math.min(p1.y, p2.y), high = Math.max(p1.y, p2.y)'), 'EQ, phase and spectrum traces must use shape-preserving cubic interpolation without overshoot');
+assert.ok(sheets.includes('hoverIndex = null') && sheets.includes('c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke()') && sheets.includes('const bandDb = graphSnapshot.interaction.bandDb[selectedBand][index]'), 'EQ graph hover must show a frequency crosshair with selected-band and total-response markers');
 
 assert.ok(playerUi.includes('requestAnimationFrame(animateSeek)') && playerUi.includes('p.audio?.currentTime'), 'mini-player seek rendering must sample audio time at display frame cadence');
 assert.ok(playerUi.includes("oncontextmenu: (e) => { e.preventDefault(); }") && playerUi.includes('if (e.button !== 0) { e.preventDefault(); return; }'), 'secondary mouse clicks must not interrupt or move the mini seek slider');
