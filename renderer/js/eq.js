@@ -187,8 +187,9 @@ export class EqualizerModel {
     });
     const response = calculateEqResponseDb(this, { sampleRate: this.nodes[0].context.sampleRate || 48000, points: 1024 });
     this.headroom = calculateHeadroom(response.responseDb, this.outputGain);
-    const db = this.headroom.autoGainDb + this.outputGain;
-    this.pre.gain.setTargetAtTime(Math.pow(10, db / 20), t, 0.01);
+    // Zero-latency/minimum-phase mode must preserve the processed signal's level.
+    // Headroom remains a diagnostic only; never auto-attenuate the whole mix after a Bell boost.
+    this.pre.gain.setTargetAtTime(Math.pow(10, this.outputGain / 20), t, 0.01);
   }
   setEnabled(v) { this.enabled = v; this.save(); }
   setOutputGain(v) { const n = clamp(Math.round(v * 2) / 2, -18, 18); if (n === this.outputGain) return; this.outputGain = n; this.save(); }
