@@ -85,7 +85,8 @@ assert.equal(eq.stages[0].dry.gain.value, 0, 'enabled bands should not mix the d
 const headroomEq = new EqualizerModel();
 headroomEq.build(audioContext);
 headroomEq.setGain(2, 6);
-assert.ok(headroomEq.headroom.autoGainDb <= -6.9, 'the live EQ model must calculate automatic attenuation from the combined response');
+assert.equal(headroomEq.headroom.autoGainDb, 0, 'the live EQ model must never apply automatic gain compensation');
+assert.ok(headroomEq.headroom.clippingRiskDb >= 6.9, 'the live EQ model must report the real peak risk of a positive Bell boost');
 assert.ok(Math.abs(headroomEq.pre.gain.value - 1) < 1e-6, 'a positive Bell boost must not automatically attenuate the entire signal');
 headroomEq.setOutputGain(3);
 assert.ok(Math.abs(20 * Math.log10(headroomEq.pre.gain.value) - 3) < 1e-5, 'only the user-controlled output gain may change the final EQ level');
@@ -184,9 +185,10 @@ const flatHeadroom = calculateHeadroom(Float32Array.of(0,0,0), 0);
 assert.equal(flatHeadroom.autoGainDb, 0, 'flat EQ must not attenuate the entire signal merely to reserve headroom');
 assert.equal(flatHeadroom.outputPeakDb, 0, 'flat EQ should preserve unity output level');
 const safeHeadroom = calculateHeadroom(Float32Array.from([0,6,2]), 0);
-assert.ok(Math.abs(safeHeadroom.autoGainDb + 7) < 1e-6 && Math.abs(safeHeadroom.outputPeakDb + 1) < 1e-6, 'automatic headroom must compensate the measured peak to the -1 dBFS target');
+assert.equal(safeHeadroom.autoGainDb, 0, 'headroom analysis must not calculate an applied automatic gain change');
+assert.ok(Math.abs(safeHeadroom.outputPeakDb - 6) < 1e-6 && Math.abs(safeHeadroom.clippingRiskDb - 7) < 1e-6 && Math.abs(safeHeadroom.recommendedOutputGainDb + 7) < 1e-6, 'headroom analysis must report the real peak and a manual gain recommendation');
 const unsafeHeadroom = calculateHeadroom(Float32Array.from([0,6,2]), 6);
-assert.ok(Math.abs(unsafeHeadroom.clippingRiskDb - 6) < 1e-6 && Math.abs(unsafeHeadroom.recommendedOutputGainDb) < 1e-6, 'manual output gain must be included in the headroom recommendation');
+assert.ok(Math.abs(unsafeHeadroom.outputPeakDb - 12) < 1e-6 && Math.abs(unsafeHeadroom.clippingRiskDb - 13) < 1e-6 && Math.abs(unsafeHeadroom.recommendedOutputGainDb + 7) < 1e-6, 'manual output gain must be included in the real output peak and headroom recommendation');
 const cutHeadroom = calculateHeadroom(Float32Array.from([-6,-3,-4]), 2);
 assert.ok(cutHeadroom.autoGainDb === 0 && cutHeadroom.clippingRiskDb === 0, 'a purely attenuating curve should not receive additional automatic gain');
 
