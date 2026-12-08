@@ -30,8 +30,16 @@ function paintVolumeRange(input, value) {
 
 // ======================= мини-плеер =======================
 export function createMini(ctx) {
-  const p = ctx.player, root = h('div'); let lastTrackId = null, lastPrefs = '', prog, miniSeek, miniElapsed, miniDuration, volSlider, seeking = false;
+  const p = ctx.player, root = h('div'); let lastTrackId = null, lastPrefs = '', prog, miniSeek, miniElapsed, miniDuration, volSlider, seeking = false, lastSeekCommit = null;
   let playBtn, favBtn, shuffleBtn, repeatBtn, volumeBtn, info, coverNode, miniRoot;
+  const commitMiniSeek = (input) => {
+    const d = p.duration || p.currentTrack?.duration || 0, value = Number(input?.value);
+    if (d > 0 && Number.isFinite(value) && value !== lastSeekCommit) {
+      lastSeekCommit = value;
+      p.seek(d * clamp(value / 1000, 0, 1));
+    }
+    seeking = false; time();
+  };
   const prefsKey = () => `${prefs.get('app.spectrum.mini.enabled')}|${prefs.get('app.coverAnimation.enabled')}`;
   const build = () => {
     const wasMounted = lastTrackId !== null;
@@ -59,12 +67,12 @@ export function createMini(ctx) {
       (miniSeek = h('div.mini-seek-row',
         (miniElapsed = h('span.mini-seek-time', '0:00')),
         h('input.mini-seek', { type: 'range', min: 0, max: 1000, step: 1, value: 0, 'aria-label': 'Позиция воспроизведения', title: 'Перемотка трека',
-          onpointerdown: () => { seeking = true; },
-          onfocus: () => { seeking = true; },
+          onpointerdown: (e) => { if (e.button !== 0) { e.preventDefault(); return; } seeking = true; lastSeekCommit = null; },
+          oncontextmenu: (e) => { e.preventDefault(); },
           onblur: () => { seeking = false; time(); },
-          oninput: (e) => { const d = p.duration || p.currentTrack?.duration || 0; const v = d * (Number(e.target.value) / 1000); if (miniElapsed) miniElapsed.textContent = formatTime(v); e.target.style.setProperty('--seek-progress', (Number(e.target.value) / 10) + '%'); },
-          onchange: (e) => { const d = p.duration || p.currentTrack?.duration || 0; if (d > 0) p.seek(d * (Number(e.target.value) / 1000)); seeking = false; time(); },
-          onpointerup: () => { seeking = false; time(); },
+          oninput: (e) => { seeking = true; lastSeekCommit = null; const d = p.duration || p.currentTrack?.duration || 0; const v = d * (Number(e.target.value) / 1000); if (miniElapsed) miniElapsed.textContent = formatTime(v); e.target.style.setProperty('--seek-progress', (Number(e.target.value) / 10) + '%'); },
+          onchange: (e) => commitMiniSeek(e.target),
+          onpointerup: (e) => { if (e.button === 0 && seeking) commitMiniSeek(e.currentTarget); },
           onpointercancel: () => { seeking = false; time(); }
         }),
         (miniDuration = h('span.mini-seek-time', '—:—')))),
@@ -90,8 +98,8 @@ export function createMini(ctx) {
     else if (err) err.textContent = p.errorMessage;
     if (volSlider) { volSlider.value = Math.round(p.volume * 1000); paintVolumeRange(volSlider, p.volume); }
   };
-  const time = () => {
-    const d = p.duration || p.currentTrack?.duration || 0, cur = clamp(p.currentTime || 0, 0, d || Infinity);
+  const time = (position = p.currentTime) => {
+    const d = p.duration || p.currentTrack?.duration || 0, cur = clamp(Number(position) || 0, 0, d || Infinity);
     if (prog) prog.style.width = (d > 0 ? clamp(cur / d, 0, 1) * 100 : 0) + '%';
     if (miniDuration) miniDuration.textContent = d > 0 ? formatTime(d) : '—:—';
     if (miniSeek) {
@@ -104,7 +112,16 @@ export function createMini(ctx) {
     }
   };
   p.on('state', patch); p.on('time', time); ctx.lib.on('change', patch);
-  build(); return { el: root, update: patch, rebuild: build };
+  // Audio time is sampled by the browser at frame cadence; the player's
+  // 250 ms state tick remains for persistence, not visual seek rendering.
+  const animateSeek = () => {
+    if (p.isPlaying && !seeking && !document.hidden) {
+      const audioTime = Number(p.audio?.currentTime);
+      time(Number.isFinite(audioTime) ? audioTime : p.currentTime);
+    }
+    requestAnimationFrame(animateSeek);
+  };
+  build(); requestAnimationFrame(animateSeek); return { el: root, update: patch, rebuild: build };
 }
 
 // ======================= полный плеер =======================
