@@ -391,7 +391,7 @@ export function eqSheet(ctx) {
     if (hoverOverlayDirty) requestAnimationFrame(drawHoverOverlay);
   };
   let selectedBand = 0, dragBand = null, copiedBand = null, graphSnapshot = null, hoverIndex = null;
-  let pendingGraphPointer = null;
+  let pendingGraphPointer = null, hoverReadoutIndex = -1, hoverReadoutBand = -1, hoverReadoutSnapshot = null, hoverReadoutPhase = null;
   const graphReadout = h('div.eq-readout', 'Наведите на график, чтобы увидеть вклад выбранной полосы.');
   let issueSignature = null;
   const issuePanel = h('div.eq-issues');
@@ -474,17 +474,20 @@ export function eqSheet(ctx) {
       if (!graphSnapshot) return;
       const index = Math.max(0, Math.min(graphPoints - 1, Math.round(pt.x * (graphPoints - 1))));
       if (hoverIndex !== index) { hoverIndex = index; hoverOverlayDirty = true; }
-      const frequency = freqs[index], data = graphSnapshot.interaction;
-      const bandDb = data.bandDb[selectedBand][index], totalDb = data.totalDb[index], withoutDb = data.withoutSelectedDb[index], cancelDb = data.cancellationDb[index];
-      const signed = (value) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
-      const phaseText = showPhase && graphSnapshot.phase ? `  ·  фаза: ${(graphSnapshot.phase[index] * 180 / Math.PI).toFixed(1)}°` : '';
-      const readout = `${fmtHz(frequency)} Hz  ·  B${selectedBand + 1}: ${signed(bandDb)} dB  ·  итог: ${signed(totalDb)} dB  ·  без B${selectedBand + 1}: ${signed(withoutDb)} dB  ·  компенсация: ${cancelDb.toFixed(1)} dB${phaseText}`;
-      if (graphReadout.textContent !== readout) graphReadout.textContent = readout;
+      if (hoverReadoutIndex !== index || hoverReadoutBand !== selectedBand || hoverReadoutSnapshot !== graphSnapshot || hoverReadoutPhase !== showPhase) {
+        const frequency = freqs[index], data = graphSnapshot.interaction;
+        const bandDb = data.bandDb[selectedBand][index], totalDb = data.totalDb[index], withoutDb = data.withoutSelectedDb[index], cancelDb = data.cancellationDb[index];
+        const signed = (value) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
+        const phaseText = showPhase && graphSnapshot.phase ? `  ·  фаза: ${(graphSnapshot.phase[index] * 180 / Math.PI).toFixed(1)}°` : '';
+        const readout = `${fmtHz(frequency)} Hz  ·  B${selectedBand + 1}: ${signed(bandDb)} dB  ·  итог: ${signed(totalDb)} dB  ·  без B${selectedBand + 1}: ${signed(withoutDb)} dB  ·  компенсация: ${cancelDb.toFixed(1)} dB${phaseText}`;
+        if (graphReadout.textContent !== readout) graphReadout.textContent = readout;
+        hoverReadoutIndex = index; hoverReadoutBand = selectedBand; hoverReadoutSnapshot = graphSnapshot; hoverReadoutPhase = showPhase;
+      }
       return;
     }
     if (canvas.dataset.dragMode === 'q-width') { const center = Math.log(eq.freqs[dragBand] / EQ.minF) / Math.log(EQ.maxF / EQ.minF); const halfOctaves = Math.max(.005, Math.abs(pt.x - center) * Math.log(EQ.maxF / EQ.minF) / Math.LN2); eq.setQ(dragBand, octavesToQ(halfOctaves * 2)); } else { eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x)); if (canvas.dataset.dragMode === 'q') { const delta = Number(canvas.dataset.dragStartY) - pointer.clientY; eq.setQ(dragBand, Number(canvas.dataset.dragStartQ) * Math.exp(delta * 0.012)); } else if (!['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, clamp((0.5 - pt.y) * 2 * graphRangeDb, -EQ.maxGain, EQ.maxGain)); }
   };
-  canvas.addEventListener('pointerleave', () => { pendingGraphPointer = null; hoverIndex = null; hoverOverlayDirty = true; graphReadout.textContent = 'Наведите на график, чтобы увидеть вклад выбранной полосы.'; });
+  canvas.addEventListener('pointerleave', () => { pendingGraphPointer = null; hoverIndex = null; hoverReadoutIndex = -1; hoverReadoutSnapshot = null; hoverOverlayDirty = true; graphReadout.textContent = 'Наведите на график, чтобы увидеть вклад выбранной полосы.'; });
   canvas.addEventListener('wheel', (event) => { if (!event.shiftKey || ['lowpass','highpass','lowshelf','highshelf'].includes(eq.types[selectedBand])) return; event.preventDefault(); eq.setQ(selectedBand, eq.q[selectedBand] * Math.exp(-Math.sign(event.deltaY) * .08)); }, { passive: false });
   canvas.addEventListener('keydown', (event) => {
     const i = selectedBand, type = eq.types[i], fine = event.shiftKey ? 0.25 : 1;
@@ -687,7 +690,7 @@ export function eqSheet(ctx) {
   let analyzerFrame = 0, lastMeterUpdate = 0;
   // Lightweight opt-in profiling, readable in DevTools with window.__eqPerf.snapshot().
   // Samples are bounded and no console output or per-frame DOM updates are performed.
-  const eqPerfSamples = { raf: [], meterInterval: [], meters: [], graph: [], spectrum: [], hover: [] };
+  const eqPerfSamples = { raf: [], meterInterval: [], meters: [], graph: [], spectrum: [], pointer: [], hover: [] };
   let eqPerfLastRaf = 0, eqPerfPrevious = window.__eqPerf;
   const recordEqPerf = (key, value) => {
     const samples = eqPerfSamples[key]; samples.push(value);
@@ -735,7 +738,7 @@ export function eqSheet(ctx) {
       lastMeterUpdate = timestamp;
     }
     measureEqStage('spectrum', drawSpectrumOverlay);
-    if (pendingGraphPointer) measureEqStage('hover', processGraphPointer);
+    if (pendingGraphPointer) measureEqStage('pointer', processGraphPointer);
     if (hoverOverlayDirty) measureEqStage('hover', drawHoverOverlay);
     analyzerFrame = requestAnimationFrame(animateAnalyzer);
   };
