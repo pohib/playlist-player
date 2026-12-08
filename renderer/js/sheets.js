@@ -236,6 +236,24 @@ export function eqSheet(ctx) {
       h('div.eq-level-track', inputMeterBar), inputMeterMeta),
     h('div.eq-level-meter', h('div.eq-level-heading', h('b', 'Выход · после EQ'), outputMeterValue),
       h('div.eq-level-track', outputMeterBar), outputMeterMeta));
+  const spectrumSettings = ctx.player.spectrum?.configure?.() || { sensitivityDb:0, smoothing:0.72, peakFall:0.0035 };
+  const makeSpectrumSetting = (label, key, min, max, step, format) => {
+    const value = h('output', format(spectrumSettings[key]));
+    const control = h('input', { type:'range', min, max, step, value:spectrumSettings[key], oninput:(event) => {
+      const next = Number(event.target.value);
+      const settings = { [key]:next };
+      const updated = ctx.player.spectrum?.configure?.(settings) || { ...spectrumSettings, ...settings };
+      ctx.player.preEqSpectrum?.configure?.(settings);
+      value.textContent = format(updated[key]);
+    } });
+    return h('label.eq-spectrum-control', h('span', label), control, value);
+  };
+  const spectrumSettingsPanel = h('details.eq-spectrum-settings',
+    h('summary', 'Настройки спектроанализатора'),
+    h('div.eq-spectrum-settings-grid',
+      makeSpectrumSetting('Чувствительность', 'sensitivityDb', -24, 24, 1, (v) => `${v > 0 ? '+' : ''}${Number(v).toFixed(0)} dB`),
+      makeSpectrumSetting('Сглаживание', 'smoothing', 0.1, 0.95, 0.05, (v) => Number(v).toFixed(2)),
+      makeSpectrumSetting('Спад пиков', 'peakFall', 0.001, 0.02, 0.001, (v) => Number(v).toFixed(3))));
   const spectrumModeLabels = { post:'Спектр: после EQ', pre:'Спектр: до EQ', compare:'Спектр: сравнение' };
   const spectrumModeToggle = h('button.chip.eq-spectrum-mode', { type:'button', title:'Переключить спектр до EQ, после EQ или сравнение', 'aria-label':spectrumModeLabels[spectrumMode], onclick: () => { spectrumMode = ({ post:'pre', pre:'compare', compare:'post' })[spectrumMode]; spectrumModeToggle.textContent = spectrumModeLabels[spectrumMode]; spectrumModeToggle.setAttribute('aria-label', spectrumModeLabels[spectrumMode]); spectrumModeToggle.classList.toggle('on', spectrumMode === 'compare'); drawCurve(); } }, spectrumModeLabels[spectrumMode]);
   const drawCurve = () => {
@@ -539,7 +557,7 @@ export function eqSheet(ctx) {
     renderBandLegend();
     s.setBody([
       h('div.group.eq-toolbar', h('div.rowi', icon('eq', 20), eqStatus, toggle(eq.enabled, (v) => eq.setEnabled(v))), addBandButton, removeBandButton, resetButton),
-      outputControl, abControls, h('div.eq-graph-wrap', h('div.eq-graph-toolbar', h('div.gh', 'Суммарная АЧХ и вклад полос'), h('div.eq-graph-actions', graphScaleControl, spectrumModeToggle, phaseToggle)), canvas, graphReadout, levelMeterPanel, headroomPanel, issuePanel, h('div.eq-graph-key', h('span', 'Сплошная — итоговая АЧХ'), h('span', 'Пунктир — без выбранной полосы'), h('span.eq-conflict-key', 'Янтарный фон — встречные коррекции')), bandLegend),
+      outputControl, abControls, h('div.eq-graph-wrap', h('div.eq-graph-toolbar', h('div.gh', 'Суммарная АЧХ и вклад полос'), h('div.eq-graph-actions', graphScaleControl, spectrumModeToggle, phaseToggle)), canvas, spectrumSettingsPanel, graphReadout, levelMeterPanel, headroomPanel, issuePanel, h('div.eq-graph-key', h('span', 'Сплошная — итоговая АЧХ'), h('span', 'Пунктир — без выбранной полосы'), h('span.eq-conflict-key', 'Янтарный фон — встречные коррекции')), bandLegend),
       h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
         eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
         h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
