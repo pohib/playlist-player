@@ -294,6 +294,17 @@ const transientSamples = new Float32Array([0, .2, .8, .2, 0, -.2, -.8, -.2]);
 transientMeter.attach({ fftSize: transientSamples.length, getFloatTimeDomainData(target) { target.set(transientSamples); } });
 const transient = transientMeter.update(10);
 assert.ok(transient.truePeakDb >= transient.peakDb, 'oversampled true peak must not be lower than sample peak');
+const cadenceMeter = new LevelMeterModel();
+const cadenceSamples = new Float32Array(32).fill(0.35);
+cadenceMeter.attach({ fftSize:cadenceSamples.length, getFloatTimeDomainData(target) { target.set(cadenceSamples); } });
+cadenceMeter.update(0);
+assert.equal(cadenceMeter.lastTruePeakUpdate, 0, 'true-peak analysis must run on the first meter sample');
+cadenceMeter.update(50);
+assert.equal(cadenceMeter.lastTruePeakUpdate, 0, 'true-peak reconstruction must be rate-limited independently from responsive sample peak and RMS meters');
+cadenceMeter.update(100);
+assert.equal(cadenceMeter.lastTruePeakUpdate, 100, 'true-peak reconstruction must refresh after its 100 ms analysis interval');
+assert.ok(Math.abs(cadenceMeter.snapshot.rmsDb - 20 * Math.log10(0.35)) < 1e-4, 'rate-limited true-peak analysis must not reduce the per-frame RMS meter accuracy');
+
 const antiPhaseLeft = new Float32Array([0.25, -0.25, 0.5, -0.5, 0.25, -0.25, 0.5, -0.5]);
 const antiPhaseRight = Float32Array.from(antiPhaseLeft, (value) => -value);
 const stereoMeter = new LevelMeterModel();
