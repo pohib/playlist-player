@@ -13,14 +13,15 @@ const errText = (e) => (e && e.message) || String(e);
 // Draw a shape-preserving cubic curve through uniformly sampled values.
 // Control points are constrained to each segment's endpoint range so the
 // visual interpolation cannot invent overshoots around narrow EQ peaks.
+const curveYBuffers = new WeakMap();
 function traceSmoothCurve(ctx, values, yAt, width) {
   if (!values?.length) return;
   const count = values.length;
   const stepX = width / Math.max(1, count - 1);
-  // Convert each sample to a canvas coordinate once. The old implementation
-  // recalculated four neighboring y-values for every segment, multiplying
-  // logarithms and temporary allocations across every band on every frame.
-  const ys = new Float32Array(count);
+  // Reuse a per-context scratch buffer: the spectrum redraws every animation
+  // frame, so allocating a fresh typed array here creates avoidable GC churn.
+  let ys = curveYBuffers.get(ctx);
+  if (!ys || ys.length !== count) { ys = new Float32Array(count); curveYBuffers.set(ctx, ys); }
   for (let i = 0; i < count; i++) ys[i] = yAt(values[i], i);
   ctx.moveTo(0, ys[0]);
   if (count === 1) return;
@@ -552,29 +553,57 @@ export function eqSheet(ctx) {
   let renderedBandCount = 0;
   const updateSliders = () => { if (renderedBandCount !== eq.gains.length) { render(); return; } eqStatus.textContent = eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен'; updateAB(); outputSlider.value = eq.outputGain; outputValue.textContent = `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`; s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; const showQ = !['lowshelf','highshelf','lowpass','highpass'].includes(eq.types[i]); const freqNumber = b.querySelector('.band-freq'), gainNumber = b.querySelector('.band-gain'), qNumber = b.querySelector('.band-q'); if (freqNumber) { const [minF, maxF] = eq.freqRange(i); freqNumber.min = minF.toFixed(1); freqNumber.max = maxF.toFixed(1); freqNumber.value = String(Math.round(eq.freqs[i])); } if (gainNumber) gainNumber.value = eq.gains[i].toFixed(1); if (qNumber) { qNumber.value = eq.q[i].toFixed(2); qNumber.closest('.band-q-value').hidden = !showQ; } b.querySelector('.filter-type').value = eq.types[i]; const qInput = b.querySelector('input[type=range]:last-of-type'); if (qInput) qInput.hidden = !showQ; const qValue = b.querySelector('.qvalue'), qLabel = b.querySelector('.q-label'); if (qValue) { qValue.hidden = !showQ; qValue.textContent = `Q ${eq.q[i].toFixed(2)}`; } if (qLabel) qLabel.hidden = !showQ; const slope = b.querySelector('.filter-slope'); if (slope) { slope.value = String(eq.slopes[i]); slope.hidden = !['lowpass','highpass'].includes(eq.types[i]); } const bypass = b.querySelector('.band-bypass'), solo = b.querySelector('.band-solo'); bypass?.classList.toggle('active', eq.bypassed[i]); bypass?.setAttribute('aria-pressed', String(eq.bypassed[i])); bypass && (bypass.title = eq.bypassed[i] ? 'Включить полосу' : 'Обойти полосу'); solo?.classList.toggle('active', eq.soloBand === i); solo?.setAttribute('aria-pressed', String(eq.soloBand === i)); solo && (solo.title = eq.soloBand === i ? 'Отключить Solo' : 'Прослушать только эту полосу'); const qv = b.querySelector('.qvalue'); if (qv) qv.textContent = `Q ${eq.q[i].toFixed(2)}`; const [lo, hi] = eq.freqRange(i); const ranges = b.querySelectorAll('input[type=range]'); if (ranges[0]) ranges[0].value = Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)); if (ranges[1]) ranges[1].value = Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)); });
     s.el.querySelectorAll('.presets .chip').forEach((c) => c.classList.toggle('on', c.firstChild?.textContent === eq.presetName)); updateSelectedBand(); };
+  const spectrumContext = spectrumOverlay.getContext('2d');
+  let spectrumWidth = 0, spectrumHeight = 0, spectrumDpr = 0, spectrumGradient = null;
+  let spectrumThemeA = '#ffffff', spectrumThemeB = '#ffffff';
+  const refreshSpectrumSize = () => {
+    const rect = spectrumOverlay.getBoundingClientRect();
+    const d = devicePixelRatio || 1;
+    if (!rect.width || !rect.height) { spectrumWidth = spectrumHeight = 0; return; }
+    spectrumDpr = d;
+    spectrumWidth = Math.max(1, Math.round(rect.width * d));
+    spectrumHeight = Math.max(1, Math.round(rect.height * d));
+    if (spectrumOverlay.width !== spectrumWidth || spectrumOverlay.height !== spectrumHeight) {
+      spectrumOverlay.width = spectrumWidth; spectrumOverlay.height = spectrumHeight;
+    }
+    spectrumGradient = null;
+  };
+  const refreshSpectrumTheme = () => {
+    const styles = getComputedStyle(document.documentElement);
+    spectrumThemeA = styles.getPropertyValue('--a').trim() || '#ffffff';
+    spectrumThemeB = styles.getPropertyValue('--b').trim() || '#ffffff';
+    spectrumGradient = null;
+  };
+  refreshSpectrumTheme();
   const drawSpectrumOverlay = () => {
-    const r = spectrumOverlay.getBoundingClientRect(), d = devicePixelRatio || 1;
-    const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d));
-    if (!r.width || !r.height) return;
-    if (spectrumOverlay.width !== width || spectrumOverlay.height !== height) { spectrumOverlay.width = width; spectrumOverlay.height = height; }
-    const c = spectrumOverlay.getContext('2d'), W = width, H = height;
+    const d = devicePixelRatio || 1;
+    if (!spectrumWidth || !spectrumHeight) return;
+    // DPR can change when the window moves between monitors; avoid layout reads
+    // in the hot path and only query geometry from ResizeObserver.
+    if (d !== spectrumDpr) refreshSpectrumSize();
+    const c = spectrumContext, W = spectrumWidth, H = spectrumHeight;
     c.clearRect(0, 0, W, H);
     const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum;
     const postBars = postSpectrum?.bars, preBars = preSpectrum?.bars, peakBars = postSpectrum?.peaks;
     const liveBars = spectrumMode === 'pre' ? preBars : postBars;
     if (!liveBars?.length) return;
     const yAt = (v) => H - clamp(v, 0, 1) * H;
-    const styles = getComputedStyle(document.documentElement);
-    const grad = c.createLinearGradient(0, 0, W, 0);
-    grad.addColorStop(0, styles.getPropertyValue('--a')); grad.addColorStop(1, styles.getPropertyValue('--b'));
+    if (!spectrumGradient) {
+      spectrumGradient = c.createLinearGradient(0, 0, W, 0);
+      spectrumGradient.addColorStop(0, spectrumThemeA);
+      spectrumGradient.addColorStop(1, spectrumThemeB);
+    }
     c.beginPath(); traceSmoothCurve(c, liveBars, yAt, W);
-    c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.globalAlpha = spectrumMode === 'compare' ? .09 : .13; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
+    c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.globalAlpha = spectrumMode === 'compare' ? .09 : .13; c.fillStyle = spectrumGradient; c.fill(); c.globalAlpha = 1;
     const trace = (values, color, lineWidth, dash = []) => {
       if (!values?.length) return;
       c.beginPath(); traceSmoothCurve(c, values, yAt, W); c.strokeStyle = color; c.lineWidth = lineWidth * d;
-      c.lineCap = 'round'; c.lineJoin = 'round'; c.setLineDash(dash.map((v) => v * d)); c.stroke(); c.setLineDash([]);
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      if (dash.length) c.setLineDash(dash.length === 2 ? [dash[0] * d, dash[1] * d] : dash);
+      else c.setLineDash([]);
+      c.stroke(); c.setLineDash([]);
     };
-    if (spectrumMode === 'compare') { trace(postBars, styles.getPropertyValue('--a').trim() || 'rgba(255,255,255,.95)', 1.7); trace(preBars, 'rgba(255,255,255,.9)', 1.25, [5,4]); }
+    if (spectrumMode === 'compare') { trace(postBars, spectrumThemeA, 1.7); trace(preBars, 'rgba(255,255,255,.9)', 1.25, [5,4]); }
     else trace(liveBars, 'rgba(255,255,255,.84)', 1.25);
     if (spectrumMode !== 'pre' && peakBars?.length) trace(peakBars, 'rgba(255,255,255,.42)', .8);
     c.font = (9 * d) + 'px Segoe UI, sans-serif'; c.fillStyle = 'rgba(255,255,255,.58)'; c.textAlign = 'right';
@@ -665,6 +694,13 @@ export function eqSheet(ctx) {
   const graphResizeObserver = typeof ResizeObserver === 'function'
     ? new ResizeObserver(() => requestAnimationFrame(drawGraph)) : null;
   graphResizeObserver?.observe(graphCanvasStack);
+  refreshSpectrumSize();
+  const spectrumResizeObserver = typeof ResizeObserver === 'function'
+    ? new ResizeObserver(() => refreshSpectrumSize()) : null;
+  spectrumResizeObserver?.observe(spectrumOverlay);
+  const spectrumThemeObserver = typeof MutationObserver === 'function'
+    ? new MutationObserver(refreshSpectrumTheme) : null;
+  spectrumThemeObserver?.observe(document.documentElement, { attributes:true, attributeFilter:['class','style'] });
   const animateAnalyzer = (timestamp = 0) => {
     if (!s.el.isConnected) return;
     if (eqPerfLastRaf) recordEqPerf('raf', timestamp - eqPerfLastRaf);
@@ -679,7 +715,7 @@ export function eqSheet(ctx) {
     analyzerFrame = requestAnimationFrame(animateAnalyzer);
   };
   const oc = s.close; s.close = () => {
-    cancelAnimationFrame(analyzerFrame); graphResizeObserver?.disconnect(); un();
+    cancelAnimationFrame(analyzerFrame); graphResizeObserver?.disconnect(); spectrumResizeObserver?.disconnect(); spectrumThemeObserver?.disconnect(); un();
     if (window.__eqPerf === eqPerfApi) {
       if (eqPerfPrevious === undefined) delete window.__eqPerf;
       else window.__eqPerf = eqPerfPrevious;
