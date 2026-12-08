@@ -30,7 +30,7 @@ function paintVolumeRange(input, value) {
 
 // ======================= мини-плеер =======================
 export function createMini(ctx) {
-  const p = ctx.player, root = h('div'); let lastTrackId = null, lastPrefs = '', prog, volSlider;
+  const p = ctx.player, root = h('div'); let lastTrackId = null, lastPrefs = '', prog, miniSeek, miniElapsed, miniDuration, volSlider, seeking = false;
   let playBtn, favBtn, shuffleBtn, repeatBtn, volumeBtn, info, coverNode, miniRoot;
   const prefsKey = () => `${prefs.get('app.spectrum.mini.enabled')}|${prefs.get('app.coverAnimation.enabled')}`;
   const build = () => {
@@ -56,6 +56,16 @@ export function createMini(ctx) {
     const tools = h('div.mini-tools', favBtn, shuffleBtn, repeatBtn, h('button.ibtn', { title: 'Очередь', onclick: () => queueSheet(ctx) }, icon('list', 19)), h('div.vol', volumeBtn, volSlider));
     miniRoot = h('div.mini' + (playing ? '.playing' : ''), { onclick: (e) => { const path = e.composedPath?.() || []; const controlClick = path.some((node) => node instanceof Element && node.matches('button,input')); if (!controlClick && !e.target.closest('button,input')) ctx.openFull(); } },
       h('div.line', cover, info, transport, ...(miniSpectrum ? [miniSpectrum] : []), tools),
+      (miniSeek = h('div.mini-seek-row',
+        (miniElapsed = h('span.mini-seek-time', '0:00')),
+        h('input.mini-seek', { type: 'range', min: 0, max: 1000, step: 1, value: 0, 'aria-label': 'Позиция воспроизведения', title: 'Перемотка трека',
+          onpointerdown: () => { seeking = true; },
+          oninput: (e) => { const d = p.duration || p.currentTrack?.duration || 0; const v = d * (Number(e.target.value) / 1000); if (miniElapsed) miniElapsed.textContent = formatTime(v); e.target.style.setProperty('--seek-progress', (Number(e.target.value) / 10) + '%'); },
+          onchange: (e) => { const d = p.duration || p.currentTrack?.duration || 0; if (d > 0) p.seek(d * (Number(e.target.value) / 1000)); seeking = false; time(); },
+          onpointerup: () => { seeking = false; time(); },
+          onpointercancel: () => { seeking = false; time(); }
+        }),
+        (miniDuration = h('span.mini-seek-time', '—:—'))),
       !spec ? h('div.mprog', (prog = h('i'))) : null);
     if (wasMounted) miniRoot.style.animation = 'none';
     root.replaceChildren(miniRoot); lastTrackId = t.id; lastPrefs = prefsKey(); paintVolumeRange(volSlider, p.volume); time();
@@ -78,7 +88,19 @@ export function createMini(ctx) {
     else if (err) err.textContent = p.errorMessage;
     if (volSlider) { volSlider.value = Math.round(p.volume * 1000); paintVolumeRange(volSlider, p.volume); }
   };
-  const time = () => { if (prog) { const d = p.duration || 0; prog.style.width = (d > 0 ? clamp(p.currentTime / d, 0, 1) * 100 : 0) + '%'; } };
+  const time = () => {
+    const d = p.duration || p.currentTrack?.duration || 0, cur = clamp(p.currentTime || 0, 0, d || Infinity);
+    if (prog) prog.style.width = (d > 0 ? clamp(cur / d, 0, 1) * 100 : 0) + '%';
+    if (miniDuration) miniDuration.textContent = d > 0 ? formatTime(d) : '—:—';
+    if (miniSeek) {
+      const input = miniSeek.querySelector('input');
+      if (input && !seeking && document.activeElement !== input) {
+        const value = d > 0 ? Math.round(clamp(cur / d, 0, 1) * 1000) : 0;
+        input.value = value; input.style.setProperty('--seek-progress', (value / 10) + '%');
+      }
+      if (miniElapsed && !seeking) miniElapsed.textContent = formatTime(cur);
+    }
+  };
   p.on('state', patch); p.on('time', time); ctx.lib.on('change', patch);
   build(); return { el: root, update: patch, rebuild: build };
 }
