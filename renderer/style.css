@@ -510,6 +510,9 @@ input:not([type=range]), textarea, select {
 /* Native Windows caption buttons occupy the top-right overlay hit-test area. */
 body.win .topbar { padding-right:148px !important; }
 body.win .full .ftop { min-height:44px; padding-right:148px !important; }
+/* Native caption buttons occupy the top-right OS layer; keep the EQ sheet below it. */
+body.win .scrim:has(> .eq-pro-sheet) { padding-top:56px !important; }
+body.win .scrim:has(> .eq-pro-sheet) > .eq-pro-sheet { max-height:calc(100dvh - 68px) !important; }
 .update-progress { height:6px; margin:0 16px 12px; overflow:hidden; border-radius:999px; background:rgba(255,255,255,.09); }
 .update-progress i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--a),var(--b)); box-shadow:0 0 12px rgba(var(--a-rgb),.35); transition:width .18s ease; }
 .topbar,.search,.glasscard,.statbar,.metric,.group,.band,.editbar,.dlpanel,.mini,.sheet,.menu,.busy .card { -webkit-backdrop-filter:blur(30px) saturate(1.55); backdrop-filter:blur(30px) saturate(1.55); }
@@ -1324,11 +1327,13 @@ button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini {
 }
 .mini .mini-seek::-webkit-slider-thumb {
   appearance:none; -webkit-appearance:none; width:10px; height:10px; border-radius:50%;
-  background:#fff; border:2px solid var(--a); box-shadow:0 0 0 3px rgba(var(--a-rgb),.14),0 1px 4px rgba(0,0,0,.3);
+  background:#fff; border:0; box-shadow:0 0 0 3px rgba(var(--a-rgb),.18),0 1px 4px rgba(0,0,0,.3);
   opacity:.86; transition:transform .12s,opacity .12s;
 }
 .mini .mini-seek:hover::-webkit-slider-thumb { opacity:1; transform:scale(1.2); }
-.mini .mini-seek::-moz-range-thumb { width:7px; height:7px; border-radius:50%; background:#fff; border:2px solid var(--a); box-shadow:0 0 0 3px rgba(var(--a-rgb),.14); }
+.mini .mini-seek::-moz-range-thumb { width:7px; height:7px; border-radius:50%; background:#fff; border:0; box-shadow:0 0 0 3px rgba(var(--a-rgb),.18); }
+.mini .mini-seek:focus-visible { outline:none; }
+.mini .mini-seek:focus-visible::-webkit-slider-thumb { box-shadow:0 0 0 4px rgba(var(--a-rgb),.24),0 1px 4px rgba(0,0,0,.3); }
 @media (max-width:999px) { .mini .mini-seek-row { display:none !important; } }
 
 @media (min-width:1000px) { .mini .mprog { display:none; } }
