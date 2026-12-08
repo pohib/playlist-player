@@ -1168,6 +1168,10 @@ button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini, .mini 
 .eq-pro-sheet .eq-graph-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .eq-pro-sheet .eq-graph-toolbar .gh { margin:0; }
 .eq-pro-sheet .eq-graph-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:7px; }
+.eq-pro-sheet .eq-graph-scale { display:flex; align-items:center; gap:4px; padding:3px 5px; border:1px solid rgba(255,255,255,.09); border-radius:999px; background:rgba(0,0,0,.13); }
+.eq-pro-sheet .eq-graph-scale .chip { min-width:38px; padding:6px 9px; font-variant-numeric:tabular-nums; }
+.eq-pro-sheet .eq-graph-scale .chip.on { border-color:rgba(var(--a-rgb),.58); background:linear-gradient(120deg,rgba(var(--a-rgb),.2),rgba(var(--b-rgb),.16)); box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 12px rgba(var(--a-rgb),.12); }
+@media (max-width:760px) { .eq-pro-sheet .eq-graph-toolbar { align-items:flex-start; flex-direction:column; } .eq-pro-sheet .eq-graph-actions { justify-content:flex-start; width:100%; } }
 .eq-pro-sheet .eq-phase-toggle, .eq-pro-sheet .eq-spectrum-mode { min-width:112px; justify-content:center; font-variant-numeric:tabular-nums; }
 .eq-pro-sheet .eq-spectrum-mode[aria-label="Спектр: сравнение"] { border-color:rgba(var(--a-rgb),.55); background:linear-gradient(120deg,rgba(var(--a-rgb),.18),rgba(var(--b-rgb),.16)); }
 .eq-pro-sheet .eq-phase-toggle[aria-pressed="true"] { border-color:rgba(255,255,255,.42); background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(var(--b-rgb),.2)); box-shadow:0 0 16px rgba(var(--b-rgb),.13),inset 0 1px 0 rgba(255,255,255,.12); }
