@@ -60,6 +60,8 @@ export function createMini(ctx) {
         (miniElapsed = h('span.mini-seek-time', '0:00')),
         h('input.mini-seek', { type: 'range', min: 0, max: 1000, step: 1, value: 0, 'aria-label': 'Позиция воспроизведения', title: 'Перемотка трека',
           onpointerdown: () => { seeking = true; },
+          onfocus: () => { seeking = true; },
+          onblur: () => { seeking = false; time(); },
           oninput: (e) => { const d = p.duration || p.currentTrack?.duration || 0; const v = d * (Number(e.target.value) / 1000); if (miniElapsed) miniElapsed.textContent = formatTime(v); e.target.style.setProperty('--seek-progress', (Number(e.target.value) / 10) + '%'); },
           onchange: (e) => { const d = p.duration || p.currentTrack?.duration || 0; if (d > 0) p.seek(d * (Number(e.target.value) / 1000)); seeking = false; time(); },
           onpointerup: () => { seeking = false; time(); },
