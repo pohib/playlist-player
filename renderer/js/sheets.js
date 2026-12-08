@@ -216,7 +216,7 @@ export function eqSheet(ctx) {
   const eq = ctx.player.eq; const s = sheet({ title: 'Параметрический эквалайзер', size: 'lg' });
   s.el.classList.add('eq-pro-sheet');
   const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.maxBands }, () => Array.from({ length: 4 }, () => off.createBiquadFilter()));
-  const graphPoints = 1024; const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку и маркеры Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, Ctrl+C копирует её, Ctrl+V вставляет, B — bypass, S — solo, Home — сброс; правая кнопка мыши по точке — сброс полосы.' }); const freqs = new Float32Array(graphPoints).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / (graphPoints - 1))); const mag = new Float32Array(graphPoints), ph = new Float32Array(graphPoints); let showPhase = false;
+  const graphPoints = 1024; const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку и маркеры Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, Ctrl+C копирует её, Ctrl+V вставляет, B — bypass, S — solo, Home — сброс; правая кнопка мыши по точке — сброс полосы.' }); const spectrumOverlay = h('canvas.eq-spectrum-overlay', { 'aria-hidden':'true' }); const graphCanvasStack = h('div.eq-curve-stack', canvas, spectrumOverlay); const freqs = new Float32Array(graphPoints).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / (graphPoints - 1))); const mag = new Float32Array(graphPoints), ph = new Float32Array(graphPoints); let showPhase = false;
   const phaseToggle = h('button.chip.eq-phase-toggle', { type:'button', 'aria-pressed':'false', onclick: () => { showPhase = !showPhase; phaseToggle.classList.toggle('on', showPhase); phaseToggle.setAttribute('aria-pressed', String(showPhase)); phaseToggle.textContent = showPhase ? 'Фаза: вкл' : 'Фаза: выкл'; drawCurve(); } }, 'Фаза: выкл');
   let spectrumMode = 'post';
   let graphRangeDb = 18;
@@ -258,10 +258,12 @@ export function eqSheet(ctx) {
       makeSpectrumSetting('Спад пиков', 'peakFall', 0.001, 0.02, 0.001, (v) => Number(v).toFixed(3))));
   const spectrumModeLabels = { post:'Спектр: после EQ', pre:'Спектр: до EQ', compare:'Спектр: сравнение' };
   const spectrumModeToggle = h('button.chip.eq-spectrum-mode', { type:'button', title:'Переключить спектр до EQ, после EQ или сравнение', 'aria-label':spectrumModeLabels[spectrumMode], onclick: () => { spectrumMode = ({ post:'pre', pre:'compare', compare:'post' })[spectrumMode]; spectrumModeToggle.textContent = spectrumModeLabels[spectrumMode]; spectrumModeToggle.setAttribute('aria-label', spectrumModeLabels[spectrumMode]); spectrumModeToggle.classList.toggle('on', spectrumMode === 'compare'); drawCurve(); } }, spectrumModeLabels[spectrumMode]);
-  let graphCacheKey = null;
+  let graphCacheKey = null, lastDrawSignature = null;
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     const cacheKey = JSON.stringify([eq.enabled, eq.soloBand, eq.outputGain, selectedBand, eq.freqs, eq.gains, eq.q, eq.types, eq.slopes, eq.bypassed]);
+    const drawSignature = JSON.stringify([cacheKey, graphRangeDb, showPhase, hoverIndex, width, height]);
+    if (drawSignature === lastDrawSignature) return;
     if (cacheKey !== graphCacheKey || !graphSnapshot) {
       const butterworthQ = { 12:[0.7071], 24:[0.5412,1.3065], 36:[0.5176,0.7071,1.9319], 48:[0.5098,0.6013,0.8999,2.5629] };
       filters.slice(0, eq.gains.length).forEach((chain, i) => chain.forEach((f, stage) => {
@@ -349,20 +351,6 @@ export function eqSheet(ctx) {
       if (!active) c.setLineDash([3 * d, 4 * d]);
       c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
     });
-    const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum;
-    const postBars = postSpectrum?.bars, preBars = preSpectrum?.bars, peakBars = postSpectrum?.peaks;
-    const liveBars = spectrumMode === 'pre' ? preBars : postBars;
-    if (liveBars?.length) {
-      const yAt = (v) => H - clamp(v, 0, 1) * H;
-      c.beginPath(); traceSmoothCurve(c, liveBars, yAt, W);
-      c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.globalAlpha = spectrumMode === 'compare' ? .09 : .13; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
-      const trace = (values, color, width, dash = []) => { if (!values?.length) return; c.beginPath(); traceSmoothCurve(c, values, yAt, W); c.strokeStyle = color; c.lineWidth = width * d; c.lineCap = 'round'; c.lineJoin = 'round'; c.setLineDash(dash.map((v) => v * d)); c.stroke(); c.setLineDash([]); };
-      if (spectrumMode === 'compare') { trace(postBars, st.getPropertyValue('--a').trim() || 'rgba(255,255,255,.95)', 1.7); trace(preBars, 'rgba(255,255,255,.9)', 1.25, [5,4]); }
-      else trace(liveBars, 'rgba(255,255,255,.84)', 1.25);
-      if (spectrumMode !== 'pre' && peakBars?.length) trace(peakBars, 'rgba(255,255,255,.42)', .8);
-      c.font = (9 * d) + 'px Segoe UI, sans-serif'; c.fillStyle = 'rgba(255,255,255,.58)'; c.textAlign = 'right';
-      c.fillText('0 dBFS', W - 7 * d, 11 * d); c.fillText('-48', W - 7 * d, H / 2); c.fillText('-96', W - 7 * d, H - 5 * d); c.textAlign = 'left';
-    }
     c.beginPath(); traceSmoothCurve(c, tot, (m) => { const db = clamp(20 * Math.log10(m), -graphRangeDb, graphRangeDb); return H / 2 - (db / graphRangeDb) * (H / 2); }, W);
     c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
     // Контрфактическая АЧХ: результат при обходе выбранной полосы.
@@ -402,6 +390,7 @@ export function eqSheet(ctx) {
       }
       c.restore();
     }
+    lastDrawSignature = drawSignature;
     eq.freqs.forEach((freq, i) => { const x = Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W; const slopeFilter = ['lowpass','highpass'].includes(eq.types[i]); const y = H / 2 - (slopeFilter ? 0 : clamp(eq.gains[i], -graphRangeDb, graphRangeDb) / (2 * graphRangeDb)) * H; c.beginPath(); c.arc(x, y, (i === selectedBand ? 8 : 5) * d, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.lineWidth = (i === selectedBand ? 2.8 : 1.6) * d; c.strokeStyle = i % 2 ? st.getPropertyValue('--b') : st.getPropertyValue('--a'); c.stroke(); });
     const selectedType = eq.types[selectedBand];
     if (['peaking','notch'].includes(selectedType)) {
@@ -567,7 +556,7 @@ export function eqSheet(ctx) {
     renderBandLegend();
     s.setBody([
       h('div.group.eq-toolbar', h('div.rowi', icon('eq', 20), eqStatus, toggle(eq.enabled, (v) => eq.setEnabled(v))), addBandButton, removeBandButton, resetButton),
-      outputControl, abControls, h('div.eq-graph-wrap', h('div.eq-graph-toolbar', h('div.gh', 'Суммарная АЧХ и вклад полос'), h('div.eq-graph-actions', graphScaleControl, spectrumModeToggle, phaseToggle)), canvas, spectrumSettingsPanel, graphReadout, levelMeterPanel, headroomPanel, issuePanel, h('div.eq-graph-key', h('span', 'Сплошная — итоговая АЧХ'), h('span', 'Пунктир — без выбранной полосы'), h('span.eq-conflict-key', 'Янтарный фон — встречные коррекции')), bandLegend),
+      outputControl, abControls, h('div.eq-graph-wrap', h('div.eq-graph-toolbar', h('div.gh', 'Суммарная АЧХ и вклад полос'), h('div.eq-graph-actions', graphScaleControl, spectrumModeToggle, phaseToggle)), graphCanvasStack, spectrumSettingsPanel, graphReadout, levelMeterPanel, headroomPanel, issuePanel, h('div.eq-graph-key', h('span', 'Сплошная — итоговая АЧХ'), h('span', 'Пунктир — без выбранной полосы'), h('span.eq-conflict-key', 'Янтарный фон — встречные коррекции')), bandLegend),
       h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
         eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
         h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
@@ -580,6 +569,34 @@ export function eqSheet(ctx) {
   let renderedBandCount = 0;
   const updateSliders = () => { if (renderedBandCount !== eq.gains.length) { render(); return; } eqStatus.textContent = eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен'; updateAB(); outputSlider.value = eq.outputGain; outputValue.textContent = `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`; s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; const showQ = !['lowshelf','highshelf','lowpass','highpass'].includes(eq.types[i]); const freqNumber = b.querySelector('.band-freq'), gainNumber = b.querySelector('.band-gain'), qNumber = b.querySelector('.band-q'); if (freqNumber) { const [minF, maxF] = eq.freqRange(i); freqNumber.min = minF.toFixed(1); freqNumber.max = maxF.toFixed(1); freqNumber.value = String(Math.round(eq.freqs[i])); } if (gainNumber) gainNumber.value = eq.gains[i].toFixed(1); if (qNumber) { qNumber.value = eq.q[i].toFixed(2); qNumber.closest('.band-q-value').hidden = !showQ; } b.querySelector('.filter-type').value = eq.types[i]; const qInput = b.querySelector('input[type=range]:last-of-type'); if (qInput) qInput.hidden = !showQ; const qValue = b.querySelector('.qvalue'), qLabel = b.querySelector('.q-label'); if (qValue) { qValue.hidden = !showQ; qValue.textContent = `Q ${eq.q[i].toFixed(2)}`; } if (qLabel) qLabel.hidden = !showQ; const slope = b.querySelector('.filter-slope'); if (slope) { slope.value = String(eq.slopes[i]); slope.hidden = !['lowpass','highpass'].includes(eq.types[i]); } const bypass = b.querySelector('.band-bypass'), solo = b.querySelector('.band-solo'); bypass?.classList.toggle('active', eq.bypassed[i]); bypass?.setAttribute('aria-pressed', String(eq.bypassed[i])); bypass && (bypass.title = eq.bypassed[i] ? 'Включить полосу' : 'Обойти полосу'); solo?.classList.toggle('active', eq.soloBand === i); solo?.setAttribute('aria-pressed', String(eq.soloBand === i)); solo && (solo.title = eq.soloBand === i ? 'Отключить Solo' : 'Прослушать только эту полосу'); const qv = b.querySelector('.qvalue'); if (qv) qv.textContent = `Q ${eq.q[i].toFixed(2)}`; const [lo, hi] = eq.freqRange(i); const ranges = b.querySelectorAll('input[type=range]'); if (ranges[0]) ranges[0].value = Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)); if (ranges[1]) ranges[1].value = Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)); });
     s.el.querySelectorAll('.presets .chip').forEach((c) => c.classList.toggle('on', c.firstChild?.textContent === eq.presetName)); updateSelectedBand(); };
+  const drawSpectrumOverlay = () => {
+    const r = spectrumOverlay.getBoundingClientRect(), d = devicePixelRatio || 1;
+    const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d));
+    if (!r.width || !r.height) return;
+    if (spectrumOverlay.width !== width || spectrumOverlay.height !== height) { spectrumOverlay.width = width; spectrumOverlay.height = height; }
+    const c = spectrumOverlay.getContext('2d'), W = width, H = height;
+    c.clearRect(0, 0, W, H);
+    const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum;
+    const postBars = postSpectrum?.bars, preBars = preSpectrum?.bars, peakBars = postSpectrum?.peaks;
+    const liveBars = spectrumMode === 'pre' ? preBars : postBars;
+    if (!liveBars?.length) return;
+    const yAt = (v) => H - clamp(v, 0, 1) * H;
+    const styles = getComputedStyle(document.documentElement);
+    const grad = c.createLinearGradient(0, 0, W, 0);
+    grad.addColorStop(0, styles.getPropertyValue('--a')); grad.addColorStop(1, styles.getPropertyValue('--b'));
+    c.beginPath(); traceSmoothCurve(c, liveBars, yAt, W);
+    c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.globalAlpha = spectrumMode === 'compare' ? .09 : .13; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
+    const trace = (values, color, lineWidth, dash = []) => {
+      if (!values?.length) return;
+      c.beginPath(); traceSmoothCurve(c, values, yAt, W); c.strokeStyle = color; c.lineWidth = lineWidth * d;
+      c.lineCap = 'round'; c.lineJoin = 'round'; c.setLineDash(dash.map((v) => v * d)); c.stroke(); c.setLineDash([]);
+    };
+    if (spectrumMode === 'compare') { trace(postBars, styles.getPropertyValue('--a').trim() || 'rgba(255,255,255,.95)', 1.7); trace(preBars, 'rgba(255,255,255,.9)', 1.25, [5,4]); }
+    else trace(liveBars, 'rgba(255,255,255,.84)', 1.25);
+    if (spectrumMode !== 'pre' && peakBars?.length) trace(peakBars, 'rgba(255,255,255,.42)', .8);
+    c.font = (9 * d) + 'px Segoe UI, sans-serif'; c.fillStyle = 'rgba(255,255,255,.58)'; c.textAlign = 'right';
+    c.fillText('0 dBFS', W - 7 * d, 11 * d); c.fillText('-48', W - 7 * d, H / 2); c.fillText('-96', W - 7 * d, H - 5 * d); c.textAlign = 'left';
+  };
   const updateLevelMeters = () => {
     const now = performance.now();
     const update = (meter, value, meta, bar) => {
@@ -600,6 +617,7 @@ export function eqSheet(ctx) {
     if (timestamp - lastGraphDraw >= 33) {
       updateLevelMeters();
       drawCurve();
+      drawSpectrumOverlay();
       lastGraphDraw = timestamp;
     }
     analyzerFrame = requestAnimationFrame(animateAnalyzer);
