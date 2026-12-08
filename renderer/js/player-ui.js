@@ -67,7 +67,7 @@ export function createMini(ctx) {
           onpointerup: () => { seeking = false; time(); },
           onpointercancel: () => { seeking = false; time(); }
         }),
-        (miniDuration = h('span.mini-seek-time', '—:—'))),
+        (miniDuration = h('span.mini-seek-time', '—:—')))),
       !spec ? h('div.mprog', (prog = h('i'))) : null);
     if (wasMounted) miniRoot.style.animation = 'none';
     root.replaceChildren(miniRoot); lastTrackId = t.id; lastPrefs = prefsKey(); paintVolumeRange(volSlider, p.volume); time();
