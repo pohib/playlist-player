@@ -357,3 +357,6 @@ assert.ok(sheets.includes("['allpass','All-pass']") && sheets.includes("eq.types
 
 assert.ok(playback.includes("const LISTENING_STATS_KEY = 'player.listeningStats.v1'") && playback.includes('day.trackCount += 1') && playback.includes('day.listeningSeconds += el') && playback.includes('this.weeklyTrackCount = recentDays.reduce'), 'weekly play counts and listening time must use durable daily aggregates rather than the capped 200-item recent history');
 assert.ok(playback.includes('this.history = this.history.slice(-200)') && playback.includes('persistStats()'), 'recent listening history may remain bounded while aggregate statistics are persisted separately');
+
+assert.ok(equalizer.includes("format: 'playlist-player-eq', version: 1") && equalizer.includes('importSettingsJSON(raw)') && equalizer.includes('source.freqs.some') && equalizer.includes('source.types.some'), 'EQ JSON import must validate the versioned schema and all band parameters before applying');
+assert.ok(sheets.includes('eq.exportSettingsJSON()') && sheets.includes('eq.importSettingsJSON(raw)') && sheets.includes("'Экспорт JSON'") && sheets.includes("'Импорт JSON'"), 'EQ workbench must provide JSON settings export and validated import actions');

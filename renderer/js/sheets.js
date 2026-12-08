@@ -671,7 +671,9 @@ export function eqSheet(ctx) {
   const buildPresetList = () => h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
     eq.isUser(p.name) ? h('span.x', { title: 'Сохранить текущие настройки в этот пресет', onclick: (e) => { e.stopPropagation(); if (eq.saveUserPreset(p.name)) toast(`Пресет «${p.name}» обновлён.`); } }, icon('save', 12),
       h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); toast(`Пресет «${p.name}» удалён.`); } }, icon('x', 12))) : null)),
-    h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]);
+    h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой'),
+    h('button.chip', { onclick: async () => { try { await api().writeClipboard(eq.exportSettingsJSON()); toast('Настройки эквалайзера скопированы в JSON.'); } catch { toast('Не удалось скопировать настройки.', { error: true }); } } }, icon('copy', 13), 'Экспорт JSON'),
+    h('button.chip', { onclick: async () => { const raw = await promptDialog({ title: 'Импорт настроек эквалайзера', placeholder: 'Вставьте JSON конфигурации' }); if (raw == null) return; if (!eq.importSettingsJSON(raw)) { toast('JSON не распознан или содержит некорректные параметры.', { error: true }); return; } selectedBand = Math.min(selectedBand, eq.gains.length - 1); render(); toast('Настройки эквалайзера импортированы.'); } }, icon('download', 13), 'Импорт JSON')]);
   let presetListEl = null, presetSignature = '';
   const getPresetSignature = () => eq.userPresets.map((p) => p.name).join('|');
   const render = () => {

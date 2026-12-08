@@ -339,6 +339,29 @@ export class EqualizerModel {
     this.save();
     return true;
   }
+  exportSettingsJSON() {
+    return JSON.stringify({ format: 'playlist-player-eq', version: 1, enabled: this.enabled, gains: [...this.gains], freqs: [...this.freqs], q: [...this.q], types: [...this.types], slopes: [...this.slopes], bypassed: [...this.bypassed], outputGain: this.outputGain }, null, 2);
+  }
+  importSettingsJSON(raw) {
+    let source;
+    try { source = JSON.parse(String(raw)); } catch { return false; }
+    if (!source || source.format !== 'playlist-player-eq' || source.version !== 1) return false;
+    const keys = ['gains','freqs','q','types','slopes','bypassed'], count = source.gains?.length;
+    if (!Number.isInteger(count) || count < 1 || count > EQ.maxBands || keys.some((key) => !Array.isArray(source[key]) || source[key].length !== count)) return false;
+    const finite = (values) => values.every((value) => Number.isFinite(Number(value)));
+    if (!finite(source.gains) || !finite(source.freqs) || !finite(source.q) || !finite(source.slopes) ||
+        source.freqs.some((value, i) => Number(value) < EQ.minF || Number(value) > EQ.maxF || (i > 0 && Number(value) <= Number(source.freqs[i - 1]))) ||
+        source.q.some((value) => Number(value) < EQ.minQ || Number(value) > EQ.maxQ) ||
+        source.slopes.some((value) => ![12, 24, 36, 48].includes(Number(value))) ||
+        source.types.some((value) => !BAND_TYPES.includes(value)) ||
+        source.bypassed.some((value) => typeof value !== 'boolean') ||
+        !Number.isFinite(Number(source.outputGain))) return false;
+    this.gains = source.gains.map((value) => clamp(Number(value), -EQ.maxGain, EQ.maxGain));
+    this.freqs = source.freqs.map(Number); this.q = source.q.map(Number);
+    this.types = [...source.types]; this.slopes = source.slopes.map(Number); this.bypassed = [...source.bypassed];
+    this.enabled = source.enabled !== false; this.outputGain = clamp(Number(source.outputGain), -18, 18);
+    this.soloBand = null; this.presetName = null; this.save(); return true;
+  }
   setSolo(i) { this.soloBand = this.soloBand === i ? null : i; this.apply(); this.listeners.forEach((fn) => fn()); }
   snapshot() { return { enabled: this.enabled, gains: [...this.gains], freqs: [...this.freqs], q: [...this.q], types: [...this.types], slopes: [...this.slopes], bypassed: [...this.bypassed], outputGain: this.outputGain, soloBand: this.soloBand }; }
   captureAB(slot) {
