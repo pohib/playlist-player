@@ -296,6 +296,9 @@ export function eqSheet(ctx) {
     return graphGridCanvas;
   };
   let graphGradient = null, graphGradientKey = '';
+  // Per-band response paths are independent of the other filters. During a drag
+  // only the edited band changes, so keep the remaining 1024-point paths intact.
+  const bandCurvePaths = new Array(eq.gains.length);
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     const cacheKey = JSON.stringify([eq.enabled, eq.soloBand, eq.outputGain, selectedBand, eq.freqs, eq.gains, eq.q, eq.types, eq.slopes, eq.bypassed]);
@@ -388,14 +391,25 @@ export function eqSheet(ctx) {
     const grad = graphGradient;
     individualDb.forEach((responseDb, band) => {
       const active = activeBands[band];
-      const color = band % 2 ? st.getPropertyValue('--b').trim() : st.getPropertyValue('--a').trim();
-      c.beginPath(); traceSmoothCurve(c, responseDb, (db) => projectResponseY(db, H), W);
-      if (band === selectedBand) { c.save(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = active ? .13 : .035; c.fillStyle = color; c.fill(); c.restore(); }
+      const color = band % 2 ? colorB : colorA;
+      const pathKey = [W, H, graphRangeDb, eq.enabled, eq.soloBand, eq.freqs[band], eq.gains[band], eq.q[band], eq.types[band], eq.slopes[band], eq.bypassed[band]].join(':');
+      let cachedPath = bandCurvePaths[band];
+      if (!cachedPath || cachedPath.key !== pathKey) {
+        const strokePath = new Path2D();
+        traceSmoothCurve(strokePath, responseDb, (db) => projectResponseY(db, H), W);
+        const fillPath = new Path2D(strokePath);
+        fillPath.lineTo(W, H / 2); fillPath.lineTo(0, H / 2); fillPath.closePath();
+        cachedPath = bandCurvePaths[band] = { key:pathKey, stroke:strokePath, fill:fillPath };
+      }
+      if (band === selectedBand) {
+        c.save(); c.globalAlpha = active ? .13 : .035; c.fillStyle = color;
+        c.fill(cachedPath.fill); c.restore();
+      }
       c.strokeStyle = band === selectedBand ? color : 'rgba(255,255,255,.32)'; c.lineCap = 'round'; c.lineJoin = 'round';
       c.globalAlpha = band === selectedBand ? (active ? 1 : .38) : (active ? .52 : .16);
       c.lineWidth = band === selectedBand ? 2.1 * d : .9 * d;
       if (!active) c.setLineDash([3 * d, 4 * d]);
-      c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+      c.stroke(cachedPath.stroke); c.setLineDash([]); c.globalAlpha = 1;
     });
     c.beginPath(); traceSmoothCurve(c, totalDb, (db) => projectResponseY(db, H), W);
     c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
