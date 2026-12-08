@@ -474,9 +474,9 @@ export function eqSheet(ctx) {
     const pointer = pendingGraphPointer;
     if (!pointer) return;
     pendingGraphPointer = null;
-    const pt = dragBand == null
-      ? { x:clamp(pointer.x / Math.max(1, canvas.clientWidth), 0, 1), y:clamp(pointer.y / Math.max(1, canvas.clientHeight), 0, 1) }
-      : graphValues({ clientX:pointer.x + canvas.getBoundingClientRect().left, clientY:pointer.clientY });
+    // Pointer coordinates are already canvas-local CSS pixels. Reuse geometry
+    // captured by ResizeObserver instead of forcing layout reads in the RAF path.
+    const pt = { x:clamp(pointer.x / Math.max(1, graphCssWidth), 0, 1), y:clamp(pointer.y / Math.max(1, graphCssHeight), 0, 1) };
     if (dragBand == null) {
       if (!graphSnapshot) return;
       const index = Math.max(0, Math.min(graphPoints - 1, Math.round(pt.x * (graphPoints - 1))));
@@ -636,9 +636,11 @@ export function eqSheet(ctx) {
   const hoverAccent = getComputedStyle(document.documentElement).getPropertyValue('--a').trim() || '#fff';
   const hoverContext = hoverOverlay.getContext('2d');
   let hoverWidth = 0, hoverHeight = 0, hoverDpr = 0;
+  let graphCssWidth = 0, graphCssHeight = 0;
   const refreshHoverOverlaySize = () => {
-    const rect = hoverOverlay.getBoundingClientRect(), dpr = devicePixelRatio || 1;
-    if (!rect.width || !rect.height) return;
+    const rect = hoverOverlay.getBoundingClientRect(), graphRect = canvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+    if (!rect.width || !rect.height || !graphRect.width || !graphRect.height) return;
+    graphCssWidth = graphRect.width; graphCssHeight = graphRect.height;
     hoverWidth = Math.max(1, Math.round(rect.width * dpr));
     hoverHeight = Math.max(1, Math.round(rect.height * dpr));
     hoverDpr = dpr;
