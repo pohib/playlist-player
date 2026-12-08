@@ -11,6 +11,7 @@ import { toast, popMenu, showBusy, closeTopSheet, closeMenu, hasSheet } from './
 import { renderHome, renderPlaylist, addMenuItems, playlistToolsMenu, editBar, syncAction, addFiles, addFolders } from './views.js';
 import { createMini, openFullPlayer } from './player-ui.js';
 import { settingsSheet, eqSheet, managerSheet, importLinkSheet } from './sheets.js';
+import { recordAppTiming } from './performance.js';
 
 const lib = new LibraryStore(); const player = new Player(lib); const dl = new DownloadManager(lib);
 const ctx = { lib, player, dl, query: '', pl: { edit: false, sel: new Set() }, full: null };
@@ -45,15 +46,18 @@ function buildTop() {
 
 let scroll = 0;
 function render() {
-  const r = ctx.nav.route; scroll = contentEl.scrollTop;
-  document.querySelectorAll('.editbar').forEach((e) => e.remove());
-  if (r.name === 'playlist') {
-    const p = lib.playlist(r.id); if (!p) return ctx.nav.home();
-    renderPlaylist(ctx, contentEl);
-    if (ctx.pl.edit) document.body.append(editBar(ctx, p));
-    const t = $('.page-title', topEl); if (t && t.textContent !== p.title) t.textContent = p.title;
-  } else renderHome(ctx, contentEl);
-  contentEl.scrollTop = scroll;
+  const startedAt = performance.now();
+  try {
+    const r = ctx.nav.route; scroll = contentEl.scrollTop;
+    document.querySelectorAll('.editbar').forEach((e) => e.remove());
+    if (r.name === 'playlist') {
+      const p = lib.playlist(r.id); if (!p) return ctx.nav.home();
+      renderPlaylist(ctx, contentEl);
+      if (ctx.pl.edit) document.body.append(editBar(ctx, p));
+      const t = $('.page-title', topEl); if (t && t.textContent !== p.title) t.textContent = p.title;
+    } else renderHome(ctx, contentEl);
+    contentEl.scrollTop = scroll;
+  } finally { recordAppTiming('libraryRender', performance.now() - startedAt); }
 }
 const debRender = debounce(render, 120);
 let pending = false; const refresh = () => { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; render(); }); };

@@ -62,6 +62,7 @@ function biquadCoefficients(type, frequency, q, gainDb, sampleRate) {
   else if (type === 'highpass') { b0=(1+cos)/2; b1=-(1+cos); b2=b0; a0=1+alpha; a1=-2*cos; a2=1-alpha; }
   else if (type === 'notch') { b0=1; b1=-2*cos; b2=1; a0=1+alpha; a1=-2*cos; a2=1-alpha; }
   else if (type === 'bandpass') { b0=alpha; b1=0; b2=-alpha; a0=1+alpha; a1=-2*cos; a2=1-alpha; }
+  else if (type === 'allpass') { b0=1-alpha; b1=-2*cos; b2=1+alpha; a0=1+alpha; a1=-2*cos; a2=1-alpha; }
   else if (type === 'peaking') { b0=1+alpha*A; b1=-2*cos; b2=1-alpha*A; a0=1+alpha/A; a1=-2*cos; a2=1-alpha/A; }
   else if (type === 'lowshelf' || type === 'highshelf') {
     const beta = 2 * Math.sqrt(A) * sin / Math.SQRT2;
@@ -169,7 +170,7 @@ export function calculateHeadroom(responseDb, outputGainDb=0, ceilingDb=-1) {
 }
 
 export const EQ = { defaultFreqs: [32, 90, 220, 520, 1200, 3000, 7200, 16000], maxGain: 18, minF: 20, maxF: 20000, minQ: 0.1, maxQ: 18, bands: 8, maxBands: 16 };
-const BAND_TYPES = ['peaking', 'lowshelf', 'highshelf', 'notch', 'bandpass', 'lowpass', 'highpass'];
+const BAND_TYPES = ['peaking', 'lowshelf', 'highshelf', 'notch', 'bandpass', 'allpass', 'lowpass', 'highpass'];
 const expandLegacyBands = (values, fallback) => values?.length === 8 || (values?.length > 8 && values.length <= EQ.maxBands) ? [...values] : values?.length === 5 ? [values[0], values[0], values[1], values[2], values[3], values[3], values[4], values[4]] : [...fallback];
 const normalizeBandArray = (values, fallback, map = (value) => value) => (Array.isArray(values) && values.length >= 1 && values.length <= EQ.maxBands ? values : fallback).map(map);
 export const EQ_PRESETS = [

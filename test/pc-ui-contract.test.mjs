@@ -13,6 +13,9 @@ const views = read('renderer/js/views.js');
 const playerUi = read('renderer/js/player-ui.js');
 const equalizer = read('renderer/js/eq.js');
 const css = read('renderer/style.css');
+const app = read('renderer/js/app.js');
+const prefs = read('renderer/js/prefs.js');
+const main = read('main.js');
 
 assert.ok(components.includes("if (opts.spectrum && cur)"), 'playlist spectrum must be attached only to the current track row');
 assert.ok((playerUi.match(/max: 1000, step: 1/g) || []).length >= 2, 'mini and full player volume sliders must expose 1001 precise positions');
@@ -214,7 +217,7 @@ assert.ok(read('main.js').includes("failed to load index.html"), 'main process m
 assert.ok(components.includes('const count = Math.max(1, Math.min(BARS, Math.floor(w / Math.max(2, 2 * dpr))))'), 'spectrum renderer must reduce bar count for narrow canvases');
 assert.ok(components.includes('spectrumDbfsToMeterHeight(spectrumLevelToDbfs(level, sensitivityDb), displayRangeDb)') && components.includes('surface:target') && components.includes('prefs.get(SPECTRUM_RANGE_PREFS[target])') && components.includes('canvas.surface === surface') && components.includes('const displayRangeDb = c.rangeDb ?? 96'), 'each external spectrum surface must use its own persisted dBFS range and update live without affecting the other surfaces');
 assert.ok(components.includes("mini:'app.spectrum.range.mini'") && components.includes("full:'app.spectrum.range.full'") && components.includes("playlist:'app.spectrum.range.playlist'") && playerUi.includes("spectrumCanvas('', 'mini')") && playerUi.includes("spectrumCanvas('', 'full')") && components.includes("spectrumCanvas('spec', 'playlist')"), 'mini, full and playlist spectra must be explicitly classified as separate surfaces');
-assert.ok(sheets.includes("['app.spectrum.range.playlist', 'Диапазон dBFS · список треков']") && sheets.includes("['app.spectrum.range.mini', 'Диапазон dBFS · мини-плеер']") && sheets.includes("['app.spectrum.range.full', 'Диапазон dBFS · полный плеер']") && sheets.includes('step:24'), 'settings must expose independent 24..192 dBFS ranges for all three player surfaces');
+assert.ok(sheets.includes("['app.spectrum.range.playlist', 'Список треков']") && sheets.includes("['app.spectrum.range.mini', 'Мини-плеер']") && sheets.includes("['app.spectrum.range.full', 'Полный плеер']") && sheets.includes("'Диапазон шкалы dBFS · ${label}'") && sheets.includes('step:24'), 'settings must expose independent 24..192 dBFS ranges in individually titled groups for all three player surfaces');
 assert.ok(sheets.includes("step: '0.1'") && equalizer.includes('Math.round(v * 10) / 10') && sheets.includes('requestAnimationFrame(flush)'), 'EQ band gain must support 0.1 dB precision while coalescing vertical-slider updates to display frames');
 assert.ok(components.includes('Math.max(0, Math.min(bw / 2, 3 * dpr))'), 'roundRect radius must never become negative');
 assert.ok(playerUi.includes("h('div.mini-tools', favBtn") && playerUi.includes("...(miniSpectrum ? [miniSpectrum] : []), tools"), 'mini spectrum must be a separate grid item, not nested inside the right-side tools group');
@@ -345,3 +348,9 @@ assert.ok(equalizer.includes("'bandpass'") && equalizer.includes('const BAND_TYP
 assert.ok(sheets.includes("h('div.gh', 'Диапазон шкалы dBFS')") && sheets.includes('fontWeight:800') && sheets.includes("'Диапазон шкалы dBFS · ${label}'"), 'each player spectrum dBFS range must be a separate titled settings group with a bold current value');
 assert.ok(sheets.includes(".eq-spectrum-control-range") && css.includes('.eq-spectrum-control-range > span { color:var(--text); font-weight:800; }') && css.includes('.eq-spectrum-control output { color:var(--text); font-weight:800;'), 'EQ analyzer dBFS setting label and current value must be visually emphasized');
 assert.ok(sheets.includes('qToOctaves(EQ.minQ) - qToOctaves(eq.q[i])') && sheets.includes('octavesToQ(width)') && sheets.includes('qToOctaves(eq.q[i]).toFixed(2)'), 'EQ Q control must expose and directly control octave bandwidth without changing the underlying Q DSP parameter');
+
+assert.ok(sheets.includes('startAppPerformanceCapture(15000)') && sheets.includes('Производительность приложения') && sheets.includes('framesOver50Ms') && sheets.includes('longTaskCount') && sheets.includes('scrollIntervalP95Ms'), 'settings must expose an on-demand app-wide performance capture with frame, long-task and scroll metrics');
+assert.ok(app.includes("recordAppTiming('libraryRender'") && playerUi.includes("recordAppTiming('fullPlayerFirstPaint'"), 'library rendering and full-player first paint must be measured during performance capture');
+assert.ok(css.includes('scroll-behavior: auto;') && !css.includes('scroll-behavior: smooth;'), 'native content scrolling must not be animated by CSS smooth-scroll interpolation');
+assert.ok(prefs.includes("getPropertyValue('--bg-top')") && prefs.includes("'#0a0a17'") && main.includes("titleBarOverlay: { color: '#0a0a17'"), 'native titlebar must match the renderer top background instead of using a darker independent shade');
+assert.ok(sheets.includes("['allpass','All-pass']") && sheets.includes("eq.types[i] === 'allpass'") && sheets.includes("['bandpass','allpass'].includes(eq.types[i])"), 'All-pass must be available as a gainless EQ filter and update its controls dynamically');

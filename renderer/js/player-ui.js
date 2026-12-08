@@ -3,6 +3,7 @@ import { h, formatTime, clamp } from './util.js';
 import { icon } from './icons.js';
 import { popMenu, toast } from './ui-core.js';
 import { animatedCover, spectrumCanvas, trackCover, fillCover } from './components.js';
+import { recordAppTiming } from './performance.js';
 import { prefs } from './prefs.js';
 import { coverSrc } from './media.js';
 import { queueSheet, sleepSheet, eqSheet } from './sheets.js';
@@ -126,6 +127,7 @@ export function createMini(ctx) {
 
 // ======================= полный плеер =======================
 export function openFullPlayer(ctx) {
+  const openStartedAt = performance.now();
   const p = ctx.player; let closed = false; let lastTrackId = null, lastPlaying = null;
   const root = h('div.full');
   const fbg = h('div.fbg'); const stageHost = h('div.stage'); const specHost = h('div');
@@ -199,5 +201,7 @@ export function openFullPlayer(ctx) {
     if (p.sleepRemaining != null) { const sl = `Сон · ${formatTime(p.sleepRemaining)}`; const last = sleepBtn.lastChild; if (last && last.textContent !== sl) last.textContent = sl; }
   };
   seek.addEventListener('scrub', () => tick());
-  const unsubs = [p.on('state', update), p.on('time', tick), ctx.lib.on('change', update)]; update();
+  const unsubs = [p.on('state', update), p.on('time', tick), ctx.lib.on('change', update)];
+  // Paint the player shell first; artwork, blur and spectrum are initialized next frame.
+  requestAnimationFrame(() => { if (closed) return; update(); recordAppTiming('fullPlayerFirstPaint', performance.now() - openStartedAt); });
 }

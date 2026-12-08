@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { summarizeAppPerformance } from '../renderer/js/performance.js';
 import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateEqResponseDb, calculateHeadroom, calculateEqPhaseResponseRadians, LevelMeterModel, estimateTruePeak, spectrumLevelToDbfs, spectrumDbfsToY, spectrumDbfsToResponseY, spectrumDbfsToMeterHeight } from '../renderer/js/eq.js';
 for (const q of [0.1, 0.25, 0.5, 1, 2, 8, 18]) assert.ok(Math.abs(octavesToQ(qToOctaves(q)) - q) < 1e-8, 'Q and octave bandwidth conversions should be reversible');
 assert.ok(qToOctaves(0.5) > qToOctaves(2), 'lower Q should represent a wider filter bandwidth');
@@ -409,3 +410,25 @@ assert.ok(Math.abs(stereoSnapshot.leftPeakDb - stereoSnapshot.rightPeakDb) < 1e-
 assert.ok(Math.abs(stereoSnapshot.peakDb - 20 * Math.log10(0.5)) < 1e-4, 'anti-phase stereo must retain the real per-channel peak instead of cancelling to silence');
 
 for (const q of [0.1, 0.25, 0.5, 1, 2, 8, 18]) { const octaves = qToOctaves(q); assert.ok(Math.abs(octavesToQ(octaves) - q) < 1e-8, 'Q-to-octave bandwidth conversion must be reversible across the supported range'); }
+
+const allpassState = { enabled:true, gains:[0], freqs:[1000], q:[0.707], types:['allpass'], slopes:[12], bypassed:[false], soloBand:null };
+const allpassMagnitude = calculateEqResponseDb(allpassState, { sampleRate:48000, points:512 });
+assert.ok(Math.max(...allpassMagnitude.responseDb.map(Math.abs)) < 1e-3, 'All-pass must preserve a flat 0 dB magnitude response across the spectrum');
+const allpassPhase = calculateEqPhaseResponseRadians(allpassState, { sampleRate:48000, points:512 });
+assert.ok(Math.max(...allpassPhase.phaseRadians) - Math.min(...allpassPhase.phaseRadians) > 1, 'All-pass must introduce a non-flat phase response');
+const perfSnapshot = summarizeAppPerformance({
+  frameIntervals:[16,16,17,33,60], longTasks:[52,81], timerDrifts:[2,8,14,30],
+  scrollIntervals:[16,17,34], operationTimings:{ libraryRender:[3,7,9], fullPlayerFirstPaint:[21,30] },
+  elapsedMs:15000, memory:{ usedJSHeapSize:64*1048576, jsHeapSizeLimit:512*1048576 },
+  domNodes:1200, resourceCount:88, animationCount:3
+});
+assert.equal(perfSnapshot.fps, 35.2);
+assert.equal(perfSnapshot.framesOver20Ms, 2);
+assert.equal(perfSnapshot.framesOver50Ms, 1);
+assert.equal(perfSnapshot.longTaskCount, 2);
+assert.equal(perfSnapshot.longTaskMaxMs, 81);
+assert.equal(perfSnapshot.timerDriftP95Ms, 30);
+assert.equal(perfSnapshot.scrollEvents, 3);
+assert.equal(perfSnapshot.operations.libraryRender.p95Ms, 9);
+assert.equal(perfSnapshot.memory.usedMB, 64);
+assert.equal(perfSnapshot.domNodes, 1200);

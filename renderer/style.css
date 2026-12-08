@@ -52,7 +52,7 @@ button:disabled { opacity: .4; cursor: default; }
 .search.wide { height: 44px; margin-bottom: 4px; }
 
 /* ---- контент ---- */
-.content { flex: 1; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; position: relative; }
+.content { flex: 1; overflow-y: auto; overflow-x: hidden; scroll-behavior: auto; position: relative; overscroll-behavior: contain; }
 .content-inner { padding: 8px 28px 130px; max-width: 1280px; margin: 0 auto; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 14px; }
 .chip { display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border-radius: 999px; font-size: 12px; font-weight: 600; color: rgba(255,255,255,.78);
