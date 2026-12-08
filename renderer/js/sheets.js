@@ -216,7 +216,7 @@ export function eqSheet(ctx) {
   const eq = ctx.player.eq; const s = sheet({ title: 'Параметрический эквалайзер', size: 'lg' });
   s.el.classList.add('eq-pro-sheet');
   const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.maxBands }, () => Array.from({ length: 4 }, () => off.createBiquadFilter()));
-  const graphPoints = 1024; const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку и маркеры Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, Ctrl+C копирует её, Ctrl+V вставляет, B — bypass, S — solo, Home — сброс; правая кнопка мыши по точке — сброс полосы.' }); const spectrumOverlay = h('canvas.eq-spectrum-overlay', { 'aria-hidden':'true' }); const graphCanvasStack = h('div.eq-curve-stack', canvas, spectrumOverlay); const freqs = new Float32Array(graphPoints).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / (graphPoints - 1))); const mag = new Float32Array(graphPoints), ph = new Float32Array(graphPoints); let showPhase = false;
+  const graphPoints = 1024; const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку и маркеры Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, Ctrl+C копирует её, Ctrl+V вставляет, B — bypass, S — solo, Home — сброс; правая кнопка мыши по точке — сброс полосы.' }); const spectrumOverlay = h('canvas.eq-spectrum-overlay', { 'aria-hidden':'true' }); const hoverOverlay = h('canvas.eq-hover-overlay', { 'aria-hidden':'true' }); const graphCanvasStack = h('div.eq-curve-stack', canvas, spectrumOverlay, hoverOverlay); const freqs = new Float32Array(graphPoints).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / (graphPoints - 1))); const mag = new Float32Array(graphPoints), ph = new Float32Array(graphPoints); let showPhase = false;
   const phaseToggle = h('button.chip.eq-phase-toggle', { type:'button', 'aria-pressed':'false', onclick: () => { showPhase = !showPhase; phaseToggle.classList.toggle('on', showPhase); phaseToggle.setAttribute('aria-pressed', String(showPhase)); phaseToggle.textContent = showPhase ? 'Фаза: вкл' : 'Фаза: выкл'; drawCurve(); } }, 'Фаза: выкл');
   let spectrumMode = 'post';
   let graphRangeDb = 18;
@@ -262,7 +262,7 @@ export function eqSheet(ctx) {
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     const cacheKey = JSON.stringify([eq.enabled, eq.soloBand, eq.outputGain, selectedBand, eq.freqs, eq.gains, eq.q, eq.types, eq.slopes, eq.bypassed]);
-    const drawSignature = JSON.stringify([cacheKey, graphRangeDb, showPhase, hoverIndex, width, height]);
+    const drawSignature = JSON.stringify([cacheKey, graphRangeDb, showPhase, width, height]);
     if (drawSignature === lastDrawSignature) return;
     if (cacheKey !== graphCacheKey || !graphSnapshot) {
       const butterworthQ = { 12:[0.7071], 24:[0.5412,1.3065], 36:[0.5176,0.7071,1.9319], 48:[0.5098,0.6013,0.8999,2.5629] };
@@ -372,24 +372,6 @@ export function eqSheet(ctx) {
       c.fillText(`+${Math.round(phaseLimit)}°`, W - 7 * d, 11 * d); c.fillText('0°', W - 7 * d, H / 2 - 3 * d); c.fillText(`−${Math.round(phaseLimit)}°`, W - 7 * d, H - 5 * d); c.textAlign = 'left'; c.restore();
     }
 
-    if (hoverIndex != null && graphSnapshot) {
-      const index = clamp(hoverIndex, 0, graphPoints - 1);
-      const x = (index / (graphPoints - 1)) * W;
-      const totalDb = 20 * Math.log10(Math.max(1e-8, tot[index]));
-      const bandDb = graphSnapshot.interaction.bandDb[selectedBand][index];
-      const totalY = H / 2 - (clamp(totalDb, -graphRangeDb, graphRangeDb) / graphRangeDb) * (H / 2);
-      const bandY = H / 2 - (clamp(bandDb, -graphRangeDb, graphRangeDb) / graphRangeDb) * (H / 2);
-      c.save();
-      c.strokeStyle = 'rgba(255,255,255,.52)'; c.lineWidth = 1 * d; c.setLineDash([3 * d, 4 * d]);
-      c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); c.setLineDash([]);
-      c.fillStyle = grad; c.strokeStyle = 'rgba(255,255,255,.96)'; c.lineWidth = 1.5 * d;
-      c.beginPath(); c.arc(x, totalY, 4.2 * d, 0, Math.PI * 2); c.fill(); c.stroke();
-      if (Math.abs(bandY - totalY) > 5 * d) {
-        c.fillStyle = st.getPropertyValue('--a').trim() || '#fff';
-        c.beginPath(); c.arc(x, bandY, 3.2 * d, 0, Math.PI * 2); c.fill(); c.stroke();
-      }
-      c.restore();
-    }
     lastDrawSignature = drawSignature;
     eq.freqs.forEach((freq, i) => { const x = Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W; const slopeFilter = ['lowpass','highpass'].includes(eq.types[i]); const y = H / 2 - (slopeFilter ? 0 : clamp(eq.gains[i], -graphRangeDb, graphRangeDb) / (2 * graphRangeDb)) * H; c.beginPath(); c.arc(x, y, (i === selectedBand ? 8 : 5) * d, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.lineWidth = (i === selectedBand ? 2.8 : 1.6) * d; c.strokeStyle = i % 2 ? st.getPropertyValue('--b') : st.getPropertyValue('--a'); c.stroke(); });
     const selectedType = eq.types[selectedBand];
@@ -478,7 +460,7 @@ export function eqSheet(ctx) {
     if (dragBand == null) {
       if (graphSnapshot) {
         const index = Math.max(0, Math.min(graphPoints - 1, Math.round(pt.x * (graphPoints - 1))));
-        if (hoverIndex !== index) { hoverIndex = index; requestAnimationFrame(drawCurve); }
+        if (hoverIndex !== index) { hoverIndex = index; requestAnimationFrame(drawHoverOverlay); }
         const frequency = freqs[index], data = graphSnapshot.interaction;
         const bandDb = data.bandDb[selectedBand][index], totalDb = data.totalDb[index], withoutDb = data.withoutSelectedDb[index], cancelDb = data.cancellationDb[index];
         const signed = (value) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
@@ -489,7 +471,7 @@ export function eqSheet(ctx) {
     }
     if (canvas.dataset.dragMode === 'q-width') { const center = Math.log(eq.freqs[dragBand] / EQ.minF) / Math.log(EQ.maxF / EQ.minF); const halfOctaves = Math.max(.005, Math.abs(pt.x - center) * Math.log(EQ.maxF / EQ.minF) / Math.LN2); eq.setQ(dragBand, octavesToQ(halfOctaves * 2)); } else { eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x)); if (canvas.dataset.dragMode === 'q') { const delta = Number(canvas.dataset.dragStartY) - event.clientY; eq.setQ(dragBand, Number(canvas.dataset.dragStartQ) * Math.exp(delta * 0.012)); } else if (!['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, clamp((0.5 - pt.y) * 2 * graphRangeDb, -EQ.maxGain, EQ.maxGain)); }
   });
-  canvas.addEventListener('pointerleave', () => { hoverIndex = null; graphReadout.textContent = 'Наведите на график, чтобы увидеть вклад выбранной полосы.'; requestAnimationFrame(drawCurve); });
+  canvas.addEventListener('pointerleave', () => { hoverIndex = null; graphReadout.textContent = 'Наведите на график, чтобы увидеть вклад выбранной полосы.'; requestAnimationFrame(drawHoverOverlay); });
   canvas.addEventListener('wheel', (event) => { if (!event.shiftKey || ['lowpass','highpass','lowshelf','highshelf'].includes(eq.types[selectedBand])) return; event.preventDefault(); eq.setQ(selectedBand, eq.q[selectedBand] * Math.exp(-Math.sign(event.deltaY) * .08)); }, { passive: false });
   canvas.addEventListener('keydown', (event) => {
     const i = selectedBand, type = eq.types[i], fine = event.shiftKey ? 0.25 : 1;
@@ -597,6 +579,33 @@ export function eqSheet(ctx) {
     c.font = (9 * d) + 'px Segoe UI, sans-serif'; c.fillStyle = 'rgba(255,255,255,.58)'; c.textAlign = 'right';
     c.fillText('0 dBFS', W - 7 * d, 11 * d); c.fillText('-48', W - 7 * d, H / 2); c.fillText('-96', W - 7 * d, H - 5 * d); c.textAlign = 'left';
   };
+  // Cursor feedback is painted separately: moving the pointer must not repaint
+  // the 1024-point EQ/phase curves or rebuild their cached DSP response.
+  const drawHoverOverlay = () => {
+    const r = hoverOverlay.getBoundingClientRect(), d = devicePixelRatio || 1;
+    const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d));
+    if (!r.width || !r.height) return;
+    if (hoverOverlay.width !== width || hoverOverlay.height !== height) { hoverOverlay.width = width; hoverOverlay.height = height; }
+    const c = hoverOverlay.getContext('2d'), W = width, H = height;
+    c.clearRect(0, 0, W, H);
+    if (hoverIndex == null || !graphSnapshot) return;
+    const index = clamp(hoverIndex, 0, graphPoints - 1);
+    const x = index / (graphPoints - 1) * W;
+    const totalDb = graphSnapshot.interaction.totalDb[index];
+    const bandDb = graphSnapshot.interaction.bandDb[selectedBand][index];
+    const totalY = H / 2 - clamp(totalDb, -graphRangeDb, graphRangeDb) / graphRangeDb * (H / 2);
+    const bandY = H / 2 - clamp(bandDb, -graphRangeDb, graphRangeDb) / graphRangeDb * (H / 2);
+    c.save();
+    c.strokeStyle = 'rgba(255,255,255,.52)'; c.lineWidth = d; c.setLineDash([3 * d, 4 * d]);
+    c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); c.setLineDash([]);
+    c.fillStyle = 'rgba(255,255,255,.96)'; c.strokeStyle = 'rgba(255,255,255,.96)'; c.lineWidth = 1.5 * d;
+    c.beginPath(); c.arc(x, totalY, 4.2 * d, 0, Math.PI * 2); c.fill(); c.stroke();
+    if (Math.abs(bandY - totalY) > 5 * d) {
+      c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--a').trim() || '#fff';
+      c.beginPath(); c.arc(x, bandY, 3.2 * d, 0, Math.PI * 2); c.fill(); c.stroke();
+    }
+    c.restore();
+  };
   const updateLevelMeters = () => {
     const now = performance.now();
     const update = (meter, value, meta, bar) => {
@@ -618,6 +627,7 @@ export function eqSheet(ctx) {
       updateLevelMeters();
       drawCurve();
       drawSpectrumOverlay();
+      drawHoverOverlay();
       lastGraphDraw = timestamp;
     }
     analyzerFrame = requestAnimationFrame(animateAnalyzer);
