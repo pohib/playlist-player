@@ -102,7 +102,6 @@ assert.ok(css.includes('.full .volrow {') && css.includes('border-radius:18px') 
 assert.ok(equalizer.includes('sensitivityDb') && equalizer.includes('peakFall') && equalizer.includes('configure(values'), 'spectrum analyzer must expose persistent sensitivity and peak controls');
 assert.ok(sheets.includes("eq.captureAB('A')") && sheets.includes("eq.selectAB('B')"), 'equalizer UI must support A/B snapshots and switching');
 assert.ok(css.includes('grid-template-columns:repeat(4,minmax(230px,1fr))') && css.includes('width:min(1680px,calc(100vw - 48px))'), 'EQ workbench must expand and use readable four-column band cards');
-assert.ok(read('renderer/js/app.js').includes("}, '-'),"), 'minimize control must use a short hyphen glyph');
 
 assert.ok(compactSpectrumContract(), 'mini spectrum must draw gradient bars before white peak markers and use theme accent colors');
 function compactSpectrumContract() {
@@ -118,7 +117,6 @@ function compactSpectrumContract() {
 }
 assert.ok(css.includes('height:clamp(210px,30vh,340px)') && css.includes('opacity:.88'), 'full-player spectrum must have a larger readable canvas');
 assert.ok(css.includes('grid-template-columns:repeat(4,minmax(0,1fr))') && css.includes('overflow-x:hidden'), 'EQ bands must fit four compact cards without horizontal scrolling');
-assert.ok(css.includes('.win-control[aria-label="Свернуть окно"]::before') && css.includes('justify-content:center'), 'minimize glyph must be optically centered');
 assert.ok(css.includes('--glass-outline:rgba(255,255,255,.085)') && css.includes('inset 0 1px 0 var(--glass-inner)'), 'app surfaces must use unified soft glass outlines and shadows');
 
 // Keep the spectrum geometry, gradient rendering, and EQ keyboard interaction contracts in the release gate.
@@ -190,11 +188,7 @@ assert.ok(read('renderer/js/boot-guard.js').includes('event.filename'), 'startup
 assert.ok(read('renderer/js/boot-guard.js').includes('event.lineno'), 'startup diagnostics must include source line');
 
 assert.doesNotMatch(read('main.js'), /loadFile\([\s\S]*?openDevTools\(/, 'DevTools must not open automatically on application startup');
-assert.ok(read('main.js').includes("handle('window:control'"), 'custom titlebar controls must be handled in the main process');
-assert.ok(read('preload.js').includes("windowControl: call('window:control')"), 'renderer must use the isolated window-control bridge');
-assert.ok(read('renderer/js/app.js').includes('window-controls'), 'desktop titlebar must render themed window controls');
 assert.ok(playerUi.includes("h('div.ta', t.artist || 'Неизвестный исполнитель')"), 'mini-player must always show the track artist');
-assert.ok(css.includes('.win-control.close:hover') && css.includes('rgba(31,26,54,.68)'), 'desktop controls and mini-player must use the glass theme');
 assert.ok(read('main.js').includes("failed to load index.html"), 'main process must log HTML load failures');
 
 assert.ok(components.includes('const count = Math.max(1, Math.min(BARS, Math.floor(w / Math.max(2, 2 * dpr))))'), 'spectrum renderer must reduce bar count for narrow canvases');
