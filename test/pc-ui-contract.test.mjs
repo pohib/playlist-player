@@ -126,7 +126,7 @@ assert.ok(css.includes('--glass-outline:rgba(255,255,255,.085)') && css.includes
 
 // Keep the spectrum geometry, gradient rendering, and EQ keyboard interaction contracts in the release gate.
 assert.ok(read('renderer/js/player.js').includes('src.connect(preAn); preAn.connect(inp); out.connect(an); an.connect(ctx.destination)') && read('renderer/js/player.js').includes('this.preEqSpectrum.attach(preAn, ctx.sampleRate)'), 'audio graph must measure source before EQ and processed output separately');
-assert.ok(read('renderer/js/components.js').includes('spectrumSrc.preEqSpectrum?.update()'), 'pre-EQ spectrum must update in the same animation loop as the post-EQ analyzer');
+assert.ok(read('renderer/js/components.js').includes('const now = performance.now(); const sp = spectrumSrc.spectrum; sp.update(now); spectrumSrc.preEqSpectrum?.update(now);'), 'pre-EQ spectrum must update with the shared animation timestamp as the post-EQ analyzer');
 assert.ok(sheets.includes('spectrumModeToggle') && sheets.includes("spectrumMode = ({ post:'pre', pre:'compare', compare:'post' })[spectrumMode]") && sheets.includes('trace(preBars') && sheets.includes('trace(postBars'), 'EQ graph must switch between pre-EQ, post-EQ and comparison spectrum views');
 assert.ok(read('renderer/js/ui-core.js').includes('syncSheetVisibility') && read('renderer/js/ui-core.js').includes("classList.toggle('modal-sheet-open', stack.length > 0)"), 'opening any sheet must track modal visibility across nested sheets');
 assert.ok(css.includes('body.modal-sheet-open .mini') && css.includes('body.context-menu-open .mini') && css.includes('visibility:hidden') && css.includes('z-index:1200 !important'), 'modal sheets and track/playlist action menus must fully cover the mini-player');
