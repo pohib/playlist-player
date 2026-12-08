@@ -624,14 +624,26 @@ export function eqSheet(ctx) {
   // the 1024-point EQ/phase curves or rebuild their cached DSP response.
   let hoverOverlayDirty = true;
   const hoverAccent = getComputedStyle(document.documentElement).getPropertyValue('--a').trim() || '#fff';
+  const hoverContext = hoverOverlay.getContext('2d');
+  let hoverWidth = 0, hoverHeight = 0, hoverDpr = 0;
+  const refreshHoverOverlaySize = () => {
+    const rect = hoverOverlay.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+    if (!rect.width || !rect.height) return;
+    hoverWidth = Math.max(1, Math.round(rect.width * dpr));
+    hoverHeight = Math.max(1, Math.round(rect.height * dpr));
+    hoverDpr = dpr;
+    if (hoverOverlay.width !== hoverWidth || hoverOverlay.height !== hoverHeight) {
+      hoverOverlay.width = hoverWidth; hoverOverlay.height = hoverHeight;
+    }
+    hoverOverlayDirty = true;
+  };
   const drawHoverOverlay = () => {
     if (!hoverOverlayDirty) return;
     hoverOverlayDirty = false;
-    const r = hoverOverlay.getBoundingClientRect(), d = devicePixelRatio || 1;
-    const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d));
-    if (!r.width || !r.height) return;
-    if (hoverOverlay.width !== width || hoverOverlay.height !== height) { hoverOverlay.width = width; hoverOverlay.height = height; }
-    const c = hoverOverlay.getContext('2d'), W = width, H = height;
+    const d = hoverDpr || devicePixelRatio || 1;
+    const W = hoverWidth, H = hoverHeight;
+    if (!W || !H) return;
+    const c = hoverContext;
     c.clearRect(0, 0, W, H);
     if (hoverIndex == null || !graphSnapshot) return;
     const index = clamp(hoverIndex, 0, graphPoints - 1);
@@ -703,7 +715,8 @@ export function eqSheet(ctx) {
   window.__eqPerf = eqPerfApi;
   const drawGraph = () => measureEqStage('graph', drawCurve);
   const graphResizeObserver = typeof ResizeObserver === 'function'
-    ? new ResizeObserver(() => requestAnimationFrame(drawGraph)) : null;
+    ? new ResizeObserver(() => { refreshHoverOverlaySize(); requestAnimationFrame(drawGraph); }) : null;
+  refreshHoverOverlaySize();
   graphResizeObserver?.observe(graphCanvasStack);
   refreshSpectrumSize();
   const spectrumResizeObserver = typeof ResizeObserver === 'function'
