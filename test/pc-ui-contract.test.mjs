@@ -76,7 +76,7 @@ assert.ok(sheets.includes('freqNumber.min = minF.toFixed(1)') && sheets.includes
 assert.ok(equalizer.includes('export const BARS = 96') && equalizer.includes('this.peaks = new Float32Array(BARS)'), 'spectrum analyzer must use 96 FFT bands with peak hold');
 assert.ok(equalizer.includes('this.minFrequency = 20; this.maxFrequency = 20000') && equalizer.includes('this.minDb = -96; this.maxDb = 0'), 'spectrum analyzer must span 20 Hz–20 kHz and the full -96..0 dBFS range');
 assert.ok(read('renderer/js/player.js').includes('an.fftSize = 8192') && read('renderer/js/player.js').includes('an.maxDecibels = 0'), 'audio analyzer must use a high-resolution FFT without a -10 dB ceiling');
-assert.ok(sheets.includes('const yAt = (v) => H - clamp(v, 0, 1) * H') && sheets.includes("c.fillText('0 dBFS'") && sheets.includes("c.fillText('-96'"), 'EQ spectrum must render the full-height dBFS contour and scale');
+assert.ok(sheets.includes('spectrumDbfsToY(spectrumLevelToDbfs(v, spectrumSensitivityDb), spectrumRangeDb, H)') && sheets.includes("c.fillText('0 dBFS'") && sheets.includes('Math.round(spectrumRangeDb)'), 'EQ spectrum must render a calibrated full-height dBFS contour with its independently selected range');
 assert.ok(sheets.includes("eq.captureAB('A')") && sheets.includes("eq.selectAB('B')"), 'EQ UI must provide A/B snapshots and comparison');
 assert.ok(sheets.includes('const graphPoints = 1024') && sheets.includes('new Float32Array(graphPoints)') && sheets.includes('20000])'), 'EQ response analyzer must render a high-resolution logarithmic frequency grid');
 assert.ok(sheets.includes('lastDrawSignature') && sheets.includes('if (drawSignature === lastDrawSignature) return;'), 'unchanged EQ response graph must not be repainted on every analyzer frame');
