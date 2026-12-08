@@ -189,7 +189,9 @@ export class EqualizerModel {
         const defaults = { gains, freqs: gains.map((_, i) => EQ.defaultFreqs[i] || Math.sqrt((EQ.defaultFreqs.at(-1) || 16000) * EQ.maxF)), q: gains.map(() => 1), types: gains.map(() => 'peaking'), slopes: gains.map(() => 12), bypassed: gains.map(() => false) };
         const normalizePreset = (p) => {
           const pg = expandLegacyBands(p.gains, defaults.gains);
-          return { ...p, gains: pg, freqs: normalizeBandArray(p.freqs, pg.map((_, i) => defaults.freqs[i]), (v) => clamp(Number(v) || EQ.minF, EQ.minF, EQ.maxF)), q: normalizeBandArray(p.q, pg.map(() => 1), (v) => clamp(Number(v) || 1, EQ.minQ, EQ.maxQ)), types: normalizeBandArray(p.types, pg.map(() => 'peaking'), (v) => BAND_TYPES.includes(v) ? v : 'peaking'), slopes: normalizeBandArray(p.slopes, pg.map(() => 12), (v) => [12,24,36,48].includes(Number(v)) ? Number(v) : 12), bypassed: normalizeBandArray(p.bypassed, pg.map(() => false), Boolean) };
+          const preset = { ...p, gains: pg, freqs: normalizeBandArray(p.freqs, pg.map((_, i) => defaults.freqs[i] || Math.sqrt(EQ.defaultFreqs.at(-1) * EQ.maxF)), (v) => clamp(Number(v) || EQ.minF, EQ.minF, EQ.maxF)), q: normalizeBandArray(p.q, pg.map(() => 1), (v) => clamp(Number(v) || 1, EQ.minQ, EQ.maxQ)), types: normalizeBandArray(p.types, pg.map(() => 'peaking'), (v) => BAND_TYPES.includes(v) ? v : 'peaking'), slopes: normalizeBandArray(p.slopes, pg.map(() => 12), (v) => [12,24,36,48].includes(Number(v)) ? Number(v) : 12), bypassed: normalizeBandArray(p.bypassed, pg.map(() => false), Boolean) };
+          for (const key of ['freqs','q','types','slopes','bypassed']) if (preset[key].length !== pg.length) preset[key] = key === 'freqs' ? pg.map((_, i) => EQ.defaultFreqs[i] || Math.sqrt(EQ.defaultFreqs.at(-1) * EQ.maxF)) : key === 'q' ? pg.map(() => 1) : key === 'types' ? pg.map(() => 'peaking') : key === 'slopes' ? pg.map(() => 12) : pg.map(() => false);
+          return preset;
         };
         Object.assign(this, {
           enabled: s.enabled ?? true, gains,
@@ -300,7 +302,15 @@ export class EqualizerModel {
   reset() { this.presetName = 'Плоский'; this.gains = Array(EQ.bands).fill(0); this.freqs = [...EQ.defaultFreqs]; this.q = Array(EQ.bands).fill(1); this.types = Array(EQ.bands).fill('peaking'); this.slopes = Array(EQ.bands).fill(12); this.bypassed = Array(EQ.bands).fill(false); this.soloBand = null; this.outputGain = 0; this.save(); }
   applyPreset(name) {
     const p = this.allPresets.find((x) => x.name === name); if (!p) return;
-    this.presetName = name; this.gains = expandLegacyBands(p.gains, Array(EQ.bands).fill(0)); this.freqs = p.freqs?.length === EQ.bands ? [...p.freqs] : [...EQ.defaultFreqs]; this.q = expandLegacyBands(p.q, Array(EQ.bands).fill(1)); this.types = p.types?.length === EQ.bands ? [...p.types] : Array(EQ.bands).fill('peaking'); this.slopes = p.slopes?.length === EQ.bands ? [...p.slopes] : Array(EQ.bands).fill(12); this.bypassed = p.bypassed?.length === EQ.bands ? [...p.bypassed] : Array(EQ.bands).fill(false); this.soloBand = null; this.save();
+    const gains = expandLegacyBands(p.gains, Array(EQ.bands).fill(0));
+    const defaults = { freqs: gains.map((_, i) => EQ.defaultFreqs[i] || Math.sqrt(EQ.defaultFreqs.at(-1) * EQ.maxF)), q: gains.map(() => 1), types: gains.map(() => 'peaking'), slopes: gains.map(() => 12), bypassed: gains.map(() => false) };
+    const read = (key, map) => Array.isArray(p[key]) && p[key].length === gains.length ? p[key].map(map) : defaults[key];
+    this.presetName = name; this.gains = gains;
+    this.freqs = read('freqs', (v) => clamp(Number(v) || EQ.minF, EQ.minF, EQ.maxF));
+    this.q = read('q', (v) => clamp(Number(v) || 1, EQ.minQ, EQ.maxQ));
+    this.types = read('types', (v) => BAND_TYPES.includes(v) ? v : 'peaking');
+    this.slopes = read('slopes', (v) => [12,24,36,48].includes(Number(v)) ? Number(v) : 12);
+    this.bypassed = read('bypassed', Boolean); this.soloBand = null; this.save();
   }
   saveUserPreset(raw) {
     const name = raw.trim(); if (!name || EQ_PRESETS.some((p) => p.name.toLowerCase() === name.toLowerCase())) return false;
