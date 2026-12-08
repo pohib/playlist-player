@@ -89,7 +89,8 @@ assert.ok(read('renderer/style.css').includes('.eq-curve-stack .eq-spectrum-over
 assert.ok(read('renderer/style.css').includes('.eq-pro-sheet .band { -webkit-backdrop-filter:none; backdrop-filter:none; }'), 'EQ band cards must avoid multiple expensive GPU backdrop-filter surfaces');
 assert.ok(sheets.includes('const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum') && sheets.includes('requestAnimationFrame(animateAnalyzer)'), 'EQ graph must overlay the live spectrum at animation-frame cadence');
 assert.ok(sheets.includes('cancelAnimationFrame(analyzerFrame)'), 'EQ analyzer animation must stop when its window closes');
-assert.ok(sheets.includes('timestamp - lastGraphDraw >= 33') && /updateLevelMeters\(\);\s*drawCurve\(\);/.test(sheets), 'EQ meter sampling and expensive canvas redraw must share a bounded 30fps update cadence');
+assert.ok(/if \(timestamp - lastGraphDraw >= 33\)[\s\S]*?measureEqStage\('meters', updateLevelMeters\)[\s\S]*?measureEqStage\('graph', drawCurve\)[\s\S]*?measureEqStage\('spectrum', drawSpectrumOverlay\)/.test(sheets), 'EQ meter sampling and all expensive canvas stages must share a bounded 30fps update cadence');
+assert.ok(sheets.includes('if (!hoverOverlayDirty) return;') && sheets.includes('hoverOverlayDirty = true;') && sheets.includes('const hoverAccent = getComputedStyle(document.documentElement)'), 'unchanged hover layer must skip canvas work and reuse the cached theme accent');
 assert.ok(equalizer.includes('Array.isArray(analyserOrChannels)') && equalizer.includes('channelPeaks'), 'EQ level meters must aggregate stereo channels independently');
 assert.ok(equalizer.includes('setBypass(i, value)') && equalizer.includes('setSolo(i)'), 'each EQ band must support independent bypass and solo');
 assert.ok(equalizer.includes('this.stages[i].dry.gain') && equalizer.includes('this.stages[i].wet.gain'), 'EQ bands must use real dry/wet signal routing for bypass and solo');
