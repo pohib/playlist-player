@@ -309,7 +309,7 @@ export function eqSheet(ctx) {
       c.font = (9 * d) + 'px Segoe UI, sans-serif'; c.fillStyle = 'rgba(255,255,255,.58)'; c.textAlign = 'right';
       c.fillText('0 dBFS', W - 7 * d, 11 * d); c.fillText('-48', W - 7 * d, H / 2); c.fillText('-96', W - 7 * d, H - 5 * d); c.textAlign = 'left';
     }
-    c.beginPath(); traceSmoothCurve(c, tot, (m) => { const db = clamp(20 * Math.log10(m), -18, 18); return H / 2 - (db / 18) * (H / 2); }, W);
+    c.beginPath(); traceSmoothCurve(c, tot, (m) => { const db = clamp(20 * Math.log10(m), -graphRangeDb, graphRangeDb); return H / 2 - (db / graphRangeDb) * (H / 2); }, W);
     c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
     // Контрфактическая АЧХ: результат при обходе выбранной полосы.
     if (graphSnapshot && eq.enabled && !eq.bypassed[selectedBand] && (eq.soloBand == null || eq.soloBand === selectedBand)) {
