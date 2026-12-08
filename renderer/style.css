@@ -879,6 +879,11 @@ body.win .full .ftop { min-height:44px; padding-right:148px !important; }
 .eq-pro-sheet .eq-toolbar { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
 .eq-pro-sheet .eq-toolbar .rowi { flex:1 1 260px; min-width:0; }
 .eq-pro-sheet .eq-reset { flex:0 0 auto; margin:2px 4px; padding:9px 16px; }
+.eq-pro-sheet .eq-add-band,.eq-pro-sheet .eq-remove-band { flex:0 1 auto; margin:2px 3px; padding:9px 13px; white-space:nowrap; }
+.eq-pro-sheet .eq-add-band { border-color:color-mix(in srgb,var(--a) 38%,rgba(255,255,255,.14)); background:linear-gradient(110deg,color-mix(in srgb,var(--a) 13%,transparent),color-mix(in srgb,var(--b) 10%,transparent)); }
+.eq-pro-sheet .eq-add-band:hover { box-shadow:0 0 16px color-mix(in srgb,var(--a) 18%,transparent); }
+.eq-pro-sheet .eq-remove-band { opacity:.86; }
+@media (max-width:620px) { .eq-pro-sheet .eq-toolbar .eq-add-band,.eq-pro-sheet .eq-toolbar .eq-remove-band,.eq-pro-sheet .eq-toolbar .eq-reset { flex:1 1 130px; } }
 .eq-pro-sheet .eq-ab { padding:16px 18px 18px; }
 .eq-pro-sheet .eq-ab-buttons { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:10px; padding:6px 4px 4px; margin:0; }
 .eq-pro-sheet .eq-ab-buttons .chip { margin:0; padding:9px 15px; min-height:36px; }
