@@ -14,10 +14,26 @@ const errText = (e) => (e && e.message) || String(e);
 // Control points are constrained to each segment's endpoint range so the
 // visual interpolation cannot invent overshoots around narrow EQ peaks.
 const curveYBuffers = new WeakMap();
+const curveGeometryBuffers = new WeakMap();
 function traceSmoothCurve(ctx, values, yAt, width) {
   if (!values?.length) return;
   const count = values.length;
   const stepX = width / Math.max(1, count - 1);
+  // Cache the X/control-point geometry: only Y values change on live spectrum
+  // frames, while width and sample count remain stable between resizes.
+  let geometry = curveGeometryBuffers.get(ctx);
+  if (!geometry || geometry.width !== width || geometry.count !== count) {
+    const x1s = new Float32Array(Math.max(0, count - 1)), x2s = new Float32Array(Math.max(0, count - 1));
+    const cp1xs = new Float32Array(Math.max(0, count - 1)), cp2xs = new Float32Array(Math.max(0, count - 1));
+    for (let i = 0; i < count - 1; i++) {
+      const x1 = i * stepX, x2 = (i + 1) * stepX;
+      const cp1x = x1 + (i === 0 ? stepX / 6 : stepX / 3);
+      const cp2x = x2 - (i === count - 2 ? stepX / 6 : stepX / 3);
+      x1s[i] = x1; x2s[i] = x2; cp1xs[i] = cp1x; cp2xs[i] = cp2x;
+    }
+    geometry = { width, count, x1s, x2s, cp1xs, cp2xs };
+    curveGeometryBuffers.set(ctx, geometry);
+  }
   // Reuse a per-context scratch buffer: the spectrum redraws every animation
   // frame, so allocating a fresh typed array here creates avoidable GC churn.
   let ys = curveYBuffers.get(ctx);
@@ -26,14 +42,13 @@ function traceSmoothCurve(ctx, values, yAt, width) {
   ctx.moveTo(0, ys[0]);
   if (count === 1) return;
   for (let i = 0; i < count - 1; i++) {
-    const x1 = i * stepX, x2 = (i + 1) * stepX;
+    const x1 = geometry.x1s[i], x2 = geometry.x2s[i];
     const y0 = ys[i === 0 ? 0 : i - 1], y1 = ys[i];
     const y2 = ys[i + 1], y3 = ys[i + 2 < count ? i + 2 : count - 1];
     const low = Math.min(y1, y2), high = Math.max(y1, y2);
     // Uniform sample spacing makes the original endpoint-aware control-point
     // distances constant; use direct offsets instead of repeated min/max work.
-    const cp1x = x1 + (i === 0 ? stepX / 6 : stepX / 3);
-    const cp2x = x2 - (i === count - 2 ? stepX / 6 : stepX / 3);
+    const cp1x = geometry.cp1xs[i], cp2x = geometry.cp2xs[i];
     const cp1y = clamp(y1 + (y2 - y0) / 6, low, high);
     const cp2y = clamp(y2 - (y3 - y1) / 6, low, high);
     ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x2, y2);
@@ -244,6 +259,7 @@ export function eqSheet(ctx) {
     h('div.eq-level-meter', h('div.eq-level-heading', h('b', 'Выход · после EQ'), outputMeterValue),
       h('div.eq-level-track', outputMeterBar), outputMeterMeta));
   const spectrumSettings = ctx.player.spectrum?.configure?.() || { sensitivityDb:0, smoothing:0.72, peakFall:0.0035, rangeDb:96 };
+  let spectrumRangeDb = clamp(Number(spectrumSettings.rangeDb) || 96, 24, 192);
   const makeSpectrumSetting = (label, key, min, max, step, format) => {
     const value = h('output', format(spectrumSettings[key]));
     const control = h('input', { type:'range', min, max, step, value:spectrumSettings[key], oninput:(event) => {
@@ -251,6 +267,7 @@ export function eqSheet(ctx) {
       const settings = { [key]:next };
       const updated = ctx.player.spectrum?.configure?.(settings) || { ...spectrumSettings, ...settings };
       ctx.player.preEqSpectrum?.configure?.(settings);
+      if (key === 'rangeDb') spectrumRangeDb = updated.rangeDb;
       value.textContent = format(updated[key]);
     } });
     return h('label.eq-spectrum-control', h('span', label), control, value);
@@ -260,7 +277,8 @@ export function eqSheet(ctx) {
     h('div.eq-spectrum-settings-grid',
       makeSpectrumSetting('Чувствительность', 'sensitivityDb', -24, 24, 1, (v) => `${v > 0 ? '+' : ''}${Number(v).toFixed(0)} dB`),
       makeSpectrumSetting('Сглаживание', 'smoothing', 0.1, 0.95, 0.05, (v) => Number(v).toFixed(2)),
-      makeSpectrumSetting('Спад пиков', 'peakFall', 0.001, 0.02, 0.001, (v) => Number(v).toFixed(3))));
+      makeSpectrumSetting('Спад пиков', 'peakFall', 0.001, 0.02, 0.001, (v) => Number(v).toFixed(3)),
+      makeSpectrumSetting('Диапазон шкалы dBFS', 'rangeDb', 24, 192, 24, (v) => `−${Number(v).toFixed(0)}…0 dBFS`)));
   const spectrumModeLabels = { post:'Спектр: после EQ', pre:'Спектр: до EQ', compare:'Спектр: сравнение' };
   const spectrumModeToggle = h('button.chip.eq-spectrum-mode', { type:'button', title:'Переключить спектр до EQ, после EQ или сравнение', 'aria-label':spectrumModeLabels[spectrumMode], onclick: () => { spectrumMode = ({ post:'pre', pre:'compare', compare:'post' })[spectrumMode]; spectrumModeToggle.textContent = spectrumModeLabels[spectrumMode]; spectrumModeToggle.setAttribute('aria-label', spectrumModeLabels[spectrumMode]); spectrumModeToggle.classList.toggle('on', spectrumMode === 'compare'); drawGraph(); } }, spectrumModeLabels[spectrumMode]);
   let graphCacheKey = null, lastDrawSignature = null;
@@ -675,10 +693,10 @@ export function eqSheet(ctx) {
     const postBars = postSpectrum?.bars, preBars = preSpectrum?.bars, peakBars = postSpectrum?.peaks;
     const liveBars = spectrumMode === 'pre' ? preBars : postBars;
     if (!liveBars?.length) return;
-    // dBFS shares the selected EQ graph scale: 0 dBFS sits on the 0 dB
-    // response line, while -graphRangeDb reaches the bottom of the viewport.
+    // The spectrum has its own persisted dBFS viewport, independent of the
+    // response graph's ±6/12/18/24 dB scale and all EQ/DSP coordinates.
     const spectrumSensitivityDb = postSpectrum?.sensitivityDb ?? 0;
-    const yAt = (v) => spectrumDbfsToResponseY(spectrumLevelToDbfs(v, spectrumSensitivityDb), graphRangeDb, H);
+    const yAt = (v) => spectrumDbfsToY(spectrumLevelToDbfs(v, spectrumSensitivityDb), spectrumRangeDb, H);
     if (!spectrumGradient) {
       spectrumGradient = c.createLinearGradient(0, 0, W, 0);
       spectrumGradient.addColorStop(0, spectrumThemeA);
@@ -699,8 +717,8 @@ export function eqSheet(ctx) {
     if (spectrumMode !== 'pre' && peakBars?.length) trace(peakBars, 'rgba(255,255,255,.42)', .8);
     c.font = (9 * d) + 'px Segoe UI, sans-serif'; c.fillStyle = 'rgba(255,255,255,.62)'; c.textAlign = 'right';
     for (const fraction of [0, 1 / 3, 2 / 3, 1]) {
-      const dbfs = -graphRangeDb * fraction;
-      const y = H / 2 + fraction * (H / 2);
+      const dbfs = -spectrumRangeDb * fraction;
+      const y = H * fraction;
       c.fillText(`${dbfs === 0 ? '0' : Number(dbfs.toFixed(1))} dBFS`, W - 7 * d, Math.max(10 * d, Math.min(H - 4 * d, y - 3 * d)));
     }
     c.textAlign = 'left';

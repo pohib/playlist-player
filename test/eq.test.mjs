@@ -40,6 +40,8 @@ assert.equal(spectrumLevelToDbfs(0, 0), -192, 'zero spectrum level should map to
 assert.equal(spectrumLevelToDbfs(0.5, 9), -100.5, 'spectrum sensitivity must be reversed using its expanded normalization span');
 assert.equal(spectrumDbfsToY(0, 24, 120), 0, '0 dBFS must map to the top of the selected spectrum range');
 assert.equal(spectrumDbfsToY(-12, 24, 120), 60, 'selected spectrum range midpoint must map to half canvas height');
+assert.equal(spectrumDbfsToY(-24, 48, 120), 60, 'independent -48..0 dBFS spectrum range must retain its midpoint regardless of EQ response scale');
+assert.equal(spectrumDbfsToY(-48, 48, 120), 120, 'independent spectrum range must reach its own floor without reading the EQ graph scale');
 assert.equal(spectrumDbfsToY(-24, 24, 120), 120, 'selected spectrum range floor must map to the bottom edge');
 assert.equal(spectrumDbfsToY(-48, 24, 120), 120, 'levels below the selected spectrum range must clamp at its bottom edge');
 assert.equal(spectrumDbfsToY(-192, 192, 120), 120, 'the expanded spectrum floor must map to the bottom edge');
