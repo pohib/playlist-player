@@ -221,7 +221,9 @@ export function eqSheet(ctx) {
   const phaseToggle = h('button.chip.eq-phase-toggle', { type:'button', 'aria-pressed':'false', onclick: () => { showPhase = !showPhase; phaseToggle.classList.toggle('on', showPhase); phaseToggle.setAttribute('aria-pressed', String(showPhase)); phaseToggle.textContent = showPhase ? 'Фаза: вкл' : 'Фаза: выкл'; drawGraph(); } }, 'Фаза: выкл');
   let spectrumMode = 'post';
   let graphRangeDb = 18;
-  const graphScaleButtons = [6, 12, 18, 24].map((range) => h('button.chip' + (range === graphRangeDb ? '.on' : ''), { type:'button', 'aria-pressed':String(range === graphRangeDb), title:`Вертикальный масштаб АЧХ ±${range} dB`, onclick: () => { graphRangeDb = range; graphScaleButtons.forEach((button, index) => { const active = [6, 12, 18, 24][index] === graphRangeDb; button.classList.toggle('on', active); button.setAttribute('aria-pressed', String(active)); }); drawGraph(); } }, `±${range}`));
+  // One projection function keeps the summed response, band curves, markers and hover on the same dB viewport.
+  const projectResponseY = (db, height, range = graphRangeDb) => height / 2 - (clamp(db, -range, range) / range) * (height / 2);
+  const graphScaleButtons = [6, 12, 18, 24].map((range) => h('button.chip' + (range === graphRangeDb ? '.on' : ''), { type:'button', 'aria-pressed':String(range === graphRangeDb), title:`Вертикальный масштаб АЧХ ±${range} dB`, onclick: () => { if (graphRangeDb === range) return; graphRangeDb = range; lastDrawSignature = null; graphScaleButtons.forEach((button, index) => { const active = [6, 12, 18, 24][index] === graphRangeDb; button.classList.toggle('on', active); button.setAttribute('aria-pressed', String(active)); }); hoverOverlayDirty = true; drawGraph(); } }, `±${range}`));
   const graphScaleControl = h('div.eq-graph-scale', h('span.tiny.muted', 'Масштаб'), ...graphScaleButtons);
   let headroomRecommendation = eq.outputGain;
   const headroomStatus = h('strong', 'Рассчитываю запас по уровню…');
@@ -348,7 +350,7 @@ export function eqSheet(ctx) {
     individualDb.forEach((responseDb, band) => {
       const active = activeBands[band];
       const color = band % 2 ? st.getPropertyValue('--b').trim() : st.getPropertyValue('--a').trim();
-      c.beginPath(); traceSmoothCurve(c, responseDb, (db) => H / 2 - (clamp(db, -graphRangeDb, graphRangeDb) / graphRangeDb) * (H / 2), W);
+      c.beginPath(); traceSmoothCurve(c, responseDb, (db) => projectResponseY(db, H), W);
       if (band === selectedBand) { c.save(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = active ? .13 : .035; c.fillStyle = color; c.fill(); c.restore(); }
       c.strokeStyle = band === selectedBand ? color : 'rgba(255,255,255,.32)'; c.lineCap = 'round'; c.lineJoin = 'round';
       c.globalAlpha = band === selectedBand ? (active ? 1 : .38) : (active ? .52 : .16);
@@ -658,8 +660,8 @@ export function eqSheet(ctx) {
     const x = index / (graphPoints - 1) * W;
     const totalDb = graphSnapshot.interaction.totalDb[index];
     const bandDb = graphSnapshot.interaction.bandDb[selectedBand][index];
-    const totalY = H / 2 - clamp(totalDb, -graphRangeDb, graphRangeDb) / graphRangeDb * (H / 2);
-    const bandY = H / 2 - clamp(bandDb, -graphRangeDb, graphRangeDb) / graphRangeDb * (H / 2);
+    const totalY = projectResponseY(totalDb, H);
+    const bandY = projectResponseY(bandDb, H);
     c.save();
     c.strokeStyle = 'rgba(255,255,255,.52)'; c.lineWidth = d; c.setLineDash([3 * d, 4 * d]);
     c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); c.setLineDash([]);
