@@ -3,7 +3,8 @@
 const Module = require('module'); const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), crypto = require('crypto');
 const mem = {};
 const mainSource = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-if (!mainSource.includes("titleBarOverlay: { color: '#0a0a17', symbolColor: '#ffffff', height: 44 }")) throw new Error('Windows must use native Electron titleBarOverlay controls');
+if (!mainSource.includes("titleBarOverlay: { color: '#2a172f', symbolColor: '#ffffff', height: 44 }")) throw new Error('Windows must use native Electron titleBarOverlay controls');
+if (!mainSource.includes("handle('window:theme'") || !mainSource.includes('win.setTitleBarOverlay({ color, symbolColor:')) throw new Error('Windows native titlebar must accept validated theme colors');
 const orig = Module._load;
 Module._load = function (req, ...a) { if (req === 'electron') return { app: { getPath: () => os.tmpdir() }, safeStorage: { isEncryptionAvailable: () => false } }; return orig.call(this, req, ...a); };
 const { MediaServer } = require('../main/media-server'); const { VKClient, decodeHTML } = require('../main/vk'); const yandex = require('../main/yandex');
