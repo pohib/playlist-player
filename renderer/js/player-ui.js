@@ -90,7 +90,9 @@ export function openFullPlayer(ctx) {
   const windowControls = document.querySelector('#app .window-controls');
   const controlsParent = windowControls?.parentNode;
   const controlsNext = windowControls?.nextSibling;
-  if (windowControls) document.body.append(windowControls);
+  // Keep native window controls inside the full-player overlay's own stacking context.
+  // This avoids hit-testing gaps between the body-level overlay and the Electron titlebar controls.
+
   const fbg = h('div.fbg'); const stageHost = h('div.stage'); const specHost = h('div');
   const title = h('h2'), artist = h('div.ar'), favBtn = h('button.ibtn'); const seek = seekBar(p); const tcur = h('span'), tdur = h('span');
   const shuf = h('button.ibtn', { title: 'Перемешать', onclick: () => p.setShuffle(!p.shuffle) }, icon('shuffle', 21)); const rep = h('button.ibtn', { title: 'Повтор', onclick: () => p.cycleRepeat() });
@@ -105,7 +107,9 @@ export function openFullPlayer(ctx) {
   const body = h('div.fbody', stageHost, specHost, h('div.titles', h('div.tx', title, artist), favBtn),
     h('div.ctlcard', seek, h('div.times', tcur, tdur), h('div.transport', shuf, h('button.ibtn', { title: 'Предыдущий', onclick: () => p.previous() }, icon('back', 26)), play, h('button.ibtn', { title: 'Следующий', onclick: () => p.next() }, icon('fwd', 26)), rep)),
     h('div.volrow', volIc, vol), h('div.tools', h('button.chip', { onclick: () => queueSheet(ctx) }, icon('list', 14), 'Очередь'), sleepBtn, rateBtn, h('button.chip', { onclick: () => eqSheet(ctx) }, icon('eq', 14), 'Эквалайзер')), note);
-  root.append(fbg, ftop, body); document.body.append(root); document.body.classList.add('full-player-open'); ctx.full = { close };
+  root.append(fbg, ftop, body);
+  if (windowControls) root.append(windowControls);
+  document.body.append(root); document.body.classList.add('full-player-open'); ctx.full = { close };
 
   // Desktop equivalent of the iOS cover swipe: horizontal drag on the artwork
   // changes the track, while vertical gestures and controls keep their behavior.
