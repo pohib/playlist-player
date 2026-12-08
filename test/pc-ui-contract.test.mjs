@@ -78,6 +78,10 @@ assert.ok(read('renderer/js/player.js').includes('an.fftSize = 8192') && read('r
 assert.ok(sheets.includes('const yAt = (v) => H - clamp(v, 0, 1) * H') && sheets.includes("c.fillText('0 dBFS'") && sheets.includes("c.fillText('-96'"), 'EQ spectrum must render the full-height dBFS contour and scale');
 assert.ok(sheets.includes("eq.captureAB('A')") && sheets.includes("eq.selectAB('B')"), 'EQ UI must provide A/B snapshots and comparison');
 assert.ok(sheets.includes('const graphPoints = 1024') && sheets.includes('new Float32Array(graphPoints)') && sheets.includes('20000])'), 'EQ response analyzer must render a high-resolution logarithmic frequency grid');
+assert.ok(sheets.includes('lastDrawSignature') && sheets.includes('if (drawSignature === lastDrawSignature) return;'), 'unchanged EQ response graph must not be repainted on every analyzer frame');
+assert.ok(sheets.includes('drawSpectrumOverlay') && sheets.includes('eq-spectrum-overlay') && sheets.includes('graphCanvasStack'), 'live spectrum must render on an independent overlay without repainting static EQ curves');
+assert.ok(!sheets.includes('const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum;\n    const postBars'), 'static EQ graph painter must not sample or draw live spectrum data');
+assert.ok(read('renderer/style.css').includes('.eq-curve-stack .eq-spectrum-overlay') && read('renderer/style.css').includes('pointer-events:none'), 'spectrum overlay must not intercept EQ graph editing gestures');
 assert.ok(sheets.includes('const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum') && sheets.includes('requestAnimationFrame(animateAnalyzer)'), 'EQ graph must overlay the live spectrum at animation-frame cadence');
 assert.ok(sheets.includes('cancelAnimationFrame(analyzerFrame)'), 'EQ analyzer animation must stop when its window closes');
 assert.ok(sheets.includes('timestamp - lastGraphDraw >= 33') && /updateLevelMeters\(\);\s*drawCurve\(\);/.test(sheets), 'EQ meter sampling and expensive canvas redraw must share a bounded 30fps update cadence');
