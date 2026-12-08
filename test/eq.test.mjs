@@ -64,6 +64,23 @@ assert.equal(Math.max(...spectrum.bars), 0, 'reset should clear live bars');
 assert.equal(Math.max(...spectrum.peaks), 0, 'reset should clear peak hold');
 analyser.level = 0; for (let i = 0; i < 12; i++) spectrum.update();
 assert.ok(Math.max(...spectrum.bars) > 0.98, '0 dBFS must map to the top of the analyzer without being clipped by a -6 dB ceiling');
+const makeRateModel = () => {
+  const model = new SpectrumModel();
+  const source = { frequencyBinCount:1024, level:-6, getFloatFrequencyData(target) { target.fill(this.level); } };
+  model.attach(source, 48000); model.configure({ sensitivityDb:0, smoothing:0.72, peakFall:0.0035 });
+  return { model, source };
+};
+const sixtyFps = makeRateModel(), oneTwentyFps = makeRateModel();
+for (let frame = 0; frame < 60; frame++) sixtyFps.model.update(frame * 1000 / 60);
+for (let frame = 0; frame < 120; frame++) oneTwentyFps.model.update(frame * 1000 / 120);
+assert.ok(Math.abs(sixtyFps.model.bars[40] - oneTwentyFps.model.bars[40]) < 1e-4, 'spectrum attack and release must be frame-rate independent at 60 and 120 Hz');
+assert.ok(Math.abs(sixtyFps.model.peaks[40] - oneTwentyFps.model.peaks[40]) < 1e-4, 'spectrum peak hold must be frame-rate independent at 60 and 120 Hz');
+sixtyFps.source.level = -120; oneTwentyFps.source.level = -120;
+for (let frame = 60; frame < 120; frame++) sixtyFps.model.update(frame * 1000 / 60);
+for (let frame = 120; frame < 240; frame++) oneTwentyFps.model.update(frame * 1000 / 120);
+assert.ok(Math.abs(sixtyFps.model.bars[40] - oneTwentyFps.model.bars[40]) < 1e-4, 'spectrum release must decay at the same rate on different refresh rates');
+assert.ok(Math.abs(sixtyFps.model.peaks[40] - oneTwentyFps.model.peaks[40]) < 1e-4, 'peak markers must decay at the same rate on different refresh rates');
+
 const param = (value = 0) => ({ value, setTargetAtTime(next) { this.value = next; } });
 const makeNode = () => ({
   context: { currentTime: 0 },
