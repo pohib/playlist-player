@@ -274,14 +274,13 @@ export function eqSheet(ctx) {
         f.Q.value = slope && !solo && stage < active ? butterworthQ[eq.slopes[i]][stage] : eq.q[i];
         f.gain.value = eq.enabled && !eq.bypassed[i] && (eq.soloBand == null || solo) && !slope && !solo && stage === 0 ? eq.gains[i] : 0;
       }));
-      const tot = new Float32Array(graphPoints).fill(1), totalPhase = new Float32Array(graphPoints);
+      const totalPhase = new Float32Array(graphPoints);
       const individual = filters.slice(0, eq.gains.length).map((chain, band) => {
         const response = new Float32Array(graphPoints).fill(1), active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
         chain.forEach((f) => {
           f.getFrequencyResponse(freqs, mag, ph);
           for (let i = 0; i < graphPoints; i++) { response[i] *= mag[i]; if (active) totalPhase[i] += ph[i]; }
         });
-        if (active) for (let i = 0; i < graphPoints; i++) tot[i] *= response[i];
         return response;
       });
       const activeBands = eq.gains.map((_, band) => eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band));
@@ -292,9 +291,6 @@ export function eqSheet(ctx) {
       headroomDetails.textContent = headroom.clippingRiskDb > 0.05 ? `Выходной уровень превышает целевой −1 dBFS на ${headroom.clippingRiskDb.toFixed(1)} dB. Рекомендуется уменьшить ручное усиление.` : `Запас относительно целевого −1 dBFS: ${headroom.headroomDb.toFixed(1)} dB. Оценка для входа 0 dBFS, не true-peak анализ.`;
       headroomApply.disabled = headroom.clippingRiskDb <= 0.05 || headroom.limited || Math.abs(headroomRecommendation-eq.outputGain)<0.24;
       headroomApply.textContent = headroomApply.disabled ? 'Запас по уровню достаточен' : `Установить Output Gain ${headroomRecommendation.toFixed(1)} dB`;
-      const individualDb = individual.map((response) => { const db = new Float32Array(graphPoints); for (let i = 0; i < graphPoints; i++) db[i] = 20 * Math.log10(Math.max(1e-12, response[i])); return db; });
-      const totalDb = new Float32Array(graphPoints);
-      for (let i = 0; i < graphPoints; i++) totalDb[i] = 20 * Math.log10(Math.max(1e-12, tot[i]));
       const conflictSpans = [];
       let conflictStart = -1;
       for (let i = 0; i <= graphPoints; i++) {
@@ -302,7 +298,7 @@ export function eqSheet(ctx) {
         if (conflict && conflictStart < 0) conflictStart = i;
         else if (!conflict && conflictStart >= 0) { conflictSpans.push([conflictStart, i - 1]); conflictStart = -1; }
       }
-      graphSnapshot = { individual, individualDb, total: tot, totalDb, conflictSpans, activeBands, interaction, phase: unwrapPhaseRadians(totalPhase) };
+      graphSnapshot = { individualDb:interaction.bandDb, totalDb:interaction.totalDb, conflictSpans, activeBands, interaction, phase:unwrapPhaseRadians(totalPhase) };
       const issues = eq.enabled ? findResponseIssues(freqs, interaction.totalDb, { thresholdDb: 3, minOctaves: .4, maxIssues: 3 }) : [];
       const nextSignature = issues.map((item) => item.kind + ':' + item.index + ':' + item.levelDb.toFixed(1)).join('|') + '|' + activeBands.map((active, band) => active ? band + ':' + eq.freqs[band] + ':' + eq.gains[band] : '').join(',');
       if (nextSignature !== issueSignature) {
@@ -332,7 +328,7 @@ export function eqSheet(ctx) {
       }
       graphCacheKey = cacheKey;
     }
-    const { individual, individualDb, total: tot, totalDb, conflictSpans, activeBands, interaction } = graphSnapshot;
+    const { individualDb, totalDb, conflictSpans, activeBands, interaction } = graphSnapshot;
     c.clearRect(0, 0, W, H); c.font = `${10 * d}px Segoe UI, sans-serif`; c.lineWidth = d;
     const xAt = (f) => Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W;
     c.strokeStyle = 'rgba(255,255,255,.105)'; c.fillStyle = 'rgba(255,255,255,.48)'; c.beginPath();
