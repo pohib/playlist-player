@@ -466,6 +466,7 @@ export function eqSheet(ctx) {
   updateAB();
   const eqStatus = h('div.grow', eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен');
   const render = () => {
+    selectedBand = clamp(selectedBand, 0, Math.max(0, eq.gains.length - 1));
     const bands = h('div.bands', Array.from({ length: eq.gains.length }, (_, i) => {
       const [lo, hi] = eq.freqRange(i); const sl = vslider(eq.gains[i], (v) => eq.setGain(i, v));
       const fr = h('input', { type: 'range', min: 0, max: 1000, value: Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)), oninput: (e) => eq.setFreq(i, lo * Math.pow(hi / lo, e.target.value / 1000)) });
