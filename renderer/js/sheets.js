@@ -358,12 +358,12 @@ export function eqSheet(ctx) {
       if (!active) c.setLineDash([3 * d, 4 * d]);
       c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
     });
-    c.beginPath(); traceSmoothCurve(c, totalDb, (db) => H / 2 - (clamp(db, -graphRangeDb, graphRangeDb) / graphRangeDb) * (H / 2), W);
+    c.beginPath(); traceSmoothCurve(c, totalDb, (db) => projectResponseY(db, H), W);
     c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
     // Контрфактическая АЧХ: результат при обходе выбранной полосы.
     if (graphSnapshot && eq.enabled && !eq.bypassed[selectedBand] && (eq.soloBand == null || eq.soloBand === selectedBand)) {
       const without = graphSnapshot.interaction.withoutSelectedDb;
-      c.beginPath(); traceSmoothCurve(c, without, (db) => H / 2 - (clamp(db, -graphRangeDb, graphRangeDb) / graphRangeDb) * (H / 2), W);
+      c.beginPath(); traceSmoothCurve(c, without, (db) => projectResponseY(db, H), W);
       c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.35 * d; c.setLineDash([6 * d, 4 * d]); c.stroke(); c.setLineDash([]);
     }
     if (showPhase) {
