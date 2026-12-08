@@ -38,8 +38,9 @@ assert.equal(BARS, 96, 'desktop spectrum should expose a detailed 96-band logari
 assert.equal(spectrumLevelToDbfs(1, 0), 0, 'full-scale spectrum level should map to 0 dBFS');
 assert.equal(spectrumLevelToDbfs(0, 0), -96, 'zero spectrum level should map to the -96 dBFS floor');
 assert.equal(spectrumLevelToDbfs(0.5, 9), -57, 'spectrum sensitivity offset must be reversed when displaying calibrated dBFS');
-assert.equal(spectrumDbfsToY(-24, 24, 120), 0, 'selected spectrum range top must map to 0 dBFS');
+assert.equal(spectrumDbfsToY(0, 24, 120), 0, '0 dBFS must map to the top of the selected spectrum range');
 assert.equal(spectrumDbfsToY(-12, 24, 120), 60, 'selected spectrum range midpoint must map to half canvas height');
+assert.equal(spectrumDbfsToY(-24, 24, 120), 120, 'selected spectrum range floor must map to the bottom edge');
 assert.equal(spectrumDbfsToY(-48, 24, 120), 120, 'levels below the selected spectrum range must clamp at its bottom edge');
 const analyser = {
   frequencyBinCount: 1024,
