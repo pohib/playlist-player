@@ -22,6 +22,7 @@ const bypassedInteraction = analyzeBandInteraction(
   [Float32Array.of(magnitude(6)), Float32Array.of(magnitude(-4))], [false, true], 0
 );
 assert.ok(Math.abs(bypassedInteraction.totalDb[0] + 4) < 1e-4, 'bypassed bands must not affect total response');
+assert.ok(Math.abs(bypassedInteraction.bandDb[0][0] - 6) < 1e-4, 'inactive individual band responses must remain available for the dimmed graph curves');
 assert.ok(Math.abs(bypassedInteraction.withoutSelectedDb[0] + 4) < 1e-4, 'bypassed selected band should leave counterfactual response unchanged');
 assert.equal(bypassedInteraction.cancellationDb[0], 0, 'inactive bands must not create false interaction warnings');
 const issueFrequencies = Float32Array.from({ length: 9 }, (_, i) => 100 * (2 ** (i / 2)));
