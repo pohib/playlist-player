@@ -414,7 +414,7 @@ export function eqSheet(ctx) {
     const pt = graphValues(event);
     if (dragBand == null) {
       if (graphSnapshot) {
-        const index = Math.max(0, Math.min(511, Math.round(pt.x * 511)));
+        const index = Math.max(0, Math.min(graphPoints - 1, Math.round(pt.x * (graphPoints - 1))));
         const frequency = freqs[index], data = graphSnapshot.interaction;
         const bandDb = data.bandDb[selectedBand][index], totalDb = data.totalDb[index], withoutDb = data.withoutSelectedDb[index], cancelDb = data.cancellationDb[index];
         const signed = (value) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
