@@ -510,8 +510,6 @@ class MainActivity : ComponentActivity() {
                 durationMs = durationMs,
                 volume = volume,
                 playbackSpeed = playbackSpeed,
-                volume = volume,
-                onVolumeChange = onVolumeChange,
                 queueTracks = queueTracks,
                 queueIndex = queueIndex,
                 recentPlayedTracks = recentPlayedTracks,
@@ -5288,3 +5286,4 @@ private fun formatLibraryDuration(milliseconds: Long): String {
     return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, seconds)
     else "%d:%02d".format(minutes, seconds)
 }
+
