@@ -206,6 +206,9 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {
+    // Повторная очистка при следующем старте убирает файлы, которые Windows
+    // могла удерживать во время установки/завершения предыдущего процесса.
+    updater.cleanupUpdateFiles(app.getPath('temp'), process.execPath);
     if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]));
     else Menu.setApplicationMenu(null);
 
