@@ -194,7 +194,7 @@ export function eqSheet(ctx) {
   let spectrumMode = 'post';
   let headroomRecommendation = eq.outputGain;
   const headroomStatus = h('strong', 'Рассчитываю запас по уровню…');
-  const headroomDetails = h('span', 'Оценка по АЧХ для входа 0 dBFS; не заменяет true-peak анализ исходного аудио.');
+  const headroomDetails = h('span', 'Расчётный запас по АЧХ для входа 0 dBFS. Автоматически громкость не меняется; рекомендация применяется только вручную. Не заменяет true-peak анализ исходного аудио.');
   const headroomApply = h('button.chip', { type:'button', disabled:true, onclick: () => { eq.setOutputGain(headroomRecommendation); updateSliders(); requestAnimationFrame(drawCurve); } }, 'Компенсировать');
   const headroomPanel = h('div.eq-headroom', h('div.eq-headroom-copy', headroomStatus, headroomDetails), headroomApply);
   const inputMeterValue = h('strong', '−∞ dBFS');
@@ -358,6 +358,17 @@ export function eqSheet(ctx) {
     'aria-pressed': String(i === selectedBand),
     onclick: () => { selectedBand = i; updateSelectedBand(); updateSliders(); requestAnimationFrame(drawCurve); }
   }, `B${i + 1}`)));
+  canvas.addEventListener('dblclick', (event) => {
+    const pt = graphValues(event);
+    const nearest = eq.freqs.map((freq, i) => ({
+      i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF),
+      y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - eq.gains[i] / (2 * EQ.maxGain)
+    })).map((point) => ({ ...point, distance: Math.hypot((point.x - pt.x) * canvas.clientWidth, (point.y - pt.y) * canvas.clientHeight) }))
+      .sort((a, b) => a.distance - b.distance)[0];
+    if (!nearest || nearest.distance > 22) return;
+    selectedBand = nearest.i; eq.resetBand(nearest.i); updateSelectedBand(); updateSliders();
+    toast('Полоса B' + (nearest.i + 1) + ' сброшена.');
+  });
   canvas.addEventListener('contextmenu', (event) => {
     const pt = graphValues(event);
     const nearest = eq.freqs.map((freq, i) => ({
@@ -463,7 +474,7 @@ export function eqSheet(ctx) {
       h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
         eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
         h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
-      bands, h('div.help', { style: { padding: 0 } }, 'Восемь независимых полос: Bell, Low/High Shelf, Notch, Low-pass и High-pass. Автокомпенсация рассчитывается по суммарному отклику каскада, а панель запаса по уровню показывает риск превышения −1 dBFS; цветная заливка выделяет вклад выбранной полосы; пунктир показывает итог без неё; янтарные зоны отмечают взаимную компенсацию; строка под графиком показывает точные значения под курсором; Shift + щелчок по маркеру переключает BYP; правый щелчок по точке сбрасывает только эту полосу; Home сбрасывает выбранную полосу; фазовая кривая учитывает выключенные и обойдённые полосы. Для Low/High-pass доступны реальные каскадные спады 12/24/36/48 дБ на октаву. BYP временно обходит выбранную полосу без изменения остальных настроек; S изолирует полосу для прослушивания. Частота, усиление и Q доступны через график и регуляторы. Нажмите заголовок карточки для выбора полосы; Ctrl+C копирует её параметры, Ctrl+V вставляет их в выбранную полосу.')]);
+      bands, h('div.help', { style: { padding: 0 } }, 'Восемь независимых полос: Bell, Low/High Shelf, Notch, Low-pass и High-pass. Панель запаса по уровню рассчитывает риск превышения −1 dBFS без автоматического изменения громкости; цветная заливка выделяет вклад выбранной полосы; пунктир показывает итог без неё; янтарные зоны отмечают взаимную компенсацию; строка под графиком показывает точные значения под курсором; Shift + щелчок по маркеру переключает BYP; правый щелчок по точке сбрасывает только эту полосу; Home сбрасывает выбранную полосу; фазовая кривая учитывает выключенные и обойдённые полосы. Для Low/High-pass доступны реальные каскадные спады 12/24/36/48 дБ на октаву. BYP временно обходит выбранную полосу без изменения остальных настроек; S изолирует полосу для прослушивания. Частота, усиление и Q доступны через график и регуляторы. Нажмите заголовок карточки для выбора полосы; Ctrl+C копирует её параметры, Ctrl+V вставляет их в выбранную полосу.')]);
     requestAnimationFrame(drawCurve);
   };
   let timer; const un = eq.onChange(() => { clearTimeout(timer); timer = setTimeout(() => { requestAnimationFrame(drawCurve); updateSliders(); }, 0); });
