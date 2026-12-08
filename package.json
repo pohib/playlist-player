@@ -1,7 +1,7 @@
 {
   "name": "playlist-player-desktop",
   "productName": "Playlist Player",
-  "version": "1.6.39",
+  "version": "1.6.40",
   "description": "Десктопный порт Playlist Player: VK, Яндекс Музыка, Spotify, локальная библиотека, офлайн, эквалайзер",
   "main": "main.js",
   "license": "MIT",
