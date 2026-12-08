@@ -169,7 +169,7 @@ function createWindow() {
     backgroundColor: '#0a0a17', title: 'Playlist Player', show: false, icon: path.join(__dirname, 'renderer', 'assets', 'icon.png'),
     titleBarStyle: 'hidden',
     // Native Windows caption buttons stay in the OS hit-test layer above renderer overlays.
-    ...(process.platform === 'win32' ? { titleBarOverlay: { color: '#2a172f', symbolColor: '#ffffff', height: 44 } } : {}),
+    ...(process.platform === 'win32' ? { titleBarOverlay: { color: '#120c1e', symbolColor: '#ffffff', height: 44 } } : {}),
     ...(mac ? { trafficLightPosition: { x: 16, y: 18 } } : {}),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });
