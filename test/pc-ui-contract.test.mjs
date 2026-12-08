@@ -250,3 +250,7 @@ assert.ok(read('renderer/js/prefs.js').includes('v * .80 + t.a[i] * .10 + t.b[i]
 assert.ok(css.includes('body.win .topbar { padding-right:148px !important; }') && css.includes('body.win .full .ftop { min-height:44px; padding-right:148px !important; }'), 'main and full-player headers must reserve the native caption button area');
 assert.ok(read('main.js').includes("handle('app:update:check'") && read('preload.js').includes('updates: { check:'), 'Windows settings must expose the update-check IPC bridge');
 assert.ok(read('main/app-updater.js').includes('SHA-256') && read('main/app-updater.js').includes('pc-port-latest'), 'Windows updater must validate the rolling release and downloaded asset digest');
+
+assert.ok(read('renderer/js/player-ui.js').includes("h('div.mini-seek-row'") && read('renderer/js/player-ui.js').includes("'aria-label': 'Позиция воспроизведения'"), 'wide mini-player must expose an accessible interactive seek slider');
+assert.ok(read('renderer/js/player-ui.js').includes('p.seek(d * (Number(e.target.value) / 1000))') && read('renderer/js/player-ui.js').includes('!seeking'), 'mini seek must commit the selected position and avoid overwriting the drag preview');
+assert.ok(read('renderer/style.css').includes('@media (max-width:999px) { .mini .mini-seek-row { display:none !important; }'), 'mini seek slider must stay hidden when the compact layout has insufficient space');
