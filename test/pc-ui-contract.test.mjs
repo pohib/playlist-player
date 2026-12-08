@@ -246,6 +246,7 @@ assert.ok(read('main.js').includes("titleBarOverlay: { color: '#2a172f', symbolC
 assert.ok(read('main.js').includes("handle('window:theme'") && read('main.js').includes('win.setTitleBarOverlay({ color, symbolColor:'), 'native titlebar must support runtime theme color updates');
 assert.ok(read('preload.js').includes("windowTheme: { set: call('window:theme') }"), 'renderer must update native titlebar through the isolated IPC bridge');
 assert.ok(read('renderer/js/prefs.js').includes('const titlebar = base.map') && read('renderer/js/prefs.js').includes('window.api.windowTheme?.set(hex)'), 'accent changes must derive and apply a matching native titlebar color');
+assert.ok(read('renderer/js/prefs.js').includes('v * .80 + t.a[i] * .10 + t.b[i] * .10') && read('renderer/js/prefs.js').includes("toString(16).padStart(2, '0')"), 'native titlebar color must be a valid dark hex blend of both active theme accents');
 assert.ok(css.includes('body.win .topbar { padding-right:148px !important; }') && css.includes('body.win .full .ftop { min-height:44px; padding-right:148px !important; }'), 'main and full-player headers must reserve the native caption button area');
 assert.ok(read('main.js').includes("handle('app:update:check'") && read('preload.js').includes('updates: { check:'), 'Windows settings must expose the update-check IPC bridge');
 assert.ok(read('main/app-updater.js').includes('SHA-256') && read('main/app-updater.js').includes('pc-port-latest'), 'Windows updater must validate the rolling release and downloaded asset digest');
