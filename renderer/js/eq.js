@@ -259,11 +259,22 @@ export class EqualizerModel {
   freqRange(i) { return [i === 0 ? EQ.minF : Math.max(EQ.minF, this.freqs[i - 1] * 1.025), i === this.gains.length - 1 ? EQ.maxF : Math.min(EQ.maxF, this.freqs[i + 1] / 1.025)]; }
   addBand(frequency = null, gain = 0) {
     if (this.gains.length >= EQ.maxBands) return -1;
-    const freq = clamp(Number(frequency) || Math.sqrt(EQ.minF * EQ.maxF), EQ.minF, EQ.maxF);
+    let freq = Number(frequency);
+    if (!Number.isFinite(freq) || freq <= 0) {
+      const points = [EQ.minF, ...this.freqs, EQ.maxF];
+      let widest = -1, midpoint = Math.sqrt(EQ.minF * EQ.maxF);
+      for (let i = 0; i < points.length - 1; i++) {
+        const width = Math.log(points[i + 1] / points[i]);
+        if (width > widest) { widest = width; midpoint = Math.sqrt(points[i] * points[i + 1]); }
+      }
+      freq = midpoint;
+    }
+    freq = clamp(freq, EQ.minF, EQ.maxF);
     const index = this.freqs.findIndex((value) => value > freq);
     const at = index < 0 ? this.gains.length : index;
     const left = at ? this.freqs[at - 1] : EQ.minF, right = at < this.freqs.length ? this.freqs[at] : EQ.maxF;
-    const safeFreq = clamp(freq, left * (at ? 1.025 : 1), right / (at < this.freqs.length ? 1.025 : 1));
+    const safeLow = left * (at ? 1.025 : 1), safeHigh = right / (at < this.freqs.length ? 1.025 : 1);
+    const safeFreq = safeLow <= safeHigh ? clamp(freq, safeLow, safeHigh) : Math.sqrt(left * right);
     const values = { gains: clamp(Math.round(Number(gain || 0) * 2) / 2, -EQ.maxGain, EQ.maxGain), freqs: safeFreq, q: 1, types: 'peaking', slopes: 12, bypassed: false };
     for (const [key, value] of Object.entries(values)) this[key].splice(at, 0, value);
     this.soloBand = this.soloBand == null ? null : this.soloBand >= at ? this.soloBand + 1 : this.soloBand;
