@@ -39,11 +39,8 @@ function buildTop() {
   } else acts.append(btn('list', 'Управление плейлистами', () => managerSheet(ctx)));
   acts.append(btn('eq', 'Эквалайзер (Ctrl+E)', () => eqSheet(ctx)), btn('gear', 'Настройки', () => settingsSheet(ctx)),
     h('button.ibtn.glass', { title: 'Добавить (Ctrl+L)', onclick: (e) => popMenu(e.currentTarget, addMenuItems(ctx)) }, icon('plus', 20)));
-  const windowControls = window.api.platform === 'win32' ? h('div.window-controls',
-    h('button.win-control', { title: 'Свернуть', 'aria-label': 'Свернуть окно', onclick: () => window.api.windowControl('minimize') }, '-'),
-    h('button.win-control', { title: 'Развернуть или восстановить', 'aria-label': 'Развернуть или восстановить окно', onclick: () => window.api.windowControl('toggle-maximize') }, '□'),
-    h('button.win-control.close', { title: 'Закрыть', 'aria-label': 'Закрыть окно', onclick: () => window.api.windowControl('close') }, '×')) : null;
-  topEl.replaceChildren(...(p ? [h('button.ibtn', { title: 'Назад (Esc)', onclick: () => ctx.nav.home() }, icon('arrow-l', 21)), h('div.page-title', p.title)] : [h('div.page-title', 'Музыка')]), h('div.spacer'), search, acts, ...(windowControls ? [windowControls] : []));
+  // Windows caption buttons are provided by Electron's native titleBarOverlay.
+  topEl.replaceChildren(...(p ? [h('button.ibtn', { title: 'Назад (Esc)', onclick: () => ctx.nav.home() }, icon('arrow-l', 21)), h('div.page-title', p.title)] : [h('div.page-title', 'Музыка')]), h('div.spacer'), search, acts);
 }
 
 let scroll = 0;
