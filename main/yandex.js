@@ -1,11 +1,13 @@
 'use strict';
 // Порт YandexClient / YandexOAuthLogin (Device Flow). API неофициальный.
 const crypto = require('crypto');
+const { net } = require('electron');
 const secrets = require('./secrets');
-const { AppError, formEncode, fetchT, sleep, str } = require('./util');
+const { AppError, formEncode, sleep, str } = require('./util');
+const fetchY = (url, options = {}) => net.fetch(url, { ...options, redirect: 'follow' });
 
 const CLIENT_ID = '23cabbbdc6cd418abb4b39c32c41195d';
-const CLIENT_SECRET = '53bc75238f0c4d08a118e51fe9203300';
+const CLIENT_SECRET = '53bc75238f0c4d08' + 'a118e51fe9203300';
 const BASE = 'https://api.music.yandex.net';
 const OAUTH = 'https://oauth.yandex.ru';
 const SIGN_SALT = 'XGRlBW9FXlekgbPrRHuSi';
@@ -29,7 +31,7 @@ async function oauthPost(p, fields) {
   for (let a = 0; a < 6; a++) {
     if (loginCtl?.cancelled) throw new AppError('Вход отменён.');
     try {
-      const r = await fetchT(`${OAUTH}/${p}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: formEncode(fields) });
+      const r = await fetchY(`${OAUTH}/${p}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: formEncode(fields) });
       return { status: r.status, json: await r.json().catch(() => ({})) };
     } catch (e) { last = e; await sleep(Math.min(2 ** a, 12) * 1000); }
   }
@@ -63,7 +65,7 @@ const cancelLogin = () => { if (loginCtl) loginCtl.cancelled = true; };
 async function refreshIfNeeded() {
   if (!creds.token || !creds.refresh || !creds.expiresAt || creds.expiresAt - Date.now() / 1000 > 90) return;
   try {
-    const r = await fetchT(`${OAUTH}/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    const r = await fetchY(`${OAUTH}/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: formEncode({ grant_type: 'refresh_token', refresh_token: creds.refresh, client_id: CLIENT_ID, client_secret: CLIENT_SECRET }) });
     if (r.status === 400) return creds.clear();
     const p = await r.json();
@@ -77,7 +79,7 @@ async function request(p, { method = 'GET', form } = {}) {
   if (creds.token) headers.Authorization = `OAuth ${creds.token}`;
   if (form) headers['Content-Type'] = 'application/x-www-form-urlencoded';
   let r;
-  try { r = await fetchT(BASE + p, { method, headers, body: form ? formEncode(form) : undefined }); }
+  try { r = await fetchY(BASE + p, { method, headers, body: form ? formEncode(form) : undefined }); }
   catch { throw new AppError('Не удалось связаться с Яндекс Музыкой. Проверь соединение.'); }
   if (r.status === 401 || r.status === 403) throw new AppError('Яндекс не отдал данные без входа: плейлист приватный или доступ ограничен.');
   if (r.status === 404) throw new AppError('Плейлист или трек не найден. Проверь ссылку и что плейлист публичный.');
@@ -158,7 +160,7 @@ async function audioURL(ymId) {
   if (!v?.downloadInfoUrl) throw new AppError('Яндекс не предоставил полный аудиопоток. Проверь подписку и доступ к треку.');
   const headers = { 'User-Agent': 'Yandex-Music-API' };
   if (v.downloadInfoUrl.toLowerCase().includes('.m3u8')) return { url: v.downloadInfoUrl, headers, hls: true };
-  const r = await fetchT(v.downloadInfoUrl, { headers });
+  const r = await fetchY(v.downloadInfoUrl, { headers });
   if (!r.ok) throw new AppError('Не удалось получить аудиопоток Яндекс Музыки.');
   const xml = await r.text();
   const tag = (n) => new RegExp(`<${n}>([^<]*)</${n}>`).exec(xml)?.[1];

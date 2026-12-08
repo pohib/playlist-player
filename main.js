@@ -15,6 +15,7 @@ const { UA, AppError } = require('./main/util');
 const media = new MediaServer();
 let mediaReady = Promise.resolve();
 const vk = new VKClient();
+const U = (...p) => path.join(app.getPath('userData'), ...p);
 let win = null;
 let pendingUpdate = null;
 let downloadedUpdate = null;
@@ -28,7 +29,6 @@ function restoreUpdateState() {
   catch { pendingUpdate = null; downloadedUpdate = null; }
 }
 
-const U = (...p) => path.join(app.getPath('userData'), ...p);
 const DIRS = { playlists: () => U('Playlists'), cache: () => U('StreamCache'), covers: () => U('covers'), kv: () => U('data') };
 const safe = (fn) => async (_e, ...a) => { try { return { ok: true, v: await fn(...a) }; } catch (e) { return { ok: false, error: e instanceof AppError ? e.message : (e?.message || String(e)) }; } };
 const handle = (ch, fn) => ipcMain.handle(ch, safe(fn));
