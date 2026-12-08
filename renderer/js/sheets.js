@@ -264,6 +264,7 @@ export function eqSheet(ctx) {
     const cacheKey = JSON.stringify([eq.enabled, eq.soloBand, eq.outputGain, selectedBand, eq.freqs, eq.gains, eq.q, eq.types, eq.slopes, eq.bypassed]);
     const drawSignature = JSON.stringify([cacheKey, graphRangeDb, showPhase, width, height]);
     if (drawSignature === lastDrawSignature) return;
+    hoverOverlayDirty = true;
     if (cacheKey !== graphCacheKey || !graphSnapshot) {
       const butterworthQ = { 12:[0.7071], 24:[0.5412,1.3065], 36:[0.5176,0.7071,1.9319], 48:[0.5098,0.6013,0.8999,2.5629] };
       filters.slice(0, eq.gains.length).forEach((chain, i) => chain.forEach((f, stage) => {
@@ -460,7 +461,7 @@ export function eqSheet(ctx) {
     if (dragBand == null) {
       if (graphSnapshot) {
         const index = Math.max(0, Math.min(graphPoints - 1, Math.round(pt.x * (graphPoints - 1))));
-        if (hoverIndex !== index) { hoverIndex = index; requestAnimationFrame(drawHoverOverlay); }
+        if (hoverIndex !== index) { hoverIndex = index; hoverOverlayDirty = true; requestAnimationFrame(drawHoverOverlay); }
         const frequency = freqs[index], data = graphSnapshot.interaction;
         const bandDb = data.bandDb[selectedBand][index], totalDb = data.totalDb[index], withoutDb = data.withoutSelectedDb[index], cancelDb = data.cancellationDb[index];
         const signed = (value) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
@@ -471,7 +472,7 @@ export function eqSheet(ctx) {
     }
     if (canvas.dataset.dragMode === 'q-width') { const center = Math.log(eq.freqs[dragBand] / EQ.minF) / Math.log(EQ.maxF / EQ.minF); const halfOctaves = Math.max(.005, Math.abs(pt.x - center) * Math.log(EQ.maxF / EQ.minF) / Math.LN2); eq.setQ(dragBand, octavesToQ(halfOctaves * 2)); } else { eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x)); if (canvas.dataset.dragMode === 'q') { const delta = Number(canvas.dataset.dragStartY) - event.clientY; eq.setQ(dragBand, Number(canvas.dataset.dragStartQ) * Math.exp(delta * 0.012)); } else if (!['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, clamp((0.5 - pt.y) * 2 * graphRangeDb, -EQ.maxGain, EQ.maxGain)); }
   });
-  canvas.addEventListener('pointerleave', () => { hoverIndex = null; graphReadout.textContent = 'Наведите на график, чтобы увидеть вклад выбранной полосы.'; requestAnimationFrame(drawHoverOverlay); });
+  canvas.addEventListener('pointerleave', () => { hoverIndex = null; hoverOverlayDirty = true; graphReadout.textContent = 'Наведите на график, чтобы увидеть вклад выбранной полосы.'; requestAnimationFrame(drawHoverOverlay); });
   canvas.addEventListener('wheel', (event) => { if (!event.shiftKey || ['lowpass','highpass','lowshelf','highshelf'].includes(eq.types[selectedBand])) return; event.preventDefault(); eq.setQ(selectedBand, eq.q[selectedBand] * Math.exp(-Math.sign(event.deltaY) * .08)); }, { passive: false });
   canvas.addEventListener('keydown', (event) => {
     const i = selectedBand, type = eq.types[i], fine = event.shiftKey ? 0.25 : 1;
@@ -581,7 +582,11 @@ export function eqSheet(ctx) {
   };
   // Cursor feedback is painted separately: moving the pointer must not repaint
   // the 1024-point EQ/phase curves or rebuild their cached DSP response.
+  let hoverOverlayDirty = true;
+  const hoverAccent = getComputedStyle(document.documentElement).getPropertyValue('--a').trim() || '#fff';
   const drawHoverOverlay = () => {
+    if (!hoverOverlayDirty) return;
+    hoverOverlayDirty = false;
     const r = hoverOverlay.getBoundingClientRect(), d = devicePixelRatio || 1;
     const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d));
     if (!r.width || !r.height) return;
@@ -601,7 +606,7 @@ export function eqSheet(ctx) {
     c.fillStyle = 'rgba(255,255,255,.96)'; c.strokeStyle = 'rgba(255,255,255,.96)'; c.lineWidth = 1.5 * d;
     c.beginPath(); c.arc(x, totalY, 4.2 * d, 0, Math.PI * 2); c.fill(); c.stroke();
     if (Math.abs(bandY - totalY) > 5 * d) {
-      c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--a').trim() || '#fff';
+      c.fillStyle = hoverAccent;
       c.beginPath(); c.arc(x, bandY, 3.2 * d, 0, Math.PI * 2); c.fill(); c.stroke();
     }
     c.restore();
