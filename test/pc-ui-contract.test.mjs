@@ -247,8 +247,8 @@ assert.ok(sheets.includes('rgba(255,176,64,.105)') && sheets.includes('встр�
 assert.ok(sheets.includes('компенсация:') && sheets.includes('без B'), 'EQ hover inspector must expose cancellation and selected-band bypass comparison');
 assert.ok(css.includes('.eq-graph-key') && css.includes('.eq-conflict-key'), 'EQ graph must explain the counterfactual curve and conflict-region overlay');
 
-assert.ok(playerUi.includes('if (windowControls) root.append(windowControls)') && playerUi.includes('controlsParent.insertBefore(windowControls'), 'Windows titlebar controls must live inside the full-player overlay and be restored after closing it');
-assert.ok(css.includes('.full > .window-controls { position:absolute !important; top:9px; right:12px; z-index:10000 !important; pointer-events:auto !important;') && css.includes('.full > .window-controls .win-control { pointer-events:auto !important; -webkit-app-region:no-drag !important; }'), 'Windows titlebar controls must remain in the full-player hit-test layer and outside Electron drag regions');
-assert.ok(css.includes('body.win .topbar { padding-right:144px; }') && css.includes('body.win .full .ftop { padding-right:148px !important; }'), 'titlebar controls must reserve space in the main and full-player headers');
+assert.ok(!playerUi.includes('windowControls') && !playerUi.includes('controlsParent') && !read('renderer/js/app.js').includes('window.api.windowControl'), 'renderer must not move HTML caption buttons into the full-player overlay');
+assert.ok(read('main.js').includes("titleBarOverlay: { color: '#0a0a17', symbolColor: '#ffffff', height: 44 }"), 'Windows caption buttons must use Electron native titleBarOverlay hit testing');
+assert.ok(css.includes('body.win .topbar { padding-right:148px !important; }') && css.includes('body.win .full .ftop { min-height:44px; padding-right:148px !important; }'), 'main and full-player headers must reserve the native caption button area');
 assert.ok(read('main.js').includes("handle('app:update:check'") && read('preload.js').includes('updates: { check:'), 'Windows settings must expose the update-check IPC bridge');
 assert.ok(read('main/app-updater.js').includes('SHA-256') && read('main/app-updater.js').includes('pc-port-latest'), 'Windows updater must validate the rolling release and downloaded asset digest');
