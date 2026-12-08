@@ -16,22 +16,24 @@ const errText = (e) => (e && e.message) || String(e);
 function traceSmoothCurve(ctx, values, yAt, width) {
   if (!values?.length) return;
   const count = values.length;
-  const point = (index) => ({
-    x: (index / Math.max(1, count - 1)) * width,
-    y: yAt(values[index], index)
-  });
-  const first = point(0);
-  ctx.moveTo(first.x, first.y);
+  const stepX = width / Math.max(1, count - 1);
+  // Convert each sample to a canvas coordinate once. The old implementation
+  // recalculated four neighboring y-values for every segment, multiplying
+  // logarithms and temporary allocations across every band on every frame.
+  const ys = new Float32Array(count);
+  for (let i = 0; i < count; i++) ys[i] = yAt(values[i], i);
+  ctx.moveTo(0, ys[0]);
   if (count === 1) return;
   for (let i = 0; i < count - 1; i++) {
-    const p0 = point(Math.max(0, i - 1));
-    const p1 = point(i);
-    const p2 = point(i + 1);
-    const p3 = point(Math.min(count - 1, i + 2));
-    const low = Math.min(p1.y, p2.y), high = Math.max(p1.y, p2.y);
-    const cp1 = { x: p1.x + (p2.x - p0.x) / 6, y: clamp(p1.y + (p2.y - p0.y) / 6, low, high) };
-    const cp2 = { x: p2.x - (p3.x - p1.x) / 6, y: clamp(p2.y - (p3.y - p1.y) / 6, low, high) };
-    ctx.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, p2.x, p2.y);
+    const x1 = i * stepX, x2 = (i + 1) * stepX;
+    const y0 = ys[Math.max(0, i - 1)], y1 = ys[i];
+    const y2 = ys[i + 1], y3 = ys[Math.min(count - 1, i + 2)];
+    const low = Math.min(y1, y2), high = Math.max(y1, y2);
+    const cp1x = x1 + ((i + 1) * stepX - Math.max(0, i - 1) * stepX) / 6;
+    const cp2x = x2 - (Math.min(count - 1, i + 2) * stepX - i * stepX) / 6;
+    const cp1y = clamp(y1 + (y2 - y0) / 6, low, high);
+    const cp2y = clamp(y2 - (y3 - y1) / 6, low, high);
+    ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x2, y2);
   }
 }
 
@@ -256,34 +258,68 @@ export function eqSheet(ctx) {
       makeSpectrumSetting('Спад пиков', 'peakFall', 0.001, 0.02, 0.001, (v) => Number(v).toFixed(3))));
   const spectrumModeLabels = { post:'Спектр: после EQ', pre:'Спектр: до EQ', compare:'Спектр: сравнение' };
   const spectrumModeToggle = h('button.chip.eq-spectrum-mode', { type:'button', title:'Переключить спектр до EQ, после EQ или сравнение', 'aria-label':spectrumModeLabels[spectrumMode], onclick: () => { spectrumMode = ({ post:'pre', pre:'compare', compare:'post' })[spectrumMode]; spectrumModeToggle.textContent = spectrumModeLabels[spectrumMode]; spectrumModeToggle.setAttribute('aria-label', spectrumModeLabels[spectrumMode]); spectrumModeToggle.classList.toggle('on', spectrumMode === 'compare'); drawCurve(); } }, spectrumModeLabels[spectrumMode]);
+  let graphCacheKey = null;
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
-    const butterworthQ = { 12:[0.7071], 24:[0.5412,1.3065], 36:[0.5176,0.7071,1.9319], 48:[0.5098,0.6013,0.8999,2.5629] };
-    filters.slice(0, eq.gains.length).forEach((chain, i) => chain.forEach((f, stage) => {
-      const type = eq.types[i], slope = type === 'lowpass' || type === 'highpass', active = slope ? eq.slopes[i] / 12 : 1, solo = eq.soloBand === i;
-      f.type = solo ? (stage === 0 ? 'bandpass' : 'peaking') : (stage < active ? type : 'peaking'); f.frequency.value = eq.freqs[i];
-      f.Q.value = slope && !solo && stage < active ? butterworthQ[eq.slopes[i]][stage] : eq.q[i];
-      f.gain.value = eq.enabled && !eq.bypassed[i] && (eq.soloBand == null || solo) && !slope && !solo && stage === 0 ? eq.gains[i] : 0;
-    }));
-    const tot = new Float32Array(graphPoints).fill(1), totalPhase = new Float32Array(graphPoints);
-    const individual = filters.slice(0, eq.gains.length).map((chain, band) => {
-      const response = new Float32Array(graphPoints).fill(1), active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
-      chain.forEach((f) => {
-        f.getFrequencyResponse(freqs, mag, ph);
-        for (let i = 0; i < graphPoints; i++) { response[i] *= mag[i]; if (active) totalPhase[i] += ph[i]; }
+    const cacheKey = JSON.stringify([eq.enabled, eq.soloBand, eq.outputGain, selectedBand, eq.freqs, eq.gains, eq.q, eq.types, eq.slopes, eq.bypassed]);
+    if (cacheKey !== graphCacheKey || !graphSnapshot) {
+      const butterworthQ = { 12:[0.7071], 24:[0.5412,1.3065], 36:[0.5176,0.7071,1.9319], 48:[0.5098,0.6013,0.8999,2.5629] };
+      filters.slice(0, eq.gains.length).forEach((chain, i) => chain.forEach((f, stage) => {
+        const type = eq.types[i], slope = type === 'lowpass' || type === 'highpass', active = slope ? eq.slopes[i] / 12 : 1, solo = eq.soloBand === i;
+        f.type = solo ? (stage === 0 ? 'bandpass' : 'peaking') : (stage < active ? type : 'peaking'); f.frequency.value = eq.freqs[i];
+        f.Q.value = slope && !solo && stage < active ? butterworthQ[eq.slopes[i]][stage] : eq.q[i];
+        f.gain.value = eq.enabled && !eq.bypassed[i] && (eq.soloBand == null || solo) && !slope && !solo && stage === 0 ? eq.gains[i] : 0;
+      }));
+      const tot = new Float32Array(graphPoints).fill(1), totalPhase = new Float32Array(graphPoints);
+      const individual = filters.slice(0, eq.gains.length).map((chain, band) => {
+        const response = new Float32Array(graphPoints).fill(1), active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
+        chain.forEach((f) => {
+          f.getFrequencyResponse(freqs, mag, ph);
+          for (let i = 0; i < graphPoints; i++) { response[i] *= mag[i]; if (active) totalPhase[i] += ph[i]; }
+        });
+        if (active) for (let i = 0; i < graphPoints; i++) tot[i] *= response[i];
+        return response;
       });
-      if (active) for (let i = 0; i < graphPoints; i++) tot[i] *= response[i];
-      return response;
-    });
+      const activeBands = eq.gains.map((_, band) => eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band));
+      const interaction = analyzeBandInteraction(individual, activeBands, selectedBand);
+      const headroom = calculateHeadroom(interaction.totalDb, eq.outputGain);
+      headroomRecommendation = headroom.recommendedOutputGainDb;
+      headroomStatus.textContent = `Пик АЧХ ${headroom.peakResponseDb >= 0 ? '+' : ''}${headroom.peakResponseDb.toFixed(1)} dB · Output Gain ${eq.outputGain >= 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB · расчётный выход ${headroom.outputPeakDb.toFixed(1)} dBFS`;
+      headroomDetails.textContent = headroom.clippingRiskDb > 0.05 ? `Выходной уровень превышает целевой −1 dBFS на ${headroom.clippingRiskDb.toFixed(1)} dB. Рекомендуется уменьшить ручное усиление.` : `Запас относительно целевого −1 dBFS: ${headroom.headroomDb.toFixed(1)} dB. Оценка для входа 0 dBFS, не true-peak анализ.`;
+      headroomApply.disabled = headroom.clippingRiskDb <= 0.05 || headroom.limited || Math.abs(headroomRecommendation-eq.outputGain)<0.24;
+      headroomApply.textContent = headroomApply.disabled ? 'Запас по уровню достаточен' : `Установить Output Gain ${headroomRecommendation.toFixed(1)} dB`;
+      graphSnapshot = { individual, total: tot, interaction, phase: unwrapPhaseRadians(totalPhase) };
+      const issues = eq.enabled ? findResponseIssues(freqs, interaction.totalDb, { thresholdDb: 3, minOctaves: .4, maxIssues: 3 }) : [];
+      const nextSignature = issues.map((item) => item.kind + ':' + item.index + ':' + item.levelDb.toFixed(1)).join('|') + '|' + activeBands.map((active, band) => active ? band + ':' + eq.freqs[band] + ':' + eq.gains[band] : '').join(',');
+      if (nextSignature !== issueSignature) {
+        issueSignature = nextSignature;
+        const recommendations = issues.map((item) => {
+          let target = -1, distance = Infinity;
+          for (let band = 0; band < eq.gains.length; band++) {
+            if (!activeBands[band] || ['lowpass','highpass'].includes(eq.types[band])) continue;
+            const currentDistance = Math.abs(Math.log2(item.frequency / eq.freqs[band]));
+            if (currentDistance < distance) { distance = currentDistance; target = band; }
+          }
+          if (target < 0 || distance > 2.5) return null;
+          const correction = clamp(-item.levelDb * .5, -3, 3);
+          if (Math.abs(correction) < .25) return null;
+          const nextGain = clamp(eq.gains[target] + correction, -EQ.maxGain, EQ.maxGain);
+          const delta = nextGain - eq.gains[target];
+          if (Math.abs(delta) < .2) return null;
+          const heading = item.kind === 'peak' ? 'Выраженный пик' : 'Глубокий провал';
+          const detail = 'Отклик ' + (item.levelDb > 0 ? '+' : '') + item.levelDb.toFixed(1) + ' dB · ориентир для B' + (target + 1) + ': ' + (delta > 0 ? '+' : '') + delta.toFixed(1) + ' dB';
+          return h('div.eq-issue', h('div.grow', h('strong', heading + ' · ' + fmtHz(item.frequency) + ' Hz'), h('div.tiny.muted', detail)),
+            h('button.chip', { type:'button', onclick: () => { selectedBand = target; eq.setGain(target, nextGain); updateSelectedBand(); updateSliders(); requestAnimationFrame(drawCurve); } }, 'Применить к B' + (target + 1)));
+        }).filter(Boolean);
+        issuePanel.replaceChildren(
+          h('div.eq-issues-head', h('strong', 'Анализ отклика'), h('span.tiny.muted', 'Предложения не применяются автоматически')),
+          ...(recommendations.length ? recommendations : [h('div.tiny.muted', issues.length ? 'Для найденных отклонений нет подходящей активной полосы.' : 'Выраженных локальных пиков или провалов не обнаружено.')])
+        );
+      }
+      graphCacheKey = cacheKey;
+    }
+    const { individual, total: tot, interaction } = graphSnapshot;
     const activeBands = eq.gains.map((_, band) => eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band));
-    const interaction = analyzeBandInteraction(individual, activeBands, selectedBand);
-    const headroom = calculateHeadroom(interaction.totalDb, eq.outputGain);
-    headroomRecommendation = headroom.recommendedOutputGainDb;
-    headroomStatus.textContent = `Пик АЧХ ${headroom.peakResponseDb >= 0 ? '+' : ''}${headroom.peakResponseDb.toFixed(1)} dB · Output Gain ${eq.outputGain >= 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB · расчётный выход ${headroom.outputPeakDb.toFixed(1)} dBFS`;
-    headroomDetails.textContent = headroom.clippingRiskDb > 0.05 ? `Выходной уровень превышает целевой −1 dBFS на ${headroom.clippingRiskDb.toFixed(1)} dB. Рекомендуется уменьшить ручное усиление.` : `Запас относительно целевого −1 dBFS: ${headroom.headroomDb.toFixed(1)} dB. Оценка для входа 0 dBFS, не true-peak анализ.`;
-    headroomApply.disabled = headroom.clippingRiskDb <= 0.05 || headroom.limited || Math.abs(headroomRecommendation-eq.outputGain)<0.24;
-    headroomApply.textContent = headroomApply.disabled ? 'Запас по уровню достаточен' : `Установить Output Gain ${headroomRecommendation.toFixed(1)} dB`;
-    graphSnapshot = { individual, total: tot, interaction, phase: unwrapPhaseRadians(totalPhase) };
     c.clearRect(0, 0, W, H); c.font = `${10 * d}px Segoe UI, sans-serif`; c.lineWidth = d;
     const xAt = (f) => Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W;
     c.strokeStyle = 'rgba(255,255,255,.105)'; c.fillStyle = 'rgba(255,255,255,.48)'; c.beginPath();
@@ -379,33 +415,7 @@ export function eqSheet(ctx) {
       for (const x of [leftX, rightX]) { c.beginPath(); c.arc(x, handleY, 5 * d, 0, Math.PI * 2); c.fillStyle = 'rgba(20,20,28,.9)'; c.fill(); c.stroke(); }
       c.fillStyle = 'rgba(255,255,255,.72)'; c.font = `${9 * d}px Segoe UI, sans-serif`; c.textAlign = 'center'; c.fillText(`Q ${eq.q[selectedBand].toFixed(2)}`, centerX, Math.max(12 * d, handleY - 13 * d)); c.textAlign = 'left';
     }
-    const issues = eq.enabled ? findResponseIssues(freqs, interaction.totalDb, { thresholdDb: 3, minOctaves: .4, maxIssues: 3 }) : [];
-    const nextSignature = issues.map((item) => item.kind + ':' + item.index + ':' + item.levelDb.toFixed(1)).join('|') + '|' + activeBands.map((active, band) => active ? band + ':' + eq.freqs[band] + ':' + eq.gains[band] : '').join(',');
-    if (nextSignature !== issueSignature) {
-      issueSignature = nextSignature;
-      const recommendations = issues.map((item) => {
-        let target = -1, distance = Infinity;
-        for (let band = 0; band < eq.gains.length; band++) {
-          if (!activeBands[band] || ['lowpass','highpass'].includes(eq.types[band])) continue;
-          const currentDistance = Math.abs(Math.log2(item.frequency / eq.freqs[band]));
-          if (currentDistance < distance) { distance = currentDistance; target = band; }
-        }
-        if (target < 0 || distance > 2.5) return null;
-        const correction = clamp(-item.levelDb * .5, -3, 3);
-        if (Math.abs(correction) < .25) return null;
-        const nextGain = clamp(eq.gains[target] + correction, -EQ.maxGain, EQ.maxGain);
-        const delta = nextGain - eq.gains[target];
-        if (Math.abs(delta) < .2) return null;
-        const heading = item.kind === 'peak' ? 'Выраженный пик' : 'Глубокий провал';
-        const detail = 'Отклик ' + (item.levelDb > 0 ? '+' : '') + item.levelDb.toFixed(1) + ' dB · ориентир для B' + (target + 1) + ': ' + (delta > 0 ? '+' : '') + delta.toFixed(1) + ' dB';
-        return h('div.eq-issue', h('div.grow', h('strong', heading + ' · ' + fmtHz(item.frequency) + ' Hz'), h('div.tiny.muted', detail)),
-          h('button.chip', { type:'button', onclick: () => { selectedBand = target; eq.setGain(target, nextGain); updateSelectedBand(); updateSliders(); requestAnimationFrame(drawCurve); } }, 'Применить к B' + (target + 1)));
-      }).filter(Boolean);
-      issuePanel.replaceChildren(
-        h('div.eq-issues-head', h('strong', 'Анализ отклика'), h('span.tiny.muted', 'Предложения не применяются автоматически')),
-        ...(recommendations.length ? recommendations : [h('div.tiny.muted', issues.length ? 'Для найденных отклонений нет подходящей активной полосы.' : 'Выраженных локальных пиков или провалов не обнаружено.')])
-      );
-    }
+
   };
   let selectedBand = 0, dragBand = null, copiedBand = null, graphSnapshot = null, hoverIndex = null;
   const graphReadout = h('div.eq-readout', 'Наведите на график, чтобы увидеть вклад выбранной полосы.');
