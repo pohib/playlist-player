@@ -10,6 +10,31 @@ import { FAVORITES_ID, isPlayable } from './store.js';
 const api = () => window.api;
 const errText = (e) => (e && e.message) || String(e);
 
+// Draw a shape-preserving cubic curve through uniformly sampled values.
+// Control points are constrained to each segment's endpoint range so the
+// visual interpolation cannot invent overshoots around narrow EQ peaks.
+function traceSmoothCurve(ctx, values, yAt, width) {
+  if (!values?.length) return;
+  const count = values.length;
+  const point = (index) => ({
+    x: (index / Math.max(1, count - 1)) * width,
+    y: yAt(values[index], index)
+  });
+  const first = point(0);
+  ctx.moveTo(first.x, first.y);
+  if (count === 1) return;
+  for (let i = 0; i < count - 1; i++) {
+    const p0 = point(Math.max(0, i - 1));
+    const p1 = point(i);
+    const p2 = point(i + 1);
+    const p3 = point(Math.min(count - 1, i + 2));
+    const low = Math.min(p1.y, p2.y), high = Math.max(p1.y, p2.y);
+    const cp1 = { x: p1.x + (p2.x - p0.x) / 6, y: clamp(p1.y + (p2.y - p0.y) / 6, low, high) };
+    const cp2 = { x: p2.x - (p3.x - p1.x) / 6, y: clamp(p2.y - (p3.y - p1.y) / 6, low, high) };
+    ctx.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, p2.x, p2.y);
+  }
+}
+
 // ======================= добавление по ссылке =======================
 export function importLinkSheet(ctx, { forPlaylist = null } = {}) {
   const input = h('textarea.field', { placeholder: 'https://vk.ru/music/playlist/…  ·  https://music.yandex.ru/users/…/playlists/…', rows: 3 });
@@ -259,9 +284,9 @@ export function eqSheet(ctx) {
     individual.forEach((response, band) => {
       const active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
       const color = band % 2 ? st.getPropertyValue('--b').trim() : st.getPropertyValue('--a').trim();
-      c.beginPath(); response.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -18, 18); const x = (i / (graphPoints - 1)) * W, y = H / 2 - (db / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+      c.beginPath(); traceSmoothCurve(c, response, (m) => { const db = clamp(20 * Math.log10(m), -18, 18); return H / 2 - (db / 18) * (H / 2); }, W);
       if (band === selectedBand) { c.save(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = active ? .13 : .035; c.fillStyle = color; c.fill(); c.restore(); }
-      c.strokeStyle = band === selectedBand ? color : 'rgba(255,255,255,.32)';
+      c.strokeStyle = band === selectedBand ? color : 'rgba(255,255,255,.32)'; c.lineCap = 'round'; c.lineJoin = 'round';
       c.globalAlpha = band === selectedBand ? (active ? 1 : .38) : (active ? .52 : .16);
       c.lineWidth = band === selectedBand ? 2.1 * d : .9 * d;
       if (!active) c.setLineDash([3 * d, 4 * d]);
@@ -272,21 +297,21 @@ export function eqSheet(ctx) {
     const liveBars = spectrumMode === 'pre' ? preBars : postBars;
     if (liveBars?.length) {
       const yAt = (v) => H - clamp(v, 0, 1) * H;
-      c.beginPath(); liveBars.forEach((v, i) => { const x = (i / (liveBars.length - 1)) * W, y = yAt(v); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+      c.beginPath(); traceSmoothCurve(c, liveBars, yAt, W);
       c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.globalAlpha = spectrumMode === 'compare' ? .09 : .13; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
-      const trace = (values, color, width, dash = []) => { if (!values?.length) return; c.beginPath(); values.forEach((v, i) => { const x = (i / (values.length - 1)) * W, y = yAt(v); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.strokeStyle = color; c.lineWidth = width * d; c.setLineDash(dash.map((v) => v * d)); c.stroke(); c.setLineDash([]); };
+      const trace = (values, color, width, dash = []) => { if (!values?.length) return; c.beginPath(); traceSmoothCurve(c, values, yAt, W); c.strokeStyle = color; c.lineWidth = width * d; c.lineCap = 'round'; c.lineJoin = 'round'; c.setLineDash(dash.map((v) => v * d)); c.stroke(); c.setLineDash([]); };
       if (spectrumMode === 'compare') { trace(postBars, st.getPropertyValue('--a').trim() || 'rgba(255,255,255,.95)', 1.7); trace(preBars, 'rgba(255,255,255,.9)', 1.25, [5,4]); }
       else trace(liveBars, 'rgba(255,255,255,.84)', 1.25);
       if (spectrumMode !== 'pre' && peakBars?.length) trace(peakBars, 'rgba(255,255,255,.42)', .8);
       c.font = (9 * d) + 'px Segoe UI, sans-serif'; c.fillStyle = 'rgba(255,255,255,.58)'; c.textAlign = 'right';
       c.fillText('0 dBFS', W - 7 * d, 11 * d); c.fillText('-48', W - 7 * d, H / 2); c.fillText('-96', W - 7 * d, H - 5 * d); c.textAlign = 'left';
     }
-    c.beginPath(); tot.forEach((m, i) => { const db = clamp(20 * Math.log10(m), -18, 18); const x = (i / (graphPoints - 1)) * W, y = H / 2 - (db / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
-    c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
+    c.beginPath(); traceSmoothCurve(c, tot, (m) => { const db = clamp(20 * Math.log10(m), -18, 18); return H / 2 - (db / 18) * (H / 2); }, W);
+    c.strokeStyle = grad; c.lineWidth = 2.5 * d; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = .16; c.fillStyle = grad; c.fill(); c.globalAlpha = 1;
     // Контрфактическая АЧХ: результат при обходе выбранной полосы.
     if (graphSnapshot && eq.enabled && !eq.bypassed[selectedBand] && (eq.soloBand == null || eq.soloBand === selectedBand)) {
       const without = graphSnapshot.interaction.withoutSelectedDb;
-      c.beginPath(); without.forEach((db, i) => { const x = (i / (graphPoints - 1)) * W, y = H / 2 - (clamp(db, -18, 18) / 18) * (H / 2); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+      c.beginPath(); traceSmoothCurve(c, without, (db) => H / 2 - (clamp(db, -18, 18) / 18) * (H / 2), W);
       c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.35 * d; c.setLineDash([6 * d, 4 * d]); c.stroke(); c.setLineDash([]);
     }
     if (showPhase) {
@@ -296,7 +321,7 @@ export function eqSheet(ctx) {
       phaseLimit = Math.min(1440, Math.ceil(phaseLimit / 90) * 90);
       const phaseY = (radians) => H / 2 - clamp(radians * 180 / Math.PI, -phaseLimit, phaseLimit) / phaseLimit * (H / 2);
       c.save(); c.strokeStyle = 'rgba(255,255,255,.86)'; c.lineWidth = 1.55 * d; c.setLineDash([5 * d, 4 * d]); c.beginPath();
-      unwrapped.forEach((value, i) => { const x = (i / (unwrapped.length - 1)) * W, y = phaseY(value); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); c.setLineDash([]);
+      traceSmoothCurve(c, unwrapped, phaseY, W); c.stroke(); c.setLineDash([]);
       c.strokeStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke();
       c.font = `${9 * d}px Segoe UI, sans-serif`; c.fillStyle = 'rgba(255,255,255,.72)'; c.textAlign = 'right';
       c.fillText(`+${Math.round(phaseLimit)}°`, W - 7 * d, 11 * d); c.fillText('0°', W - 7 * d, H / 2 - 3 * d); c.fillText(`−${Math.round(phaseLimit)}°`, W - 7 * d, H - 5 * d); c.textAlign = 'left'; c.restore();
