@@ -99,6 +99,28 @@ async function downloadUpdate(update, tempDirectory, onProgress = () => {}) {
   }
 }
 
+// Удаляем только артефакты, созданные нашим updater: не затрагиваем другие EXE
+// во временной папке и никогда не удаляем файл, который сейчас запускается.
+function cleanupUpdateFiles(tempDirectory, preserveFile = null) {
+  let entries;
+  try { entries = fs.readdirSync(tempDirectory, { withFileTypes: true }); }
+  catch { return []; }
+  const preserved = preserveFile ? path.resolve(preserveFile).toLowerCase() : null;
+  const removed = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !/^PlaylistPlayer-\\d+\\.\\d+\\.\\d+-update\\.exe(?:\\.part)?$/i.test(entry.name)) continue;
+    const candidate = path.resolve(tempDirectory, entry.name);
+    if (preserved && candidate.toLowerCase() === preserved) continue;
+    try {
+      fs.rmSync(candidate, { force: true });
+      removed.push(candidate);
+    } catch {
+      // Заблокированные Windows файлы будут повторно проверены при следующем запуске.
+    }
+  }
+  return removed;
+}
+
 function launchUpdate(file, portable, quit = () => {}) {
   if (!file || !fs.existsSync(file)) throw new Error('Файл обновления не найден. Повторите загрузку.');
   const env = { ...process.env };
@@ -106,8 +128,8 @@ function launchUpdate(file, portable, quit = () => {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(file, [], { detached: true, stdio: 'ignore', windowsHide: false, env });
     child.once('error', reject);
-    child.once('spawn', () => { child.unref(); quit(); resolve(true); });
+    child.once('spawn', () => { cleanupUpdateFiles(path.dirname(file), file); child.unref(); quit(); resolve(true); });
   });
 }
 
-module.exports = { compareVersions, selectReleaseAsset, checkForUpdate, downloadUpdate, launchUpdate };
+module.exports = { compareVersions, selectReleaseAsset, checkForUpdate, downloadUpdate, launchUpdate, cleanupUpdateFiles };
