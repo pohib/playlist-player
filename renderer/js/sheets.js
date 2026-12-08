@@ -327,6 +327,24 @@ export function eqSheet(ctx) {
       c.fillText(`+${Math.round(phaseLimit)}°`, W - 7 * d, 11 * d); c.fillText('0°', W - 7 * d, H / 2 - 3 * d); c.fillText(`−${Math.round(phaseLimit)}°`, W - 7 * d, H - 5 * d); c.textAlign = 'left'; c.restore();
     }
 
+    if (hoverIndex != null && graphSnapshot) {
+      const index = clamp(hoverIndex, 0, graphPoints - 1);
+      const x = (index / (graphPoints - 1)) * W;
+      const totalDb = 20 * Math.log10(Math.max(1e-8, tot[index]));
+      const bandDb = graphSnapshot.interaction.bandDb[selectedBand][index];
+      const totalY = H / 2 - (clamp(totalDb, -18, 18) / 18) * (H / 2);
+      const bandY = H / 2 - (clamp(bandDb, -18, 18) / 18) * (H / 2);
+      c.save();
+      c.strokeStyle = 'rgba(255,255,255,.52)'; c.lineWidth = 1 * d; c.setLineDash([3 * d, 4 * d]);
+      c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); c.setLineDash([]);
+      c.fillStyle = grad; c.strokeStyle = 'rgba(255,255,255,.96)'; c.lineWidth = 1.5 * d;
+      c.beginPath(); c.arc(x, totalY, 4.2 * d, 0, Math.PI * 2); c.fill(); c.stroke();
+      if (Math.abs(bandY - totalY) > 5 * d) {
+        c.fillStyle = st.getPropertyValue('--a').trim() || '#fff';
+        c.beginPath(); c.arc(x, bandY, 3.2 * d, 0, Math.PI * 2); c.fill(); c.stroke();
+      }
+      c.restore();
+    }
     eq.freqs.forEach((freq, i) => { const x = Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W; const slopeFilter = ['lowpass','highpass'].includes(eq.types[i]); const y = H / 2 - (slopeFilter ? 0 : eq.gains[i] / (2 * EQ.maxGain)) * H; c.beginPath(); c.arc(x, y, (i === selectedBand ? 8 : 5) * d, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.lineWidth = (i === selectedBand ? 2.8 : 1.6) * d; c.strokeStyle = i % 2 ? st.getPropertyValue('--b') : st.getPropertyValue('--a'); c.stroke(); });
     const selectedType = eq.types[selectedBand];
     if (['peaking','notch'].includes(selectedType)) {
@@ -368,7 +386,7 @@ export function eqSheet(ctx) {
       );
     }
   };
-  let selectedBand = 0, dragBand = null, copiedBand = null, graphSnapshot = null;
+  let selectedBand = 0, dragBand = null, copiedBand = null, graphSnapshot = null, hoverIndex = null;
   const graphReadout = h('div.eq-readout', 'Наведите на график, чтобы увидеть вклад выбранной полосы.');
   let issueSignature = null;
   const issuePanel = h('div.eq-issues');
@@ -440,6 +458,7 @@ export function eqSheet(ctx) {
     if (dragBand == null) {
       if (graphSnapshot) {
         const index = Math.max(0, Math.min(graphPoints - 1, Math.round(pt.x * (graphPoints - 1))));
+        if (hoverIndex !== index) { hoverIndex = index; requestAnimationFrame(drawCurve); }
         const frequency = freqs[index], data = graphSnapshot.interaction;
         const bandDb = data.bandDb[selectedBand][index], totalDb = data.totalDb[index], withoutDb = data.withoutSelectedDb[index], cancelDb = data.cancellationDb[index];
         const signed = (value) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
@@ -450,7 +469,7 @@ export function eqSheet(ctx) {
     }
     if (canvas.dataset.dragMode === 'q-width') { const center = Math.log(eq.freqs[dragBand] / EQ.minF) / Math.log(EQ.maxF / EQ.minF); const halfOctaves = Math.max(.005, Math.abs(pt.x - center) * Math.log(EQ.maxF / EQ.minF) / Math.LN2); eq.setQ(dragBand, octavesToQ(halfOctaves * 2)); } else { eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x)); if (canvas.dataset.dragMode === 'q') { const delta = Number(canvas.dataset.dragStartY) - event.clientY; eq.setQ(dragBand, Number(canvas.dataset.dragStartQ) * Math.exp(delta * 0.012)); } else if (!['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, (0.5 - pt.y) * 2 * EQ.maxGain); }
   });
-  canvas.addEventListener('pointerleave', () => { graphReadout.textContent = 'Наведите на график, чтобы увидеть вклад выбранной полосы.'; });
+  canvas.addEventListener('pointerleave', () => { hoverIndex = null; graphReadout.textContent = 'Наведите на график, чтобы увидеть вклад выбранной полосы.'; requestAnimationFrame(drawCurve); });
   canvas.addEventListener('wheel', (event) => { if (!event.shiftKey || ['lowpass','highpass','lowshelf','highshelf'].includes(eq.types[selectedBand])) return; event.preventDefault(); eq.setQ(selectedBand, eq.q[selectedBand] * Math.exp(-Math.sign(event.deltaY) * .08)); }, { passive: false });
   canvas.addEventListener('keydown', (event) => {
     const i = selectedBand, type = eq.types[i], fine = event.shiftKey ? 0.25 : 1;
