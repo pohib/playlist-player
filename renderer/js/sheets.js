@@ -139,19 +139,21 @@ export function settingsSheet(ctx) {
         row('wave', 'Спектр в мини-плеере', toggle(prefs.get('app.spectrum.mini.enabled'), onPref('app.spectrum.mini.enabled'))),
         row('wave', 'Спектр в полном плеере', toggle(prefs.get('app.spectrum.full.enabled'), onPref('app.spectrum.full.enabled'))),
         h('div.tiny.muted', 'Диапазон шкалы dBFS для каждого спектра настраивается независимо.')),
-      ...[
-        ['app.spectrum.range.playlist', 'Список треков'],
-        ['app.spectrum.range.mini', 'Мини-плеер'],
-        ['app.spectrum.range.full', 'Полный плеер']
-      ].map(([key, label]) => {
-        const initial = Math.max(24, Math.min(192, Number(prefs.get(key)) || 96));
-        const output = h('output', { style:{ minWidth:'92px', textAlign:'right', fontVariantNumeric:'tabular-nums', fontWeight:800 } }, `−${initial}…0 dBFS`);
-        const slider = h('input', { type:'range', min:24, max:192, step:24, value:initial, 'aria-label':`Диапазон шкалы dBFS · ${label}`, style:{ width:'min(190px, 30vw)' }, oninput:(event) => {
-          const next = Math.max(24, Math.min(192, Number(event.target.value) || 96));
-          prefs.set(key, next); output.textContent = `−${next}…0 dBFS`;
-        } });
-        return h('div.group', h('div.gh', 'Диапазон шкалы dBFS'), row('sliders', label, h('div', { style:{ display:'flex', alignItems:'center', gap:'10px', minWidth:0 } }, slider, output)));
-      }),
+      h('div.group', h('div.gh', 'ДИАПАЗОН ШКАЛЫ DBFS'),
+        h('div.tiny.muted', 'Диапазон шкалы dBFS для каждого спектра настраивается независимо.'),
+        ...[
+          ['app.spectrum.range.playlist', 'Список треков'],
+          ['app.spectrum.range.mini', 'Мини-плеер'],
+          ['app.spectrum.range.full', 'Полный плеер']
+        ].map(([key, label]) => {
+          const initial = Math.max(24, Math.min(192, Number(prefs.get(key)) || 96));
+          const output = h('output', { style:{ minWidth:'92px', textAlign:'right', fontVariantNumeric:'tabular-nums', fontWeight:800 } }, `−${initial}…0 dBFS`);
+          const slider = h('input', { type:'range', min:24, max:192, step:24, value:initial, 'aria-label':`Диапазон шкалы dBFS · ${label}`, style:{ width:'min(190px, 30vw)' }, oninput:(event) => {
+            const next = Math.max(24, Math.min(192, Number(event.target.value) || 96));
+            prefs.set(key, next); output.textContent = `−${next}…0 dBFS`;
+          } });
+          return row('sliders', label, h('div', { style:{ display:'flex', alignItems:'center', gap:'10px', minWidth:0 } }, slider, output));
+        })),
       h('div.group', h('div.gh', 'Главный экран'),
         row('clock', 'Недавно прослушанное', toggle(prefs.get('app.listening.recent.enabled'), onPref('app.listening.recent.enabled')), 'Компактная лента последних треков в библиотеке.'),
         row('gauge', 'Время и запуски треков', toggle(prefs.get('app.listening.stats.enabled'), onPref('app.listening.stats.enabled')), 'Сводка времени прослушивания и запусков за 7 дней.')),

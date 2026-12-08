@@ -6,6 +6,9 @@ import { favoriteKey, isPlayable } from './store.js';
 import { EqualizerModel, SpectrumModel, LevelMeterModel } from './eq.js';
 
 const HISTORY_KEY = 'player.listeningHistory.v1';
+const LISTENING_STATS_KEY = 'player.listeningStats.v1';
+const localDayKey = (timestamp) => { const d = new Date(timestamp); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const emptyDayStats = () => ({ trackCount: 0, listeningSeconds: 0 });
 const api = () => window.api;
 
 export class Player {
@@ -20,7 +23,7 @@ export class Player {
     this.currentTime = 0; this.duration = 0; this.volume = prefs.get('player.volume');
     this.recentlyPlayed = []; this.weeklyListeningSeconds = 0; this.weeklyTrackCount = 0;
     this.intent = false; this.loaded = false; this.failureStreak = 0; this.loadToken = 0;
-    this.history = []; this.recordedTrackId = null; this.lastTick = Date.now(); this.lastHistorySave = 0;
+    this.history = []; this.dailyStats = null; this.recordedTrackId = null; this.lastTick = Date.now(); this.lastHistorySave = 0;
 
     const a = this.audio = new Audio(); a.crossOrigin = 'anonymous'; a.preload = 'auto'; a.volume = this.volume; a.preservesPitch = true; a.mozPreservesPitch = true; a.webkitPreservesPitch = true;
     a.addEventListener('ended', () => this.trackEnded());
@@ -30,6 +33,18 @@ export class Player {
     a.addEventListener('pause', () => { if (!a.ended && !this.switching) { this.isPlaying = false; this.emitState(); this.updateSession(); } });
     a.addEventListener('waiting', () => {});
     try { this.history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; } catch {}
+    try {
+      const savedStats = JSON.parse(localStorage.getItem(LISTENING_STATS_KEY));
+      if (savedStats && typeof savedStats === 'object' && !Array.isArray(savedStats)) this.dailyStats = savedStats;
+    } catch {}
+    if (!this.dailyStats) {
+      this.dailyStats = {};
+      for (const entry of this.history) {
+        const key = localDayKey(entry.playedAt || Date.now()), day = this.dailyStats[key] ||= emptyDayStats();
+        day.trackCount += 1; day.listeningSeconds += Math.max(0, Number(entry.listenedSeconds) || 0);
+      }
+      this.persistStats();
+    }
     this.refreshSummary();
     this.timer = setInterval(() => this.tick(), 250);
     this.raf = null; this.setupSession();
@@ -76,7 +91,7 @@ export class Player {
     if (!this.loaded && !this.isLoading) return this.startCurrent();
     this.ensureGraph(); this.audio.play().catch(() => {}); this.isPlaying = true; this.emitState(); this.updateSession();
   }
-  pauseNow() { this.intent = false; this.persistHistory(); this.refreshSummary(); this.audio.pause(); this.isPlaying = false; this.emitState(); this.updateSession(); }
+  pauseNow() { this.intent = false; this.persistHistory(); this.persistStats(); this.refreshSummary(); this.audio.pause(); this.isPlaying = false; this.emitState(); this.updateSession(); }
   next() { this.advance(false); }
   previous() {
     if (!this.queue.length) return;
@@ -186,18 +201,33 @@ export class Player {
     if (this.isPlaying) {
       if (this.recordedTrackId !== track.id) {
         this.history.push({ track, playedAt: now, listenedSeconds: 0 }); this.recordedTrackId = track.id; this.history = this.history.slice(-200);
-        this.refreshSummary(); this.persistHistory(); this.lastHistorySave = now;
+        const day = this.dailyStats[localDayKey(now)] ||= emptyDayStats();
+        day.trackCount += 1;
+        this.refreshSummary(); this.persistHistory(); this.persistStats(); this.lastHistorySave = now;
       }
       const el = Math.min(Math.max((now - this.lastTick) / 1000, 0), 1); const last = this.history[this.history.length - 1];
-      if (el > 0 && last?.track.id === track.id) last.listenedSeconds += el;
-      if (now - this.lastHistorySave >= 5000) { this.persistHistory(); this.refreshSummary(); this.lastHistorySave = now; }
+      if (el > 0 && last?.track.id === track.id) {
+        last.listenedSeconds += el;
+        const day = this.dailyStats[localDayKey(now)] ||= emptyDayStats();
+        day.listeningSeconds += el;
+      }
+      if (now - this.lastHistorySave >= 5000) { this.persistHistory(); this.persistStats(); this.refreshSummary(); this.lastHistorySave = now; }
     }
     this.lastTick = now;
   }
   persistHistory() { try { localStorage.setItem(HISTORY_KEY, JSON.stringify(this.history)); } catch {} }
+  persistStats() {
+    try {
+      const cutoff = localDayKey(Date.now() - 30 * 864e5);
+      for (const key of Object.keys(this.dailyStats || {})) if (key < cutoff) delete this.dailyStats[key];
+      localStorage.setItem(LISTENING_STATS_KEY, JSON.stringify(this.dailyStats || {}));
+    } catch {}
+  }
   refreshSummary() {
-    const cutoff = Date.now() - 7 * 864e5; const recent = this.history.filter((r) => r.playedAt >= cutoff);
-    this.weeklyListeningSeconds = recent.reduce((a, r) => a + r.listenedSeconds, 0); this.weeklyTrackCount = recent.length;
+    const cutoff = localDayKey(Date.now() - 7 * 864e5);
+    const recentDays = Object.entries(this.dailyStats || {}).filter(([day]) => day >= cutoff).map(([, value]) => value);
+    this.weeklyListeningSeconds = recentDays.reduce((sum, day) => sum + (Number(day.listeningSeconds) || 0), 0);
+    this.weeklyTrackCount = recentDays.reduce((sum, day) => sum + (Number(day.trackCount) || 0), 0);
     const seen = new Set(); this.recentlyPlayed = [...this.history].reverse().filter((r) => { const k = favoriteKey(r.track); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8).map((r) => r.track);
     this.ev.emit('summary');
   }
