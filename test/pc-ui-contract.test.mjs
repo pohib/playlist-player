@@ -72,7 +72,7 @@ assert.ok(equalizer.includes('this.minFrequency = 20; this.maxFrequency = 20000'
 assert.ok(read('renderer/js/player.js').includes('an.fftSize = 8192') && read('renderer/js/player.js').includes('an.maxDecibels = 0'), 'audio analyzer must use a high-resolution FFT without a -10 dB ceiling');
 assert.ok(sheets.includes('const yAt = (v) => H - clamp(v, 0, 1) * H') && sheets.includes("c.fillText('0 dBFS'") && sheets.includes("c.fillText('-96'"), 'EQ spectrum must render the full-height dBFS contour and scale');
 assert.ok(sheets.includes("eq.captureAB('A')") && sheets.includes("eq.selectAB('B')"), 'EQ UI must provide A/B snapshots and comparison');
-assert.ok(sheets.includes('new Float32Array(512)') && sheets.includes('20000])'), 'EQ response analyzer must render a dense logarithmic frequency grid');
+assert.ok(sheets.includes('const graphPoints = 1024') && sheets.includes('new Float32Array(graphPoints)') && sheets.includes('20000])'), 'EQ response analyzer must render a high-resolution logarithmic frequency grid');
 assert.ok(sheets.includes('const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum') && sheets.includes('requestAnimationFrame(animateAnalyzer)'), 'EQ graph must overlay the live spectrum at animation-frame cadence');
 assert.ok(sheets.includes('cancelAnimationFrame(analyzerFrame)'), 'EQ analyzer animation must stop when its window closes');
 assert.ok(sheets.includes('timestamp - lastGraphDraw >= 33') && /updateLevelMeters\(\);\s*drawCurve\(\);/.test(sheets), 'EQ meter sampling and expensive canvas redraw must share a bounded 30fps update cadence');
