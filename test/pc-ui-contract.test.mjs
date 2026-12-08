@@ -22,6 +22,10 @@ assert.ok(playback.includes('this.audio.preservesPitch = true') && playback.incl
 assert.match(playback, /Math\.min\(2, Math\.max\(0\.5, rate\)\)/, 'desktop playback speed must stay in the supported 0.5x–2x range');
 assert.ok(views.includes("{ spectrum: false }"), 'global search rows must not render playlist spectrum');
 assert.ok(sheets.includes('const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum') && sheets.includes('canvas.eqcurve') && !sheets.includes('eq-live-spectrum'), 'live FFT analyzer must be integrated into the EQ response graph without a duplicate standalone panel');
+assert.ok(sheets.includes("Настройки спектроанализатора") && sheets.includes("Чувствительность") && sheets.includes("Сглаживание") && sheets.includes("Спад пиков"), 'EQ spectrum analyzer must expose sensitivity, smoothing and peak decay controls');
+assert.ok(sheets.includes("ctx.player.spectrum?.configure?.(settings)") && sheets.includes("ctx.player.preEqSpectrum?.configure?.(settings)"), 'pre- and post-EQ analyzers must receive the same live spectrum settings');
+assert.ok(css.includes('.eq-pro-sheet .eq-spectrum-settings-grid') && css.includes('grid-template-columns:repeat(3,minmax(0,1fr))'), 'spectrum tuning controls must use a compact responsive layout');
+
 assert.ok(!css.includes('.eq-live-spectrum'), 'obsolete standalone spectrum panel styling must be removed');
 assert.ok(playerUi.includes('function paintVolumeRange') && playerUi.includes('paintVolumeRange(vol, p.volume)'), 'mini and full player volume sliders must render a filled track');
 assert.ok(playerUi.includes('p.setShuffle(!p.shuffle)') && playerUi.includes('p.cycleRepeat()') && playerUi.includes("'aria-pressed': String(p.shuffle)"), 'mini-player shuffle and repeat controls must invoke actual playback state changes');
