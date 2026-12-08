@@ -108,7 +108,7 @@ function cleanupUpdateFiles(tempDirectory, preserveFile = null) {
   const preserved = preserveFile ? path.resolve(preserveFile).toLowerCase() : null;
   const removed = [];
   for (const entry of entries) {
-    if (!entry.isFile() || !/^PlaylistPlayer-\\d+\\.\\d+\\.\\d+-update\\.exe(?:\\.part)?$/i.test(entry.name)) continue;
+    if (!entry.isFile() || !/^PlaylistPlayer-\d+\.\d+\.\d+-update\.exe(?:\.part)?$/i.test(entry.name)) continue;
     const candidate = path.resolve(tempDirectory, entry.name);
     if (preserved && candidate.toLowerCase() === preserved) continue;
     try {
