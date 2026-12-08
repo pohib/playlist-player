@@ -387,6 +387,10 @@ export const BARS = 96;
 // calibrated dBFS values and project them either into a standalone meter range or
 // onto the EQ response graph's shared signed dB axis.
 export const spectrumLevelToDbfs = (level, sensitivityDb = 0) => { const span = 192 + clamp(Number(sensitivityDb) || 0, -24, 24); return clamp(Number(level) * span - span, -192, 0); };
+export const spectrumDbfsToMeterHeight = (dbfs, rangeDb = 84) => {
+  const range = clamp(Number(rangeDb) || 84, 24, 192);
+  return clamp((Number(dbfs) + range) / range, 0, 1);
+};
 export const spectrumDbfsToResponseY = (dbfs, responseRangeDb = 18, height = 1) => {
   const range = clamp(Number(responseRangeDb) || 18, 6, 24);
   const level = clamp(Number(dbfs) || 0, -range, 0);

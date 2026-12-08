@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateEqResponseDb, calculateHeadroom, calculateEqPhaseResponseRadians, LevelMeterModel, estimateTruePeak, spectrumLevelToDbfs, spectrumDbfsToY, spectrumDbfsToResponseY } from '../renderer/js/eq.js';
+import { BARS, EQ, EqualizerModel, SpectrumModel, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateEqResponseDb, calculateHeadroom, calculateEqPhaseResponseRadians, LevelMeterModel, estimateTruePeak, spectrumLevelToDbfs, spectrumDbfsToY, spectrumDbfsToResponseY, spectrumDbfsToMeterHeight } from '../renderer/js/eq.js';
 for (const q of [0.1, 0.25, 0.5, 1, 2, 8, 18]) assert.ok(Math.abs(octavesToQ(qToOctaves(q)) - q) < 1e-8, 'Q and octave bandwidth conversions should be reversible');
 assert.ok(qToOctaves(0.5) > qToOctaves(2), 'lower Q should represent a wider filter bandwidth');
 const wrappedPhase = unwrapPhaseRadians(Float32Array.from([170, -170, -150].map((v) => v * Math.PI / 180)));
@@ -49,6 +49,11 @@ assert.equal(spectrumDbfsToResponseY(-9, 18, 120), 90, '-9 dBFS must occupy the 
 assert.equal(spectrumDbfsToResponseY(-18, 18, 120), 120, 'the selected negative dBFS range must reach the bottom of the matching EQ viewport');
 assert.equal(spectrumDbfsToResponseY(-24, 6, 120), 120, 'dBFS values below the selected EQ scale must clamp at the graph floor');
 assert.equal(spectrumDbfsToResponseY(-6, 6, 120), 120, 'changing the EQ vertical scale must update the dBFS graph projection one-to-one');
+assert.equal(spectrumDbfsToMeterHeight(0), 1, '0 dBFS must fill the mini/full player spectrum height');
+assert.equal(spectrumDbfsToMeterHeight(-42), 0.5, 'the mini/full player spectrum midpoint must represent -42 dBFS');
+assert.equal(spectrumDbfsToMeterHeight(-84), 0, 'the mini/full player spectrum floor must represent -84 dBFS');
+assert.equal(spectrumDbfsToMeterHeight(-96), 0, 'levels below -84 dBFS must clamp rather than inflate the mini/full player spectrum');
+assert.equal(spectrumDbfsToMeterHeight(-96, 192), 0.5, 'playlist-row spectrum can retain the complete -192..0 dBFS display range');
 const analyser = {
   frequencyBinCount: 1024,
   level: -6,

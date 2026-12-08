@@ -76,7 +76,7 @@ assert.ok(sheets.includes('freqNumber.min = minF.toFixed(1)') && sheets.includes
 assert.ok(equalizer.includes('export const BARS = 96') && equalizer.includes('this.peaks = new Float32Array(BARS)'), 'spectrum analyzer must use 96 FFT bands with peak hold');
 assert.ok(equalizer.includes('this.minFrequency = 20; this.maxFrequency = 20000') && equalizer.includes('this.minDb = -192; this.maxDb = 0'), 'spectrum analyzer must span 20 Hz–20 kHz and the expanded -192..0 dBFS range');
 assert.ok(read('renderer/js/player.js').includes('an.fftSize = 8192') && read('renderer/js/player.js').includes('an.maxDecibels = 0'), 'audio analyzer must use a high-resolution FFT without a -10 dB ceiling');
-assert.ok(sheets.includes('spectrumDbfsToY(spectrumLevelToDbfs(v, spectrumSensitivityDb), spectrumRangeDb, H)') && sheets.includes("c.fillText('0 dBFS'") && sheets.includes('Math.round(spectrumRangeDb)'), 'EQ spectrum must render a calibrated full-height dBFS contour with its independently selected range');
+assert.ok(sheets.includes('spectrumDbfsToResponseY(spectrumLevelToDbfs(v, spectrumSensitivityDb), graphRangeDb, H)') && sheets.includes('const dbfs = -graphRangeDb * fraction'), 'EQ spectrum must share the selected signed dB viewport and label the corresponding dBFS levels');
 assert.ok(sheets.includes("eq.captureAB('A')") && sheets.includes("eq.selectAB('B')"), 'EQ UI must provide A/B snapshots and comparison');
 assert.ok(sheets.includes('const graphPoints = 1024') && sheets.includes('new Float32Array(graphPoints)') && sheets.includes('20000])'), 'EQ response analyzer must render a high-resolution logarithmic frequency grid');
 assert.ok(sheets.includes('lastDrawSignature') && sheets.includes('if (drawSignature === lastDrawSignature) return;'), 'unchanged EQ response graph must not be repainted on every analyzer frame');
@@ -212,6 +212,7 @@ assert.ok(playerUi.includes("h('div.ta', t.artist || 'Неизвестный и�
 assert.ok(read('main.js').includes("failed to load index.html"), 'main process must log HTML load failures');
 
 assert.ok(components.includes('const count = Math.max(1, Math.min(BARS, Math.floor(w / Math.max(2, 2 * dpr))))'), 'spectrum renderer must reduce bar count for narrow canvases');
+assert.ok(components.includes('spectrumDbfsToMeterHeight(spectrumLevelToDbfs(level, sensitivityDb), displayRangeDb)') && components.includes("rangeDb:cls === 'spec' ? 192 : 84") && components.includes('const displayRangeDb = c.rangeDb ?? 84'), 'mini and full player spectrum must use a focused -84..0 dBFS window while playlist-row spectrum keeps its full range');
 assert.ok(components.includes('Math.max(0, Math.min(bw / 2, 3 * dpr))'), 'roundRect radius must never become negative');
 assert.ok(playerUi.includes("h('div.mini-tools', favBtn") && playerUi.includes("...(miniSpectrum ? [miniSpectrum] : []), tools"), 'mini spectrum must be a separate grid item, not nested inside the right-side tools group');
 assert.ok(equalizer.includes('butterworthQ') && equalizer.includes('this.filterChains') && equalizer.includes('setSlope(i, value)'), 'EQ must implement true cascaded low/high-pass slopes');

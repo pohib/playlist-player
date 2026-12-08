@@ -3,7 +3,7 @@ import { h, gradientFor, formatTime } from './util.js';
 import { icon } from './icons.js';
 import { coverSrc, fileUrl } from './media.js';
 import { isPlayable, isOfflineTrack } from './store.js';
-import { BARS } from './eq.js';
+import { BARS, spectrumLevelToDbfs, spectrumDbfsToMeterHeight } from './eq.js';
 
 // ---------- обложки ----------
 export function placeholder(seed, size) {
@@ -49,6 +49,11 @@ function draw(c) {
   if (!w || !hh) return; if (el.width !== w || el.height !== hh) { el.width = w; el.height = hh; }
   ctx.clearRect(0, 0, w, hh);
   const bars = spectrumSrc.spectrum.bars, peaks = spectrumSrc.spectrum.peaks;
+  const sensitivityDb = spectrumSrc.spectrum.sensitivityDb ?? 0;
+  // Mini/full players use a focused -84..0 dBFS window; playlist-row
+  // strips retain the complete -192..0 range to preserve quiet detail.
+  const displayRangeDb = c.rangeDb ?? 84;
+  const heightFor = (level) => spectrumDbfsToMeterHeight(spectrumLevelToDbfs(level, sensitivityDb), displayRangeDb);
   // Fewer visible bars on narrow canvases prevent negative widths during window resizing.
   const count = Math.max(1, Math.min(BARS, Math.floor(w / Math.max(2, 2 * dpr))));
   const gap = Math.min(1.25 * dpr, w / (count * 3));
@@ -69,7 +74,7 @@ function draw(c) {
   ctx.shadowColor = 'rgba(0,0,0,.62)'; ctx.shadowBlur = 3 * dpr;
   for (let i = 0; i < count; i++) {
     const source = Math.min(BARS - 1, Math.floor((i + 0.5) * BARS / count));
-    const bh = Math.max(4 * dpr, bars[source] * hh), x = i * (bw + gap);
+    const bh = Math.max(4 * dpr, heightFor(bars[source]) * hh), x = i * (bw + gap);
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x, hh - bh, bw, bh, Math.min(radius, Math.max(0, bh / 2)));
     else ctx.rect(x, hh - bh, bw, bh);
@@ -78,7 +83,7 @@ function draw(c) {
   ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.98)';
   for (let i = 0; i < count; i++) {
     const source = Math.min(BARS - 1, Math.floor((i + 0.5) * BARS / count));
-    const x = i * (bw + gap), peakLevel = peaks[source];
+    const x = i * (bw + gap), peakLevel = heightFor(peaks[source]);
     if (peakLevel > 0.015) {
       const py = Math.max(0, hh - Math.max(4 * dpr, peakLevel * hh) - 2 * dpr);
       ctx.fillRect(x, py, bw, Math.max(1.25 * dpr, 1));
@@ -86,7 +91,7 @@ function draw(c) {
   }
 }
 export function spectrumCanvas(cls = '') {
-  const el = h('canvas.spec' + (cls ? '.' + cls : '')); canvases.add({ el, ctx: el.getContext('2d') });
+  const el = h('canvas.spec' + (cls ? '.' + cls : '')); canvases.add({ el, ctx: el.getContext('2d'), rangeDb:cls === 'spec' ? 192 : 84 });
   if (!loopOn) { loopOn = true; requestAnimationFrame(loop); }
   return el;
 }
