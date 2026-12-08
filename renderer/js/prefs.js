@@ -23,4 +23,10 @@ export function applyAccent() {
   const t = ACCENTS[prefs.get('app.accentTheme')] || ACCENTS.default; const r = document.documentElement.style;
   r.setProperty('--a-rgb', t.a.join(',')); r.setProperty('--b-rgb', t.b.join(','));
   r.setProperty('--a', `rgb(${t.a})`); r.setProperty('--b', `rgb(${t.b})`);
+  // Native titleBarOverlay accepts a solid color, so use a dark weighted blend
+  // of the current accent pair rather than the renderer's CSS gradient.
+  const base = [18, 15, 37];
+  const titlebar = base.map((v, i) => Math.round(v * .80 + t.a[i] * .10 + t.b[i] * .10));
+  const hex = '#' + titlebar.map((v) => v.toString(16).padStart(2, '0')).join('');
+  if (window.api?.platform === 'win32') window.api.windowTheme?.set(hex).catch((error) => console.warn('[theme] titlebar color update failed:', error));
 }
