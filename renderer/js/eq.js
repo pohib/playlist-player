@@ -238,7 +238,7 @@ export class EqualizerModel {
     return true;
   }
   setSolo(i) { this.soloBand = this.soloBand === i ? null : i; this.apply(); this.listeners.forEach((fn) => fn()); }
-  snapshot() { return { enabled: this.enabled, gains: [...this.gains], freqs: [...this.freqs], q: [...this.q], types: [...this.types], slopes: [...this.slopes], bypassed: [...this.bypassed], outputGain: this.outputGain }; }
+  snapshot() { return { enabled: this.enabled, gains: [...this.gains], freqs: [...this.freqs], q: [...this.q], types: [...this.types], slopes: [...this.slopes], bypassed: [...this.bypassed], outputGain: this.outputGain, soloBand: this.soloBand }; }
   captureAB(slot) {
     if (slot !== 'A' && slot !== 'B') return false;
     this.abSnapshots[slot] = this.snapshot(); this.abActive = slot; this.listeners.forEach((fn) => fn()); return true;
@@ -246,7 +246,7 @@ export class EqualizerModel {
   selectAB(slot) {
     const state = this.abSnapshots[slot]; if (!state || (slot !== 'A' && slot !== 'B')) return false;
     this.enabled = state.enabled; this.gains = [...state.gains]; this.freqs = [...state.freqs]; this.q = [...state.q];
-    this.types = [...state.types]; this.slopes = [...(state.slopes || Array(EQ.bands).fill(12))]; this.bypassed = [...state.bypassed]; this.outputGain = state.outputGain; this.soloBand = null;
+    this.types = [...state.types]; this.slopes = [...(state.slopes || Array(EQ.bands).fill(12))]; this.bypassed = [...state.bypassed]; this.outputGain = state.outputGain; this.soloBand = Number.isInteger(state.soloBand) && state.soloBand >= 0 && state.soloBand < EQ.bands ? state.soloBand : null;
     this.presetName = null; this.save(true); this.abActive = slot; this.listeners.forEach((fn) => fn()); return true;
   }
   deleteUserPreset(name) { this.userPresets = this.userPresets.filter((p) => p.name !== name); if (this.presetName === name) this.presetName = null; this.save(); }
