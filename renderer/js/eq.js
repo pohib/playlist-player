@@ -441,27 +441,42 @@ export class SpectrumModel {
  * This is a practical 4x/8x meter estimate, not a standards-certified
  * ITU-R BS.1770 measurement or a substitute for a compliant true-peak meter.
  */
+const TRUE_PEAK_KERNELS = new Map();
+function truePeakKernel(factor, taps) {
+  const key = factor + ':' + taps;
+  let kernels = TRUE_PEAK_KERNELS.get(key);
+  if (kernels) return kernels;
+  const sinc = (value) => Math.abs(value) < 1e-9 ? 1 : Math.sin(Math.PI * value) / (Math.PI * value);
+  kernels = Array.from({ length:factor }, (_, step) => {
+    const fraction = step / factor, weights = new Float64Array(taps * 2);
+    let weightSum = 0, index = 0;
+    for (let offset = -taps + 1; offset <= taps; offset++) {
+      const distance = fraction - offset, normalized = Math.abs(distance) / taps;
+      const weight = normalized >= 1 ? 0 : sinc(distance) * (0.42 + 0.5 * Math.cos(Math.PI * normalized) + 0.08 * Math.cos(2 * Math.PI * normalized));
+      weights[index++] = weight; weightSum += weight;
+    }
+    return { weights, weightSum };
+  });
+  TRUE_PEAK_KERNELS.set(key, kernels);
+  return kernels;
+}
 export function estimateTruePeak(samples, oversample = 4, radius = 8) {
   const data = samples || [];
   if (!data.length) return 0;
   const factor = Math.max(2, Math.min(16, Math.floor(Number(oversample) || 4)));
   const taps = Math.max(4, Math.min(12, Math.floor(Number(radius) || 8)));
-  const sinc = (value) => Math.abs(value) < 1e-9 ? 1 : Math.sin(Math.PI * value) / (Math.PI * value);
+  const kernels = truePeakKernel(factor, taps);
   let peak = 0;
   for (let i = 0; i < data.length; i++) {
     for (let step = 0; step < factor; step++) {
-      const position = i + step / factor, center = Math.floor(position);
-      let weighted = 0, weightSum = 0;
-      for (let sampleIndex = center - taps + 1; sampleIndex <= center + taps; sampleIndex++) {
-        const distance = position - sampleIndex, normalized = Math.abs(distance) / taps;
-        if (normalized >= 1) continue;
-        const window = 0.42 + 0.5 * Math.cos(Math.PI * normalized) + 0.08 * Math.cos(2 * Math.PI * normalized);
-        const weight = sinc(distance) * window;
-        const boundedIndex = Math.max(0, Math.min(data.length - 1, sampleIndex));
+      const kernel = kernels[step], weights = kernel.weights;
+      let weighted = 0, index = 0;
+      for (let offset = -taps + 1; offset <= taps; offset++) {
+        const boundedIndex = Math.max(0, Math.min(data.length - 1, i + offset));
         const sample = Number.isFinite(data[boundedIndex]) ? data[boundedIndex] : 0;
-        weighted += sample * weight; weightSum += weight;
+        weighted += sample * weights[index++];
       }
-      const reconstructed = Math.abs(weightSum) > 1e-9 ? weighted / weightSum : 0;
+      const reconstructed = Math.abs(kernel.weightSum) > 1e-9 ? weighted / kernel.weightSum : 0;
       peak = Math.max(peak, Math.abs(reconstructed));
     }
   }
@@ -471,7 +486,7 @@ export function estimateTruePeak(samples, oversample = 4, radius = 8) {
 export class LevelMeterModel {
   constructor({ holdMs = 450, fallDbPerSecond = 18, oversample = 4 } = {}) {
     this.analysers = []; this.samples = []; this.holdMs = holdMs; this.fallDbPerSecond = fallDbPerSecond;
-    this.oversample = Math.max(2, Math.min(16, Math.floor(Number(oversample) || 4))); this.peakHoldDb = -120; this.peakHoldUntil = 0; this.lastUpdate = 0;
+    this.oversample = Math.max(2, Math.min(16, Math.floor(Number(oversample) || 4))); this.peakHoldDb = -120; this.peakHoldUntil = 0; this.lastUpdate = 0; this.truePeakIntervalMs = 100; this.lastTruePeakUpdate = -Infinity; this.cachedTruePeak = 0;
     this.snapshot = { rmsDb: -120, peakDb: -120, truePeakDb: -120, peakHoldDb: -120, crestDb: 0, leftPeakDb: -120, rightPeakDb: -120 };
   }
   attach(analyserOrChannels) {
@@ -479,23 +494,26 @@ export class LevelMeterModel {
     this.samples = this.analysers.map((analyser) => new Float32Array(analyser.fftSize)); this.reset();
   }
   reset() {
-    this.peakHoldDb = -120; this.peakHoldUntil = 0; this.lastUpdate = 0;
+    this.peakHoldDb = -120; this.peakHoldUntil = 0; this.lastUpdate = 0; this.lastTruePeakUpdate = -Infinity; this.cachedTruePeak = 0;
     this.snapshot = { rmsDb: -120, peakDb: -120, truePeakDb: -120, peakHoldDb: -120, crestDb: 0, leftPeakDb: -120, rightPeakDb: -120 };
   }
   update(nowMs = 0) {
     if (!this.analysers.length || !this.samples.length) return this.snapshot;
-    let sumSquares = 0, sampleCount = 0, samplePeak = 0, truePeak = 0; const channelPeaks = [];
+    const measureTruePeak = !Number.isFinite(this.lastTruePeakUpdate) || nowMs - this.lastTruePeakUpdate >= this.truePeakIntervalMs || nowMs < this.lastTruePeakUpdate;
+    let sumSquares = 0, sampleCount = 0, samplePeak = 0, measuredTruePeak = 0; const channelPeaks = [];
     for (let channel = 0; channel < this.analysers.length; channel++) {
       const data = this.samples[channel]; this.analysers[channel].getFloatTimeDomainData(data);
-      let channelPeak = 0, channelTruePeak = 0;
+      let channelPeak = 0;
       for (let i = 0; i < data.length; i++) {
         const current = Number.isFinite(data[i]) ? data[i] : 0;
         sumSquares += current * current; sampleCount++; channelPeak = Math.max(channelPeak, Math.abs(current));
       }
-      channelTruePeak = estimateTruePeak(data, this.oversample);
-      channelTruePeak = Math.max(channelTruePeak, channelPeak); channelPeaks.push(channelPeak);
-      samplePeak = Math.max(samplePeak, channelPeak); truePeak = Math.max(truePeak, channelTruePeak);
+      if (measureTruePeak) measuredTruePeak = Math.max(measuredTruePeak, estimateTruePeak(data, this.oversample));
+      channelPeaks.push(channelPeak);
+      samplePeak = Math.max(samplePeak, channelPeak);
     }
+    if (measureTruePeak) { this.cachedTruePeak = Math.max(samplePeak, measuredTruePeak); this.lastTruePeakUpdate = nowMs; }
+    const truePeak = Math.max(samplePeak, this.cachedTruePeak);
     const toDb = (value) => value > 0 ? 20 * Math.log10(value) : -120;
     const rmsDb = toDb(Math.sqrt(sumSquares / Math.max(1, sampleCount))), peakDb = toDb(samplePeak), truePeakDb = toDb(truePeak);
     if (truePeakDb >= this.peakHoldDb) { this.peakHoldDb = truePeakDb; this.peakHoldUntil = nowMs + this.holdMs; }
