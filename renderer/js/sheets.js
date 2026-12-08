@@ -217,6 +217,9 @@ export function eqSheet(ctx) {
   const graphPoints = 1024; const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку и маркеры Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, Ctrl+C копирует её, Ctrl+V вставляет, B — bypass, S — solo, Home — сброс; правая кнопка мыши по точке — сброс полосы.' }); const freqs = new Float32Array(graphPoints).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / (graphPoints - 1))); const mag = new Float32Array(graphPoints), ph = new Float32Array(graphPoints); let showPhase = false;
   const phaseToggle = h('button.chip.eq-phase-toggle', { type:'button', 'aria-pressed':'false', onclick: () => { showPhase = !showPhase; phaseToggle.classList.toggle('on', showPhase); phaseToggle.setAttribute('aria-pressed', String(showPhase)); phaseToggle.textContent = showPhase ? 'Фаза: вкл' : 'Фаза: выкл'; drawCurve(); } }, 'Фаза: выкл');
   let spectrumMode = 'post';
+  let graphRangeDb = 18;
+  const graphScaleButtons = [6, 12, 18, 24].map((range) => h('button.chip' + (range === graphRangeDb ? '.on' : ''), { type:'button', 'aria-pressed':String(range === graphRangeDb), title:`Вертикальный масштаб АЧХ ±${range} dB`, onclick: () => { graphRangeDb = range; graphScaleButtons.forEach((button, index) => { const active = [6, 12, 18, 24][index] === graphRangeDb; button.classList.toggle('on', active); button.setAttribute('aria-pressed', String(active)); }); drawCurve(); } }, `±${range}`));
+  const graphScaleControl = h('div.eq-graph-scale', h('span.tiny.muted', 'Масштаб'), ...graphScaleButtons);
   let headroomRecommendation = eq.outputGain;
   const headroomStatus = h('strong', 'Рассчитываю запас по уровню…');
   const headroomDetails = h('span', 'Расчётный выходной пик: АЧХ + ручной Output Gain. Автоматическая компенсация отключена; рекомендация применяется только вручную. Не заменяет true-peak анализ исходного аудио.');
@@ -266,7 +269,7 @@ export function eqSheet(ctx) {
     c.clearRect(0, 0, W, H); c.font = `${10 * d}px Segoe UI, sans-serif`; c.lineWidth = d;
     const xAt = (f) => Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W;
     c.strokeStyle = 'rgba(255,255,255,.105)'; c.fillStyle = 'rgba(255,255,255,.48)'; c.beginPath();
-    for (const db of [-18, -12, -6, 0, 6, 12, 18]) { const y = H / 2 - (db / 18) * (H / 2); c.moveTo(0, y); c.lineTo(W, y); c.fillText(`${db} dB`, 7 * d, y - 3 * d); }
+    for (const db of [-graphRangeDb, -graphRangeDb * 2 / 3, -graphRangeDb / 3, 0, graphRangeDb / 3, graphRangeDb * 2 / 3, graphRangeDb]) { const y = H / 2 - (db / graphRangeDb) * (H / 2); c.moveTo(0, y); c.lineTo(W, y); c.fillText(`${Number(db.toFixed(1))} dB`, 7 * d, y - 3 * d); }
     for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) { const x = xAt(f); c.moveTo(x, 0); c.lineTo(x, H); c.fillText(f >= 1000 ? `${f / 1000}k` : `${f}`, Math.min(W - 28 * d, x + 3 * d), H - 5 * d); } c.stroke();
     // Янтарные зоны отмечают частоты, где активные полосы одновременно
     // усиливают и ослабляют сигнал и частично компенсируют друг друга.
@@ -284,7 +287,7 @@ export function eqSheet(ctx) {
     individual.forEach((response, band) => {
       const active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
       const color = band % 2 ? st.getPropertyValue('--b').trim() : st.getPropertyValue('--a').trim();
-      c.beginPath(); traceSmoothCurve(c, response, (m) => { const db = clamp(20 * Math.log10(m), -18, 18); return H / 2 - (db / 18) * (H / 2); }, W);
+      c.beginPath(); traceSmoothCurve(c, response, (m) => { const db = clamp(20 * Math.log10(m), -graphRangeDb, graphRangeDb); return H / 2 - (db / graphRangeDb) * (H / 2); }, W);
       if (band === selectedBand) { c.save(); c.lineTo(W, H / 2); c.lineTo(0, H / 2); c.closePath(); c.globalAlpha = active ? .13 : .035; c.fillStyle = color; c.fill(); c.restore(); }
       c.strokeStyle = band === selectedBand ? color : 'rgba(255,255,255,.32)'; c.lineCap = 'round'; c.lineJoin = 'round';
       c.globalAlpha = band === selectedBand ? (active ? 1 : .38) : (active ? .52 : .16);
@@ -311,7 +314,7 @@ export function eqSheet(ctx) {
     // Контрфактическая АЧХ: результат при обходе выбранной полосы.
     if (graphSnapshot && eq.enabled && !eq.bypassed[selectedBand] && (eq.soloBand == null || eq.soloBand === selectedBand)) {
       const without = graphSnapshot.interaction.withoutSelectedDb;
-      c.beginPath(); traceSmoothCurve(c, without, (db) => H / 2 - (clamp(db, -18, 18) / 18) * (H / 2), W);
+      c.beginPath(); traceSmoothCurve(c, without, (db) => H / 2 - (clamp(db, -graphRangeDb, graphRangeDb) / graphRangeDb) * (H / 2), W);
       c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.35 * d; c.setLineDash([6 * d, 4 * d]); c.stroke(); c.setLineDash([]);
     }
     if (showPhase) {
@@ -332,8 +335,8 @@ export function eqSheet(ctx) {
       const x = (index / (graphPoints - 1)) * W;
       const totalDb = 20 * Math.log10(Math.max(1e-8, tot[index]));
       const bandDb = graphSnapshot.interaction.bandDb[selectedBand][index];
-      const totalY = H / 2 - (clamp(totalDb, -18, 18) / 18) * (H / 2);
-      const bandY = H / 2 - (clamp(bandDb, -18, 18) / 18) * (H / 2);
+      const totalY = H / 2 - (clamp(totalDb, -graphRangeDb, graphRangeDb) / graphRangeDb) * (H / 2);
+      const bandY = H / 2 - (clamp(bandDb, -graphRangeDb, graphRangeDb) / graphRangeDb) * (H / 2);
       c.save();
       c.strokeStyle = 'rgba(255,255,255,.52)'; c.lineWidth = 1 * d; c.setLineDash([3 * d, 4 * d]);
       c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); c.setLineDash([]);
@@ -345,12 +348,12 @@ export function eqSheet(ctx) {
       }
       c.restore();
     }
-    eq.freqs.forEach((freq, i) => { const x = Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W; const slopeFilter = ['lowpass','highpass'].includes(eq.types[i]); const y = H / 2 - (slopeFilter ? 0 : eq.gains[i] / (2 * EQ.maxGain)) * H; c.beginPath(); c.arc(x, y, (i === selectedBand ? 8 : 5) * d, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.lineWidth = (i === selectedBand ? 2.8 : 1.6) * d; c.strokeStyle = i % 2 ? st.getPropertyValue('--b') : st.getPropertyValue('--a'); c.stroke(); });
+    eq.freqs.forEach((freq, i) => { const x = Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W; const slopeFilter = ['lowpass','highpass'].includes(eq.types[i]); const y = H / 2 - (slopeFilter ? 0 : clamp(eq.gains[i], -graphRangeDb, graphRangeDb) / (2 * graphRangeDb)) * H; c.beginPath(); c.arc(x, y, (i === selectedBand ? 8 : 5) * d, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.lineWidth = (i === selectedBand ? 2.8 : 1.6) * d; c.strokeStyle = i % 2 ? st.getPropertyValue('--b') : st.getPropertyValue('--a'); c.stroke(); });
     const selectedType = eq.types[selectedBand];
     if (['peaking','notch'].includes(selectedType)) {
       const center = eq.freqs[selectedBand], halfOctaves = qToOctaves(eq.q[selectedBand]) / 2;
       const leftFreq = Math.max(EQ.minF, center / Math.pow(2, halfOctaves)), rightFreq = Math.min(EQ.maxF, center * Math.pow(2, halfOctaves));
-      const leftX = xAt(leftFreq), rightX = xAt(rightFreq), centerX = xAt(center), handleY = H / 2 - (eq.gains[selectedBand] / (2 * EQ.maxGain)) * H;
+      const leftX = xAt(leftFreq), rightX = xAt(rightFreq), centerX = xAt(center), handleY = H / 2 - (clamp(eq.gains[selectedBand], -graphRangeDb, graphRangeDb) / (2 * graphRangeDb)) * H;
       c.fillStyle = 'rgba(255,255,255,.055)'; c.fillRect(leftX, 0, Math.max(0, rightX - leftX), H);
       c.strokeStyle = 'rgba(255,255,255,.48)'; c.lineWidth = 1 * d; c.setLineDash([3 * d, 4 * d]);
       for (const x of [leftX, rightX]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
@@ -450,7 +453,7 @@ export function eqSheet(ctx) {
     if (event.shiftKey) { selectedBand = hit.i; eq.setBypass(hit.i, !eq.bypassed[hit.i]); updateSelectedBand(); updateSliders(); return; }
     selectedBand = hit.i; dragBand = hit.i; updateSelectedBand(); canvas.setPointerCapture(event.pointerId); canvas.classList.add('dragging');
     const freq = EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x); eq.setFreq(dragBand, freq);
-    if (!event.altKey && !['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, (0.5 - pt.y) * 2 * EQ.maxGain);
+    if (!event.altKey && !['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, clamp((0.5 - pt.y) * 2 * graphRangeDb, -EQ.maxGain, EQ.maxGain));
     canvas.dataset.dragMode = event.altKey ? 'q' : 'curve'; canvas.dataset.dragStartY = String(event.clientY); canvas.dataset.dragStartQ = String(eq.q[dragBand]);
   });
   canvas.addEventListener('pointermove', (event) => {
@@ -467,7 +470,7 @@ export function eqSheet(ctx) {
       }
       return;
     }
-    if (canvas.dataset.dragMode === 'q-width') { const center = Math.log(eq.freqs[dragBand] / EQ.minF) / Math.log(EQ.maxF / EQ.minF); const halfOctaves = Math.max(.005, Math.abs(pt.x - center) * Math.log(EQ.maxF / EQ.minF) / Math.LN2); eq.setQ(dragBand, octavesToQ(halfOctaves * 2)); } else { eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x)); if (canvas.dataset.dragMode === 'q') { const delta = Number(canvas.dataset.dragStartY) - event.clientY; eq.setQ(dragBand, Number(canvas.dataset.dragStartQ) * Math.exp(delta * 0.012)); } else if (!['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, (0.5 - pt.y) * 2 * EQ.maxGain); }
+    if (canvas.dataset.dragMode === 'q-width') { const center = Math.log(eq.freqs[dragBand] / EQ.minF) / Math.log(EQ.maxF / EQ.minF); const halfOctaves = Math.max(.005, Math.abs(pt.x - center) * Math.log(EQ.maxF / EQ.minF) / Math.LN2); eq.setQ(dragBand, octavesToQ(halfOctaves * 2)); } else { eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x)); if (canvas.dataset.dragMode === 'q') { const delta = Number(canvas.dataset.dragStartY) - event.clientY; eq.setQ(dragBand, Number(canvas.dataset.dragStartQ) * Math.exp(delta * 0.012)); } else if (!['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, clamp((0.5 - pt.y) * 2 * graphRangeDb, -EQ.maxGain, EQ.maxGain)); }
   });
   canvas.addEventListener('pointerleave', () => { hoverIndex = null; graphReadout.textContent = 'Наведите на график, чтобы увидеть вклад выбранной полосы.'; requestAnimationFrame(drawCurve); });
   canvas.addEventListener('wheel', (event) => { if (!event.shiftKey || ['lowpass','highpass','lowshelf','highshelf'].includes(eq.types[selectedBand])) return; event.preventDefault(); eq.setQ(selectedBand, eq.q[selectedBand] * Math.exp(-Math.sign(event.deltaY) * .08)); }, { passive: false });
@@ -536,7 +539,7 @@ export function eqSheet(ctx) {
     renderBandLegend();
     s.setBody([
       h('div.group.eq-toolbar', h('div.rowi', icon('eq', 20), eqStatus, toggle(eq.enabled, (v) => eq.setEnabled(v))), addBandButton, removeBandButton, resetButton),
-      outputControl, abControls, h('div.eq-graph-wrap', h('div.eq-graph-toolbar', h('div.gh', 'Суммарная АЧХ и вклад полос'), h('div.eq-graph-actions', spectrumModeToggle, phaseToggle)), canvas, graphReadout, levelMeterPanel, headroomPanel, issuePanel, h('div.eq-graph-key', h('span', 'Сплошная — итоговая АЧХ'), h('span', 'Пунктир — без выбранной полосы'), h('span.eq-conflict-key', 'Янтарный фон — встречные коррекции')), bandLegend),
+      outputControl, abControls, h('div.eq-graph-wrap', h('div.eq-graph-toolbar', h('div.gh', 'Суммарная АЧХ и вклад полос'), h('div.eq-graph-actions', graphScaleControl, spectrumModeToggle, phaseToggle)), canvas, graphReadout, levelMeterPanel, headroomPanel, issuePanel, h('div.eq-graph-key', h('span', 'Сплошная — итоговая АЧХ'), h('span', 'Пунктир — без выбранной полосы'), h('span.eq-conflict-key', 'Янтарный фон — встречные коррекции')), bandLegend),
       h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
         eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
         h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
