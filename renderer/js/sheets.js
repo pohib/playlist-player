@@ -194,8 +194,8 @@ export function eqSheet(ctx) {
   let spectrumMode = 'post';
   let headroomRecommendation = eq.outputGain;
   const headroomStatus = h('strong', 'Рассчитываю запас по уровню…');
-  const headroomDetails = h('span', 'Расчётный запас по АЧХ для входа 0 dBFS. Автоматически громкость не меняется; рекомендация применяется только вручную. Не заменяет true-peak анализ исходного аудио.');
-  const headroomApply = h('button.chip', { type:'button', disabled:true, onclick: () => { eq.setOutputGain(headroomRecommendation); updateSliders(); requestAnimationFrame(drawCurve); } }, 'Компенсировать');
+  const headroomDetails = h('span', 'Расчётный выходной пик: АЧХ + ручной Output Gain. Автоматическая компенсация отключена; рекомендация применяется только вручную. Не заменяет true-peak анализ исходного аудио.');
+  const headroomApply = h('button.chip', { type:'button', disabled:true, onclick: () => { eq.setOutputGain(headroomRecommendation); updateSliders(); requestAnimationFrame(drawCurve); } }, 'Уменьшить Output Gain');
   const headroomPanel = h('div.eq-headroom', h('div.eq-headroom-copy', headroomStatus, headroomDetails), headroomApply);
   const inputMeterValue = h('strong', '−∞ dBFS');
   const outputMeterValue = h('strong', '−∞ dBFS');
@@ -233,10 +233,10 @@ export function eqSheet(ctx) {
     const interaction = analyzeBandInteraction(individual, activeBands, selectedBand);
     const headroom = calculateHeadroom(interaction.totalDb, eq.outputGain);
     headroomRecommendation = headroom.recommendedOutputGainDb;
-    headroomStatus.textContent = `Пик АЧХ ${headroom.peakResponseDb >= 0 ? '+' : ''}${headroom.peakResponseDb.toFixed(1)} dB · автокомпенсация ${headroom.autoGainDb.toFixed(1)} dB · выходной пик ${headroom.outputPeakDb.toFixed(1)} dBFS`;
+    headroomStatus.textContent = `Пик АЧХ ${headroom.peakResponseDb >= 0 ? '+' : ''}${headroom.peakResponseDb.toFixed(1)} dB · Output Gain ${eq.outputGain >= 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB · расчётный выход ${headroom.outputPeakDb.toFixed(1)} dBFS`;
     headroomDetails.textContent = headroom.clippingRiskDb > 0.05 ? `Выходной уровень превышает целевой −1 dBFS на ${headroom.clippingRiskDb.toFixed(1)} dB. Рекомендуется уменьшить ручное усиление.` : `Запас относительно целевого −1 dBFS: ${headroom.headroomDb.toFixed(1)} dB. Оценка для входа 0 dBFS, не true-peak анализ.`;
     headroomApply.disabled = headroom.clippingRiskDb <= 0.05 || headroom.limited || Math.abs(headroomRecommendation-eq.outputGain)<0.24;
-    headroomApply.textContent = headroomApply.disabled ? 'Запас по уровню достаточен' : `Снизить выход до ${headroomRecommendation.toFixed(1)} dB`;
+    headroomApply.textContent = headroomApply.disabled ? 'Запас по уровню достаточен' : `Установить Output Gain ${headroomRecommendation.toFixed(1)} dB`;
     graphSnapshot = { individual, total: tot, interaction };
     c.clearRect(0, 0, W, H); c.font = `${10 * d}px Segoe UI, sans-serif`; c.lineWidth = d;
     const xAt = (f) => Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W;
