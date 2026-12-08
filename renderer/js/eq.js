@@ -386,7 +386,7 @@ export const BARS = 96;
 // Spectrum bars are stored as normalized values over the fixed -96..0 dBFS analyzer range.
 // These helpers recover the displayed dBFS value (including the user sensitivity offset)
 // and project it into an independently selectable visible range.
-export const spectrumLevelToDbfs = (level, sensitivityDb = 0) => clamp(Number(level) * 96 - 96 - clamp(Number(sensitivityDb) || 0, -24, 24), -120, 0);
+export const spectrumLevelToDbfs = (level, sensitivityDb = 0) => { const span = 96 + clamp(Number(sensitivityDb) || 0, -24, 24); return clamp(Number(level) * span - span, -120, 0); };
 export const spectrumDbfsToY = (dbfs, rangeDb = 96, height = 1) => {
   const range = clamp(Number(rangeDb) || 96, 24, 96);
   return height - clamp((Number(dbfs) + range) / range, 0, 1) * height;
@@ -432,7 +432,8 @@ export class SpectrumModel {
       const hi = Math.min(n - 1, Math.max(lo, Math.ceil(this.edges[i + 1]) - 1));
       let db = -Infinity;
       for (let k = lo; k <= hi; k++) if (Number.isFinite(this.buf[k]) && this.buf[k] > db) db = this.buf[k];
-      const level = clamp((db - this.minDb + this.sensitivityDb) / (this.maxDb - this.minDb), 0, 1);
+      const floorDb = this.minDb - this.sensitivityDb;
+      const level = clamp((db - floorDb) / (this.maxDb - floorDb), 0, 1);
       const current = this.bars[i];
       this.bars[i] = level > current ? current + (level - current) * attack : current * retention + level * (1 - retention);
       if (this.bars[i] >= this.peaks[i]) this.peaks[i] = this.bars[i];
