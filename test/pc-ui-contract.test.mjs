@@ -246,11 +246,11 @@ assert.ok(sheets.includes('компенсация:') && sheets.includes('без 
 assert.ok(css.includes('.eq-graph-key') && css.includes('.eq-conflict-key'), 'EQ graph must explain the counterfactual curve and conflict-region overlay');
 
 assert.ok(!playerUi.includes('windowControls') && !playerUi.includes('controlsParent') && !read('renderer/js/app.js').includes('window.api.windowControl'), 'renderer must not move HTML caption buttons into the full-player overlay');
-assert.ok(read('main.js').includes("titleBarOverlay: { color: '#2a172f', symbolColor: '#ffffff', height: 44 }"), 'Windows caption buttons must use Electron native titleBarOverlay hit testing');
+assert.ok(read('main.js').includes("titleBarOverlay: { color: '#120c1e', symbolColor: '#ffffff', height: 44 }"), 'Windows caption buttons must use Electron native titleBarOverlay hit testing');
 assert.ok(read('main.js').includes("handle('window:theme'") && read('main.js').includes('win.setTitleBarOverlay({ color, symbolColor:'), 'native titlebar must support runtime theme color updates');
 assert.ok(read('preload.js').includes("windowTheme: { set: call('window:theme') }"), 'renderer must update native titlebar through the isolated IPC bridge');
 assert.ok(read('renderer/js/prefs.js').includes('const titlebar = base.map') && read('renderer/js/prefs.js').includes('window.api.windowTheme?.set(hex)'), 'accent changes must derive and apply a matching native titlebar color');
-assert.ok(read('renderer/js/prefs.js').includes('v * .80 + t.a[i] * .10 + t.b[i] * .10') && read('renderer/js/prefs.js').includes("toString(16).padStart(2, '0')"), 'native titlebar color must be a valid dark hex blend of both active theme accents');
+assert.ok(read('renderer/js/prefs.js').includes('v * .96 + t.a[i] * .02 + t.b[i] * .02') && read('renderer/js/prefs.js').includes("toString(16).padStart(2, '0')"), 'native titlebar color must be a valid dark hex blend of both active theme accents');
 assert.ok(css.includes('body.win .topbar { padding-right:148px !important; }') && css.includes('body.win .full .ftop { min-height:44px; padding-right:148px !important; }'), 'main and full-player headers must reserve the native caption button area');
 assert.ok(read('main.js').includes("handle('app:update:check'") && read('preload.js').includes('updates: { check:'), 'Windows settings must expose the update-check IPC bridge');
 assert.ok(read('main/app-updater.js').includes('SHA-256') && read('main/app-updater.js').includes('pc-port-latest'), 'Windows updater must validate the rolling release and downloaded asset digest');
@@ -259,6 +259,11 @@ assert.ok(read('renderer/js/player-ui.js').includes("h('div.mini-seek-row'") && 
 assert.ok(read('renderer/js/player-ui.js').includes('p.seek(d * (Number(e.target.value) / 1000))') && read('renderer/js/player-ui.js').includes('!seeking'), 'mini seek must commit the selected position and avoid overwriting the drag preview');
 assert.ok(read('renderer/style.css').includes('@media (max-width:999px) { .mini .mini-seek-row { display:none !important; }'), 'mini seek slider must stay hidden when the compact layout has insufficient space');
 
+assert.ok(sheets.includes('const graphPoints = 1024') && sheets.includes('i / (graphPoints - 1)'), 'EQ response and phase graph must use a higher-resolution shared frequency grid');
+assert.ok(playerUi.includes('requestAnimationFrame(animateSeek)') && playerUi.includes('p.audio?.currentTime'), 'mini-player seek rendering must sample audio time at display frame cadence');
+assert.ok(playerUi.includes("oncontextmenu: (e) => { e.preventDefault(); }") && playerUi.includes('if (e.button !== 0) { e.preventDefault(); return; }'), 'secondary mouse clicks must not interrupt or move the mini seek slider');
+assert.ok(css.includes('body.win .scrim:has(> .eq-pro-sheet)') && css.includes('max-height:calc(100dvh - 68px)'), 'EQ sheet must reserve the native Windows caption-button region');
+assert.ok(css.includes('background:#fff; border:0; box-shadow:0 0 0 3px rgba(var(--a-rgb),.18)'), 'mini seek thumb must not have a colored outline');
 assert.ok(sheets.includes("canvas.addEventListener('contextmenu'") && sheets.includes("nearest.distance > 22") && sheets.includes('eq.resetBand(nearest.i)'), 'right-clicking an EQ graph point must reset only its nearest band');
 assert.ok(sheets.includes("event.key === 'Home') { event.preventDefault(); eq.resetBand(i)") && sheets.includes("canvas.focus(); toast('Полоса B'"), 'keyboard and card reset actions must share the same per-band reset model');
 assert.ok(css.includes('.eq-pro-sheet .band-toggle.band-reset:hover') && css.includes('.eq-pro-sheet .band-toggle.band-reset:focus-visible'), 'per-band reset control must have visible hover and keyboard-focus states');
