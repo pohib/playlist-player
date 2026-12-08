@@ -50,9 +50,9 @@ function draw(c) {
   ctx.clearRect(0, 0, w, hh);
   const bars = spectrumSrc.spectrum.bars, peaks = spectrumSrc.spectrum.peaks;
   const sensitivityDb = spectrumSrc.spectrum.sensitivityDb ?? 0;
-  // Mini/full players use a focused -84..0 dBFS window; playlist-row
-  // strips retain the complete -192..0 range to preserve quiet detail.
-  const displayRangeDb = c.rangeDb ?? 84;
+  // All player spectrum surfaces use the same focused -96..0 dBFS window.
+  // This keeps the mini, full player and playlist rows visually comparable.
+  const displayRangeDb = c.rangeDb ?? 96;
   const heightFor = (level) => spectrumDbfsToMeterHeight(spectrumLevelToDbfs(level, sensitivityDb), displayRangeDb);
   // Fewer visible bars on narrow canvases prevent negative widths during window resizing.
   const count = Math.max(1, Math.min(BARS, Math.floor(w / Math.max(2, 2 * dpr))));
@@ -91,7 +91,7 @@ function draw(c) {
   }
 }
 export function spectrumCanvas(cls = '') {
-  const el = h('canvas.spec' + (cls ? '.' + cls : '')); canvases.add({ el, ctx: el.getContext('2d'), rangeDb:cls === 'spec' ? 192 : 84 });
+  const el = h('canvas.spec' + (cls ? '.' + cls : '')); canvases.add({ el, ctx: el.getContext('2d'), rangeDb:96 });
   if (!loopOn) { loopOn = true; requestAnimationFrame(loop); }
   return el;
 }
