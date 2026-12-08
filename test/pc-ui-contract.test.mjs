@@ -49,7 +49,7 @@ assert.ok(read('renderer/style.css').includes('.boot-error[hidden]'), 'startup d
 
 assert.ok(playerUi.includes("title: 'Перемешать'") && playerUi.includes("title: p.repeatMode === 'one' ? 'Повтор трека'"), 'mini player must expose shuffle and repeat modes');
 assert.ok(playerUi.includes('const prefsKey = () =>') && playerUi.includes('if (t.id !== lastTrackId || prefsKey() !== lastPrefs) { build(); return; }'), 'mini-player rebuilds must be limited to track and presentation changes');
-assert.ok(equalizer.includes('bands: 8') && equalizer.includes("'lowpass', 'highpass'"), 'desktop equalizer must provide eight bands and multiple filter types');
+assert.ok(equalizer.includes('bands: 8') && equalizer.includes('maxBands: 16') && equalizer.includes("'lowpass', 'highpass'"), 'desktop equalizer must provide eight default bands, sixteen available slots and multiple filter types');
 assert.ok(sheets.includes("canvas.addEventListener('pointerdown'") && sheets.includes('eq.setFreq(dragBand'), 'equalizer response curve must be directly editable');
 assert.ok(sheets.includes('individual.forEach((response, band)') && sheets.includes('selectedBand'), 'EQ graph must expose individual filter responses and a focused selected band');
 assert.ok(sheets.includes('unwrapPhaseRadians(totalPhase)') && sheets.includes('eq-graph-toolbar') && sheets.includes('eq-phase-toggle') && sheets.includes('aria-pressed') && sheets.includes("phaseToggle.textContent = showPhase ? 'Фаза: вкл' : 'Фаза: выкл'"), 'EQ graph must expose an accessible phase-response overlay with phase unwrapping');
