@@ -383,9 +383,8 @@ export function findResponseIssues(frequencies, responseDb, { thresholdDb = 3, m
 }
 
 export const BARS = 96;
-// Spectrum bars are stored as normalized values over the fixed -96..0 dBFS analyzer range.
-// These helpers recover the displayed dBFS value (including the user sensitivity offset)
-// and project it into an independently selectable visible range.
+// Spectrum bars use a sensitivity-dependent normalized floor; these helpers recover
+// the calibrated dBFS value and project it into an independently selectable visible range.
 export const spectrumLevelToDbfs = (level, sensitivityDb = 0) => { const span = 96 + clamp(Number(sensitivityDb) || 0, -24, 24); return clamp(Number(level) * span - span, -120, 0); };
 export const spectrumDbfsToY = (dbfs, rangeDb = 96, height = 1) => {
   const range = clamp(Number(rangeDb) || 96, 24, 96);
@@ -410,7 +409,17 @@ export class SpectrumModel {
     for (let i = 0; i <= BARS; i++) this.edges[i] = this.minFrequency * Math.pow(topHz / this.minFrequency, i / BARS) / binHz;
   }
   configure(values = {}) {
-    if (values.sensitivityDb != null) this.sensitivityDb = clamp(Number(values.sensitivityDb), -24, 24);
+    if (values.sensitivityDb != null) {
+      const nextSensitivity = clamp(Number(values.sensitivityDb), -24, 24);
+      if (nextSensitivity !== this.sensitivityDb) {
+        const previousSpan = 96 + this.sensitivityDb, nextSpan = 96 + nextSensitivity;
+        for (let i = 0; i < BARS; i++) {
+          this.bars[i] = clamp((this.bars[i] * previousSpan - previousSpan + nextSpan) / nextSpan, 0, 1);
+          this.peaks[i] = clamp((this.peaks[i] * previousSpan - previousSpan + nextSpan) / nextSpan, 0, 1);
+        }
+      }
+      this.sensitivityDb = nextSensitivity;
+    }
     if (values.smoothing != null) this.smoothing = clamp(Number(values.smoothing), 0.1, 0.95);
     if (values.peakFall != null) this.peakFall = clamp(Number(values.peakFall), 0.001, 0.02);
     if (values.rangeDb != null) this.rangeDb = clamp(Number(values.rangeDb), 24, 96);
@@ -427,12 +436,12 @@ export class SpectrumModel {
     const a = this.analyser; if (!a || !this.buf) return this.decay(elapsedMs);
     a.getFloatFrequencyData(this.buf);
     const n = this.buf.length, retention = Math.pow(this.smoothing, frameScale), attack = 1 - retention, peakFall = this.peakFall * frameScale;
+    const floorDb = this.minDb - this.sensitivityDb;
     for (let i = 0; i < BARS; i++) {
       const lo = Math.max(1, Math.floor(this.edges[i]));
       const hi = Math.min(n - 1, Math.max(lo, Math.ceil(this.edges[i + 1]) - 1));
       let db = -Infinity;
       for (let k = lo; k <= hi; k++) if (Number.isFinite(this.buf[k]) && this.buf[k] > db) db = this.buf[k];
-      const floorDb = this.minDb - this.sensitivityDb;
       const level = clamp((db - floorDb) / (this.maxDb - floorDb), 0, 1);
       const current = this.bars[i];
       this.bars[i] = level > current ? current + (level - current) * attack : current * retention + level * (1 - retention);

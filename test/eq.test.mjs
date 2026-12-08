@@ -57,6 +57,15 @@ assert.equal(spectrum.configure({ rangeDb: 120 }).rangeDb, 96, 'spectrum dBFS ra
 assert.equal(spectrum.configure({ rangeDb: 18 }).rangeDb, 24, 'spectrum dBFS range should clamp to its supported minimum');
 spectrum.configure({ rangeDb:96 });
 assert.equal(spectrum.sensitivityDb, 9, 'sensitivity should affect the FFT level floor');
+const calibratedSpectrum = new SpectrumModel();
+const calibratedAnalyser = { frequencyBinCount:1024, level:-6, getFloatFrequencyData(target) { target.fill(this.level); } };
+calibratedSpectrum.attach(calibratedAnalyser, 48000);
+calibratedSpectrum.configure({ sensitivityDb:9, smoothing:0.1 });
+for (let frame = 0; frame < 24; frame++) calibratedSpectrum.update(frame * 1000 / 60);
+assert.ok(Math.abs(spectrumLevelToDbfs(calibratedSpectrum.bars[40], calibratedSpectrum.sensitivityDb) + 6) < 0.02, 'sensitivity-expanded spectrum normalization must preserve calibrated dBFS');
+const levelBeforeSensitivityChange = spectrumLevelToDbfs(calibratedSpectrum.bars[40], calibratedSpectrum.sensitivityDb);
+calibratedSpectrum.configure({ sensitivityDb:-12 });
+assert.ok(Math.abs(spectrumLevelToDbfs(calibratedSpectrum.bars[40], calibratedSpectrum.sensitivityDb) - levelBeforeSensitivityChange) < 1e-4, 'changing analyzer sensitivity must preserve the current displayed signal level');
 assert.ok(Math.abs(spectrumLevelToDbfs(((-6 + 96 + 9) / 105), 9) + 6) < 1e-9, 'sensitivity-adjusted normalization must still map back to the original calibrated dBFS value');
 assert.equal(spectrum.smoothing, 0.55, 'smoothing should configure bar attack and release');
 assert.equal(spectrum.peakFall, 0.008, 'peak fall should configure peak marker decay');
