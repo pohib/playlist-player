@@ -84,6 +84,48 @@ function biquadMagnitudeDb(coefficients, frequency, sampleRate) {
   return 20*Math.log10(Math.max(1e-12,magnitude));
 }
 
+/**
+ * Calculate the unwrapped phase response of the active minimum-phase EQ chain.
+ * Values are radians; the result uses the same logarithmic frequency grid as the
+ * magnitude response, so UI overlays can share their x-axis without interpolation.
+ */
+export function calculateEqPhaseResponseRadians(state, { sampleRate = 48000, points = 2048 } = {}) {
+  const count = Math.max(16, Math.floor(points));
+  const frequencies = new Float32Array(count);
+  const phaseRadians = new Float32Array(count);
+  const maxFrequency = Math.min(EQ.maxF, sampleRate * 0.49);
+  const butterworthQ = { 12:[.7071], 24:[.5412,1.3065], 36:[.5176,.7071,1.9319], 48:[.5098,.6013,.8999,2.5629] };
+  const chains = [];
+  if (state.enabled !== false) for (let band = 0; band < EQ.bands; band++) {
+    if (state.bypassed?.[band]) continue;
+    if (state.soloBand != null && state.soloBand !== band) continue;
+    const type = state.types?.[band] || 'peaking';
+    const frequency = state.freqs?.[band] || EQ.defaultFreqs[band];
+    const q = state.q?.[band] || 1;
+    const gain = Number(state.gains?.[band]) || 0;
+    if (state.soloBand === band) chains.push([biquadCoefficients('bandpass', frequency, q, 0, sampleRate)]);
+    else if (type === 'lowpass' || type === 'highpass') {
+      const slope = [12,24,36,48].includes(Number(state.slopes?.[band])) ? Number(state.slopes[band]) : 12;
+      chains.push(butterworthQ[slope].map((stageQ) => biquadCoefficients(type, frequency, stageQ, 0, sampleRate)));
+    } else chains.push([biquadCoefficients(type, frequency, q, gain, sampleRate)]);
+  }
+  for (let i = 0; i < count; i++) {
+    const frequency = EQ.minF * Math.pow(maxFrequency / EQ.minF, i / (count - 1));
+    frequencies[i] = frequency;
+    const w = 2 * Math.PI * frequency / sampleRate;
+    let phase = 0;
+    for (const chain of chains) for (const [b0,b1,b2,a1,a2] of chain) {
+      const nr = b0 + b1 * Math.cos(w) + b2 * Math.cos(2 * w);
+      const ni = -b1 * Math.sin(w) - b2 * Math.sin(2 * w);
+      const dr = 1 + a1 * Math.cos(w) + a2 * Math.cos(2 * w);
+      const di = -a1 * Math.sin(w) - a2 * Math.sin(2 * w);
+      phase += Math.atan2(ni, nr) - Math.atan2(di, dr);
+    }
+    phaseRadians[i] = phase;
+  }
+  return { frequencies, phaseRadians: unwrapPhaseRadians(phaseRadians) };
+}
+
 /** Sample the real cascaded EQ response, respecting master, BYP and Solo states. */
 export function calculateEqResponseDb(state, { sampleRate = 48000, points = 2048 } = {}) {
   const count=Math.max(16,Math.floor(points)), frequencies=new Float32Array(count), responseDb=new Float32Array(count);
