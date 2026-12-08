@@ -14,6 +14,7 @@ const interaction = analyzeBandInteraction(
   [true, true, true], 0
 );
 assert.ok(Math.abs(interaction.totalDb[0] - 4) < 1e-4, 'serial EQ bands should sum their dB contributions');
+assert.ok(Math.abs(interaction.bandDb[0][0] - 6) < 1e-4 && Math.abs(interaction.bandDb[1][0] + 4) < 1e-4, 'interaction analysis must expose the per-band dB buffers for graph reuse');
 assert.ok(Math.abs(interaction.withoutSelectedDb[0] + 2) < 1e-4, 'counterfactual response should remove only the selected active band');
 assert.ok(Math.abs(interaction.boostDb[0] - 8) < 1e-4 && Math.abs(interaction.cutDb[0] - 4) < 1e-4, 'interaction analysis should separate boosts and cuts');
 assert.ok(Math.abs(interaction.cancellationDb[0] - 4) < 1e-4, 'opposing boost and cut should report their shared cancellation amount');
