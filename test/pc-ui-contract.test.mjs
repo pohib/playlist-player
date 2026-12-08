@@ -235,7 +235,7 @@ assert.ok(equalizer.includes('analyzeBandInteraction') && equalizer.includes('wi
 assert.ok(equalizer.includes('findResponseIssues') && sheets.includes('Выраженный пик') && sheets.includes('Применить к B'), 'EQ should detect prominent response peaks/dips and offer explicit, non-automatic corrections');
 assert.ok(css.includes('.eq-issues') && css.includes('.eq-issue'), 'EQ response recommendations must have a dedicated responsive panel');
 assert.ok(sheets.includes('calculateHeadroom(interaction.totalDb, eq.outputGain)') && sheets.includes('headroomApply') && sheets.includes('целевой −1 dBFS'), 'EQ UI must report measured response headroom and offer an explicit output-gain correction');
-assert.ok(equalizer.includes('calculateEqResponseDb') && equalizer.includes('this.headroom.autoGainDb'), 'EQ model must calculate automatic gain compensation from the cascaded filter response');
+assert.ok(equalizer.includes('calculateEqResponseDb') && equalizer.includes('this.headroom = calculateHeadroom(response.responseDb, this.outputGain)') && equalizer.includes('Math.pow(10, this.outputGain / 20)'), 'EQ model must calculate headroom diagnostics without applying automatic attenuation to the signal');
 assert.ok(sheets.includes('Контрфактическая АЧХ') && sheets.includes('withoutSelectedDb'), 'EQ graph must overlay the response with the selected band removed');
 assert.ok(sheets.includes('rgba(255,176,64,.105)') && sheets.includes('встречные коррекции'), 'EQ graph must highlight frequency regions with opposing boosts and cuts');
 assert.ok(sheets.includes('компенсация:') && sheets.includes('без B'), 'EQ hover inspector must expose cancellation and selected-band bypass comparison');
@@ -258,3 +258,6 @@ assert.ok(read('renderer/style.css').includes('@media (max-width:999px) { .mini 
 assert.ok(sheets.includes("canvas.addEventListener('contextmenu'") && sheets.includes("nearest.distance > 22") && sheets.includes('eq.resetBand(nearest.i)'), 'right-clicking an EQ graph point must reset only its nearest band');
 assert.ok(sheets.includes("event.key === 'Home') { event.preventDefault(); eq.resetBand(i)") && sheets.includes("canvas.focus(); toast('Полоса B'"), 'keyboard and card reset actions must share the same per-band reset model');
 assert.ok(css.includes('.eq-pro-sheet .band-toggle.band-reset:hover') && css.includes('.eq-pro-sheet .band-toggle.band-reset:focus-visible'), 'per-band reset control must have visible hover and keyboard-focus states');
+
+assert.ok(sheets.includes("canvas.addEventListener('dblclick'") && sheets.includes("selectedBand = nearest.i; eq.resetBand(nearest.i)"), 'double-clicking a graph point must reset only that EQ band');
+assert.ok(sheets.includes('Автоматически громкость не меняется; рекомендация применяется только вручную.'), 'headroom guidance must clearly distinguish diagnostics from automatic gain changes');
