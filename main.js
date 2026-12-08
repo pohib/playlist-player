@@ -155,15 +155,6 @@ handle('shell:open', (u) => { if (/^https?:\/\//i.test(u)) shell.openExternal(u)
 handle('clipboard:read', () => clipboard.readText());
 handle('clipboard:write', (t) => { clipboard.writeText(String(t)); return true; });
 handle('app:info', () => ({ version: app.getVersion(), dataPath: app.getPath('userData'), port: media.port, platform: process.platform }));
-handle('window:control', (action) => {
-  if (!win || win.isDestroyed()) return false;
-  if (action === 'minimize') win.minimize();
-  else if (action === 'toggle-maximize') win.isMaximized() ? win.unmaximize() : win.maximize();
-  else if (action === 'close') win.close();
-  else throw new Error('Неизвестная команда управления окном.');
-  return true;
-});
-
 // ---------- Window ----------
 function createWindow() {
   const mac = process.platform === 'darwin';
@@ -171,6 +162,8 @@ function createWindow() {
     width: 1240, height: 820, minWidth: 820, minHeight: 600,
     backgroundColor: '#0a0a17', title: 'Playlist Player', show: false, icon: path.join(__dirname, 'renderer', 'assets', 'icon.png'),
     titleBarStyle: 'hidden',
+    // Native Windows caption buttons stay in the OS hit-test layer above renderer overlays.
+    ...(process.platform === 'win32' ? { titleBarOverlay: { color: '#0a0a17', symbolColor: '#ffffff', height: 44 } } : {}),
     ...(mac ? { trafficLightPosition: { x: 16, y: 18 } } : {}),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });
