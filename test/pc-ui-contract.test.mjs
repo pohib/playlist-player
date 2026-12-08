@@ -301,3 +301,7 @@ assert.ok(sheets.includes('Автоматическая компенсация �
 
 assert.ok(sheets.includes("A · сохранено") && sheets.includes("A · пусто") && sheets.includes("'Перезаписать A'") && sheets.includes("'Перезаписать B'"), 'A/B slots must clearly expose empty, saved and overwrite states');
 assert.ok(sheets.includes("'aria-label': 'Загрузить сохранённое состояние A'") && sheets.includes("'aria-label': 'Сохранить текущие настройки в слот B'"), 'A/B controls must have descriptive accessible labels');
+
+assert.ok(sheets.includes('const curveYBuffers = new WeakMap()') && sheets.includes('curveYBuffers.get(ctx)'), 'smooth spectrum traces must reuse typed-array scratch buffers instead of allocating every frame');
+assert.ok(sheets.includes('const spectrumContext = spectrumOverlay.getContext(\'2d\')') && sheets.includes('refreshSpectrumSize()') && sheets.includes('spectrumResizeObserver?.observe(spectrumOverlay)'), 'EQ spectrum canvas context and geometry must be cached and refreshed by ResizeObserver');
+assert.ok(sheets.includes('if (!spectrumGradient)') && sheets.includes('refreshSpectrumTheme()') && sheets.includes('spectrumThemeObserver?.observe'), 'EQ spectrum gradient and theme colors must be cached until size or theme changes');
