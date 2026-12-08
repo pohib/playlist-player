@@ -149,9 +149,11 @@ assert.equal(resetEq.soloBand, null, 'reset should clear solo mode');
 assert.equal(resetEq.presetName, 'Плоский', 'reset should select the flat preset');
 
 const bandReset = new EqualizerModel();
+bandReset.setGain(2, 5); bandReset.setGain(6, -4);
 bandReset.setGain(4, 8); bandReset.setFreq(4, 1800); bandReset.setQ(4, 3.2);
-bandReset.setType(4, 'notch'); bandReset.setSlope(4, 48); bandReset.setBypass(4, true); bandReset.setSolo(4);
+bandReset.setType(4, 'notch'); bandReset.setSlope(4, 48); bandReset.setBypass(4, true); bandReset.setSolo(7);
 assert.equal(bandReset.resetBand(4), true, 'resetBand should reset a valid band');
+assert.equal(bandReset.soloBand, 7, 'resetting a different band must preserve the active solo band');
 assert.equal(bandReset.gains[4], 0, 'band reset should clear gain');
 assert.equal(bandReset.freqs[4], EQ.defaultFreqs[4], 'band reset should restore default frequency when the neighbors allow it');
 assert.equal(bandReset.q[4], 1, 'band reset should restore Q');
@@ -160,7 +162,8 @@ assert.equal(bandReset.slopes[4], 12, 'band reset should restore default slope')
 assert.equal(bandReset.bypassed[4], false, 'band reset should clear bypass');
 assert.equal(bandReset.soloBand, null, 'band reset should clear solo on the reset band');
 assert.equal(bandReset.resetBand(99), false, 'invalid band index should be rejected');
-bandReset.setGain(2, 5); bandReset.setGain(6, -4);
+bandReset.setSolo(4); assert.equal(bandReset.resetBand(4), true, 'a soloed band should still be resettable');
+assert.equal(bandReset.soloBand, null, 'resetting the soloed band must clear its solo state');
 assert.equal(bandReset.gains[2], 5, 'resetting one band must leave another boosted band unchanged');
 assert.equal(bandReset.gains[6], -4, 'resetting one band must leave another cut band unchanged');
 
