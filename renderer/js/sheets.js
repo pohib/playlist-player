@@ -188,7 +188,7 @@ function vslider(value, onInput) {
 export function eqSheet(ctx) {
   const eq = ctx.player.eq; const s = sheet({ title: 'Параметрический эквалайзер', size: 'lg' });
   s.el.classList.add('eq-pro-sheet');
-  const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.bands }, () => Array.from({ length: 4 }, () => off.createBiquadFilter()));
+  const off = new OfflineAudioContext(1, 1, 48000); const filters = Array.from({ length: EQ.maxBands }, () => Array.from({ length: 4 }, () => off.createBiquadFilter()));
   const canvas = h('canvas.eqcurve', { tabindex: 0, title: 'Перетаскивайте точку и маркеры Q. Стрелки — частота/усиление, Shift + стрелки — Q; [ и ] выбирают полосу, Ctrl+C копирует её, Ctrl+V вставляет, B — bypass, S — solo, Home — сброс; правая кнопка мыши по точке — сброс полосы.' }); const freqs = new Float32Array(512).map((_, i) => EQ.minF * Math.pow(EQ.maxF / EQ.minF, i / 511)); const mag = new Float32Array(512), ph = new Float32Array(512); let showPhase = false;
   const phaseToggle = h('button.chip.eq-phase-toggle', { type:'button', 'aria-pressed':'false', onclick: () => { showPhase = !showPhase; phaseToggle.classList.toggle('on', showPhase); phaseToggle.setAttribute('aria-pressed', String(showPhase)); phaseToggle.textContent = showPhase ? 'Фаза: вкл' : 'Фаза: выкл'; drawCurve(); } }, 'Фаза: выкл');
   let spectrumMode = 'post';
@@ -213,14 +213,14 @@ export function eqSheet(ctx) {
   const drawCurve = () => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     const butterworthQ = { 12:[0.7071], 24:[0.5412,1.3065], 36:[0.5176,0.7071,1.9319], 48:[0.5098,0.6013,0.8999,2.5629] };
-    filters.forEach((chain, i) => chain.forEach((f, stage) => {
+    filters.slice(0, eq.gains.length).forEach((chain, i) => chain.forEach((f, stage) => {
       const type = eq.types[i], slope = type === 'lowpass' || type === 'highpass', active = slope ? eq.slopes[i] / 12 : 1, solo = eq.soloBand === i;
       f.type = solo ? (stage === 0 ? 'bandpass' : 'peaking') : (stage < active ? type : 'peaking'); f.frequency.value = eq.freqs[i];
       f.Q.value = slope && !solo && stage < active ? butterworthQ[eq.slopes[i]][stage] : eq.q[i];
       f.gain.value = eq.enabled && !eq.bypassed[i] && (eq.soloBand == null || solo) && !slope && !solo && stage === 0 ? eq.gains[i] : 0;
     }));
     const tot = new Float32Array(512).fill(1), totalPhase = new Float32Array(512);
-    const individual = filters.map((chain, band) => {
+    const individual = filters.slice(0, eq.gains.length).map((chain, band) => {
       const response = new Float32Array(512).fill(1), active = eq.enabled && !eq.bypassed[band] && (eq.soloBand == null || eq.soloBand === band);
       chain.forEach((f) => {
         f.getFrequencyResponse(freqs, mag, ph);
@@ -321,7 +321,7 @@ export function eqSheet(ctx) {
       issueSignature = nextSignature;
       const recommendations = issues.map((item) => {
         let target = -1, distance = Infinity;
-        for (let band = 0; band < EQ.bands; band++) {
+        for (let band = 0; band < eq.gains.length; band++) {
           if (!activeBands[band] || ['lowpass','highpass'].includes(eq.types[band])) continue;
           const currentDistance = Math.abs(Math.log2(item.frequency / eq.freqs[band]));
           if (currentDistance < distance) { distance = currentDistance; target = band; }
@@ -349,14 +349,16 @@ export function eqSheet(ctx) {
   const issuePanel = h('div.eq-issues');
   const graphValues = (event) => { const r = canvas.getBoundingClientRect(); return { x: clamp((event.clientX - r.left) / Math.max(1, r.width), 0, 1), y: clamp((event.clientY - r.top) / Math.max(1, r.height), 0, 1) }; };
   const qHandleXs = (band) => { const center = eq.freqs[band], half = qToOctaves(eq.q[band]) / 2; return [center / Math.pow(2, half), center * Math.pow(2, half)].map((f) => clamp(Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF), 0, 1)); };
+  const bandLegend = h('div.eq-band-legend');
   const updateSelectedBand = () => {
+    selectedBand = clamp(selectedBand, 0, Math.max(0, eq.gains.length - 1));
     s.el.querySelectorAll('.band').forEach((band, i) => band.classList.toggle('selected', i === selectedBand));
     bandLegend.querySelectorAll('button').forEach((button, i) => { button.classList.toggle('on', i === selectedBand); button.setAttribute('aria-pressed', String(i === selectedBand)); });
   };
-  const bandLegend = h('div.eq-band-legend', Array.from({ length: EQ.bands }, (_, i) => h('button.eq-band-chip', {
+  const renderBandLegend = () => bandLegend.replaceChildren(...Array.from({ length: eq.gains.length }, (_, i) => h('button.eq-band-chip', {
     type: 'button', title: `Выбрать полосу B${i + 1}; Shift + щелчок по точке графика включает или отключает BYP`,
     'aria-pressed': String(i === selectedBand),
-    onclick: () => { selectedBand = i; updateSelectedBand(); updateSliders(); requestAnimationFrame(drawCurve); }
+    onclick: () => { selectedBand = i; updateSelectedBand(); canvas.focus(); requestAnimationFrame(drawCurve); }
   }, `B${i + 1}`)));
   canvas.addEventListener('dblclick', (event) => {
     const pt = graphValues(event);
@@ -365,7 +367,15 @@ export function eqSheet(ctx) {
       y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - eq.gains[i] / (2 * EQ.maxGain)
     })).map((point) => ({ ...point, distance: Math.hypot((point.x - pt.x) * canvas.clientWidth, (point.y - pt.y) * canvas.clientHeight) }))
       .sort((a, b) => a.distance - b.distance)[0];
-    if (!nearest || nearest.distance > 22) return;
+    if (!nearest || nearest.distance > 22) {
+      const frequency = EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x);
+      const gain = (0.5 - pt.y) * 2 * EQ.maxGain;
+      const created = eq.addBand(frequency, gain);
+      if (created < 0) { toast('Достигнут лимит: максимум ' + EQ.maxBands + ' полос.', { error: true }); return; }
+      selectedBand = created; render(); updateSelectedBand(); canvas.focus();
+      toast('Создана полоса B' + (created + 1) + '.');
+      return;
+    }
     selectedBand = nearest.i; eq.resetBand(nearest.i); updateSelectedBand(); updateSliders();
     toast('Полоса B' + (nearest.i + 1) + ' сброшена.');
   });
@@ -393,6 +403,7 @@ export function eqSheet(ctx) {
     }
     const hit = eq.freqs.map((freq, i) => ({ i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF), y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - eq.gains[i] / (2 * EQ.maxGain) }))
       .sort((a, b) => Math.hypot((a.x - pt.x) * canvas.clientWidth, (a.y - pt.y) * canvas.clientHeight) - Math.hypot((b.x - pt.x) * canvas.clientWidth, (b.y - pt.y) * canvas.clientHeight))[0];
+    if (!hit || Math.hypot((hit.x - pt.x) * canvas.clientWidth, (hit.y - pt.y) * canvas.clientHeight) > 18) return;
     if (event.shiftKey) { selectedBand = hit.i; eq.setBypass(hit.i, !eq.bypassed[hit.i]); updateSelectedBand(); updateSliders(); return; }
     selectedBand = hit.i; dragBand = hit.i; updateSelectedBand(); canvas.setPointerCapture(event.pointerId); canvas.classList.add('dragging');
     const freq = EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x); eq.setFreq(dragBand, freq);
@@ -423,7 +434,7 @@ export function eqSheet(ctx) {
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); const direction = event.key === 'ArrowRight' ? 1 : -1; eq.setFreq(i, eq.freqs[i] * Math.pow(2, direction * .08 * fine)); }
     else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && event.shiftKey && !['lowpass','highpass','lowshelf','highshelf'].includes(type)) { event.preventDefault(); eq.setQ(i, eq.q[i] * Math.exp((event.key === 'ArrowUp' ? 1 : -1) * .12)); }
     else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { if (['lowpass','highpass'].includes(type)) return; event.preventDefault(); eq.setGain(i, eq.gains[i] + (event.key === 'ArrowUp' ? 1 : -1) * fine); }
-    else if (event.key === '[' || event.key === ']') { event.preventDefault(); selectedBand = (i + (event.key === ']' ? 1 : EQ.bands - 1)) % EQ.bands; updateSelectedBand(); updateSliders(); }
+    else if (event.key === '[' || event.key === ']') { event.preventDefault(); selectedBand = (i + (event.key === ']' ? 1 : eq.gains.length - 1)) % eq.gains.length; updateSelectedBand(); updateSliders(); }
     else if (event.key.toLowerCase() === 'b') { event.preventDefault(); eq.setBypass(i, !eq.bypassed[i]); updateSliders(); }
     else if (event.key.toLowerCase() === 's') { event.preventDefault(); eq.setSolo(i); updateSliders(); }
     else if (event.key === 'Home') { event.preventDefault(); eq.resetBand(i); updateSliders(); toast('Полоса B' + (i + 1) + ' сброшена.'); }
@@ -433,6 +444,8 @@ export function eqSheet(ctx) {
   const outputValue = h('div.tiny.muted', `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`);
   const outputSlider = h('input', { type: 'range', min: -18, max: 18, step: .5, value: eq.outputGain, 'aria-label': 'Выходной уровень', oninput: (e) => eq.setOutputGain(Number(e.target.value)) });
   const outputControl = h('div.group', h('div.gh', 'Выходной уровень'), h('div.rowi', h('div.grow', outputValue), outputSlider));
+  const addBandButton = h('button.btn.sm.eq-add-band', { type: 'button', title: 'Добавить новую точку эквалайзера', onclick: () => { const created = eq.addBand(); if (created < 0) { toast('Достигнут лимит: максимум ' + EQ.maxBands + ' полос.', { error: true }); return; } selectedBand = created; render(); updateSelectedBand(); canvas.focus(); toast('Создана полоса B' + (created + 1) + '.'); } }, icon('plus', 14), 'Добавить точку');
+  const removeBandButton = h('button.btn.sm.eq-remove-band', { type: 'button', title: 'Удалить выбранную точку', onclick: () => { if (!eq.removeBand(selectedBand)) { toast('Нельзя удалить последнюю полосу.', { error: true }); return; } selectedBand = Math.min(selectedBand, eq.gains.length - 1); render(); updateSelectedBand(); canvas.focus(); toast('Точка эквалайзера удалена.'); } }, icon('minus', 14), 'Удалить выбранную');
   const resetButton = h('button.btn.sm.danger.eq-reset', { type: 'button', onclick: () => { eq.reset(); selectedBand = 0; updateSliders(); toast('Эквалайзер возвращён к плоскому профилю.'); } }, 'Сбросить настройки');
   const abA = h('button.chip', { type: 'button', 'aria-label': 'Загрузить сохранённое состояние A', onclick: () => eq.selectAB('A') }, 'A · пусто');
   const abB = h('button.chip', { type: 'button', 'aria-label': 'Загрузить сохранённое состояние B', onclick: () => eq.selectAB('B') }, 'B · пусто');
@@ -453,7 +466,7 @@ export function eqSheet(ctx) {
   updateAB();
   const eqStatus = h('div.grow', eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен');
   const render = () => {
-    const bands = h('div.bands', Array.from({ length: EQ.bands }, (_, i) => {
+    const bands = h('div.bands', Array.from({ length: eq.gains.length }, (_, i) => {
       const [lo, hi] = eq.freqRange(i); const sl = vslider(eq.gains[i], (v) => eq.setGain(i, v));
       const fr = h('input', { type: 'range', min: 0, max: 1000, value: Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)), oninput: (e) => eq.setFreq(i, lo * Math.pow(hi / lo, e.target.value / 1000)) });
       const q = h('input', { type: 'range', min: 0, max: 1000, title: 'Добротность', value: Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)), oninput: (e) => eq.setQ(i, EQ.minQ * Math.pow(EQ.maxQ / EQ.minQ, e.target.value / 1000)) });
@@ -475,17 +488,20 @@ export function eqSheet(ctx) {
           h('label.band-value.band-q-value', { hidden: !showQ }, h('span', 'Q'), h('input.band-number.band-q', { type: 'number', min: EQ.minQ, max: EQ.maxQ, step: '0.05', value: eq.q[i].toFixed(2), onchange: (e) => eq.setQ(i, Number(e.target.value)) }))),
         h('div.hz', fmtHz(eq.freqs[i]) + ' Hz'), h('div.lbl2', 'ЧАСТОТА'), fr, h('div.qvalue', { hidden: !showQ }, `Q ${eq.q[i].toFixed(2)}`), h('div.lbl2.q-label', { hidden: !showQ }, 'Q / ШИРИНА'), q);
     }));
+    renderBandLegend();
     s.setBody([
-      h('div.group.eq-toolbar', h('div.rowi', icon('eq', 20), eqStatus, toggle(eq.enabled, (v) => eq.setEnabled(v))), resetButton),
+      h('div.group.eq-toolbar', h('div.rowi', icon('eq', 20), eqStatus, toggle(eq.enabled, (v) => eq.setEnabled(v))), addBandButton, removeBandButton, resetButton),
       outputControl, abControls, h('div.eq-graph-wrap', h('div.eq-graph-toolbar', h('div.gh', 'Суммарная АЧХ и вклад полос'), h('div.eq-graph-actions', spectrumModeToggle, phaseToggle)), canvas, graphReadout, levelMeterPanel, headroomPanel, issuePanel, h('div.eq-graph-key', h('span', 'Сплошная — итоговая АЧХ'), h('span', 'Пунктир — без выбранной полосы'), h('span.eq-conflict-key', 'Янтарный фон — встречные коррекции')), bandLegend),
       h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
         eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
         h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
-      bands, h('div.help', { style: { padding: 0 } }, 'Восемь независимых полос: Bell, Low/High Shelf, Notch, Low-pass и High-pass. Панель запаса по уровню рассчитывает риск превышения −1 dBFS без автоматического изменения громкости; цветная заливка выделяет вклад выбранной полосы; пунктир показывает итог без неё; янтарные зоны отмечают взаимную компенсацию; строка под графиком показывает точные значения под курсором; Shift + щелчок по маркеру переключает BYP; правый щелчок по точке сбрасывает только эту полосу; Home сбрасывает выбранную полосу; фазовая кривая учитывает выключенные и обойдённые полосы. Для Low/High-pass доступны реальные каскадные спады 12/24/36/48 дБ на октаву. BYP временно обходит выбранную полосу без изменения остальных настроек; S изолирует полосу для прослушивания. Частота, усиление и Q доступны через график и регуляторы. Нажмите заголовок карточки для выбора полосы; Ctrl+C копирует её параметры, Ctrl+V вставляет их в выбранную полосу.')]);
+      bands, h('div.help', { style: { padding: 0 } }, 'До шестнадцати независимых полос: восемь стандартных точек и возможность добавлять/удалять свои. Bell, Low/High Shelf, Notch, Low-pass и High-pass. Панель запаса по уровню рассчитывает риск превышения −1 dBFS без автоматического изменения громкости; цветная заливка выделяет вклад выбранной полосы; пунктир показывает итог без неё; янтарные зоны отмечают взаимную компенсацию; строка под графиком показывает точные значения под курсором; Shift + щелчок по маркеру переключает BYP; правый щелчок по точке сбрасывает только эту полосу; Home сбрасывает выбранную полосу; фазовая кривая учитывает выключенные и обойдённые полосы. Для Low/High-pass доступны реальные каскадные спады 12/24/36/48 дБ на октаву. BYP временно обходит выбранную полосу без изменения остальных настроек; S изолирует полосу для прослушивания. Частота, усиление и Q доступны через график и регуляторы. Нажмите заголовок карточки для выбора полосы; Ctrl+C копирует её параметры, Ctrl+V вставляет их в выбранную полосу.')]);
+    renderedBandCount = eq.gains.length;
     requestAnimationFrame(drawCurve);
   };
   let timer; const un = eq.onChange(() => { clearTimeout(timer); timer = setTimeout(() => { requestAnimationFrame(drawCurve); updateSliders(); }, 0); });
-  const updateSliders = () => { eqStatus.textContent = eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен'; updateAB(); outputSlider.value = eq.outputGain; outputValue.textContent = `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`; s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; const showQ = !['lowshelf','highshelf','lowpass','highpass'].includes(eq.types[i]); const freqNumber = b.querySelector('.band-freq'), gainNumber = b.querySelector('.band-gain'), qNumber = b.querySelector('.band-q'); if (freqNumber) { const [minF, maxF] = eq.freqRange(i); freqNumber.min = minF.toFixed(1); freqNumber.max = maxF.toFixed(1); freqNumber.value = String(Math.round(eq.freqs[i])); } if (gainNumber) gainNumber.value = eq.gains[i].toFixed(1); if (qNumber) { qNumber.value = eq.q[i].toFixed(2); qNumber.closest('.band-q-value').hidden = !showQ; } b.querySelector('.filter-type').value = eq.types[i]; const qInput = b.querySelector('input[type=range]:last-of-type'); if (qInput) qInput.hidden = !showQ; const qValue = b.querySelector('.qvalue'), qLabel = b.querySelector('.q-label'); if (qValue) { qValue.hidden = !showQ; qValue.textContent = `Q ${eq.q[i].toFixed(2)}`; } if (qLabel) qLabel.hidden = !showQ; const slope = b.querySelector('.filter-slope'); if (slope) { slope.value = String(eq.slopes[i]); slope.hidden = !['lowpass','highpass'].includes(eq.types[i]); } const bypass = b.querySelector('.band-bypass'), solo = b.querySelector('.band-solo'); bypass?.classList.toggle('active', eq.bypassed[i]); bypass?.setAttribute('aria-pressed', String(eq.bypassed[i])); bypass && (bypass.title = eq.bypassed[i] ? 'Включить полосу' : 'Обойти полосу'); solo?.classList.toggle('active', eq.soloBand === i); solo?.setAttribute('aria-pressed', String(eq.soloBand === i)); solo && (solo.title = eq.soloBand === i ? 'Отключить Solo' : 'Прослушать только эту полосу'); const qv = b.querySelector('.qvalue'); if (qv) qv.textContent = `Q ${eq.q[i].toFixed(2)}`; const [lo, hi] = eq.freqRange(i); const ranges = b.querySelectorAll('input[type=range]'); if (ranges[0]) ranges[0].value = Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)); if (ranges[1]) ranges[1].value = Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)); });
+  let renderedBandCount = 0;
+  const updateSliders = () => { if (renderedBandCount !== eq.gains.length) { render(); return; } eqStatus.textContent = eq.enabled ? 'Эквалайзер включён' : 'Эквалайзер выключен'; updateAB(); outputSlider.value = eq.outputGain; outputValue.textContent = `${eq.outputGain > 0 ? '+' : ''}${eq.outputGain.toFixed(1)} dB`; s.el.querySelectorAll('.band').forEach((b, i) => { b.querySelector('.db').textContent = (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB'; b.querySelector('.vslider').set(eq.gains[i]); b.querySelector('.hz').textContent = fmtHz(eq.freqs[i]) + ' Hz'; const showQ = !['lowshelf','highshelf','lowpass','highpass'].includes(eq.types[i]); const freqNumber = b.querySelector('.band-freq'), gainNumber = b.querySelector('.band-gain'), qNumber = b.querySelector('.band-q'); if (freqNumber) { const [minF, maxF] = eq.freqRange(i); freqNumber.min = minF.toFixed(1); freqNumber.max = maxF.toFixed(1); freqNumber.value = String(Math.round(eq.freqs[i])); } if (gainNumber) gainNumber.value = eq.gains[i].toFixed(1); if (qNumber) { qNumber.value = eq.q[i].toFixed(2); qNumber.closest('.band-q-value').hidden = !showQ; } b.querySelector('.filter-type').value = eq.types[i]; const qInput = b.querySelector('input[type=range]:last-of-type'); if (qInput) qInput.hidden = !showQ; const qValue = b.querySelector('.qvalue'), qLabel = b.querySelector('.q-label'); if (qValue) { qValue.hidden = !showQ; qValue.textContent = `Q ${eq.q[i].toFixed(2)}`; } if (qLabel) qLabel.hidden = !showQ; const slope = b.querySelector('.filter-slope'); if (slope) { slope.value = String(eq.slopes[i]); slope.hidden = !['lowpass','highpass'].includes(eq.types[i]); } const bypass = b.querySelector('.band-bypass'), solo = b.querySelector('.band-solo'); bypass?.classList.toggle('active', eq.bypassed[i]); bypass?.setAttribute('aria-pressed', String(eq.bypassed[i])); bypass && (bypass.title = eq.bypassed[i] ? 'Включить полосу' : 'Обойти полосу'); solo?.classList.toggle('active', eq.soloBand === i); solo?.setAttribute('aria-pressed', String(eq.soloBand === i)); solo && (solo.title = eq.soloBand === i ? 'Отключить Solo' : 'Прослушать только эту полосу'); const qv = b.querySelector('.qvalue'); if (qv) qv.textContent = `Q ${eq.q[i].toFixed(2)}`; const [lo, hi] = eq.freqRange(i); const ranges = b.querySelectorAll('input[type=range]'); if (ranges[0]) ranges[0].value = Math.round(1000 * Math.log(eq.freqs[i] / lo) / Math.log(hi / lo)); if (ranges[1]) ranges[1].value = Math.round(1000 * Math.log(eq.q[i] / EQ.minQ) / Math.log(EQ.maxQ / EQ.minQ)); });
     s.el.querySelectorAll('.presets .chip').forEach((c) => c.classList.toggle('on', c.firstChild?.textContent === eq.presetName)); updateSelectedBand(); };
   const updateLevelMeters = () => {
     const now = performance.now();
