@@ -387,7 +387,7 @@ export class SpectrumModel {
   constructor() {
     this.bars = new Float32Array(BARS); this.peaks = new Float32Array(BARS); this.analyser = null; this.buf = null; this.sr = 48000;
     this.minFrequency = 20; this.maxFrequency = 20000; this.minDb = -96; this.maxDb = 0;
-    this.sensitivityDb = 0; this.smoothing = 0.72; this.peakFall = 0.0035; this.edges = null;
+    this.sensitivityDb = 0; this.smoothing = 0.72; this.peakFall = 0.0035; this.edges = null; this.lastUpdateMs = null;
     try { const saved = JSON.parse(localStorage.getItem('spectrum.settings.v1') || 'null'); if (saved) {
       this.sensitivityDb = clamp(Number(saved.sensitivityDb) || 0, -24, 24);
       this.smoothing = clamp(Number(saved.smoothing) || 0.72, 0.1, 0.95);
@@ -407,12 +407,16 @@ export class SpectrumModel {
     try { localStorage.setItem('spectrum.settings.v1', JSON.stringify({ sensitivityDb: this.sensitivityDb, smoothing: this.smoothing, peakFall: this.peakFall })); } catch {}
     return { sensitivityDb: this.sensitivityDb, smoothing: this.smoothing, peakFall: this.peakFall };
   }
-  reset() { this.bars.fill(0); this.peaks.fill(0); }
+  reset() { this.bars.fill(0); this.peaks.fill(0); this.lastUpdateMs = null; }
   /** Полный логарифмический спектр 20 Гц–20 кГц в шкале dBFS без искусственного подъёма ВЧ. */
-  update() {
-    const a = this.analyser; if (!a || !this.buf) return this.decay();
+  update(nowMs = null) {
+    const timestamp = Number.isFinite(nowMs) ? nowMs : (this.lastUpdateMs == null ? 0 : this.lastUpdateMs + 1000 / 60);
+    const elapsedMs = this.lastUpdateMs == null ? 1000 / 60 : clamp(timestamp - this.lastUpdateMs, 0, 100);
+    this.lastUpdateMs = timestamp;
+    const frameScale = elapsedMs / (1000 / 60);
+    const a = this.analyser; if (!a || !this.buf) return this.decay(elapsedMs);
     a.getFloatFrequencyData(this.buf);
-    const n = this.buf.length, attack = clamp(1 - this.smoothing, 0.05, 0.9), release = this.smoothing;
+    const n = this.buf.length, retention = Math.pow(this.smoothing, frameScale), attack = 1 - retention, peakFall = this.peakFall * frameScale;
     for (let i = 0; i < BARS; i++) {
       const lo = Math.max(1, Math.floor(this.edges[i]));
       const hi = Math.min(n - 1, Math.max(lo, Math.ceil(this.edges[i + 1]) - 1));
@@ -420,12 +424,15 @@ export class SpectrumModel {
       for (let k = lo; k <= hi; k++) if (Number.isFinite(this.buf[k]) && this.buf[k] > db) db = this.buf[k];
       const level = clamp((db - this.minDb + this.sensitivityDb) / (this.maxDb - this.minDb), 0, 1);
       const current = this.bars[i];
-      this.bars[i] = level > current ? current + (level - current) * attack : current * release + level * (1 - release);
+      this.bars[i] = level > current ? current + (level - current) * attack : current * retention + level * (1 - retention);
       if (this.bars[i] >= this.peaks[i]) this.peaks[i] = this.bars[i];
-      else this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - this.peakFall);
+      else this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - peakFall);
     }
   }
-  decay() { for (let i = 0; i < BARS; i++) { this.bars[i] = this.bars[i] < 0.001 ? 0 : this.bars[i] * this.smoothing; this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - this.peakFall); } }
+  decay(elapsedMs = 1000 / 60) {
+    const frameScale = clamp(Number(elapsedMs) / (1000 / 60), 0, 6), retention = Math.pow(this.smoothing, frameScale), peakFall = this.peakFall * frameScale;
+    for (let i = 0; i < BARS; i++) { this.bars[i] = this.bars[i] < 0.001 ? 0 : this.bars[i] * retention; this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - peakFall); }
+  }
 }
 
 
