@@ -305,3 +305,7 @@ assert.ok(sheets.includes("'aria-label': 'Загрузить сохранённ�
 assert.ok(sheets.includes('const curveYBuffers = new WeakMap()') && sheets.includes('curveYBuffers.get(ctx)'), 'smooth spectrum traces must reuse typed-array scratch buffers instead of allocating every frame');
 assert.ok(sheets.includes('const spectrumContext = spectrumOverlay.getContext(\'2d\')') && sheets.includes('refreshSpectrumSize()') && sheets.includes('spectrumResizeObserver?.observe(spectrumOverlay)'), 'EQ spectrum canvas context and geometry must be cached and refreshed by ResizeObserver');
 assert.ok(sheets.includes('if (!spectrumGradient)') && sheets.includes('refreshSpectrumTheme()') && sheets.includes('spectrumThemeObserver?.observe'), 'EQ spectrum gradient and theme colors must be cached until size or theme changes');
+
+
+assert.ok(sheets.includes('pendingGraphPointer = { x:event.offsetX, y:event.offsetY, clientY:event.clientY }') && sheets.includes('const processGraphPointer = () =>') && sheets.includes('if (pendingGraphPointer) measureEqStage(\'hover\', processGraphPointer)'), 'EQ graph pointer input must be coalesced and processed at display-frame cadence instead of doing work for every raw pointer event');
+assert.ok(sheets.includes('if (graphReadout.textContent !== readout) graphReadout.textContent = readout') && sheets.includes('const hoverContext = hoverOverlay.getContext(\'2d\')') && sheets.includes('refreshHoverOverlaySize()'), 'EQ hover readout must avoid redundant DOM writes and reuse cached overlay context and geometry');
