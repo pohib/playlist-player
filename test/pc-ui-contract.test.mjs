@@ -254,3 +254,7 @@ assert.ok(read('main/app-updater.js').includes('SHA-256') && read('main/app-upda
 assert.ok(read('renderer/js/player-ui.js').includes("h('div.mini-seek-row'") && read('renderer/js/player-ui.js').includes("'aria-label': 'Позиция воспроизведения'"), 'wide mini-player must expose an accessible interactive seek slider');
 assert.ok(read('renderer/js/player-ui.js').includes('p.seek(d * (Number(e.target.value) / 1000))') && read('renderer/js/player-ui.js').includes('!seeking'), 'mini seek must commit the selected position and avoid overwriting the drag preview');
 assert.ok(read('renderer/style.css').includes('@media (max-width:999px) { .mini .mini-seek-row { display:none !important; }'), 'mini seek slider must stay hidden when the compact layout has insufficient space');
+
+assert.ok(sheets.includes("canvas.addEventListener('contextmenu'") && sheets.includes("nearest.distance > 22") && sheets.includes('eq.resetBand(nearest.i)'), 'right-clicking an EQ graph point must reset only its nearest band');
+assert.ok(sheets.includes("event.key === 'Home') { event.preventDefault(); eq.resetBand(i)") && sheets.includes("canvas.focus(); toast('Полоса B'"), 'keyboard and card reset actions must share the same per-band reset model');
+assert.ok(css.includes('.eq-pro-sheet .band-toggle.band-reset:hover') && css.includes('.eq-pro-sheet .band-toggle.band-reset:focus-visible'), 'per-band reset control must have visible hover and keyboard-focus states');
