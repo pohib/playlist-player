@@ -115,14 +115,15 @@ export function calculateHeadroom(responseDb, outputGainDb=0, ceilingDb=-1) {
   let peakResponseDb=-Infinity;
   for(const raw of responseDb||[]) { const value=Number(raw); if(Number.isFinite(value)) peakResponseDb=Math.max(peakResponseDb,value); }
   if(!Number.isFinite(peakResponseDb)) peakResponseDb=0;
-  // Keep a flat or purely attenuating curve at unity; reserve the ceiling only when EQ adds positive gain.
-  const autoGainDb=peakResponseDb>0?Math.min(0,ceilingDb-peakResponseDb):0;
-  const outputPeakDb=peakResponseDb+autoGainDb+Number(outputGainDb||0);
-  const headroomDb=ceilingDb-outputPeakDb;
-  const clippingRiskDb=Math.max(0,-headroomDb);
-  const unclamped=Number(outputGainDb||0)-clippingRiskDb;
-  const recommendedOutputGainDb=clamp(unclamped,-18,18);
-  return { peakResponseDb,autoGainDb,outputPeakDb,headroomDb,clippingRiskDb,recommendedOutputGainDb,limited:unclamped < -18 };
+  // Zero-latency mode never applies automatic makeup/attenuation. Estimate the
+  // actual output peak from the EQ response plus the user's explicit output gain.
+  const autoGainDb = 0; // Kept in the result for backwards-compatible diagnostics.
+  const outputPeakDb = peakResponseDb + Number(outputGainDb || 0);
+  const headroomDb = ceilingDb - outputPeakDb;
+  const clippingRiskDb = Math.max(0, -headroomDb);
+  const unclamped = Number(outputGainDb || 0) - clippingRiskDb;
+  const recommendedOutputGainDb = clamp(unclamped, -18, 18);
+  return { peakResponseDb, autoGainDb, outputPeakDb, headroomDb, clippingRiskDb, recommendedOutputGainDb, limited: unclamped < -18 };
 }
 
 export const EQ = { defaultFreqs: [32, 90, 220, 520, 1200, 3000, 7200, 16000], maxGain: 18, minF: 20, maxF: 20000, minQ: 0.1, maxQ: 18, bands: 8 };
