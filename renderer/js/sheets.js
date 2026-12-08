@@ -410,12 +410,12 @@ export function eqSheet(ctx) {
     const pt = graphValues(event);
     const nearest = eq.freqs.map((freq, i) => ({
       i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF),
-      y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - eq.gains[i] / (2 * EQ.maxGain)
+      y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - clamp(eq.gains[i], -graphRangeDb, graphRangeDb) / (2 * graphRangeDb)
     })).map((point) => ({ ...point, distance: Math.hypot((point.x - pt.x) * canvas.clientWidth, (point.y - pt.y) * canvas.clientHeight) }))
       .sort((a, b) => a.distance - b.distance)[0];
     if (!nearest || nearest.distance > 22) {
       const frequency = EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x);
-      const gain = (0.5 - pt.y) * 2 * EQ.maxGain;
+      const gain = clamp((0.5 - pt.y) * 2 * graphRangeDb, -EQ.maxGain, EQ.maxGain);
       const created = eq.addBand(frequency, gain);
       if (created < 0) { toast('Достигнут лимит: максимум ' + EQ.maxBands + ' полос.', { error: true }); return; }
       selectedBand = created; render(); updateSelectedBand(); canvas.focus();
@@ -429,7 +429,7 @@ export function eqSheet(ctx) {
     const pt = graphValues(event);
     const nearest = eq.freqs.map((freq, i) => ({
       i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF),
-      y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - eq.gains[i] / (2 * EQ.maxGain)
+      y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - clamp(eq.gains[i], -graphRangeDb, graphRangeDb) / (2 * graphRangeDb)
     })).map((point) => ({ ...point, distance: Math.hypot((point.x - pt.x) * canvas.clientWidth, (point.y - pt.y) * canvas.clientHeight) }))
       .sort((a, b) => a.distance - b.distance)[0];
     if (!nearest || nearest.distance > 22) return;
@@ -447,7 +447,7 @@ export function eqSheet(ctx) {
         dragBand = selectedBand; canvas.dataset.dragMode = 'q-width'; canvas.dataset.qHandle = String(handleIndex.i); canvas.setPointerCapture(event.pointerId); canvas.classList.add('dragging'); return;
       }
     }
-    const hit = eq.freqs.map((freq, i) => ({ i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF), y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - eq.gains[i] / (2 * EQ.maxGain) }))
+    const hit = eq.freqs.map((freq, i) => ({ i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF), y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - clamp(eq.gains[i], -graphRangeDb, graphRangeDb) / (2 * graphRangeDb) }))
       .sort((a, b) => Math.hypot((a.x - pt.x) * canvas.clientWidth, (a.y - pt.y) * canvas.clientHeight) - Math.hypot((b.x - pt.x) * canvas.clientWidth, (b.y - pt.y) * canvas.clientHeight))[0];
     if (!hit || Math.hypot((hit.x - pt.x) * canvas.clientWidth, (hit.y - pt.y) * canvas.clientHeight) > 18) return;
     if (event.shiftKey) { selectedBand = hit.i; eq.setBypass(hit.i, !eq.bypassed[hit.i]); updateSelectedBand(); updateSliders(); return; }
