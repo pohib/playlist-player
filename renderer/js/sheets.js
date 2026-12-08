@@ -358,6 +358,18 @@ export function eqSheet(ctx) {
     'aria-pressed': String(i === selectedBand),
     onclick: () => { selectedBand = i; updateSelectedBand(); updateSliders(); requestAnimationFrame(drawCurve); }
   }, `B${i + 1}`)));
+  canvas.addEventListener('contextmenu', (event) => {
+    const pt = graphValues(event);
+    const nearest = eq.freqs.map((freq, i) => ({
+      i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF),
+      y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - eq.gains[i] / (2 * EQ.maxGain)
+    })).map((point) => ({ ...point, distance: Math.hypot((point.x - pt.x) * canvas.clientWidth, (point.y - pt.y) * canvas.clientHeight) }))
+      .sort((a, b) => a.distance - b.distance)[0];
+    if (!nearest || nearest.distance > 22) return;
+    event.preventDefault(); selectedBand = nearest.i; eq.resetBand(nearest.i);
+    updateSelectedBand(); updateSliders(); canvas.focus();
+    toast('Полоса B' + (nearest.i + 1) + ' сброшена.');
+  });
   canvas.addEventListener('pointerdown', (event) => {
     if (event.button !== undefined && event.button !== 0) return;
     const pt = graphValues(event);
@@ -402,7 +414,7 @@ export function eqSheet(ctx) {
     else if (event.key === '[' || event.key === ']') { event.preventDefault(); selectedBand = (i + (event.key === ']' ? 1 : EQ.bands - 1)) % EQ.bands; updateSelectedBand(); updateSliders(); }
     else if (event.key.toLowerCase() === 'b') { event.preventDefault(); eq.setBypass(i, !eq.bypassed[i]); updateSliders(); }
     else if (event.key.toLowerCase() === 's') { event.preventDefault(); eq.setSolo(i); updateSliders(); }
-    else if (event.key === 'Home') { event.preventDefault(); eq.setFreq(i, EQ.defaultFreqs[i]); eq.setGain(i, 0); eq.setQ(i, .707); eq.setType(i, 'peaking'); eq.setSlope(i, 12); eq.setBypass(i, false); if (eq.soloBand != null) eq.setSolo(eq.soloBand); updateSliders(); }
+    else if (event.key === 'Home') { event.preventDefault(); eq.resetBand(i); updateSliders(); toast('Полоса B' + (i + 1) + ' сброшена.'); }
   });
   const endGraphDrag = () => { dragBand = null; canvas.classList.remove('dragging'); delete canvas.dataset.dragMode; delete canvas.dataset.dragStartY; delete canvas.dataset.dragStartQ; delete canvas.dataset.qHandle; };
   canvas.addEventListener('pointerup', endGraphDrag); canvas.addEventListener('pointercancel', endGraphDrag);
@@ -437,7 +449,7 @@ export function eqSheet(ctx) {
       return h('div.band' + (selectedBand === i ? '.selected' : ''), h('button.band-head', { type: 'button', title: `Выбрать полосу B${i+1}`, onclick: () => { selectedBand = i; updateSelectedBand(); canvas.focus(); } }, h('span.band-number', `B${i+1}`), h('div.db', (eq.gains[i] > 0 ? '+' : '') + eq.gains[i].toFixed(1) + ' dB')), h('div.band-actions',
         h('button.band-toggle.band-bypass' + (eq.bypassed[i] ? '.active' : ''), { title: eq.bypassed[i] ? 'Включить полосу' : 'Обойти полосу', 'aria-pressed': String(eq.bypassed[i]), onclick: () => eq.setBypass(i, !eq.bypassed[i]) }, 'BYP'),
         h('button.band-toggle.band-solo' + (eq.soloBand === i ? '.active' : ''), { title: eq.soloBand === i ? 'Отключить Solo' : 'Прослушать только эту полосу', 'aria-pressed': String(eq.soloBand === i), onclick: () => eq.setSolo(i) }, 'S'),
-        h('button.band-toggle.band-reset', { title: `Сбросить параметры полосы B${i+1}`, 'aria-label': `Сбросить полосу B${i+1}`, onclick: () => { eq.resetBand(i); selectedBand = i; updateSliders(); } }, icon('rotate-ccw', 13))),
+        h('button.band-toggle.band-reset', { title: `Сбросить параметры полосы B${i+1}`, 'aria-label': `Сбросить полосу B${i+1}`, onclick: () => { eq.resetBand(i); selectedBand = i; updateSliders(); canvas.focus(); toast('Полоса B' + (i + 1) + ' сброшена.'); } }, icon('rotate-ccw', 13))),
         sl, type, slope,
         h('div.band-values',
           h('label.band-value', h('span', 'Частота · Hz'), h('input.band-number.band-freq', { type: 'number', min: lo.toFixed(1), max: hi.toFixed(1), step: '1', value: Math.round(eq.freqs[i]), onchange: (e) => eq.setFreq(i, Number(e.target.value)) })),
@@ -451,7 +463,7 @@ export function eqSheet(ctx) {
       h('div.presets', [...eq.allPresets.map((p) => h('button.chip' + (eq.presetName === p.name ? '.on' : ''), { onclick: () => eq.applyPreset(p.name) }, p.name,
         eq.isUser(p.name) ? h('span.x', { title: 'Удалить', onclick: (e) => { e.stopPropagation(); eq.deleteUserPreset(p.name); } }, icon('x', 12)) : null)),
         h('button.chip', { onclick: async () => { const n = await promptDialog({ title: 'Сохранить пресет', placeholder: 'Название пресета' }); if (n != null && !eq.saveUserPreset(n)) toast('Это имя занято встроенным пресетом или пустое.', { error: true }); } }, icon('plus', 13), 'Сохранить свой')]),
-      bands, h('div.help', { style: { padding: 0 } }, 'Восемь независимых полос: Bell, Low/High Shelf, Notch, Low-pass и High-pass. Автокомпенсация рассчитывается по суммарному отклику каскада, а панель запаса по уровню показывает риск превышения −1 dBFS; цветная заливка выделяет вклад выбранной полосы; пунктир показывает итог без неё; янтарные зоны отмечают взаимную компенсацию; строка под графиком показывает точные значения под курсором; Shift + щелчок по маркеру переключает BYP; фазовая кривая учитывает выключенные и обойдённые полосы. Для Low/High-pass доступны реальные каскадные спады 12/24/36/48 дБ на октаву. BYP временно обходит выбранную полосу без изменения остальных настроек; S изолирует полосу для прослушивания. Частота, усиление и Q доступны через график и регуляторы. Нажмите заголовок карточки для выбора полосы; Ctrl+C копирует её параметры, Ctrl+V вставляет их в выбранную полосу.')]);
+      bands, h('div.help', { style: { padding: 0 } }, 'Восемь независимых полос: Bell, Low/High Shelf, Notch, Low-pass и High-pass. Автокомпенсация рассчитывается по суммарному отклику каскада, а панель запаса по уровню показывает риск превышения −1 dBFS; цветная заливка выделяет вклад выбранной полосы; пунктир показывает итог без неё; янтарные зоны отмечают взаимную компенсацию; строка под графиком показывает точные значения под курсором; Shift + щелчок по маркеру переключает BYP; правый щелчок по точке сбрасывает только эту полосу; Home сбрасывает выбранную полосу; фазовая кривая учитывает выключенные и обойдённые полосы. Для Low/High-pass доступны реальные каскадные спады 12/24/36/48 дБ на октаву. BYP временно обходит выбранную полосу без изменения остальных настроек; S изолирует полосу для прослушивания. Частота, усиление и Q доступны через график и регуляторы. Нажмите заголовок карточки для выбора полосы; Ctrl+C копирует её параметры, Ctrl+V вставляет их в выбранную полосу.')]);
     requestAnimationFrame(drawCurve);
   };
   let timer; const un = eq.onChange(() => { clearTimeout(timer); timer = setTimeout(() => { requestAnimationFrame(drawCurve); updateSliders(); }, 0); });
