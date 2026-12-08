@@ -127,7 +127,7 @@ assert.equal(eq.slopes[0], 36, 'A/B snapshots must include filter slope settings
 assert.equal(eq.soloBand, 5, 'A/B snapshots must preserve the auditioned solo band');
 assert.equal(eq.selectAB('B'), true, 'A/B should restore the saved B state');
 assert.equal(eq.gains[2], -5, 'B snapshot should remain independent of A');
-assert.equal(eq.soloBand, null, 'B snapshot must restore its own non-solo state');
+assert.equal(eq.soloBand, 5, 'B snapshot must restore its captured solo audition state independently of A');
 eq.setSolo(3);
 assert.equal(eq.nodes[3].type, 'bandpass', 'solo should audition the selected frequency range using a band-pass filter');
 assert.equal(eq.stages[3].wet.gain.value, 1, 'solo should keep the selected band active');
