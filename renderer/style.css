@@ -1325,3 +1325,5 @@ button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini {
 .mini .mini-seek:hover::-webkit-slider-thumb { opacity:1; transform:scale(1.2); }
 .mini .mini-seek::-moz-range-thumb { width:7px; height:7px; border-radius:50%; background:#fff; border:2px solid var(--a); box-shadow:0 0 0 3px rgba(var(--a-rgb),.14); }
 @media (max-width:999px) { .mini .mini-seek-row { display:none !important; } }
+
+@media (min-width:1000px) { .mini .mprog { display:none; } }
