@@ -29,7 +29,7 @@ contextBridge.exposeInMainWorld('api', {
   readClipboard: call('clipboard:read'),
   writeClipboard: call('clipboard:write'),
   appInfo: call('app:info'),
-  updates: { status: call('app:update:status'), check: call('app:update:check'), download: call('app:update:download'), install: call('app:update:install') },
+  updates: { check: call('app:update:check'), status: call('app:update:status'), download: call('app:update:download'), install: call('app:update:install') },
   windowTheme: { set: call('window:theme') },
   on: (ch, fn) => { const h = (_e, ...a) => fn(...a); ipcRenderer.on(ch, h); return () => ipcRenderer.removeListener(ch, h); },
 });
