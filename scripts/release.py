@@ -127,6 +127,8 @@ def localize_subject(subject: str, prefix: str, category_hint: str | None = None
             "Исправлена обработка очереди воспроизведения.",
         "throttle spectrum processing and pause idle audio analysis":
             "Снижена нагрузка на iPhone: спектр анализируется реже, а аудиоанализатор отключается на паузе.",
+        "isolate playback clock updates from player views":
+            "Обновление времени воспроизведения изолировано от основного интерфейса плеера, чтобы не перерисовывать обложку и элементы управления на каждом тике.",
     }
     if key in exact:
         return exact[key]

@@ -411,9 +411,24 @@ struct SpectrumAnalyzerBackground: View {
 
 
 
+private struct MiniPlayerProgress: View {
+    @EnvironmentObject private var clock: PlaybackClock
+
+    var body: some View {
+        GeometryReader { geometry in
+            let progress = clock.duration > 0 ? min(1, clock.currentTime / clock.duration) : 0
+            Capsule().fill(Color.white.opacity(0.10))
+            Capsule().fill(Theme.accentGradient)
+                .frame(width: geometry.size.width * progress, height: 3)
+        }
+        .frame(height: 3)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 8)
+    }
+}
+
 struct MiniPlayer: View {
     @EnvironmentObject var player: PlayerManager
-    @EnvironmentObject var clock: PlaybackClock
     @AppStorage("app.spectrum.mini.enabled") private var spectrumEnabled = false
     let onTap: () -> Void
 
@@ -473,15 +488,7 @@ struct MiniPlayer: View {
                     .padding(.bottom, 5)
             }
 
-            GeometryReader { g in
-                let progress = clock.duration > 0 ? min(1, clock.currentTime / clock.duration) : 0
-                Capsule().fill(Color.white.opacity(0.10))
-                Capsule().fill(Theme.accentGradient)
-                    .frame(width: g.size.width * progress, height: 3)
-            }
-            .frame(height: 3)
-            .padding(.horizontal, 14)
-            .padding(.bottom, 8)
+            MiniPlayerProgress()
         }
         .background {
             let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)

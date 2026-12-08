@@ -83,6 +83,10 @@ class ReleaseVersionTests(unittest.TestCase):
             "спектр анализируется реже",
             localize_subject("perf(ios): throttle spectrum processing and pause idle audio analysis", "perf").lower(),
         )
+        self.assertIn(
+            "изолировано от основного интерфейса",
+            localize_subject("perf(ios): isolate playback clock updates from player views", "perf").lower(),
+        )
 
     def test_changelog_deduplicates_repeated_entries(self):
         notes = changelog_section("1.5.6", [

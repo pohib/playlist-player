@@ -2,16 +2,109 @@ import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
 
-struct FullPlayerView: View {
-    @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject var player: PlayerManager
-    @AppStorage("app.spectrum.full.enabled") private var spectrumEnabled = true
-    @EnvironmentObject var clock: PlaybackClock
-    @EnvironmentObject var library: LibraryStore
+private struct FullPlayerSeekBar: View {
+    @EnvironmentObject private var player: PlayerManager
+    @EnvironmentObject private var clock: PlaybackClock
     @State private var scrubbing = false
     @State private var scrubValue = 0.0
     @State private var playbackAnchorTime = 0.0
     @State private var playbackAnchorDate = Date()
+
+    private var displayedTime: Double {
+        scrubbing ? scrubValue : clock.currentTime
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !player.isPlaying || scrubbing)) { timeline in
+                GeometryReader { geometry in
+                    let width = max(geometry.size.width, 1)
+                    let duration = max(clock.duration, 1)
+                    let elapsed = max(0, timeline.date.timeIntervalSince(playbackAnchorDate))
+                    let smoothTime = player.isPlaying ? playbackAnchorTime + elapsed : clock.currentTime
+                    let time = scrubbing ? scrubValue : min(clock.duration, max(0, smoothTime))
+                    let progress = min(1, max(0, time / duration))
+                    let knobX = width * progress
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.13))
+                            .frame(height: 7)
+                        Capsule().fill(Theme.accentGradient)
+                            .frame(width: max(7, knobX), height: 7)
+                        Circle()
+                            .fill(Color.white)
+                            .frame(width: 19, height: 19)
+                            .shadow(color: Theme.accentA.opacity(0.72), radius: 9, y: 0)
+                            .shadow(color: Theme.accentB.opacity(0.42), radius: 15, y: 2)
+                            .position(x: min(width - 9.5, max(9.5, knobX)), y: geometry.size.height / 2)
+                    }
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                guard clock.duration > 0 else { return }
+                                scrubbing = true
+                                let fraction = min(1, max(0, value.location.x / width))
+                                scrubValue = fraction * clock.duration
+                            }
+                            .onEnded { _ in
+                                guard clock.duration > 0 else { scrubbing = false; return }
+                                player.seek(to: scrubValue)
+                                playbackAnchorTime = scrubValue
+                                playbackAnchorDate = Date()
+                                scrubbing = false
+                            }
+                    )
+                }
+            }
+            .onAppear {
+                playbackAnchorTime = clock.currentTime
+                playbackAnchorDate = Date()
+            }
+            .onChange(of: clock.currentTime) { newValue in
+                guard !scrubbing else { return }
+                playbackAnchorTime = newValue
+                playbackAnchorDate = Date()
+            }
+            .frame(height: 28)
+
+            HStack {
+                Text(formatTime(displayedTime))
+                Spacer()
+                Text(formatTime(clock.duration))
+            }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct FullPlayerStatusLine: View {
+    @EnvironmentObject private var player: PlayerManager
+    @EnvironmentObject private var clock: PlaybackClock
+
+    var body: some View {
+        Group {
+            if let remaining = clock.sleepRemaining {
+                Text("Таймер сна: \(formatTime(remaining))")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if player.sleepAfterTrack {
+                Text("Остановится после этого трека")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if player.playbackRate != 1 {
+                Text("Скорость \(String(format: "%g×", player.playbackRate))")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct FullPlayerView: View {
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject var player: PlayerManager
+    @AppStorage("app.spectrum.full.enabled") private var spectrumEnabled = true
+    @EnvironmentObject var library: LibraryStore
     @State private var showQueue = false
     @State private var showSleepTimer = false
     @State private var coverDragOffset: CGFloat = 0
@@ -33,66 +126,6 @@ struct FullPlayerView: View {
 
     private func rateLabel(_ r: Float) -> String {
         r == 1 ? "Обычная (1×)" : String(format: "%g×", r)
-    }
-
-    private var displayedTime: Double {
-        scrubbing ? scrubValue : clock.currentTime
-    }
-
-    private var seekBar: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !player.isPlaying || scrubbing)) { timeline in
-            GeometryReader { geometry in
-                let width = max(geometry.size.width, 1)
-                let duration = max(clock.duration, 1)
-                let elapsed = max(0, timeline.date.timeIntervalSince(playbackAnchorDate))
-                let smoothTime = player.isPlaying ? playbackAnchorTime + elapsed : clock.currentTime
-                let time = scrubbing ? scrubValue : min(clock.duration, max(0, smoothTime))
-                let progress = min(1, max(0, time / duration))
-                let knobX = width * progress
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.13))
-                        .frame(height: 7)
-                    Capsule().fill(Theme.accentGradient)
-                        .frame(width: max(7, knobX), height: 7)
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: 19, height: 19)
-                        .shadow(color: Theme.accentA.opacity(0.72), radius: 9, y: 0)
-                        .shadow(color: Theme.accentB.opacity(0.42), radius: 15, y: 2)
-                        .position(x: min(width - 9.5, max(9.5, knobX)), y: geometry.size.height / 2)
-                }
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            guard clock.duration > 0 else { return }
-                            scrubbing = true
-                            let fraction = min(1, max(0, value.location.x / width))
-                            scrubValue = fraction * clock.duration
-                        }
-                        .onEnded { _ in
-                            guard clock.duration > 0 else { scrubbing = false; return }
-                            player.seek(to: scrubValue)
-                            playbackAnchorTime = scrubValue
-                            playbackAnchorDate = Date()
-                            scrubbing = false
-                        }
-                )
-            }
-        }
-        .onAppear {
-            playbackAnchorTime = clock.currentTime
-            playbackAnchorDate = Date()
-        }
-        .onChange(of: clock.currentTime) { newValue in
-            // The playback clock is sampled less frequently; re-anchor each sample
-            // and let TimelineView interpolate smoothly between samples at 60 Hz.
-            guard !scrubbing else { return }
-            playbackAnchorTime = newValue
-            playbackAnchorDate = Date()
-        }
-        .frame(height: 28)
     }
 
     var body: some View {
@@ -275,16 +308,7 @@ struct FullPlayerView: View {
             }
 
             VStack(spacing: 10) {
-                VStack(spacing: 0) {
-                    seekBar
-                    HStack {
-                        Text(formatTime(displayedTime))
-                        Spacer()
-                        Text(formatTime(clock.duration))
-                    }
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                }
+                FullPlayerSeekBar()
 
                 HStack(spacing: 26) {
                     Button { player.shuffle.toggle() } label: {
@@ -355,14 +379,7 @@ struct FullPlayerView: View {
                 .accessibilityLabel("Скорость воспроизведения")
             }
 
-            if let remaining = clock.sleepRemaining {
-                Text("Таймер сна: \(formatTime(remaining))").font(.caption).foregroundStyle(.secondary)
-            } else if player.sleepAfterTrack {
-                Text("Остановится после этого трека").font(.caption).foregroundStyle(.secondary)
-            }
-            if player.playbackRate != 1 {
-                Text("Скорость \(String(format: "%g×", player.playbackRate))").font(.caption).foregroundStyle(.secondary)
-            }
+            FullPlayerStatusLine()
             if let error = player.errorMessage {
                 Text(error).font(.caption).foregroundStyle(.red).multilineTextAlignment(.center)
             }

@@ -47,6 +47,15 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("private var dbs: [Float]", self.equalizer)
         self.assertNotIn("var dbs = [Float](repeating: -120, count: bars)", self.equalizer)
 
+    def test_playback_clock_updates_are_isolated_from_player_layouts(self):
+        full_view = self.full_player.split("struct FullPlayerView", 1)[1]
+        self.assertNotIn("@EnvironmentObject var clock: PlaybackClock", full_view)
+        self.assertIn("FullPlayerSeekBar()", full_view)
+        self.assertIn("FullPlayerStatusLine()", full_view)
+        mini_view = self.components.split("struct MiniPlayer: View", 1)[1]
+        self.assertNotIn("@EnvironmentObject var clock: PlaybackClock", mini_view)
+        self.assertIn("MiniPlayerProgress()", mini_view)
+
 
 if __name__ == "__main__":
     unittest.main()
