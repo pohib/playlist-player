@@ -140,9 +140,10 @@ const makeNode = () => ({
   context: { currentTime: 0 },
   frequency: param(1000), Q: param(1), gain: param(0),
   connect(target) { this.connections ||= []; this.connections.push(target); },
+  disconnect() { this.connections = []; },
 });
 const audioContext = {
-  createGain() { return { gain: param(1), connect(target) { this.connections ||= []; this.connections.push(target); } }; },
+  createGain() { return { gain: param(1), connect(target) { this.connections ||= []; this.connections.push(target); }, disconnect() { this.connections = []; } }; },
   createBiquadFilter() { return makeNode(); },
 };
 const bandPassResponse = calculateEqResponseDb({ enabled: true, gains: [0], freqs: [1000], q: [2], types: ['bandpass'], slopes: [12], bypassed: [false], soloBand: null }, { sampleRate: 48000, points: 2048 });
@@ -165,6 +166,17 @@ assert.equal(eq.stages[EQ.bands].wet.gain.value, 0, 'unused custom band slots mu
 assert.ok(eq.slopes.every((s) => s === 12), 'legacy and new EQ states should default to a 12 dB/octave slope');
 assert.equal(eq.stages[0].wet.gain.value, 1, 'enabled bands should process the signal by default');
 assert.equal(eq.stages[0].dry.gain.value, 0, 'enabled bands should not mix the dry path by default');
+assert.equal(eq.filterStageCounts[0], 1, 'a Bell band must process through one active biquad stage');
+assert.equal(eq.filterChains[0][0].connections.length, 1, 'the first Bell stage must connect directly to the wet path');
+assert.equal(eq.filterChains[0][1].connections.length, 0, 'unused biquad stages must remain disconnected from the audio graph');
+eq.setType(0, 'lowpass'); eq.setSlope(0, 48);
+assert.equal(eq.filterStageCounts[0], 4, '48 dB/octave low-pass must activate exactly four cascaded stages');
+assert.equal(eq.filterChains[0][0].connections[0], eq.filterChains[0][1], 'active slope stages must be connected in series');
+assert.equal(eq.filterChains[0][3].connections[0], eq.stages[0].wet, 'the final active slope stage must feed the wet path');
+eq.setSlope(0, 12);
+assert.equal(eq.filterStageCounts[0], 1, '12 dB/octave low-pass must return to one active stage');
+assert.equal(eq.filterChains[0][1].connections.length, 0, 'deactivated slope stages must be disconnected');
+eq.setType(0, 'peaking');
 const dynamicEq = new EqualizerModel();
 dynamicEq.build(audioContext);
 const addedBand = dynamicEq.addBand(8500, 4.5);
