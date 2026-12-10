@@ -61,8 +61,8 @@ component IconButton inherits Rectangle {
 
 export component AppWindow inherits Window {
     title: "Playlist Player";
-    width: 1360px;
-    height: 900px;
+    preferred-width: 1360px;
+    preferred-height: 900px;
     min-width: 900px;
     min-height: 640px;
     background: #0a0a17;
@@ -229,7 +229,7 @@ export component AppWindow inherits Window {
                         }
 
                         ScrollView {
-                            viewport-width: 100%;
+                            width: 100%;
                             VerticalLayout {
                                 spacing: 0px;
                                 FlexboxLayout {
