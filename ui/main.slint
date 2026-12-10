@@ -54,9 +54,9 @@ component IconButton inherits Rectangle {
     callback clicked();
     width: 36px;
     height: 36px;
-    background: active ? root.accent_soft : quiet ? #191824 : #201f2b;
+    background: active ? root.accent_soft : quiet ? #12ffffff : #18ffffff;
     border-width: 1px;
-    border-color: active ? root.accent : quiet ? #302c3a : #393744;
+    border-color: active ? root.accent : quiet ? #20ffffff : #28ffffff;
     border-radius: 12px;
     if root.icon_image.width > 0 : Image {
         source: root.icon_image;
@@ -107,14 +107,14 @@ export component AppWindow inherits Window {
     in-out property <int> theme_choice: 1;
     // Palette tokens mirror Electron's --bg-top/--bg-bottom, --a-rgb,
     // --glass and --stroke variables. Theme changes propagate immediately.
-    out property <color> theme_bg: theme_choice == 0 ? #100916 : theme_choice == 2 ? #100b1b : theme_choice == 3 ? #09111c : theme_choice == 4 ? #091714 : #0a0a17;
-    out property <color> theme_bg_bottom: theme_choice == 0 ? #2a1230 : theme_choice == 2 ? #24153f : theme_choice == 3 ? #102b46 : theme_choice == 4 ? #12352f : #21123d;
+    out property <color> theme_bg: #0a0a17;
+    out property <color> theme_bg_bottom: #21123d;
     out property <color> theme_accent: theme_choice == 0 ? #ff3d8c : theme_choice == 1 ? #ff4d8f : theme_choice == 2 ? #9e5cff : theme_choice == 3 ? #3894ff : #33d1a8;
     out property <color> theme_accent_secondary: theme_choice == 0 ? #c240db : theme_choice == 1 ? #7861ff : theme_choice == 2 ? #594feb : theme_choice == 3 ? #38d1eb : #3da8f0;
     out property <color> theme_accent_soft: theme_choice == 0 ? #51243c : theme_choice == 1 ? #52243d : theme_choice == 2 ? #33224f : theme_choice == 3 ? #1d3550 : #1b4039;
-    out property <color> theme_surface: theme_choice == 0 ? #251729 : theme_choice == 2 ? #211a35 : theme_choice == 3 ? #172538 : theme_choice == 4 ? #172b29 : #21182d;
-    out property <color> theme_surface_raised: theme_choice == 0 ? #382039 : theme_choice == 2 ? #302346 : theme_choice == 3 ? #20364d : theme_choice == 4 ? #203c37 : #30203a;
-    out property <color> theme_border: theme_choice == 0 ? #75415f : theme_choice == 2 ? #59427d : theme_choice == 3 ? #365a7a : theme_choice == 4 ? #376d60 : #67405f;
+    out property <color> theme_surface: #21182d;
+    out property <color> theme_surface_raised: #30203a;
+    out property <color> theme_border: #67405f;
     out property <color> theme_text: #fffaff;
     out property <color> theme_muted: #aaa4b4;
     in-out property <bool> cover_animation: true;
@@ -156,6 +156,24 @@ export component AppWindow inherits Window {
         running: true;
         triggered => { root.ambient_phase = !root.ambient_phase; }
     }
+    // Layered ambient halos emulate Electron's two blurred pseudo-elements.
+    // Several low-alpha layers avoid a hard single-color disk and remain inexpensive.
+    Rectangle {
+        x: -180px; y: -250px; width: 680px; height: 680px;
+        background: root.theme_accent_secondary; opacity: 0.018; border-radius: 999px;
+    }
+    Rectangle {
+        x: -120px; y: -190px; width: 560px; height: 560px;
+        background: root.theme_accent_secondary; opacity: 0.026; border-radius: 999px;
+    }
+    Rectangle {
+        x: parent.width - 590px; y: parent.height - 600px; width: 650px; height: 650px;
+        background: root.theme_accent; opacity: 0.018; border-radius: 999px;
+    }
+    Rectangle {
+        x: parent.width - 530px; y: parent.height - 540px; width: 530px; height: 530px;
+        background: root.theme_accent; opacity: 0.028; border-radius: 999px;
+    }
     Rectangle {
         x: root.ambient_phase ? -120px : -220px;
         y: root.ambient_phase ? -210px : -300px;
@@ -193,7 +211,8 @@ export component AppWindow inherits Window {
 
             Rectangle {
                 height: 62px;
-                background: root.theme_surface;
+                background: #0dffffff;
+                border-width: 0px;
                 HorizontalLayout {
                     padding-left: 18px;
                     padding-right: 148px;
@@ -256,7 +275,7 @@ export component AppWindow inherits Window {
 
                         if library_status != "" : Rectangle {
                             height: 38px;
-                            background: #1b1928;
+                            background: #18ffffff;
                             border-width: 1px;
                             border-color: #3c3448;
                             border-radius: 12px;
@@ -350,7 +369,7 @@ export component AppWindow inherits Window {
                                                     y: 8px;
                                                     width: 27px;
                                                     height: 27px;
-                                                    background: #262033;
+                                                    background: #20ffffff;
                                                     border-width: 1px;
                                                     border-color: #65506a;
                                                     border-radius: 99px;
@@ -454,7 +473,7 @@ export component AppWindow inherits Window {
 
                         if selected_track_id != "" : Rectangle {
                             height: 58px;
-                            background: #26192f;
+                            background: #20ffffff;
                             border-width: 1px;
                             border-color: #71465f;
                             border-radius: 14px;
@@ -476,7 +495,7 @@ export component AppWindow inherits Window {
                                 spacing: 5px;
                                 for track[i] in tracks : Rectangle {
                                     height: 72px;
-                                    background: #1c1528;
+                                    background: #14ffffff;
                                     border-width: 1px;
                                     border-color: #44324f;
                                     border-radius: 14px;
@@ -558,7 +577,7 @@ export component AppWindow inherits Window {
 
         if add_menu_open : Rectangle {
             x: root.width - 310px; y: 66px; width: 276px; height: 252px;
-            background: #21172d; border-width: 1px; border-color: #684064; border-radius: 14px;
+            background: #d91b1425; border-width: 1px; border-color: root.theme_border; border-radius: 14px;
             VerticalLayout {
                 padding: 12px; spacing: 8px;
                 Text { text: "Добавить в библиотеку"; color: #fff5fb; font-size: 13px; font-weight: 700; }
