@@ -83,7 +83,7 @@ fn playlist_cover_image(playlist: &serde_json::Value) -> slint::Image {
     let images = playlist_cover_images(playlist);
     images
         .into_iter()
-        .find(|image| image.size().width > 0.0)
+        .find(|image| image.size().width > 0)
         .unwrap_or_default()
 }
 
