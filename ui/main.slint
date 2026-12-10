@@ -26,7 +26,8 @@ component GlassButton inherits Rectangle {
     in property <bool> danger: false;
     callback clicked();
     height: 38px;
-    min-width: 88px;
+    min-width: 64px;
+    max-width: 180px;
     background: danger ? #321b25 : quiet ? #252332 : root.accent;
     border-width: 1px;
     border-color: danger ? #754052 : quiet ? #454050 : root.accent;
@@ -34,8 +35,9 @@ component GlassButton inherits Rectangle {
     Text {
         text: root.label;
         color: danger ? #ff9aa9 : quiet ? #d1cbd9 : #fff4fa;
-        font-size: 12px;
+        font-size: 11px;
         font-weight: 650;
+        overflow: elide;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -44,18 +46,26 @@ component GlassButton inherits Rectangle {
 
 component IconButton inherits Rectangle {
     in property <string> glyph: "";
+    in property <image> icon_image;
     in property <color> accent: #ff4d8f;
     in property <color> accent_soft: #52243d;
     in property <bool> active: false;
     in property <bool> quiet: false;
     callback clicked();
-    width: 38px;
-    height: 38px;
+    width: 36px;
+    height: 36px;
     background: active ? root.accent_soft : quiet ? #191824 : #201f2b;
     border-width: 1px;
     border-color: active ? root.accent : quiet ? #302c3a : #393744;
     border-radius: 12px;
-    Text {
+    if root.icon_image.width > 0 : Image {
+        source: root.icon_image;
+        width: 18px; height: 18px;
+        image-fit: contain;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.icon_image.width == 0 : Text {
         text: root.glyph;
         color: active ? root.accent : #d2ceda;
         font-size: 18px;
@@ -186,21 +196,22 @@ export component AppWindow inherits Window {
                 background: root.theme_surface;
                 HorizontalLayout {
                     padding-left: 18px;
-                    padding-right: 142px;
-                    spacing: 16px;
-                    if root.selected_playlist_id == "" : Text { text: "Музыка"; color: #fffaff; font-size: 20px; font-weight: 800; vertical-alignment: center; width: 110px; }
+                    padding-right: 148px;
+                    spacing: 12px;
+                    if root.selected_playlist_id == "" : Text { text: "Музыка"; color: #fffaff; font-size: 22px; font-weight: 800; vertical-alignment: center; width: 110px; }
                     if root.selected_playlist_id != "" : HorizontalLayout {
                         spacing: 10px;
-                        IconButton { accent: root.theme_accent; accent_soft: root.theme_accent_soft; glyph: "←"; quiet: true; clicked => { root.back_to_library(); } }
+                        IconButton { accent: root.theme_accent; accent_soft: root.theme_accent_soft; icon_image: @image-url("icons/back.svg"); quiet: true; clicked => { root.back_to_library(); } }
                         Text { text: root.selected_playlist_title; color: #fffaff; font-size: 18px; font-weight: 800; vertical-alignment: center; overflow: elide; }
                     }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
                     Rectangle {
-                        width: 420px; height: 38px; background: root.theme_surface_raised;
-                        border-width: 1px; border-color: root.theme_border; border-radius: 12px;
+                        width: min(440px, 36%); min-width: 190px; height: 40px;
+                        background: @linear-gradient(135deg, #1affffff, #0bffffff);
+                        border-width: 1px; border-color: #4dffffff; border-radius: 12px;
                         HorizontalLayout {
                             padding-left: 12px; padding-right: 10px; spacing: 8px;
-                            Text { text: "S"; color: root.theme_accent; font-size: 15px; font-weight: 800; vertical-alignment: center; }
+                            Image { source: @image-url("icons/search.svg"); width: 18px; height: 18px; image-fit: contain; vertical-alignment: center; }
                             LineEdit {
                                 text <=> root.search_query;
                                 placeholder-text: root.selected_playlist_id == "" ? "Поиск по библиотеке" : "Поиск в плейлисте";
@@ -209,10 +220,10 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                    if root.selected_playlist_id == "" : IconButton { glyph: "PL"; quiet: true; active: root.playlist_manager_open; clicked => { root.playlist_manager_open = !root.playlist_manager_open; } }
-                    IconButton { glyph: "EQ"; quiet: true; active: root.eq_open; clicked => { root.eq_open = true; root.settings_open = false; root.playlist_manager_open = false; } }
-                    IconButton { glyph: "SET"; quiet: true; active: root.settings_open; clicked => { root.settings_open = true; root.eq_open = false; root.playlist_manager_open = false; } }
-                    IconButton { glyph: "+"; active: root.add_menu_open; clicked => { root.add_menu_open = !root.add_menu_open; } }
+                    if root.selected_playlist_id == "" : IconButton { icon_image: @image-url("icons/playlist.svg"); quiet: true; active: root.playlist_manager_open; clicked => { root.playlist_manager_open = !root.playlist_manager_open; } }
+                    IconButton { icon_image: @image-url("icons/eq.svg"); quiet: true; active: root.eq_open; clicked => { root.eq_open = true; root.settings_open = false; root.playlist_manager_open = false; } }
+                    IconButton { icon_image: @image-url("icons/settings.svg"); quiet: true; active: root.settings_open; clicked => { root.settings_open = true; root.eq_open = false; root.playlist_manager_open = false; } }
+                    IconButton { icon_image: @image-url("icons/plus.svg"); active: root.add_menu_open; clicked => { root.add_menu_open = !root.add_menu_open; } }
                 }
             }
 
@@ -641,7 +652,7 @@ export component AppWindow inherits Window {
                     HorizontalLayout {
                         Text { text: "Управление плейлистами"; color: #fffaff; font-size: 22px; font-weight: 750; }
                         Rectangle { horizontal-stretch: 1; background: transparent; }
-                        IconButton { glyph: "×"; quiet: true; clicked => { root.playlist_manager_open = false; } }
+                        IconButton { icon_image: @image-url("icons/close.svg"); quiet: true; clicked => { root.playlist_manager_open = false; } }
                     }
                     
                     ScrollView {
@@ -751,7 +762,7 @@ export component AppWindow inherits Window {
                 HorizontalLayout {
                     Text { text: "СЕЙЧАС ИГРАЕТ"; color: root.theme_accent; font-size: 11px; font-weight: 750; vertical-alignment: center; }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                    IconButton { glyph: "⌄"; quiet: true; clicked => { root.full_player_open = false; } }
+                    IconButton { icon_image: @image-url("icons/close.svg"); quiet: true; clicked => { root.full_player_open = false; } }
                 }
                 HorizontalLayout {
                     vertical-stretch: 1; spacing: 18px;
