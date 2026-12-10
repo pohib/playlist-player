@@ -390,7 +390,8 @@ fn run_app() -> anyhow::Result<()> {
 
     let window = AppWindow::new()?;
     if let Some(preferences) = storage::load_state(&data_dir, "prefs.json")? {
-        window.set_theme_choice(preferences["themeChoice"].as_i64().unwrap_or(0).clamp(0, 4) as i32);
+        window
+            .set_theme_choice(preferences["themeChoice"].as_i64().unwrap_or(0).clamp(0, 4) as i32);
         window.set_cover_animation(preferences["coverAnimation"].as_bool().unwrap_or(true));
         window.set_spectrum_list(preferences["spectrumList"].as_bool().unwrap_or(true));
         window.set_spectrum_mini(preferences["spectrumMini"].as_bool().unwrap_or(true));
@@ -403,7 +404,9 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         let preferences_dir = data_dir.clone();
         window.on_preferences_changed(move || {
-            let Some(window) = weak.upgrade() else { return; };
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
             let preferences = json!({
                 "themeChoice": window.get_theme_choice(),
                 "coverAnimation": window.get_cover_animation(),
