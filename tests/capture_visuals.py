@@ -133,7 +133,7 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
             fixtures: dict[str, Path]) -> None:
     env = os.environ.copy()
     env.update({"SLINT_BACKEND": "headless", "SLINT_MCP_PORT": str(port),
-                "SLINT_EMIT_DEBUG_INFO": "1"})
+                "SLINT_EMIT_DEBUG_INFO": "1", "RUST_BACKTRACE": "full"})
     for index in range(4):
         env[f"PLAYLIST_PLAYER_VISUAL_COVER_{index}"] = str(fixtures[f"cover_{index}"])
     env["PLAYLIST_PLAYER_VISUAL_TRACK_COVER"] = str(fixtures["track_cover"])
@@ -169,6 +169,12 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait(timeout=5)
+        except Exception as error:
+            details = log_path.read_text(encoding="utf-8", errors="replace")
+            raise RuntimeError(
+                f"{error}; capture process diagnostics from {log_path.name}:\\n"
+                f"{details[-16000:]}"
+            ) from error
     if process.returncode not in (0, -15):
         details = log_path.read_text(encoding="utf-8", errors="replace")
         raise RuntimeError(
