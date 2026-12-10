@@ -618,7 +618,7 @@ fn main() -> anyhow::Result<()> {
                 window.set_library_status("Сканируем папки с музыкой…".into());
             }
             let tx = tx.clone();
-            std::thread::Builder::new()
+            let spawn_result = std::thread::Builder::new()
                 .name("playlist-folder-scan".to_owned())
                 .spawn(move || {
                     let mut files = Vec::new();
@@ -640,11 +640,11 @@ fn main() -> anyhow::Result<()> {
                     if tx.send((files, title, errors)).is_err() {
                         tracing::debug!("folder scan result receiver was dropped");
                     }
-                })
-                .unwrap_or_else(|error| {
-                    *busy.borrow_mut() = false;
-                    tracing::error!(%error, "could not start folder scan");
                 });
+            if let Err(error) = spawn_result {
+                *busy.borrow_mut() = false;
+                tracing::error!(%error, "could not start folder scan");
+            }
         });
     }
     {
@@ -672,18 +672,18 @@ fn main() -> anyhow::Result<()> {
             } else {
                 new_title.to_string()
             };
-            std::thread::Builder::new()
+            let spawn_result = std::thread::Builder::new()
                 .name("playlist-import".to_owned())
                 .spawn(move || {
                     let (tracks, errors) = import_audio_paths(&job.files, &covers_dir);
                     if tx.send((destination, new_title, tracks, errors)).is_err() {
                         tracing::debug!("import result receiver was dropped");
                     }
-                })
-                .unwrap_or_else(|error| {
-                    *busy.borrow_mut() = false;
-                    tracing::error!(%error, "could not start background import");
                 });
+            if let Err(error) = spawn_result {
+                *busy.borrow_mut() = false;
+                tracing::error!(%error, "could not start background import");
+            }
         });
     }
     {
