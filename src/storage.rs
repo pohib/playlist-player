@@ -252,6 +252,20 @@ mod tests {
     }
 
     #[test]
+    fn preference_state_round_trips_atomically() {
+        let dir = tempfile::tempdir().unwrap();
+        let value = json!({
+            "themeChoice": 3,
+            "coverAnimation": false,
+            "spectrumFull": true,
+            "futurePreference": {"preserve": true}
+        });
+        save_state(dir.path(), "prefs.json", &value).unwrap();
+        assert_eq!(load_state(dir.path(), "prefs.json").unwrap(), Some(value));
+        assert_eq!(load_state(dir.path(), "missing.json").unwrap(), None);
+    }
+
+    #[test]
     fn native_state_wins_and_legacy_sidecars_are_not_overwritten() {
         let root = tempfile::tempdir().unwrap();
         let legacy = root.path().join("legacy");
