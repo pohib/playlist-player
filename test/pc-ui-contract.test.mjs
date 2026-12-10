@@ -360,3 +360,7 @@ assert.ok(playback.includes('this.history = this.history.slice(-200)') && playba
 
 assert.ok(equalizer.includes("format: 'playlist-player-eq', version: 1") && equalizer.includes('importSettingsJSON(raw)') && equalizer.includes('source.freqs.some') && equalizer.includes('source.types.some'), 'EQ JSON import must validate the versioned schema and all band parameters before applying');
 assert.ok(sheets.includes('eq.exportSettingsJSON()') && sheets.includes('eq.importSettingsJSON(raw)') && sheets.includes("'Экспорт JSON'") && sheets.includes("'Импорт JSON'"), 'EQ workbench must provide JSON settings export and validated import actions');
+
+assert.ok(equalizer.includes('setBandParams(i, values = {})') && equalizer.includes('this.save();\n    return true;'), 'EQ model must batch frequency, gain and Q updates into one persistence, DSP and notification pass');
+assert.ok(sheets.includes("eq.setBandParams(dragBand, { q:octavesToQ(halfOctaves * 2) })") && sheets.includes('eq.setBandParams(dragBand, values)'), 'all graph drag modes must commit at most one atomic model update per animation frame');
+assert.ok(!sheets.includes("eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x))"), 'graph pointer processing must not independently persist frequency and gain changes');

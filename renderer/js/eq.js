@@ -289,6 +289,26 @@ export class EqualizerModel {
     if (this.soloBand === i) this.soloBand = null; else if (this.soloBand != null && this.soloBand > i) this.soloBand--;
     this.presetName = null; this.save(); return true;
   }
+  setBandParams(i, values = {}) {
+    if (!Number.isInteger(i) || i < 0 || i >= this.gains.length || !values || typeof values !== 'object') return false;
+    let changed = false;
+    if (Object.hasOwn(values, 'freq')) {
+      const [lo, hi] = this.freqRange(i), next = clamp(Number(values.freq), lo, hi);
+      if (Number.isFinite(next) && Math.abs(next - this.freqs[i]) >= 0.1) { this.freqs[i] = next; changed = true; }
+    }
+    if (Object.hasOwn(values, 'gain') && !['lowpass','highpass','bandpass','allpass'].includes(this.types[i])) {
+      const next = clamp(Math.round(Number(values.gain) * 10) / 10, -EQ.maxGain, EQ.maxGain);
+      if (Number.isFinite(next) && next !== this.gains[i]) { this.gains[i] = next; changed = true; }
+    }
+    if (Object.hasOwn(values, 'q')) {
+      const next = clamp(Number(values.q), EQ.minQ, EQ.maxQ);
+      if (Number.isFinite(next) && Math.abs(next - this.q[i]) > 1e-6) { this.q[i] = next; changed = true; }
+    }
+    if (!changed) return false;
+    this.presetName = null;
+    this.save();
+    return true;
+  }
   setFreq(i, f) { const [lo, hi] = this.freqRange(i); const n = clamp(f, lo, hi); if (Math.abs(n - this.freqs[i]) < 0.1) return; this.presetName = null; this.freqs[i] = n; this.save(); }
   setQ(i, v) { this.presetName = null; this.q[i] = clamp(v, EQ.minQ, EQ.maxQ); this.save(); }
   resetBand(i) {
