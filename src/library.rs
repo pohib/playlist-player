@@ -14,10 +14,18 @@ impl Library {
             if !playlist.is_object() {
                 *playlist = json!({"id": Uuid::new_v4().to_string(), "title": "Без названия", "tracks": []});
             }
-            if !playlist.get("id").and_then(Value::as_str).is_some_and(|id| !id.is_empty()) {
+            if !playlist
+                .get("id")
+                .and_then(Value::as_str)
+                .is_some_and(|id| !id.is_empty())
+            {
                 playlist["id"] = json!(Uuid::new_v4().to_string());
             }
-            if !playlist.get("title").and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty() && !s.eq_ignore_ascii_case("null")) {
+            if !playlist
+                .get("title")
+                .and_then(Value::as_str)
+                .is_some_and(|s| !s.trim().is_empty() && !s.eq_ignore_ascii_case("null"))
+            {
                 playlist["title"] = json!("Без названия");
             }
             if !playlist.get("tracks").is_some_and(Value::is_array) {
@@ -28,13 +36,25 @@ impl Library {
                     if !track.is_object() {
                         *track = json!({});
                     }
-                    if !track.get("id").and_then(Value::as_str).is_some_and(|id| !id.is_empty()) {
+                    if !track
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .is_some_and(|id| !id.is_empty())
+                    {
                         track["id"] = json!(Uuid::new_v4().to_string());
                     }
-                    if !track.get("title").and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty() && !s.eq_ignore_ascii_case("null")) {
+                    if !track
+                        .get("title")
+                        .and_then(Value::as_str)
+                        .is_some_and(|s| !s.trim().is_empty() && !s.eq_ignore_ascii_case("null"))
+                    {
                         track["title"] = json!("Без названия");
                     }
-                    if !track.get("artist").and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty()) {
+                    if !track
+                        .get("artist")
+                        .and_then(Value::as_str)
+                        .is_some_and(|s| !s.trim().is_empty())
+                    {
                         track["artist"] = json!("Неизвестный исполнитель");
                     }
                 }
@@ -43,9 +63,13 @@ impl Library {
         Self { playlists }
     }
 
-    pub fn all(&self) -> &[Value] { &self.playlists }
+    pub fn all(&self) -> &[Value] {
+        &self.playlists
+    }
 
-    pub fn into_vec(self) -> Vec<Value> { self.playlists }
+    pub fn into_vec(self) -> Vec<Value> {
+        self.playlists
+    }
 
     pub fn ordered(&self) -> Vec<&Value> {
         let mut rows: Vec<(usize, &Value)> = self.playlists.iter().enumerate().collect();
@@ -53,11 +77,21 @@ impl Library {
             let af = a.get("id").and_then(Value::as_str) == Some(FAVORITES_ID);
             let bf = b.get("id").and_then(Value::as_str) == Some(FAVORITES_ID);
             bf.cmp(&af)
-                .then_with(|| b.get("isPinned").and_then(Value::as_bool).unwrap_or(false)
-                    .cmp(&a.get("isPinned").and_then(Value::as_bool).unwrap_or(false)))
                 .then_with(|| {
-                    let ao = a.get("playlistOrder").and_then(Value::as_i64).unwrap_or(*ai as i64);
-                    let bo = b.get("playlistOrder").and_then(Value::as_i64).unwrap_or(*bi as i64);
+                    b.get("isPinned")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false)
+                        .cmp(&a.get("isPinned").and_then(Value::as_bool).unwrap_or(false))
+                })
+                .then_with(|| {
+                    let ao = a
+                        .get("playlistOrder")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(*ai as i64);
+                    let bo = b
+                        .get("playlistOrder")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(*bi as i64);
                     ao.cmp(&bo)
                 })
                 .then_with(|| ai.cmp(bi))
@@ -66,57 +100,102 @@ impl Library {
     }
 
     fn index(&self, id: &str) -> Option<usize> {
-        self.playlists.iter().position(|p| p.get("id").and_then(Value::as_str) == Some(id))
+        self.playlists
+            .iter()
+            .position(|p| p.get("id").and_then(Value::as_str) == Some(id))
     }
 
     pub fn create_playlist(&mut self, title: &str) -> String {
         let id = Uuid::new_v4().to_string();
-        let title = if title.trim().is_empty() { "Новый плейлист" } else { title.trim() };
-        let order = self.playlists.iter().filter(|p| p.get("id").and_then(Value::as_str) != Some(FAVORITES_ID)).count() as i64;
-        self.playlists.push(json!({"id": id, "title": title, "tracks": [], "playlistOrder": order}));
+        let title = if title.trim().is_empty() {
+            "Новый плейлист"
+        } else {
+            title.trim()
+        };
+        let order = self
+            .playlists
+            .iter()
+            .filter(|p| p.get("id").and_then(Value::as_str) != Some(FAVORITES_ID))
+            .count() as i64;
+        self.playlists
+            .push(json!({"id": id, "title": title, "tracks": [], "playlistOrder": order}));
         self.reindex();
         id
     }
 
     pub fn rename_playlist(&mut self, id: &str, title: &str) -> bool {
-        if title.trim().is_empty() { return false; }
-        let Some(index) = self.index(id) else { return false; };
+        if title.trim().is_empty() {
+            return false;
+        }
+        let Some(index) = self.index(id) else {
+            return false;
+        };
         self.playlists[index]["title"] = json!(title.trim());
         true
     }
 
     pub fn delete_playlist(&mut self, id: &str) -> bool {
-        if id == FAVORITES_ID { return false; }
-        let Some(index) = self.index(id) else { return false; };
+        if id == FAVORITES_ID {
+            return false;
+        }
+        let Some(index) = self.index(id) else {
+            return false;
+        };
         self.playlists.remove(index);
         self.reindex();
         true
     }
 
     pub fn set_pinned(&mut self, id: &str, pinned: bool) -> bool {
-        if id == FAVORITES_ID { return false; }
-        let Some(index) = self.index(id) else { return false; };
+        if id == FAVORITES_ID {
+            return false;
+        }
+        let Some(index) = self.index(id) else {
+            return false;
+        };
         self.playlists[index]["isPinned"] = json!(pinned);
         self.reindex();
         true
     }
 
     pub fn move_playlist(&mut self, id: &str, offset: i32) -> bool {
-        if id == FAVORITES_ID || offset == 0 { return false; }
-        let ordered = self.ordered().into_iter()
+        if id == FAVORITES_ID || offset == 0 {
+            return false;
+        }
+        let ordered = self
+            .ordered()
+            .into_iter()
             .filter(|p| p.get("id").and_then(Value::as_str) != Some(FAVORITES_ID))
             .filter_map(|p| p.get("id").and_then(Value::as_str).map(str::to_owned))
             .collect::<Vec<_>>();
-        let Some(from) = ordered.iter().position(|value| value == id) else { return false; };
+        let Some(from) = ordered.iter().position(|value| value == id) else {
+            return false;
+        };
         let to = from as i32 + offset;
-        if to < 0 || to >= ordered.len() as i32 { return false; }
-        let Some(a) = self.index(&ordered[from]) else { return false; };
-        let Some(b) = self.index(&ordered[to as usize]) else { return false; };
-        let ap = self.playlists[a].get("isPinned").and_then(Value::as_bool).unwrap_or(false);
-        let bp = self.playlists[b].get("isPinned").and_then(Value::as_bool).unwrap_or(false);
-        if ap != bp { return false; }
+        if to < 0 || to >= ordered.len() as i32 {
+            return false;
+        }
+        let Some(a) = self.index(&ordered[from]) else {
+            return false;
+        };
+        let Some(b) = self.index(&ordered[to as usize]) else {
+            return false;
+        };
+        let ap = self.playlists[a]
+            .get("isPinned")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let bp = self.playlists[b]
+            .get("isPinned")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        if ap != bp {
+            return false;
+        }
         let moved = self.playlists.remove(a);
-        let insert_at = self.index(&ordered[to as usize]).unwrap_or(self.playlists.len());
+        let insert_at = self
+            .index(&ordered[to as usize])
+            .unwrap_or(self.playlists.len());
         self.playlists.insert(insert_at, moved);
         self.reindex();
         true
@@ -127,7 +206,10 @@ impl Library {
         let new_id = Uuid::new_v4().to_string();
         let mut copy = source;
         copy["id"] = json!(new_id);
-        let title = copy.get("title").and_then(Value::as_str).unwrap_or("Плейлист");
+        let title = copy
+            .get("title")
+            .and_then(Value::as_str)
+            .unwrap_or("Плейлист");
         copy["title"] = json!(format!("{title} (копия)"));
         copy.as_object_mut()?.remove("isPinned");
         copy.as_object_mut()?.remove("playlistOrder");
@@ -142,42 +224,102 @@ impl Library {
     }
 
     pub fn delete_track(&mut self, playlist_id: &str, track_id: &str) -> bool {
-        let Some(index) = self.index(playlist_id) else { return false; };
-        let Some(tracks) = self.playlists[index].get_mut("tracks").and_then(Value::as_array_mut) else { return false; };
+        let Some(index) = self.index(playlist_id) else {
+            return false;
+        };
+        let Some(tracks) = self.playlists[index]
+            .get_mut("tracks")
+            .and_then(Value::as_array_mut)
+        else {
+            return false;
+        };
         let before = tracks.len();
         tracks.retain(|t| t.get("id").and_then(Value::as_str) != Some(track_id));
         tracks.len() != before
     }
 
-    pub fn update_track(&mut self, playlist_id: &str, track_id: &str, title: &str, artist: &str) -> bool {
-        if title.trim().is_empty() { return false; }
-        let Some(index) = self.index(playlist_id) else { return false; };
-        let Some(track) = self.playlists[index].get_mut("tracks").and_then(Value::as_array_mut)
-            .and_then(|tracks| tracks.iter_mut().find(|t| t.get("id").and_then(Value::as_str) == Some(track_id))) else { return false; };
+    pub fn update_track(
+        &mut self,
+        playlist_id: &str,
+        track_id: &str,
+        title: &str,
+        artist: &str,
+    ) -> bool {
+        if title.trim().is_empty() {
+            return false;
+        }
+        let Some(index) = self.index(playlist_id) else {
+            return false;
+        };
+        let Some(track) = self.playlists[index]
+            .get_mut("tracks")
+            .and_then(Value::as_array_mut)
+            .and_then(|tracks| {
+                tracks
+                    .iter_mut()
+                    .find(|t| t.get("id").and_then(Value::as_str) == Some(track_id))
+            })
+        else {
+            return false;
+        };
         track["title"] = json!(title.trim());
-        track["artist"] = json!(if artist.trim().is_empty() { "Неизвестный исполнитель" } else { artist.trim() });
+        track["artist"] = json!(if artist.trim().is_empty() {
+            "Неизвестный исполнитель"
+        } else {
+            artist.trim()
+        });
         true
     }
 
     pub fn move_track(&mut self, playlist_id: &str, track_id: &str, offset: i32) -> bool {
-        let Some(index) = self.index(playlist_id) else { return false; };
-        let Some(tracks) = self.playlists[index].get_mut("tracks").and_then(Value::as_array_mut) else { return false; };
-        let Some(from) = tracks.iter().position(|t| t.get("id").and_then(Value::as_str) == Some(track_id)) else { return false; };
+        let Some(index) = self.index(playlist_id) else {
+            return false;
+        };
+        let Some(tracks) = self.playlists[index]
+            .get_mut("tracks")
+            .and_then(Value::as_array_mut)
+        else {
+            return false;
+        };
+        let Some(from) = tracks
+            .iter()
+            .position(|t| t.get("id").and_then(Value::as_str) == Some(track_id))
+        else {
+            return false;
+        };
         let to = from as i32 + offset;
-        if to < 0 || to >= tracks.len() as i32 { return false; }
+        if to < 0 || to >= tracks.len() as i32 {
+            return false;
+        }
         let track = tracks.remove(from);
         tracks.insert(to as usize, track);
         true
     }
 
     pub fn sort_tracks(&mut self, playlist_id: &str, mode: &str) -> bool {
-        let Some(index) = self.index(playlist_id) else { return false; };
-        let Some(tracks) = self.playlists[index].get_mut("tracks").and_then(Value::as_array_mut) else { return false; };
+        let Some(index) = self.index(playlist_id) else {
+            return false;
+        };
+        let Some(tracks) = self.playlists[index]
+            .get_mut("tracks")
+            .and_then(Value::as_array_mut)
+        else {
+            return false;
+        };
         match mode {
             "reverse" => tracks.reverse(),
-            "title" => tracks.sort_by(|a, b| text(a, "title").to_lowercase().cmp(&text(b, "title").to_lowercase())),
-            "artist" => tracks.sort_by(|a, b| text(a, "artist").to_lowercase().cmp(&text(b, "artist").to_lowercase())),
-            "duration" => tracks.sort_by_key(|t| t.get("duration").and_then(Value::as_f64).unwrap_or(0.0) as i64),
+            "title" => tracks.sort_by(|a, b| {
+                text(a, "title")
+                    .to_lowercase()
+                    .cmp(&text(b, "title").to_lowercase())
+            }),
+            "artist" => tracks.sort_by(|a, b| {
+                text(a, "artist")
+                    .to_lowercase()
+                    .cmp(&text(b, "artist").to_lowercase())
+            }),
+            "duration" => tracks
+                .sort_by_key(|t| t.get("duration").and_then(Value::as_f64).unwrap_or(0.0) as i64),
             _ => return false,
         }
         true
@@ -185,29 +327,45 @@ impl Library {
 
     pub fn toggle_favorite(&mut self, source_playlist_id: &str, track_id: &str) -> Option<bool> {
         let source_index = self.index(source_playlist_id)?;
-        let track = self.playlists[source_index].get("tracks")?.as_array()?.iter()
-            .find(|t| t.get("id").and_then(Value::as_str) == Some(track_id))?.clone();
+        let track = self.playlists[source_index]
+            .get("tracks")?
+            .as_array()?
+            .iter()
+            .find(|t| t.get("id").and_then(Value::as_str) == Some(track_id))?
+            .clone();
         let key = favorite_key(&track);
         if self.index(FAVORITES_ID).is_none() {
-            self.playlists.insert(0, json!({"id": FAVORITES_ID, "title": "Избранное", "tracks": []}));
+            self.playlists.insert(
+                0,
+                json!({"id": FAVORITES_ID, "title": "Избранное", "tracks": []}),
+            );
         }
         let fav_index = self.index(FAVORITES_ID)?;
-        let existing = self.playlists[fav_index].get("tracks")?.as_array()?.iter()
+        let existing = self.playlists[fav_index]
+            .get("tracks")?
+            .as_array()?
+            .iter()
             .position(|t| favorite_key(t) == key);
         if let Some(position) = existing {
-            self.playlists[fav_index]["tracks"].as_array_mut()?.remove(position);
+            self.playlists[fav_index]["tracks"]
+                .as_array_mut()?
+                .remove(position);
             Some(false)
         } else {
             let mut copy = track;
             copy["id"] = json!(Uuid::new_v4().to_string());
             copy["addedManually"] = json!(true);
-            self.playlists[fav_index]["tracks"].as_array_mut()?.insert(0, copy);
+            self.playlists[fav_index]["tracks"]
+                .as_array_mut()?
+                .insert(0, copy);
             Some(true)
         }
     }
 
     fn reindex(&mut self) {
-        let ids = self.ordered().into_iter()
+        let ids = self
+            .ordered()
+            .into_iter()
             .filter(|p| p.get("id").and_then(Value::as_str) != Some(FAVORITES_ID))
             .filter_map(|p| p.get("id").and_then(Value::as_str).map(str::to_owned))
             .collect::<Vec<_>>();
@@ -232,8 +390,12 @@ fn favorite_key(track: &Value) -> String {
             return format!("{prefix}:{id}");
         }
     }
-    format!("meta:{}|{}|{}", text(track, "artist").to_lowercase(), text(track, "title").to_lowercase(),
-        track.get("duration").and_then(Value::as_i64).unwrap_or(0))
+    format!(
+        "meta:{}|{}|{}",
+        text(track, "artist").to_lowercase(),
+        text(track, "title").to_lowercase(),
+        track.get("duration").and_then(Value::as_i64).unwrap_or(0)
+    )
 }
 
 #[cfg(test)]
@@ -248,7 +410,8 @@ mod tests {
         ])
     }
 
-    #[test] fn create_rename_delete_playlist() {
+    #[test]
+    fn create_rename_delete_playlist() {
         let mut lib = sample();
         let id = lib.create_playlist(" New ");
         assert_eq!(lib.all().last().unwrap()["title"], "New");
@@ -258,10 +421,15 @@ mod tests {
         assert!(!lib.delete_playlist(FAVORITES_ID));
     }
 
-    #[test] fn pinned_order_is_stable_and_favorites_stay_first() {
+    #[test]
+    fn pinned_order_is_stable_and_favorites_stay_first() {
         let mut lib = sample();
         lib.set_pinned("p2", true);
-        let ids = lib.ordered().iter().map(|p| text(p, "id")).collect::<Vec<_>>();
+        let ids = lib
+            .ordered()
+            .iter()
+            .map(|p| text(p, "id"))
+            .collect::<Vec<_>>();
         assert_eq!(ids, vec!["p2", "p1"]);
         lib.move_playlist("p1", -1);
         assert_eq!(text(lib.ordered()[0], "id"), "p2");
@@ -269,7 +437,8 @@ mod tests {
         assert_eq!(text(lib.ordered()[0], "id"), "p2");
     }
 
-    #[test] fn track_edit_move_sort_and_delete_preserve_unknown_fields() {
+    #[test]
+    fn track_edit_move_sort_and_delete_preserve_unknown_fields() {
         let mut lib = sample();
         assert!(lib.update_track("p1", "t1", "Renamed", "Artist"));
         assert!(lib.move_track("p1", "t1", -1));
@@ -279,14 +448,16 @@ mod tests {
         assert_eq!(lib.all()[0]["tracks"].as_array().unwrap().len(), 1);
     }
 
-    #[test] fn favorites_are_deduplicated_by_provider_identity() {
+    #[test]
+    fn favorites_are_deduplicated_by_provider_identity() {
         let mut lib = sample();
         assert_eq!(lib.toggle_favorite("p1", "t1"), Some(true));
         assert_eq!(lib.toggle_favorite("p1", "t1"), Some(false));
         assert_eq!(lib.all()[0]["id"], FAVORITES_ID);
     }
 
-    #[test] fn duplicate_creates_independent_playlist_and_track_ids() {
+    #[test]
+    fn duplicate_creates_independent_playlist_and_track_ids() {
         let mut lib = sample();
         let id = lib.duplicate_playlist("p1").unwrap();
         let copy = lib.all().iter().find(|p| text(p, "id") == id).unwrap();
