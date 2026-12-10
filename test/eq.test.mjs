@@ -500,6 +500,8 @@ const detailed = summarizeAppPerformance({ domLayout:{nodes:10000,visibleNodes:4
 assert.equal(detailed.domLayout.nodes, 10000);
 assert.equal(detailed.imageDecode.loaded, 25);
 assert.equal(detailed.probeErrors[0].name, 'test');
+const eqReport = summarizeAppPerformance({ eqResponse:{iterations:4,bands:16,points:2048,elapsedMs:32} });
+assert.equal(eqReport.eqResponse.bands, 16);
 assert.ok(Number.isFinite(Date.parse(stagedPerformance.measuredAt)), 'diagnostic report must include its timestamp');
 
 const dragEq = new EqualizerModel();

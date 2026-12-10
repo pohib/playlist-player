@@ -162,9 +162,9 @@ export function settingsSheet(ctx) {
       h('div.group', h('div.gh', 'Spotify'), ...spBlock),
       h('div.group', h('div.gh', 'Производительность приложения'),
         row('activity', 'Собрать замер производительности', h('button.btn.sm.grad', { disabled:performanceSnapshot.active, onclick:() => {
-          if (startAppPerformanceCapture(20000)) { s.close(); toast('Автодиагностика запущена на 15 секунд: приложение само проверит прокрутку и нагрузку интерфейса.'); }
+          if (startAppPerformanceCapture(20000)) { s.close(); toast('Полная автодиагностика запущена на 20 секунд: приложение проверит библиотеку, EQ, изображения и прокрутку.'); }
         } }, performanceSnapshot.active ? 'Идёт замер…' : 'Полная автодиагностика · 20 с'), 'Настройки закроются; диагностика повторно построит библиотеку, обновит строки, проверит layout, прокрутку, изображения и восстановление.'),
-        performanceSnapshot.active ? h('div.help', 'Идёт сбор кадров, длинных задач главного потока, задержек таймера и прокрутки. Продолжайте пользоваться приложением.') :
+        performanceSnapshot.active ? h('div.help', 'Идёт последовательная проверка построения библиотеки, обновления строк, DOM/layout, декодирования обложек, расчёта АЧХ/фазы EQ и прокрутки. Не переключайте экраны до завершения.') :
         performanceSnapshot.latest ? [
           row('copy', 'Результат диагностического замера', h('button.btn.sm', { type:'button', onclick:async () => { try { await api().writeClipboard(JSON.stringify({ application:'Playlist Player', ...performanceSnapshot.latest }, null, 2)); toast('Результат замера скопирован в JSON.'); } catch { toast('Не удалось скопировать результат замера.', { error:true }); } } }, icon('copy',14), 'Копировать JSON'), 'Полный отчёт со сводными показателями, памятью и профилем операций.'),
           row('gauge', 'Средняя частота кадров', h('strong', `${performanceSnapshot.latest.fps} FPS`), `P95 кадра: ${performanceSnapshot.latest.frameP95Ms} мс · максимум: ${performanceSnapshot.latest.frameMaxMs} мс`),
@@ -174,8 +174,10 @@ export function settingsSheet(ctx) {
           row('timer', 'Задержка главного потока', h('strong', `${performanceSnapshot.latest.timerDriftP95Ms} мс`), 'P95 отклонения таймера от расписания'),
           row('memory-stick', 'Память JavaScript', h('strong', performanceSnapshot.latest.memory ? `${performanceSnapshot.latest.memory.usedMB} МБ` : 'Недоступно'), performanceSnapshot.latest.memory ? `Лимит: ${performanceSnapshot.latest.memory.limitMB} МБ` : 'Chromium не предоставил heap statistics'),
           row('layers', 'DOM и ресурсы', h('strong', `${performanceSnapshot.latest.domNodes} узлов`), `${performanceSnapshot.latest.resourceCount} ресурсов · ${performanceSnapshot.latest.animationCount} активных анимаций`),
+          performanceSnapshot.latest.domLayout ? row('layout', 'DOM / layout', h('strong', `${performanceSnapshot.latest.domLayout.durationMs} мс`), `${performanceSnapshot.latest.domLayout.visibleNodes} видимых из ${performanceSnapshot.latest.domLayout.nodes} узлов`) : null,
+          performanceSnapshot.latest.eqResponse ? row('audio-waveform', 'Расчёт EQ DSP', h('strong', `${performanceSnapshot.latest.eqResponse.elapsedMs} мс`), `${performanceSnapshot.latest.eqResponse.iterations} прохода · ${performanceSnapshot.latest.eqResponse.bands} полос · ${performanceSnapshot.latest.eqResponse.points} точек АЧХ и фазы`) : null,
           ...Object.entries(performanceSnapshot.latest.operations).map(([name, value]) => row('clock', name === 'fullPlayerFirstPaint' ? 'Первое обновление полного плеера' : name, h('strong', `${value.avgMs} мс`), `P95: ${value.p95Ms} мс · максимум: ${value.maxMs} мс · замеров: ${value.count}`))
-        ] : h('div.help', 'Автоматический замер длится 15 секунд: базовая нагрузка, прокрутка доступных областей библиотеки и контрольный интервал после неё. Ничего вручную делать не нужно.')),
+        ] : h('div.help', 'Полная автодиагностика длится около 20 секунд и сама проверяет библиотеку, строки, DOM/layout, обложки, расчёт АЧХ/фазы EQ и прокрутку. Вручную ничего делать не нужно.')),
       h('div.group', h('div.gh', 'О приложении'),
         row('music', `Playlist Player Desktop ${info.version || ''}`, null, info.platform),
         ...updateBlock,
