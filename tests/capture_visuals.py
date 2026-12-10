@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Capture Slint screens through its embedded MCP server and compare with Electron references.
+
+The first rollout is report-only: pixel differences are uploaded as CI artifacts while
+the Rust UI is still being brought to parity. A threshold must not be enabled until
+the fixture data and renderer are stable across Windows runner images.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import subprocess
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from PIL import Image, ImageChops, ImageStat
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def rpc(port: int, method: str, params: dict[str, Any] | None = None,
+        session_id: str | None = None) -> tuple[dict[str, Any], str | None]:
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
+                       "params": params or {}}).encode()
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}/mcp", data=body, method="POST",
+        headers={"Content-Type": "application/json",
+                 "Accept": "application/json, text/event-stream",
+                 **({"Mcp-Session-Id": session_id} if session_id else {})},
+    )
+    with urllib.request.urlopen(request, timeout=15) as response:
+        raw = response.read().decode("utf-8")
+        session_id = response.headers.get("Mcp-Session-Id", session_id)
+    messages = [line[6:] for line in raw.splitlines() if line.startswith("data: ")]
+    if messages:
+        parsed = [json.loads(line) for line in messages if line.strip()]
+        return parsed[-1], session_id
+    return json.loads(raw), session_id
+
+
+def tool(port: int, name: str, arguments: dict[str, Any],
+         session_id: str | None) -> tuple[dict[str, Any], str | None]:
+    return rpc(port, "tools/call", {"name": name, "arguments": arguments}, session_id)
+
+
+def decode_text_content(result: dict[str, Any]) -> Any:
+    for item in result.get("result", {}).get("content", []):
+        if item.get("type") == "text":
+            try:
+                return json.loads(item["text"])
+            except (KeyError, json.JSONDecodeError):
+                continue
+    return result.get("result", {})
+
+
+def find_window_handle(value: Any) -> dict[str, str] | None:
+    if isinstance(value, dict):
+        if "index" in value and "generation" in value:
+            return {"index": str(value["index"]), "generation": str(value["generation"])}
+        for child in value.values():
+            found = find_window_handle(child)
+            if found:
+                return found
+    elif isinstance(value, list):
+        for child in value:
+            found = find_window_handle(child)
+            if found:
+                return found
+    return None
+
+
+def wait_for_server(port: int, process: subprocess.Popen[str]) -> str | None:
+    deadline = time.monotonic() + 60
+    last_error: Exception | None = None
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(f"capture app exited early with code {process.returncode}")
+        try:
+            result, session = rpc(port, "initialize", {
+                "protocolVersion": "2024-11-05", "capabilities": {},
+                "clientInfo": {"name": "playlist-player-visual-test", "version": "1.0"},
+            })
+            rpc(port, "notifications/initialized", {}, session)
+            return session
+        except (OSError, urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+            last_error = error
+            time.sleep(0.5)
+    raise RuntimeError(f"Slint MCP server did not start: {last_error}")
+
+
+def capture(executable: Path, port: int, settings: bool, output: Path) -> None:
+    env = os.environ.copy()
+    env.update({"SLINT_BACKEND": "headless", "SLINT_MCP_PORT": str(port),
+                "SLINT_EMIT_DEBUG_INFO": "1"})
+    command = [str(executable)] + (["--settings"] if settings else [])
+    process = subprocess.Popen(command, env=env, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.PIPE, text=True)
+    try:
+        session = wait_for_server(port, process)
+        windows_result, session = tool(port, "list_windows", {}, session)
+        windows = decode_text_content(windows_result)
+        handle = find_window_handle(windows)
+        if not handle:
+            raise RuntimeError(f"Slint returned no window handle: {windows!r}")
+        screenshot_result, session = tool(
+            port, "take_screenshot", {"windowHandle": handle, "imageMimeType": "image/png"}, session
+        )
+        image_items = screenshot_result.get("result", {}).get("content", [])
+        image_item = next((item for item in image_items
+                           if item.get("type") == "image" and item.get("data")), None)
+        if not image_item:
+            raise RuntimeError(f"Slint screenshot response contains no image: {screenshot_result!r}")
+        output.write_bytes(base64.b64decode(image_item["data"]))
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+
+
+def compare(reference: Path, actual: Path, output: Path, region: tuple[int, int, int, int]) -> dict[str, Any]:
+    ref = Image.open(reference).convert("RGB")
+    got = Image.open(actual).convert("RGB")
+    original_size = got.size
+    if got.size != ref.size:
+        got = got.resize(ref.size, Image.Resampling.LANCZOS)
+        got.save(actual)
+    diff = ImageChops.difference(ref, got)
+    diff.save(output)
+    stat = ImageStat.Stat(diff)
+    x, y, width, height = region
+    ref_crop = ref.crop((x, y, x + width, y + height))
+    got_crop = got.crop((x, y, x + width, y + height))
+    crop_diff = ImageChops.difference(ref_crop, got_crop)
+    crop_stat = ImageStat.Stat(crop_diff)
+    pixels = list(crop_diff.convert("L").getdata())
+    return {
+        "reference": str(reference.name),
+        "reference_size": list(ref.size),
+        "captured_size_before_normalization": list(original_size),
+        "mae_rgb": round(sum(stat.mean) / 3, 3),
+        "changed_pixels_over_24": round(sum(value > 24 for value in pixels) * 100 / len(pixels), 2),
+        "region": {"x": x, "y": y, "width": width, "height": height},
+        "region_mae_rgb": round(sum(crop_stat.mean) / 3, 3),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--exe", type=Path, required=True)
+    parser.add_argument("--baseline-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    args = parser.parse_args()
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+
+    captures = [
+        ("main", "electron-version.png", False, 8091, (0, 0, 1360, 64)),
+        ("settings", "electron-settings.png", True, 8092, (350, 35, 660, 830)),
+    ]
+    report: dict[str, Any] = {"mode": "report-only", "screens": {}}
+    for name, reference_name, settings, port, region in captures:
+        reference = args.baseline_dir / reference_name
+        if not reference.is_file():
+            raise FileNotFoundError(f"Missing canonical Electron screenshot: {reference}")
+        actual = args.output_dir / f"rust-{name}.png"
+        capture(args.exe.resolve(), port, settings, actual)
+        report["screens"][name] = compare(
+            reference, actual, args.output_dir / f"diff-{name}.png", region
+        )
+    report_path = args.output_dir / "visual-diff-report.json"
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(report_path.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    main()
