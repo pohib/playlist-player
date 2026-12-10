@@ -163,8 +163,8 @@ export function settingsSheet(ctx) {
       h('div.group', h('div.gh', 'Производительность приложения'),
         row('activity', 'Собрать замер производительности', h('button.btn.sm.grad', { disabled:performanceSnapshot.active, onclick:() => {
           if (startAppPerformanceCapture(20000)) { s.close(); toast('Полная автодиагностика запущена на 20 секунд: приложение проверит библиотеку, EQ, изображения и прокрутку.'); }
-        } }, performanceSnapshot.active ? 'Идёт замер…' : 'Полная автодиагностика · 20 с'), 'Настройки закроются; диагностика повторно построит библиотеку, обновит строки, проверит layout, прокрутку, изображения и восстановление.'),
-        performanceSnapshot.active ? h('div.help', 'Идёт последовательная проверка построения библиотеки, обновления строк, DOM/layout, декодирования обложек, расчёта АЧХ/фазы EQ и прокрутки. Не переключайте экраны до завершения.') :
+        } }, performanceSnapshot.active ? 'Идёт замер…' : 'Полная автодиагностика · 20 с'), 'Настройки закроются; диагностика проверит библиотеку, мини-плеер, краткое открытие/закрытие полного плеера (если выбран трек), EQ, обложки, layout и прокрутку. Воспроизведение не переключается.'),
+        performanceSnapshot.active ? h('div.help', 'Идёт проверка построения библиотеки, мини-плеера, полного плеера, DOM/layout, обложек, АЧХ/фазы EQ, 32768-point спектра и прокрутки. Воспроизведение не запускается и не переключается.') :
         performanceSnapshot.latest ? [
           row('copy', 'Результат диагностического замера', h('button.btn.sm', { type:'button', onclick:async () => { try { await api().writeClipboard(JSON.stringify({ application:'Playlist Player', ...performanceSnapshot.latest }, null, 2)); toast('Результат замера скопирован в JSON.'); } catch { toast('Не удалось скопировать результат замера.', { error:true }); } } }, icon('copy',14), 'Копировать JSON'), 'Полный отчёт со сводными показателями, памятью и профилем операций.'),
           row('gauge', 'Средняя частота кадров', h('strong', `${performanceSnapshot.latest.fps} FPS`), `P95 кадра: ${performanceSnapshot.latest.frameP95Ms} мс · максимум: ${performanceSnapshot.latest.frameMaxMs} мс`),
