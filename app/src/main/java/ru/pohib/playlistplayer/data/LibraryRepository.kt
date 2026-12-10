@@ -517,6 +517,7 @@ class LibraryRepository(private val context: Context, private val dao: PlaylistD
             lastSyncedAt = System.currentTimeMillis(),
             removeMissingOnSync = existing?.removeMissingOnSync ?: false,
             customCoverPath = existing?.customCoverPath,
+            coverUrl = existing?.coverUrl ?: imported.coverUrl,
             isSinglesBucket = false,
             sortOrder = existing?.sortOrder ?: 0,
             isPinned = existing?.isPinned ?: false

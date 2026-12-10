@@ -2449,6 +2449,7 @@ private fun ColumnScope.LibraryScreen(
                     item { Text("Плейлисты", color = Color.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp)) }
                     items(filteredPlaylists, key = { it.id }) { playlist ->
                         val cover = playlist.customCoverPath?.let { Uri.fromFile(File(it)).toString() }
+                            ?: playlist.coverUrl
                             ?: tracks.firstOrNull { it.playlistId == playlist.id }?.let { it.coverPath?.let { path -> Uri.fromFile(File(path)).toString() } ?: it.coverUrl }
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
@@ -2547,6 +2548,7 @@ private fun ColumnScope.LibraryScreen(
                         val playableTracks = playlistTracks.filter { it.isPlayable }
                         val firstTrack = playlistTracks.firstOrNull()
                         val cover = playlist.customCoverPath?.let { Uri.fromFile(File(it)).toString() }
+                            ?: playlist.coverUrl
                             ?: firstTrack?.let { it.coverPath?.let { path -> Uri.fromFile(File(path)).toString() } ?: it.coverUrl }
                         val sourceLabel = when {
                             playlist.sourceUrl?.contains("music.yandex", ignoreCase = true) == true -> "Яндекс"
@@ -2953,6 +2955,7 @@ private fun ColumnScope.PlaylistDetailScreen(
         val playlistEntity = playlists.firstOrNull { it.id == currentPlaylistId }
         val coverTrack = tracks.firstOrNull()
         val playlistArtwork = playlistEntity?.customCoverPath?.let { Uri.fromFile(File(it)).toString() }
+            ?: playlistEntity?.coverUrl
             ?: coverTrack?.let { it.coverPath?.let { path -> Uri.fromFile(File(path)).toString() } ?: it.coverUrl }
         val playableTracks = remember(tracks) { tracks.filter { it.isPlayable } }
         Column(Modifier.fillMaxWidth().padding(top = 0.dp, bottom = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
