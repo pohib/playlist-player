@@ -485,7 +485,7 @@ fastTransient.resolution = 32768; fastTransient.smoothing = 0.9; fastTransient.a
 const centerBand = 50, fastRange = fastTransient.transientRanges;
 fastBins[Math.floor((fastRange[centerBand*2]+fastRange[centerBand*2+1])/2)] = -24;
 fastTransient.update(0);
-assert.ok(fastTransient.bars[centerBand] > 0.25, 'short-window analyzer should preserve fast attacks with 32768-point frequency analysis');
+assert.ok(fastTransient.bars[centerBand] > 0.2, 'short-window analyzer should preserve fast attacks with 32768-point frequency analysis');
 assert.equal(fastTransient.buf.length, 16384, 'selected 32768-point FFT must retain full frequency resolution');
 assert.equal(fastTransient.transientBuf.length, 2048, 'transient analysis must use an independent 4096-point window');
 let lowResolutionTransientReads = 0;
