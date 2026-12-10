@@ -121,11 +121,14 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("preferred-width: 227px", card)
         self.assertIn("min-width: 188px", card)
         self.assertIn("horizontal-stretch: 1", card)
-        self.assertIn("height: parent.width", card)
+        self.assertIn("height: 293px", card)
+        self.assertIn("max-width: 227px", card)
         self.assertIn("background: transparent", card)
-        content_padding = re.search(r"padding-left: root\.width > 1336px \? ([^;]+);", SLINT)
-        self.assertIsNotNone(content_padding)
-        self.assertIn("1280px", content_padding.group(1))
+        self.assertIn("max-width: 1336px", SLINT)
+        self.assertIn("padding-left: 28px", SLINT)
+        self.assertIn("padding-right: 28px", SLINT)
+        self.assertNotIn("height: self.width + 66px", SLINT)
+        self.assertNotIn("padding-left: root.width >", SLINT)
 
     def test_settings_panel_tracks_electron_viewport_height(self):
         start = SLINT.index("settings_panel := Rectangle")
