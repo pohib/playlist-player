@@ -1190,6 +1190,9 @@ button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini, .mini 
 .eq-pro-sheet .eq-spectrum-control select { grid-column:1 / -1; width:100%; min-width:0; min-height:36px; box-sizing:border-box; padding:8px 34px 8px 11px; border:1px solid rgba(255,255,255,.13); border-radius:10px; color:var(--text); color-scheme:dark; background:linear-gradient(120deg,rgba(var(--a-rgb),.10),rgba(255,255,255,.055)); font:600 11px/1.3 "Segoe UI",sans-serif; }
 .eq-pro-sheet select, .eq-pro-sheet input:not([type=range]) { color-scheme:dark; color:var(--text); background-color:rgba(22,20,34,.92); border:1px solid rgba(255,255,255,.13); border-radius:9px; }
 .eq-pro-sheet select option { color:#f4f1fa; background:#211e30; }
+.eq-pro-sheet input:not([type=range]), .eq-pro-sheet textarea, .eq-pro-sheet select { box-sizing:border-box; min-width:0; max-width:100%; padding:8px 10px; font:600 11px/1.35 "Segoe UI",sans-serif; box-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 4px 12px rgba(0,0,0,.12); }
+.eq-pro-sheet input:not([type=range]):hover, .eq-pro-sheet textarea:hover, .eq-pro-sheet select:hover { border-color:rgba(255,255,255,.22); }
+.eq-pro-sheet input:not([type=range]):focus, .eq-pro-sheet textarea:focus, .eq-pro-sheet select:focus { background-color:rgba(30,26,45,.98); }
 .eq-pro-sheet .eq-spectrum-control select:focus-visible, .eq-pro-sheet select:focus-visible, .eq-pro-sheet input:not([type=range]):focus-visible { outline:1px solid rgba(var(--a-rgb),.62); outline-offset:1px; border-color:rgba(var(--a-rgb),.48); }
 .eq-pro-sheet .eq-spectrum-control-range { grid-column:1 / -1; padding:10px 12px; border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(255,255,255,.035); }
 .eq-pro-sheet .eq-spectrum-control-range > span { color:var(--text); font-weight:800; }

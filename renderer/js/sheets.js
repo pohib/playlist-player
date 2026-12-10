@@ -347,7 +347,7 @@ export function eqSheet(ctx) {
   // once per canvas size and vertical range, then composite it for each curve update.
   let graphGridCanvas = null, graphGridKey = null;
   const getGraphGrid = (width, height, d, inset) => {
-    const key = width + ':' + height + ':' + graphRangeDb;
+    const key = width + ':' + height + ':' + graphRangeDb + ':' + inset;
     if (key === graphGridKey && graphGridCanvas) return graphGridCanvas;
     if (!graphGridCanvas) graphGridCanvas = document.createElement('canvas');
     graphGridCanvas.width = width; graphGridCanvas.height = height;

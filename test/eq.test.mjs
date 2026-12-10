@@ -108,6 +108,8 @@ spectrum.configure({ sensitivityDb: 0, smoothing: 0.55, peakFall: 0.008 });
 for (let i = 0; i < 12; i++) spectrum.update();
 assert.ok(spectrum.bars.some((value) => value > 0.1), 'FFT input should produce visible spectrum bars');
 assert.ok(Math.max(...spectrum.bars) < 1 && Math.max(...spectrum.bars) > 0.9, '-6 dBFS must remain below clipping and close to the top of the full-scale range');
+assert.ok(spectrum.rawBars instanceof Float32Array, 'the analyzer should retain unsmoothed FFT band levels separately from display smoothing');
+assert.equal(spectrum.rawBars.length, BARS, 'raw FFT levels must retain all 96 logarithmic display bands');
 assert.equal(spectrum.minFrequency, 20, 'spectrum must include the 20 Hz low-frequency edge');
 assert.equal(spectrum.maxFrequency, 20000, 'spectrum must include the 20 kHz high-frequency edge');
 assert.ok(spectrum.edges[0] <= 20 / (48000 / 2048) && spectrum.edges[BARS] >= 19000 / (48000 / 2048), 'FFT buckets must span the full audible range');
