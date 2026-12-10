@@ -272,10 +272,10 @@ export component AppWindow inherits Window {
                                     alignment: start;
                                     cross-axis-alignment: start;
                                     for playlist[i] in playlists : Rectangle {
-                                        preferred-width: 252px;
-                                        min-width: 224px;
+                                        preferred-width: 264px;
+                                        min-width: 236px;
                                         max-width: 292px;
-                                        height: 344px;
+                                        height: 316px;
                                         background: #1b1426;
                                         border-width: 1px;
                                         border-color: #67405f;
@@ -284,7 +284,7 @@ export component AppWindow inherits Window {
                                             padding: 14px;
                                             spacing: 9px;
                                             Rectangle {
-                                                height: 234px;
+                                                height: 224px;
                                                 background: #39223d;
                                                 border-width: 1px;
                                                 border-color: #a45b86;
@@ -513,13 +513,16 @@ export component AppWindow inherits Window {
         }
 
         if add_menu_open : Rectangle {
-            x: root.width - 310px; y: 66px; width: 276px; height: 174px;
+            x: root.width - 310px; y: 66px; width: 276px; height: 252px;
             background: #21172d; border-width: 1px; border-color: #684064; border-radius: 14px;
             VerticalLayout {
                 padding: 12px; spacing: 8px;
                 Text { text: "Добавить в библиотеку"; color: #fff5fb; font-size: 13px; font-weight: 700; }
-                GlassButton { label: "Аудиофайлы"; clicked => { root.add_menu_open = false; root.import_files(); } }
-                GlassButton { label: "Папку с музыкой"; quiet: true; clicked => { root.add_menu_open = false; root.import_folder(); } }
+                GlassButton { label: "Добавить по ссылке..."; quiet: true; clicked => { root.add_menu_open = false; root.library_status = "Импорт по ссылке появится после переноса провайдеров"; } }
+                GlassButton { label: "Добавить аудиофайлы"; clicked => { root.add_menu_open = false; root.import_files(); } }
+                GlassButton { label: "Добавить папку с музыкой..."; quiet: true; clicked => { root.add_menu_open = false; root.import_folder(); } }
+                GlassButton { label: "Плейлисты из Яндекс Музыки..."; quiet: true; clicked => { root.add_menu_open = false; root.library_status = "Импорт Яндекс Музыки будет перенесён на следующем этапе"; } }
+                GlassButton { label: "Плейлисты из Spotify..."; quiet: true; clicked => { root.add_menu_open = false; root.library_status = "Импорт Spotify будет перенесён на следующем этапе"; } }
                 HorizontalLayout {
                     LineEdit { text <=> root.new_playlist_title; placeholder-text: "Новый плейлист"; font-size: 12px; }
                     GlassButton { label: "Создать"; clicked => { root.create_playlist(root.new_playlist_title); root.add_menu_open = false; } }
