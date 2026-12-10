@@ -38,11 +38,12 @@ pub fn legacy_data_directory() -> Option<PathBuf> {
 pub fn load_or_import_library(native_dir: &Path) -> Result<Vec<Value>> {
     fs::create_dir_all(native_dir)?;
     let native_file = native_dir.join("library.json");
-    if native_file.exists() {
-        return read_library(&native_file);
-    }
     let Some(legacy_dir) = legacy_data_directory() else {
-        return Ok(Vec::new());
+        return if native_file.exists() {
+            read_library(&native_file)
+        } else {
+            Ok(Vec::new())
+        };
     };
     import_library_from(&legacy_dir, native_dir)
 }
@@ -59,19 +60,20 @@ pub fn import_library_from(legacy_dir: &Path, native_dir: &Path) -> Result<Vec<V
     } else {
         let legacy_file = legacy_dir.join("data").join("library.json");
         if !legacy_file.is_file() {
-            return Ok(Vec::new());
+            Vec::new()
+        } else {
+            let library = read_library(&legacy_file).with_context(|| {
+                format!("cannot import legacy library {}", legacy_file.display())
+            })?;
+            let bytes = fs::read(&legacy_file)?;
+            atomic_write(&native_file, &bytes)?;
+            tracing::info!(
+                source = %legacy_file.display(),
+                playlists = library.len(),
+                "imported legacy library without modifying the original"
+            );
+            library
         }
-
-        let library = read_library(&legacy_file)
-            .with_context(|| format!("cannot import legacy library {}", legacy_file.display()))?;
-        let bytes = fs::read(&legacy_file)?;
-        atomic_write(&native_file, &bytes)?;
-        tracing::info!(
-            source = %legacy_file.display(),
-            playlists = library.len(),
-            "imported legacy library without modifying the original"
-        );
-        library
     };
 
     import_legacy_kv(legacy_dir, native_dir)?;
@@ -209,6 +211,25 @@ mod tests {
         assert_eq!(
             fs::read_to_string(legacy.join("data/history.json")).unwrap(),
             history
+        );
+    }
+
+    #[test]
+    fn imports_legacy_sidecars_even_when_native_library_already_exists() {
+        let root = tempfile::tempdir().unwrap();
+        let legacy = root.path().join("legacy");
+        let native = root.path().join("native");
+        fs::create_dir_all(legacy.join("data")).unwrap();
+        fs::create_dir_all(&native).unwrap();
+        fs::write(legacy.join("data/prefs.json"), r#"{"theme":"import-me"}"#).unwrap();
+        fs::write(native.join("library.json"), r#"[{"id":"already-native"}]"#).unwrap();
+
+        let library = import_library_from(&legacy, &native).unwrap();
+
+        assert_eq!(library[0]["id"], "already-native");
+        assert_eq!(
+            fs::read_to_string(native.join("prefs.json")).unwrap(),
+            r#"{"theme":"import-me"}"#
         );
     }
 

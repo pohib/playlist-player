@@ -29,9 +29,7 @@ fn main() -> anyhow::Result<()> {
             let title = playlist
                 .get("title")
                 .and_then(serde_json::Value::as_str)
-                .filter(|value| {
-                    !value.trim().is_empty() && !value.eq_ignore_ascii_case("null")
-                })
+                .filter(|value| !value.trim().is_empty() && !value.eq_ignore_ascii_case("null"))
                 .unwrap_or("Без названия");
             let id = playlist
                 .get("id")
@@ -59,8 +57,7 @@ fn main() -> anyhow::Result<()> {
             return;
         };
         let Some(playlist) = library_for_navigation.iter().find(|playlist| {
-            playlist.get("id").and_then(serde_json::Value::as_str)
-                == Some(playlist_id.as_str())
+            playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id.as_str())
         }) else {
             return;
         };
@@ -68,9 +65,7 @@ fn main() -> anyhow::Result<()> {
         let title = playlist
             .get("title")
             .and_then(serde_json::Value::as_str)
-            .filter(|value| {
-                !value.trim().is_empty() && !value.eq_ignore_ascii_case("null")
-            })
+            .filter(|value| !value.trim().is_empty() && !value.eq_ignore_ascii_case("null"))
             .unwrap_or("Без названия");
         let tracks = playlist
             .get("tracks")
@@ -81,9 +76,7 @@ fn main() -> anyhow::Result<()> {
                 let title = track
                     .get("title")
                     .and_then(serde_json::Value::as_str)
-                    .filter(|value| {
-                        !value.trim().is_empty() && !value.eq_ignore_ascii_case("null")
-                    })
+                    .filter(|value| !value.trim().is_empty() && !value.eq_ignore_ascii_case("null"))
                     .unwrap_or("Без названия");
                 let artist = track
                     .get("artist")
