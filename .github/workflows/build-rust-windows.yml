@@ -70,6 +70,9 @@ jobs:
           $source = "target/x86_64-pc-windows-msvc/release/playlist-player-native.exe"
           if (!(Test-Path $source)) { throw "Native Release executable was not produced: $source" }
           Copy-Item $source "dist/Playlist Player PC Rust.exe"
+          $icon = Get-ChildItem -Path "target/x86_64-pc-windows-msvc/release/build" -Filter "playlist-player.ico" -Recurse | Select-Object -First 1
+          if (!$icon) { throw "Windows application icon was not generated" }
+          Copy-Item $icon.FullName "dist/Playlist Player PC Rust.ico"
           if ((Get-Item "dist/Playlist Player PC Rust.exe").Length -lt 100KB) {
             throw "Portable executable is unexpectedly small"
           }

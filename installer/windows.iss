@@ -23,6 +23,7 @@ OutputBaseFilename=Playlist Player PC Rust Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile={#SourceDir}\\Playlist Player PC Rust.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 CloseApplications=yes
 RestartApplications=no
