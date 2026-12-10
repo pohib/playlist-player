@@ -22,6 +22,12 @@ jobs:
         with:
           ref: rust-pc-port
 
+      - name: Checkout canonical Electron UI reference
+        uses: actions/checkout@v4
+        with:
+          ref: pc-port
+          path: electron-reference
+
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -50,6 +56,8 @@ jobs:
 
       - name: Verify Electron to Rust visual parity contract
         shell: pwsh
+        env:
+          ELECTRON_STYLE_PATH: electron-reference/renderer/style.css
         run: python tests/style_parity.py
 
       - name: Run Rust tests

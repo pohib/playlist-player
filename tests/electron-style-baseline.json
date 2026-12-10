@@ -5,16 +5,17 @@
     "--bg-bottom": "#21123d",
     "--a-rgb": "255,77,143",
     "--b-rgb": "120,97,255",
+    "--a": "rgb(var(--a-rgb))",
+    "--b": "rgb(var(--b-rgb))",
+    "--grad": "linear-gradient(135deg, var(--a), var(--b))",
     "--text": "#fff",
+    "--text2": "rgba(235,235,245,.6)",
+    "--text3": "rgba(235,235,245,.32)",
     "--glass": "rgba(255,255,255,.07)",
     "--stroke": "rgba(255,255,255,.10)",
+    "--font": "\"SF Pro Rounded\", \"Segoe UI Variable Display\", \"Segoe UI\", system-ui, -apple-system, \"Helvetica Neue\", Arial, sans-serif",
     "--top-h": "52px",
-    "--mini-h": "86px"
-  },
-  "metrics": {
-    "baseFont": "14px/1.35",
-    "topbarHeight": "52px",
-    "iconButton": "36px",
-    "glassRadius": "12px"
+    "--safe-r": "0px",
+    "--safe-l": "0px"
   }
 }

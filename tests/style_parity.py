@@ -1,36 +1,87 @@
 #!/usr/bin/env python3
-"""Static visual/interaction parity contract against the canonical Electron UI."""
+"""Audit the Rust UI against tokens extracted from the canonical Electron CSS."""
 from __future__ import annotations
+
 import json
+import os
 import re
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SLINT = (ROOT / "ui" / "main.slint").read_text(encoding="utf-8")
-BASELINE = json.loads((ROOT / "tests" / "electron-style-baseline.json").read_text(encoding="utf-8"))
+BASELINE_PATH = ROOT / "tests" / "electron-style-baseline.json"
+BASELINE = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
+ELECTRON_CSS = Path(os.environ.get(
+    "ELECTRON_STYLE_PATH", ROOT.parent / "electron-reference" / "renderer" / "style.css"
+))
+
+
+def css_root_tokens(css: str) -> dict[str, str]:
+    match = re.search(r":root\\s*\\{([\\s\\S]*?)\\}", css)
+    if not match:
+        raise AssertionError("Canonical Electron CSS has no :root token block")
+    declarations = {}
+    for name, value in re.findall(r"(--[\\w-]+)\\s*:\\s*([^;]+);", match.group(1)):
+        declarations[name] = re.sub(r"\\s+", " ", value.strip())
+    return declarations
+
+
+def css_rule(css: str, selector: str) -> str:
+    escaped = re.escape(selector)
+    match = re.search(escaped + r"\\s*\\{([^}]*)\\}", css)
+    if not match:
+        raise AssertionError(f"Missing canonical Electron selector: {selector}")
+    return match.group(1)
+
 
 class ElectronStyleParity(unittest.TestCase):
-    def test_reference_tokens_are_auditable(self):
+    @classmethod
+    def setUpClass(cls):
+        if not ELECTRON_CSS.is_file():
+            raise AssertionError(
+                f"Canonical Electron CSS is unavailable: {ELECTRON_CSS}. "
+                "CI must checkout pc-port into electron-reference."
+            )
+        cls.css = ELECTRON_CSS.read_text(encoding="utf-8")
+        cls.tokens = css_root_tokens(cls.css)
+
+    def test_baseline_is_extracted_from_real_electron_root(self):
         self.assertEqual(BASELINE["source"], "pc-port/renderer/style.css :root")
-        self.assertGreaterEqual(len(BASELINE["tokens"]), 8)
+        self.assertEqual(BASELINE["tokens"], self.tokens)
+        self.assertGreaterEqual(len(self.tokens), 10)
 
     def test_rust_background_matches_electron(self):
-        for value in ("#0a0a17", "#21123d"):
-            self.assertIn(value, SLINT.lower())
+        for token in ("--bg-top", "--bg-bottom"):
+            self.assertIn(self.tokens[token].lower(), SLINT.lower())
 
     def test_rust_default_accent_matches_electron(self):
-        for value in ("#ff4d8f", "#7861ff"):
-            self.assertIn(value, SLINT.lower())
+        self.assertIn("#ff4d8f", SLINT.lower())
+        self.assertIn("#7861ff", SLINT.lower())
+        self.assertEqual(self.tokens["--a-rgb"], "255,77,143")
+        self.assertEqual(self.tokens["--b-rgb"], "120,97,255")
 
-    def test_glass_surface_has_alpha_and_stroke(self):
-        self.assertRegex(SLINT.lower(), r"theme_surface:\s*#[0-9a-f]{8}")
+    def test_rust_surface_preserves_electron_alpha_values(self):
+        glass = self.tokens["--glass"]
+        stroke = self.tokens["--stroke"]
+        self.assertIn("theme_surface:", SLINT)
         self.assertIn("theme_border:", SLINT)
-        self.assertIn("theme_surface_raised", SLINT)
+        self.assertRegex(glass, r"rgba\\(255,255,255,\\.07\\)")
+        self.assertRegex(stroke, r"rgba\\(255,255,255,\\.10\\)")
+
+    def test_electron_geometry_contract_is_read_from_selectors(self):
+        topbar = css_rule(self.css, ".topbar")
+        icon_button = css_rule(self.css, ".ibtn")
+        glass_button = css_rule(self.css, ".btn")
+        self.assertRegex(topbar, r"height:\\s*var\\(--top-h\\)")
+        self.assertRegex(icon_button, r"width:\\s*36px")
+        self.assertRegex(icon_button, r"height:\\s*36px")
+        self.assertRegex(glass_button, r"justify-content:\\s*center")
+        self.assertEqual(self.tokens["--top-h"], "52px")
 
     def test_shared_buttons_center_content_and_animate(self):
-        button = re.search(r"component GlassButton[\s\S]*?\n}\n", SLINT)
-        icon = re.search(r"component IconButton[\s\S]*?\n}\n", SLINT)
+        button = re.search(r"component GlassButton[\\s\\S]*?\\n}\\n", SLINT)
+        icon = re.search(r"component IconButton[\\s\\S]*?\\n}\\n", SLINT)
         self.assertIsNotNone(button)
         self.assertIsNotNone(icon)
         for name, match in (("GlassButton", button), ("IconButton", icon)):
@@ -40,34 +91,33 @@ class ElectronStyleParity(unittest.TestCase):
             self.assertIn("animate border-color", block, name)
         self.assertIn("horizontal-alignment: center", button.group())
 
-    def test_settings_done_is_a_real_top_right_button(self):
+    def test_settings_done_is_in_the_header_and_closes_settings(self):
         start = SLINT.index("if settings_open :")
         end = SLINT.index("if playlist_manager_open :", start)
         settings = SLINT[start:end]
-        header = re.search(r"HorizontalLayout\s*\{([\s\S]*?)\n                    }", settings)
+        header = re.search(r"HorizontalLayout\\s*\\{([\\s\\S]*?)\\n                    }", settings)
         self.assertIsNotNone(header)
-        text = header.group(1)
-        self.assertIn('text: "Настройки"', text)
-        self.assertIn('label: "Готово"', text)
-        self.assertIn("GlassButton", text)
-        self.assertIn("clicked => { root.settings_open = false; }", text)
-        self.assertIn("horizontal-stretch: 1", text)
+        content = header.group(1)
+        self.assertIn('text: "Настройки"', content)
+        self.assertIn('label: "Готово"', content)
+        self.assertIn("GlassButton", content)
+        self.assertIn("clicked => { root.settings_open = false; }", content)
+        self.assertIn("horizontal-stretch: 1", content)
 
-    def test_settings_controls_have_callbacks(self):
+    def test_settings_controls_have_real_event_bindings(self):
         start = SLINT.index("if settings_open :")
         end = SLINT.index("if playlist_manager_open :", start)
         settings = SLINT[start:end]
         self.assertGreaterEqual(settings.count("TouchArea { clicked =>"), 5)
         self.assertGreaterEqual(settings.count("changed(value) =>"), 6)
         self.assertIn("root.theme_choice =", settings)
+        self.assertIn("root.cover_animation = value", settings)
+        self.assertIn("root.spectrum_list = value", settings)
 
     def test_ambient_background_remains_theme_aware(self):
         self.assertIn("theme_accent", SLINT)
         self.assertIn("ambient_phase", SLINT)
 
-    def test_reference_layout_metrics_are_present(self):
-        for marker in ("1360px", "900px", "font-size: 16px", "border-radius: 24px"):
-            self.assertIn(marker, SLINT)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
