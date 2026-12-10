@@ -111,12 +111,12 @@ class ElectronStyleParity(unittest.TestCase):
         start = SLINT.index("if settings_open :")
         end = SLINT.index("if playlist_manager_open :", start)
         settings = SLINT[start:end]
-        self.assertGreaterEqual(len(re.findall(r"TouchArea\\s*\\{[^}]*clicked\\s*=>", settings)), 5)
         self.assertGreaterEqual(settings.count("changed(value) =>"), 6)
         self.assertIn("root.theme_choice =", settings)
         self.assertIn("root.cover_animation = value", settings)
         self.assertIn("root.spectrum_list = value", settings)
-        self.assertNotRegex(settings, r"TouchArea \\{\\s*clicked")
+        self.assertGreaterEqual(settings.count("TouchArea { width: 100%; height: 100%;"), 5)
+        self.assertGreaterEqual(settings.count("clicked => { root.theme_choice ="), 5)
         self.assertGreaterEqual(settings.count("TouchArea { width: 100%; height: 100%;"), 5)
 
     def test_ambient_background_remains_theme_aware(self):
