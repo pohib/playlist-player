@@ -1,8 +1,8 @@
 slint::include_modules!();
 
-use playlist_player_native::{library::Library, storage};
+use playlist_player_native::{library::{Library, FAVORITES_ID}, storage};
 use slint::{ModelRc, VecModel};
-use std::{cell::RefCell, path::PathBuf, rc::Rc};
+use std::{cell::RefCell, rc::Rc};
 
 fn format_duration(seconds: u64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
@@ -18,7 +18,7 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
             title: title.into(),
             track_count: format!("{count} треков").into(),
             is_pinned: playlist.get("isPinned").and_then(serde_json::Value::as_bool).unwrap_or(false),
-            is_favorites: id == storage::FAVORITES_ID,
+            is_favorites: id == FAVORITES_ID,
         }
     }).collect::<Vec<_>>();
     window.set_playlists(ModelRc::new(VecModel::from(playlists)));
@@ -81,18 +81,16 @@ fn main() -> anyhow::Result<()> {
         let weak = window.as_weak();
         window.on_create_playlist(move |title| {
             let mut model = library.borrow_mut();
-            let id = model.create_playlist(title.as_str());
+            model.create_playlist(title.as_str());
             persist(&model, &data_dir);
             if let Some(window) = weak.upgrade() {
                 window.set_new_playlist_title("".into());
                 refresh_window(&window, &model, None);
-                let _ = id;
             }
         });
     }
     {
         let library = Rc::clone(&library);
-        let data_dir = data_dir.clone();
         let weak = window.as_weak();
         window.on_open_playlist(move |id| {
             let model = library.borrow();

@@ -1,4 +1,4 @@
-import { ScrollView, TextInput } from "std-widgets.slint";
+import { ScrollView, LineEdit } from "std-widgets.slint";
 
 export struct PlaylistInfo {
     id: string,
@@ -20,7 +20,7 @@ component AccentButton inherits Rectangle {
     in property <bool> quiet: false;
     callback clicked();
     height: 34px;
-    min-width: 62px;
+    width: 76px;
     background: quiet ? #20212b : #352033;
     border-width: 1px;
     border-color: quiet ? #343541 : #75405f;
@@ -39,8 +39,6 @@ export component AppWindow inherits Window {
     title: "Playlist Player";
     width: 1240px;
     height: 820px;
-    min-width: 920px;
-    min-height: 640px;
     background: #090a11;
     in property <[PlaylistInfo]> playlists: [];
     in property <[TrackInfo]> tracks: [];
@@ -119,7 +117,7 @@ export component AppWindow inherits Window {
                         HorizontalLayout {
                             padding: 6px;
                             spacing: 8px;
-                            TextInput {
+                            LineEdit {
                                 text <=> root.new_playlist_title;
                                 placeholder-text: "Название нового плейлиста";
                                 font-size: 13px;
