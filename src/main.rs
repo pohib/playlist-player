@@ -215,7 +215,7 @@ fn main() -> anyhow::Result<()> {
     let import_busy_for_timer = Rc::clone(&import_busy);
     let pending_for_timer = Rc::clone(&pending_import);
     let folder_window = window.as_weak();
-    let mut import_result_timer = slint::Timer::default();
+    let import_result_timer = slint::Timer::default();
     import_result_timer.start(
         slint::TimerMode::Repeated,
         Duration::from_millis(100),
