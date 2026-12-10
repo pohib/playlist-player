@@ -25,12 +25,12 @@ component GlassButton inherits Rectangle {
     background: danger ? #321b25 : quiet ? #252332 : #59304b;
     border-width: 1px;
     border-color: danger ? #754052 : quiet ? #454050 : #9a5579;
-    border-radius: 12px;
+    border-radius: 999px;
     Text {
         text: root.label;
         color: danger ? #ff9aa9 : quiet ? #d1cbd9 : #fff4fa;
         font-size: 12px;
-        font-weight: 600;
+        font-weight: 650;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -41,16 +41,16 @@ component IconButton inherits Rectangle {
     in property <string> glyph: "";
     in property <bool> active: false;
     callback clicked();
-    width: 40px;
-    height: 40px;
+    width: 38px;
+    height: 38px;
     background: active ? #40283d : #201f2b;
     border-width: 1px;
     border-color: active ? #80516e : #393744;
-    border-radius: 13px;
+    border-radius: 12px;
     Text {
         text: root.glyph;
         color: active ? #ffacd1 : #d2ceda;
-        font-size: 19px;
+        font-size: 18px;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -99,15 +99,14 @@ export component AppWindow inherits Window {
         VerticalLayout {
             spacing: 0px;
 
-            // Electron-style title and action bar: no permanent left sidebar.
+            // Native counterpart of Electron's 62px desktop topbar.
             Rectangle {
-                height: 64px;
-                background: #171525;
+                height: 62px;
+                background: #11111f;
                 border-width: 0px;
-                border-color: #30283b;
                 HorizontalLayout {
-                    padding-left: 28px;
-                    padding-right: 28px;
+                    padding-left: 26px;
+                    padding-right: 22px;
                     spacing: 12px;
                     if selected_playlist_id != "" : IconButton {
                         glyph: "‹";
@@ -115,24 +114,23 @@ export component AppWindow inherits Window {
                     }
                     VerticalLayout {
                         alignment: center;
-                        spacing: 1px;
+                        spacing: 0px;
                         Text {
-                            text: selected_playlist_id == "" ? "Музыка" : selected_playlist_title;
+                            text: "Playlist Player";
                             color: #fffaff;
-                            font-size: 21px;
-                            font-weight: 700;
-                            overflow: elide;
+                            font-size: 19px;
+                            font-weight: 800;
                         }
-                        if selected_playlist_id == "" : Text {
-                            text: "PLAYLIST PLAYER  ·  WINDOWS";
-                            color: #aaa3b6;
-                            font-size: 9px;
+                        Text {
+                            text: selected_playlist_id == "" ? "МУЗЫКАЛЬНАЯ БИБЛИОТЕКА" : "СЕЙЧАС ОТКРЫТ ПЛЕЙЛИСТ";
+                            color: #858195;
+                            font-size: 8px;
                             letter-spacing: 1px;
                         }
                     }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
                     if selected_playlist_id == "" : GlassButton {
-                        label: "Добавить файлы";
+                        label: "Аудиофайлы";
                         clicked => { root.import_files(); }
                     }
                     GlassButton {
@@ -144,23 +142,22 @@ export component AppWindow inherits Window {
             }
 
             Rectangle {
-                background: #0e0d19;
-                border-width: 0px;
+                background: #0d0d19;
                 VerticalLayout {
-                    padding-left: 34px;
-                    padding-right: 34px;
-                    padding-top: 24px;
-                    padding-bottom: 24px;
+                    padding-left: 36px;
+                    padding-right: 36px;
+                    padding-top: 20px;
+                    padding-bottom: 30px;
                     spacing: 18px;
 
                     if selected_playlist_id == "" : VerticalLayout {
-                        spacing: 18px;
+                        spacing: 16px;
                         HorizontalLayout {
                             alignment: center;
                             Text {
-                                text: "Ваша библиотека";
+                                text: "Плейлисты";
                                 color: #fffaff;
-                                font-size: 27px;
+                                font-size: 22px;
                                 font-weight: 750;
                             }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
@@ -172,13 +169,13 @@ export component AppWindow inherits Window {
                         }
 
                         Rectangle {
-                            height: 58px;
-                            background: #1b1928;
+                            height: 54px;
+                            background: #191827;
                             border-width: 1px;
-                            border-color: #373143;
-                            border-radius: 16px;
+                            border-color: #343044;
+                            border-radius: 14px;
                             HorizontalLayout {
-                                padding: 8px;
+                                padding: 7px;
                                 spacing: 10px;
                                 LineEdit {
                                     text <=> root.new_playlist_title;
@@ -186,7 +183,7 @@ export component AppWindow inherits Window {
                                     font-size: 13px;
                                 }
                                 GlassButton {
-                                    label: "Создать плейлист";
+                                    label: "Создать";
                                     clicked => { root.create_playlist(root.new_playlist_title); }
                                 }
                             }
@@ -194,9 +191,9 @@ export component AppWindow inherits Window {
 
                         if library_status != "" : Rectangle {
                             height: 38px;
-                            background: #211d2b;
+                            background: #1b1928;
                             border-width: 1px;
-                            border-color: #413447;
+                            border-color: #3c3448;
                             border-radius: 12px;
                             Text {
                                 text: library_status;
@@ -208,8 +205,8 @@ export component AppWindow inherits Window {
                         }
 
                         if playlists.length == 0 : Rectangle {
-                            height: 250px;
-                            background: #191725;
+                            height: 300px;
+                            background: #171625;
                             border-width: 1px;
                             border-color: #393244;
                             border-radius: 22px;
@@ -217,7 +214,7 @@ export component AppWindow inherits Window {
                                 alignment: center;
                                 spacing: 12px;
                                 Text { text: "♫"; color: #e58db9; font-size: 54px; horizontal-alignment: center; }
-                                Text { text: "Ваша музыка — здесь"; color: #fffaff; font-size: 22px; font-weight: 700; horizontal-alignment: center; }
+                                Text { text: "Ваша музыка — здесь"; color: #fffaff; font-size: 24px; font-weight: 750; horizontal-alignment: center; }
                                 Text { text: "Добавьте аудиофайлы или выберите папку с музыкой"; color: #aaa4b4; font-size: 13px; horizontal-alignment: center; }
                                 HorizontalLayout {
                                     alignment: center;
@@ -231,61 +228,87 @@ export component AppWindow inherits Window {
                         ScrollView {
                             viewport-width: 100%;
                             VerticalLayout {
-                                spacing: 18px;
-                                for playlist[i] in playlists : Rectangle {
-                                    height: 126px;
-                                    background: #191725;
-                                    border-width: 1px;
-                                    border-color: #373143;
-                                    border-radius: 18px;
-                                    HorizontalLayout {
-                                        padding: 12px;
-                                        spacing: 16px;
-                                        Rectangle {
-                                            width: 100px;
-                                            height: 100px;
-                                            background: #302238;
-                                            border-width: 1px;
-                                            border-color: #59405a;
-                                            border-radius: 14px;
-                                            Text {
-                                                text: playlist.is_favorites ? "♥" : "♫";
-                                                color: #f08fbd;
-                                                font-size: 36px;
-                                                horizontal-alignment: center;
-                                                vertical-alignment: center;
-                                            }
-                                        }
+                                spacing: 0px;
+                                FlexboxLayout {
+                                    flex-direction: row;
+                                    flex-wrap: wrap;
+                                    spacing-horizontal: 22px;
+                                    spacing-vertical: 24px;
+                                    alignment: start;
+                                    cross-axis-alignment: start;
+                                    for playlist[i] in playlists : Rectangle {
+                                        preferred-width: 218px;
+                                        min-width: 188px;
+                                        max-width: 260px;
+                                        height: 286px;
+                                        background: #191725;
+                                        border-width: 1px;
+                                        border-color: #373143;
+                                        border-radius: 19px;
                                         VerticalLayout {
-                                            alignment: center;
-                                            spacing: 7px;
-                                            Text { text: playlist.title; color: #fffaff; font-size: 16px; font-weight: 650; }
+                                            padding: 12px;
+                                            spacing: 9px;
+                                            Rectangle {
+                                                height: 190px;
+                                                background: #302238;
+                                                border-width: 1px;
+                                                border-color: #59405a;
+                                                border-radius: 15px;
+                                                Text {
+                                                    text: playlist.is_favorites ? "♥" : "♫";
+                                                    color: #f08fbd;
+                                                    font-size: 54px;
+                                                    horizontal-alignment: center;
+                                                    vertical-alignment: center;
+                                                }
+                                                Rectangle {
+                                                    x: 8px;
+                                                    y: 8px;
+                                                    width: 27px;
+                                                    height: 27px;
+                                                    background: #262033;
+                                                    border-width: 1px;
+                                                    border-color: #65506a;
+                                                    border-radius: 99px;
+                                                    Text {
+                                                        text: playlist.is_favorites ? "♥" : playlist.is_pinned ? "⌖" : "";
+                                                        color: #f4b4d2;
+                                                        font-size: 13px;
+                                                        horizontal-alignment: center;
+                                                        vertical-alignment: center;
+                                                    }
+                                                }
+                                                TouchArea { clicked => { root.open_playlist(playlist.id); } }
+                                            }
                                             Text {
-                                                text: playlist.is_pinned ? "Закреплён  ·  " + playlist.track_count : playlist.track_count;
+                                                text: playlist.title;
+                                                color: #fffaff;
+                                                font-size: 15px;
+                                                font-weight: 650;
+                                                overflow: elide;
+                                            }
+                                            Text {
+                                                text: playlist.track_count + " треков";
                                                 color: #a7a1b1;
-                                                font-size: 12px;
+                                                font-size: 11px;
                                             }
                                             HorizontalLayout {
-                                                spacing: 7px;
-                                                GlassButton { label: "Открыть"; clicked => { root.open_playlist(playlist.id); } }
-                                                if !playlist.is_favorites : GlassButton {
-                                                    label: playlist.is_pinned ? "Открепить" : "Закрепить";
-                                                    quiet: true;
+                                                spacing: 6px;
+                                                GlassButton {
+                                                    label: "Открыть";
+                                                    clicked => { root.open_playlist(playlist.id); }
+                                                }
+                                                if !playlist.is_favorites : IconButton {
+                                                    glyph: playlist.is_pinned ? "⌖" : "＋";
+                                                    active: playlist.is_pinned;
                                                     clicked => { root.toggle_pin(playlist.id); }
                                                 }
-                                                if !playlist.is_favorites : GlassButton {
-                                                    label: "Дублировать";
+                                                if !playlist.is_favorites : IconButton {
+                                                    glyph: "⋯";
                                                     quiet: true;
                                                     clicked => { root.duplicate_playlist(playlist.id); }
                                                 }
                                             }
-                                        }
-                                        Rectangle { horizontal-stretch: 1; background: transparent; }
-                                        VerticalLayout {
-                                            alignment: center;
-                                            spacing: 6px;
-                                            IconButton { glyph: "↑"; clicked => { root.move_playlist(playlist.id, -1); } }
-                                            IconButton { glyph: "↓"; clicked => { root.move_playlist(playlist.id, 1); } }
                                         }
                                     }
                                 }
