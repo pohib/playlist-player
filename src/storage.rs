@@ -106,6 +106,24 @@ pub fn save_library(native_dir: &Path, library: &[Value]) -> Result<()> {
     atomic_write(&native_dir.join("library.json"), &bytes)
 }
 
+/// Read an optional JSON state document such as preferences or EQ settings.
+pub fn load_state(native_dir: &Path, name: &str) -> Result<Option<Value>> {
+    let path = native_dir.join(name);
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let value = serde_json::from_slice(&fs::read(&path)?)
+        .with_context(|| format!("invalid JSON in {}", path.display()))?;
+    Ok(Some(value))
+}
+
+/// Atomically persist an application state document without replacing unknown fields.
+pub fn save_state(native_dir: &Path, name: &str, value: &Value) -> Result<()> {
+    fs::create_dir_all(native_dir)?;
+    let bytes = serde_json::to_vec_pretty(value)?;
+    atomic_write(&native_dir.join(name), &bytes)
+}
+
 fn read_library(path: &Path) -> Result<Vec<Value>> {
     let value: Value = serde_json::from_slice(&fs::read(path)?)
         .with_context(|| format!("invalid JSON in {}", path.display()))?;
