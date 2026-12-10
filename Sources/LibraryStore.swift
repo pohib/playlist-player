@@ -59,6 +59,14 @@ final class LibraryStore: ObservableObject {
         if let data = try? Data(contentsOf: fileURL),
            let decoded = try? JSONDecoder().decode([Playlist].self, from: data) {
             playlists = decoded
+            for playlistIndex in playlists.indices {
+                for trackIndex in playlists[playlistIndex].tracks.indices {
+                    let title = playlists[playlistIndex].tracks[trackIndex].title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if title.isEmpty || title.lowercased() == "null" {
+                        playlists[playlistIndex].tracks[trackIndex].title = "Без названия"
+                    }
+                }
+            }
         }
     }
 
