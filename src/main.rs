@@ -265,6 +265,29 @@ fn import_audio_paths(
     (tracks, errors)
 }
 
+fn adjacent_local_track(
+    library: &Library,
+    playlist_id: &str,
+    current_track_id: &str,
+    direction: isize,
+) -> Option<serde_json::Value> {
+    let tracks = library.all().iter()
+        .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id))?
+        .get("tracks")?.as_array()?;
+    let current = tracks.iter().position(|track|
+        track.get("id").and_then(serde_json::Value::as_str) == Some(current_track_id)
+    )? as isize;
+    let mut index = current + direction;
+    while index >= 0 && (index as usize) < tracks.len() {
+        let track = &tracks[index as usize];
+        if track.get("localPath").and_then(serde_json::Value::as_str).is_some() {
+            return Some(track.clone());
+        }
+        index += direction;
+    }
+    None
+}
+
 fn persist(library: &Library, data_dir: &std::path::Path) {
     if let Err(error) = storage::save_library(data_dir, library.all()) {
         tracing::error!(%error, "could not save library");
@@ -353,6 +376,43 @@ fn main() {
             .set_description(description)
             .set_level(rfd::MessageLevel::Error)
             .show();
+    }
+}
+
+fn navigate_local_track(
+    library: &Rc<RefCell<Library>>,
+    audio_player: &Option<Rc<RefCell<AudioPlayer>>>,
+    weak: &slint::Weak<AppWindow>,
+    direction: isize,
+) {
+    let Some(window) = weak.upgrade() else { return; };
+    let playlist_id = window.get_selected_playlist_id().to_string();
+    let current_id = window.get_selected_track_id().to_string();
+    let model = library.borrow();
+    let Some(track) = adjacent_local_track(&model, &playlist_id, &current_id, direction) else {
+        return;
+    };
+    let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str) else { return; };
+    let Some(player) = audio_player else {
+        window.set_library_status("Аудиоустройство вывода недоступно".into());
+        return;
+    };
+    match player.borrow_mut().play(path) {
+        Ok(()) => {
+            window.set_is_playing(true);
+            window.set_selected_track_id(track.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().into());
+            window.set_selected_track_title(track.get("title").and_then(serde_json::Value::as_str).unwrap_or("").into());
+            window.set_selected_track_artist(track.get("artist").and_then(serde_json::Value::as_str).unwrap_or("").into());
+            window.set_selected_track_cover(
+                track.get("customCoverPath").or_else(|| track.get("coverPath"))
+                    .and_then(serde_json::Value::as_str).map(cached_cover_image).unwrap_or_default()
+            );
+        }
+        Err(error) => {
+            window.set_is_playing(false);
+            window.set_library_status(format!("Не удалось воспроизвести трек: {error}").into());
+            tracing::warn!(%error, "track navigation playback failed");
+        }
     }
 }
 
@@ -674,6 +734,20 @@ fn run_app() -> anyhow::Result<()> {
                 }
             }
         });
+    }
+    for (direction, is_previous) in [(-1isize, true), (1isize, false)] {
+        let library = Rc::clone(&library);
+        let audio_player = audio_player.clone();
+        let weak = window.as_weak();
+        if is_previous {
+            window.on_previous_track(move || {
+                navigate_local_track(&library, &audio_player, &weak, direction);
+            });
+        } else {
+            window.on_next_track(move || {
+                navigate_local_track(&library, &audio_player, &weak, direction);
+            });
+        }
     }
     {
         let library = Rc::clone(&library);
