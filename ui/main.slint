@@ -412,7 +412,7 @@ export component AppWindow inherits Window {
                         }
 
                         ScrollView {
-                            content-width: 100%;
+                            content-width: parent.width;
                             VerticalLayout {
                                 spacing: 5px;
                                 for track[i] in tracks : Rectangle {
