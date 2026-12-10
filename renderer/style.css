@@ -1405,3 +1405,6 @@ body.has-mini .editbar { bottom: clamp(150px, calc(14px + var(--mini-h, 50px) + 
 .eq-pro-sheet .band-param input[type=range] { margin:2px 0 0; }
 .eq-pro-sheet .band-param .q-label[hidden],.eq-pro-sheet .band-param .qvalue[hidden] { visibility:hidden; }
 @media(max-width:620px){ .eq-pro-sheet .eq-issues { height:236px; min-height:236px; } .eq-pro-sheet .eq-issues-empty { min-height:152px; } }
+
+/* Keep the dBFS explanation inside its own settings group. */
+.group > .dbfs-range-note { padding: 0 16px; margin: 4px 0 12px; }

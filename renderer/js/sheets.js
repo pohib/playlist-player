@@ -138,9 +138,9 @@ export function settingsSheet(ctx) {
         row('wave', 'Спектр в списке треков', toggle(prefs.get('app.spectrum.playlist.enabled'), onPref('app.spectrum.playlist.enabled'))),
         row('wave', 'Спектр в мини-плеере', toggle(prefs.get('app.spectrum.mini.enabled'), onPref('app.spectrum.mini.enabled'))),
         row('wave', 'Спектр в полном плеере', toggle(prefs.get('app.spectrum.full.enabled'), onPref('app.spectrum.full.enabled'))),
-        h('div.tiny.muted', 'Диапазон шкалы dBFS для каждого спектра настраивается независимо.')),
+        ),
       h('div.group', h('div.gh', 'ДИАПАЗОН ШКАЛЫ DBFS'),
-        h('div.tiny.muted', 'Диапазон шкалы dBFS для каждого спектра настраивается независимо.'),
+        h('div.tiny.muted.dbfs-range-note', 'Диапазон шкалы dBFS для каждого спектра настраивается независимо.'),
         ...[
           ['app.spectrum.range.playlist', 'Список треков'],
           ['app.spectrum.range.mini', 'Мини-плеер'],

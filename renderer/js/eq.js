@@ -471,7 +471,7 @@ export const spectrumDbfsToY = (dbfs, rangeDb = 96, height = 1) => {
 };
 export class SpectrumModel {
   constructor() {
-    this.bars = new Float32Array(BARS); this.peaks = new Float32Array(BARS); this.rawBars = new Float32Array(BARS); this.analyser = null; this.buf = null; this.sr = 48000;
+    this.bars = new Float32Array(BARS); this.peaks = new Float32Array(BARS); this.rawBars = new Float32Array(BARS); this.analyser = null; this.buf = null; this.transientAnalyser = null; this.transientBuf = null; this.transientRanges = null; this.sr = 48000;
     this.minFrequency = 20; this.maxFrequency = 20000; this.minDb = -192; this.maxDb = 0;
     this.sensitivityDb = 0; this.smoothing = 0.72; this.peakFall = 0.0035; this.rangeDb = 96; this.resolution = 8192; this.edges = null; this.ranges = null; this.lastUpdateMs = null;
     try { const saved = JSON.parse(localStorage.getItem('spectrum.settings.v1') || 'null'); if (saved) {
@@ -482,23 +482,29 @@ export class SpectrumModel {
       this.rangeDb = clamp(Number(saved.rangeDb) || 96, 24, 192);
     } } catch {}
   }
-  attach(analyser, sr) {
-    this.analyser = analyser; this.sr = sr;
+  attach(analyser, sr, transientAnalyser = null) {
+    this.analyser = analyser; this.sr = sr; this.transientAnalyser = transientAnalyser;
     try { if (analyser.fftSize !== this.resolution) analyser.fftSize = this.resolution; } catch {}
     this.buf = new Float32Array(analyser.frequencyBinCount);
+    this.transientBuf = transientAnalyser ? new Float32Array(transientAnalyser.frequencyBinCount) : null;
     this.rebuildBands();
   }
   rebuildBands() {
     if (!this.buf?.length) { this.edges = null; this.ranges = null; return; }
     const binHz = this.sr / (2 * this.buf.length), topHz = Math.min(this.maxFrequency, this.sr * 0.49);
     this.edges = new Float64Array(BARS + 1);
-    this.ranges = new Uint32Array(BARS * 2);
-    for (let i = 0; i <= BARS; i++) this.edges[i] = this.minFrequency * Math.pow(topHz / this.minFrequency, i / BARS) / binHz;
-    for (let i = 0; i < BARS; i++) {
-      const lo = Math.max(1, Math.floor(this.edges[i]));
-      this.ranges[i * 2] = lo;
-      this.ranges[i * 2 + 1] = Math.min(this.buf.length - 1, Math.max(lo, Math.ceil(this.edges[i + 1]) - 1));
-    }
+    const makeRanges = (buffer) => {
+      if (!buffer?.length) return null;
+      const binHz = this.sr / (2 * buffer.length), ranges = new Uint32Array(BARS * 2);
+      for (let i = 0; i < BARS; i++) {
+        const lo = Math.max(1, Math.floor(this.minFrequency * Math.pow(topHz / this.minFrequency, i / BARS) / binHz));
+        const hi = Math.min(buffer.length - 1, Math.max(lo, Math.ceil(this.minFrequency * Math.pow(topHz / this.minFrequency, (i + 1) / BARS) / binHz) - 1));
+        ranges[i * 2] = lo; ranges[i * 2 + 1] = hi;
+      }
+      return ranges;
+    };
+    this.ranges = makeRanges(this.buf);
+    this.transientRanges = makeRanges(this.transientBuf);
   }
   configure(values = {}) {
     if (values.sensitivityDb != null) {
@@ -539,7 +545,8 @@ export class SpectrumModel {
     const frameScale = elapsedMs / (1000 / 60);
     const a = this.analyser; if (!a || !this.buf) return this.decay(elapsedMs);
     a.getFloatFrequencyData(this.buf);
-    const retention = Math.pow(this.smoothing, frameScale), attack = 1 - retention, peakFall = this.peakFall * frameScale;
+    if (this.transientAnalyser && this.transientBuf) this.transientAnalyser.getFloatFrequencyData(this.transientBuf);
+    const retention = Math.pow(this.smoothing, frameScale), attack = 1 - Math.pow(this.smoothing, frameScale * Math.min(4, Math.max(1, this.resolution / 8192))), peakFall = this.peakFall * frameScale;
     const floorDb = this.minDb - this.sensitivityDb, inverseSpan = 1 / (this.maxDb - floorDb);
     // Aggregate each FFT bucket and update its temporal envelope in one pass.
     // Comparisons naturally ignore NaN/-Infinity bins, avoiding a redundant finite check.
@@ -548,7 +555,16 @@ export class SpectrumModel {
       const lo = this.ranges[i * 2], hi = this.ranges[i * 2 + 1];
       let db = -Infinity;
       for (let k = lo; k <= hi; k++) { const value = this.buf[k]; if (value > db) db = value; }
-      const level = clamp((db - floorDb) * inverseSpan, 0, 1);
+      let level = clamp((db - floorDb) * inverseSpan, 0, 1);
+      // A short-window FFT keeps transients responsive while the selected FFT
+      // retains fine frequency resolution. The fast path only boosts attacks.
+      if (this.transientAnalyser && this.transientBuf && this.transientRanges) {
+        const fastLo = this.transientRanges[i * 2], fastHi = this.transientRanges[i * 2 + 1];
+        let fastDb = -Infinity;
+        for (let k = fastLo; k <= fastHi; k++) { const value = this.transientBuf[k]; if (value > fastDb) fastDb = value; }
+        const fastLevel = clamp((fastDb - floorDb) * inverseSpan, 0, 1) * 0.82;
+        if (fastLevel > level) level = fastLevel;
+      }
       this.rawBars[i] = level;
       const current = this.bars[i];
       this.bars[i] = level > current ? current + (level - current) * attack : current * retention + level * (1 - retention);

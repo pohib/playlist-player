@@ -376,3 +376,7 @@ assert.ok(sheets.includes('eq.exportSettingsJSON()') && sheets.includes('eq.impo
 assert.ok(/setBandParams\(i, values = \{\}\)[\s\S]*?this\.save\(\);[\s\S]*?return true;/.test(equalizer), 'EQ model must batch frequency, gain and Q updates into one persistence, DSP and notification pass');
 assert.ok(sheets.includes("eq.setBandParams(dragBand, { q:octavesToQ(halfOctaves * 2) })") && sheets.includes('eq.setBandParams(dragBand, values)'), 'all graph drag modes must commit at most one atomic model update per animation frame');
 assert.ok(!sheets.includes("eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x))"), 'graph pointer processing must not independently persist frequency and gain changes');
+
+assert.ok(sheets.includes("h('div.tiny.muted.dbfs-range-note'") && !sheets.includes("h('div.tiny.muted', 'Диапазон шкалы dBFS для каждого спектра настраивается независимо.')"), 'the dBFS helper note must only be rendered in the dBFS range group');
+assert.ok(css.includes('.group > .dbfs-range-note { padding: 0 16px;'), 'the dBFS explanatory note must have horizontal inset');
+assert.ok(playback.includes('preFastAn.fftSize = 4096') && playback.includes('fastAn.fftSize = 4096') && playback.includes('attach(preAn, ctx.sampleRate, preFastAn)'), 'high-resolution FFT must be paired with short-window transient analyzers');

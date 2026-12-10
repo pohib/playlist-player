@@ -476,6 +476,19 @@ const allpassMagnitude = calculateEqResponseDb(allpassState, { sampleRate:48000,
 assert.ok(Math.max(...allpassMagnitude.responseDb.map(Math.abs)) < 1e-3, 'All-pass must preserve a flat 0 dB magnitude response across the spectrum');
 const allpassPhase = calculateEqPhaseResponseRadians(allpassState, { sampleRate:48000, points:512 });
 assert.ok(Math.max(...allpassPhase.phaseRadians) - Math.min(...allpassPhase.phaseRadians) > 1, 'All-pass must introduce a non-flat phase response');
+const fastTransient = new SpectrumModel();
+const highBins = new Float32Array(16384).fill(-100);
+const fastBins = new Float32Array(2048).fill(-100);
+const highAnalyzer = { fftSize:32768, get frequencyBinCount(){ return this.fftSize/2; }, getFloatFrequencyData(target){ target.set(highBins); } };
+const fastAnalyzer = { fftSize:4096, get frequencyBinCount(){ return this.fftSize/2; }, getFloatFrequencyData(target){ target.set(fastBins); } };
+fastTransient.resolution = 32768; fastTransient.smoothing = 0.9; fastTransient.attach(highAnalyzer, 48000, fastAnalyzer);
+const centerBand = 50, fastRange = fastTransient.transientRanges;
+fastBins[Math.floor((fastRange[centerBand*2]+fastRange[centerBand*2+1])/2)] = -24;
+fastTransient.update(0);
+assert.ok(fastTransient.bars[centerBand] > 0.25, 'short-window analyzer should preserve fast attacks with 32768-point frequency analysis');
+assert.equal(fastTransient.buf.length, 16384, 'selected 32768-point FFT must retain full frequency resolution');
+assert.equal(fastTransient.transientBuf.length, 2048, 'transient analysis must use an independent 4096-point window');
+
 const perfSnapshot = summarizeAppPerformance({
   frameIntervals:[16,16,17,33,60], longTasks:[52,81], timerDrifts:[2,8,14,30],
   scrollIntervals:[16,17,34], operationTimings:{ libraryRender:[3,7,9], fullPlayerFirstPaint:[21,30] },
