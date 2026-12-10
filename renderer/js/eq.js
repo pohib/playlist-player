@@ -462,7 +462,7 @@ export class SpectrumModel {
   constructor() {
     this.bars = new Float32Array(BARS); this.peaks = new Float32Array(BARS); this.analyser = null; this.buf = null; this.sr = 48000;
     this.minFrequency = 20; this.maxFrequency = 20000; this.minDb = -192; this.maxDb = 0;
-    this.sensitivityDb = 0; this.smoothing = 0.72; this.peakFall = 0.0035; this.rangeDb = 96; this.resolution = 8192; this.edges = null; this.lastUpdateMs = null;
+    this.sensitivityDb = 0; this.smoothing = 0.72; this.peakFall = 0.0035; this.rangeDb = 96; this.resolution = 8192; this.edges = null; this.ranges = null; this.lastUpdateMs = null;
     try { const saved = JSON.parse(localStorage.getItem('spectrum.settings.v1') || 'null'); if (saved) {
       this.sensitivityDb = clamp(Number(saved.sensitivityDb) || 0, -24, 24);
       this.resolution = [2048, 4096, 8192, 16384].includes(Number(saved.resolution)) ? Number(saved.resolution) : 8192;
@@ -475,9 +475,19 @@ export class SpectrumModel {
     this.analyser = analyser; this.sr = sr;
     try { if (analyser.fftSize !== this.resolution) analyser.fftSize = this.resolution; } catch {}
     this.buf = new Float32Array(analyser.frequencyBinCount);
-    const binHz = sr / (2 * this.buf.length), topHz = Math.min(this.maxFrequency, sr * 0.49);
+    this.rebuildBands();
+  }
+  rebuildBands() {
+    if (!this.buf?.length) { this.edges = null; this.ranges = null; return; }
+    const binHz = this.sr / (2 * this.buf.length), topHz = Math.min(this.maxFrequency, this.sr * 0.49);
     this.edges = new Float64Array(BARS + 1);
+    this.ranges = new Uint32Array(BARS * 2);
     for (let i = 0; i <= BARS; i++) this.edges[i] = this.minFrequency * Math.pow(topHz / this.minFrequency, i / BARS) / binHz;
+    for (let i = 0; i < BARS; i++) {
+      const lo = Math.max(1, Math.floor(this.edges[i]));
+      this.ranges[i * 2] = lo;
+      this.ranges[i * 2 + 1] = Math.min(this.buf.length - 1, Math.max(lo, Math.ceil(this.edges[i + 1]) - 1));
+    }
   }
   configure(values = {}) {
     if (values.sensitivityDb != null) {
@@ -501,9 +511,7 @@ export class SpectrumModel {
         try {
           this.analyser.fftSize = this.resolution;
           this.buf = new Float32Array(this.analyser.frequencyBinCount);
-          const binHz = this.sr / (2 * this.buf.length), topHz = Math.min(this.maxFrequency, this.sr * 0.49);
-          this.edges = new Float64Array(BARS + 1);
-          for (let i = 0; i <= BARS; i++) this.edges[i] = this.minFrequency * Math.pow(topHz / this.minFrequency, i / BARS) / binHz;
+          this.rebuildBands();
           this.reset();
         } catch {}
       }
@@ -523,8 +531,8 @@ export class SpectrumModel {
     const n = this.buf.length, retention = Math.pow(this.smoothing, frameScale), attack = 1 - retention, peakFall = this.peakFall * frameScale;
     const floorDb = this.minDb - this.sensitivityDb;
     for (let i = 0; i < BARS; i++) {
-      const lo = Math.max(1, Math.floor(this.edges[i]));
-      const hi = Math.min(n - 1, Math.max(lo, Math.ceil(this.edges[i + 1]) - 1));
+      const lo = this.ranges[i * 2];
+      const hi = this.ranges[i * 2 + 1];
       let db = -Infinity;
       for (let k = lo; k <= hi; k++) if (Number.isFinite(this.buf[k]) && this.buf[k] > db) db = this.buf[k];
       const level = clamp((db - floorDb) / (this.maxDb - floorDb), 0, 1);

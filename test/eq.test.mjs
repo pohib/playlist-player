@@ -79,6 +79,8 @@ adaptiveSpectrum.configure({ resolution:16384 });
 assert.equal(adaptiveAnalyzer.fftSize, 16384, 'changing FFT resolution should update the live Web Audio analyser');
 assert.equal(adaptiveSpectrum.buf.length, 8192, 'changing FFT resolution should resize the reusable FFT buffer');
 assert.equal(adaptiveSpectrum.edges.length, BARS + 1, 'changing FFT resolution should rebuild logarithmic bucket edges');
+assert.equal(adaptiveSpectrum.ranges.length, BARS * 2, 'FFT bucket scan bounds should be precomputed for every spectrum bar');
+assert.ok(adaptiveSpectrum.ranges.every((value, index) => index % 2 === 0 || value < adaptiveSpectrum.buf.length), 'precomputed FFT bucket bounds should stay inside the reusable FFT buffer');
 spectrum.configure({ rangeDb: 42 });
 assert.equal(spectrum.rangeDb, 42, 'spectrum dBFS range should be independently configurable');
 assert.equal(spectrum.configure({ rangeDb: 192 }).rangeDb, 192, 'spectrum dBFS range should support the expanded -192 dBFS floor');
