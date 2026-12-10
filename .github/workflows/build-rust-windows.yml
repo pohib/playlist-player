@@ -41,29 +41,43 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
 
       - name: Build native Windows executable
-        run: cargo build --release --target x86_64-pc-windows-msvc
+        shell: pwsh
+        run: |
+          $env:RUSTFLAGS = "-C target-feature=+crt-static"
+          cargo build --release --target x86_64-pc-windows-msvc
 
-      - name: Prepare release package
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Prepare portable executable
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item "target/x86_64-pc-windows-msvc/release/playlist-player-native.exe" "dist/Playlist Player PC Rust.exe"
-          @"
-          Playlist Player PC Rust - latest
+          $source = "target/x86_64-pc-windows-msvc/release/playlist-player-native.exe"
+          if (!(Test-Path $source)) { throw "Native Release executable was not produced: $source" }
+          Copy-Item $source "dist/Playlist Player PC Rust.exe"
+          if ((Get-Item "dist/Playlist Player PC Rust.exe").Length -lt 100KB) {
+            throw "Portable executable is unexpectedly small"
+          }
 
-          Experimental native Windows port. This build is an early migration preview
-          and does not yet provide full feature or visual parity with the existing PC app.
-          Keep your existing Playlist Player installation and data as a backup.
-          The native build imports legacy library and settings data without modifying
-          the original files.
-          "@ | Set-Content -Encoding utf8 "dist/README.txt"
-          Compress-Archive -Path "dist/*" -DestinationPath "Playlist-Player-PC-Rust-Windows-x64.zip" -Force
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $iscc = "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc /DSourceDir="dist" "installer/windows.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
+          $installer = "dist/Playlist Player PC Rust Setup.exe"
+          if (!(Test-Path $installer)) { throw "Installer was not produced: $installer" }
+          if ((Get-Item $installer).Length -lt 100KB) { throw "Installer executable is unexpectedly small" }
 
-      - name: Upload native build artifact
+      - name: Upload native EXE artifacts
         uses: actions/upload-artifact@v4
         with:
           name: PlaylistPlayer-Rust-Windows-x64
-          path: Playlist-Player-PC-Rust-Windows-x64.zip
+          path: |
+            dist/Playlist Player PC Rust.exe
+            dist/Playlist Player PC Rust Setup.exe
           if-no-files-found: error
           retention-days: 30
 
@@ -77,7 +91,7 @@ jobs:
               await github.rest.git.updateRef({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                ref: `tags/${tag}`,
+                ref: \`tags/\${tag}\`,
                 sha,
                 force: true
               });
@@ -86,7 +100,7 @@ jobs:
               await github.rest.git.createRef({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                ref: `refs/tags/${tag}`,
+                ref: \`refs/tags/\${tag}\`,
                 sha
               });
             }
@@ -98,12 +112,16 @@ jobs:
           name: Playlist Player PC Rust - latest
           target_commitish: rust-pc-port
           body: |
-            Experimental native Windows build of Playlist Player, migrated to Rust with a native Slint interface (no HTML/WebView).
+            Experimental native Windows x64 build of Playlist Player, migrated to Rust with a native Slint interface (no HTML/WebView).
 
             **Status:** early migration preview; full feature and visual parity with the existing PC version is still in progress. Do not replace your current installation yet. Existing user data is not modified by the migration importer.
 
-            The attached ZIP contains the Windows x64 executable and a README with the current limitations.
-          files: Playlist-Player-PC-Rust-Windows-x64.zip
+            **Assets**
+            - Playlist Player PC Rust Setup.exe — per-user Windows installer.
+            - Playlist Player PC Rust.exe — portable executable.
+          files: |
+            dist/Playlist Player PC Rust.exe
+            dist/Playlist Player PC Rust Setup.exe
           prerelease: true
           make_latest: false
           overwrite_files: true

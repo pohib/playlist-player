@@ -1,6 +1,6 @@
 # Native Rust migration (Windows)
 
-This branch is the isolated Windows-native rewrite. The existing `pc-port`
+This branch is the isolated Windows-native rewrite. The existing pc-port
 branch remains the stable Electron release and is not modified by this work.
 
 ## Migration contract
@@ -13,6 +13,7 @@ branch remains the stable Electron release and is not modified by this work.
 - Never overwrite or delete the existing Electron user-data directory.
 - Keep the current Windows release usable until the native build has reached
   verified functional parity.
+- Keep the native preview release separate from stable PC releases.
 
 ## Architecture
 
@@ -24,21 +25,28 @@ branch remains the stable Electron release and is not modified by this work.
 - **Audio:** dedicated Rust audio pipeline; provider resolution, decoding,
   buffering, DSP/EQ, and visualization are separated from UI state.
 - **Compatibility:** explicit, tested import of the existing Windows
-  `userData` JSON library/preferences and preservation of offline assets.
+  userData JSON library/preferences and preservation of offline assets.
 - **Platform:** Windows media keys/session, file dialogs, drag-and-drop,
   installer, and updater are migrated behind platform interfaces.
+- **Distribution:** Windows x64 portable EXE plus a per-user Inno Setup
+  installer, published as separate EXE assets in pc-rust-latest.
 
 ## Current milestone
 
-1. [x] Create isolated `rust-pc-port` branch from current `pc-port`.
+1. [x] Create isolated rust-pc-port branch from current pc-port.
 2. [x] Add a Rust application entry point and compiled native UI shell.
 3. [x] Add isolated native data directory (no destructive migration).
-4. [ ] Reproduce the complete existing UI and all interactive states.
-5. [ ] Port persistence and import existing library/settings without data loss.
-6. [ ] Port VK, Yandex Music, and Spotify provider workflows.
-7. [ ] Port local playback, downloads, offline cache, and media metadata.
-8. [ ] Port EQ/DSP and spectrum visualizers with performance benchmarks.
-9. [ ] Port Windows integration and updater.
-10. [ ] Reach feature parity, run regression tests, then package for release.
+4. [x] Import library and settings/EQ/history JSON independently while
+   preserving unknown fields and never modifying legacy source files.
+5. [x] Add CI checks and Windows x64 portable/installer packaging workflow.
+6. [ ] Reproduce the complete existing UI and all interactive states.
+7. [ ] Port playlist/track editing, ordering, favorites, and persistence.
+8. [ ] Port VK, Yandex Music, and Spotify provider workflows.
+9. [ ] Port local playback, downloads, offline cache, and media metadata.
+10. [ ] Port EQ/DSP and spectrum visualizers with performance benchmarks.
+11. [ ] Port Windows integration and updater.
+12. [ ] Reach feature parity, run regression tests, then promote from preview.
 
-The initial shell is a migration foundation, not a feature-complete replacement.
+The current native shell is a migration foundation, not a feature-complete
+replacement. Release assets are previews until parity and performance are
+verified on Windows hardware.
