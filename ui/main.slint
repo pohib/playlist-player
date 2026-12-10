@@ -75,6 +75,22 @@ component IconButton inherits Rectangle {
     TouchArea { clicked => { root.clicked(); } }
 }
 
+
+component ThemeToggle inherits Rectangle {
+    in property <bool> checked: false;
+    in property <color> accent: #ff4d8f;
+    callback changed(bool);
+    width: 42px; height: 24px;
+    background: checked ? accent : #332b3d;
+    border-width: 1px; border-color: checked ? accent : #65566e; border-radius: 999px;
+    Rectangle {
+        x: checked ? parent.width - 21px : 3px; y: 3px;
+        width: 16px; height: 16px; background: #fffaff; border-radius: 999px;
+        animate x { duration: 140ms; easing: ease-out; }
+    }
+    TouchArea { clicked => { root.changed(!root.checked); } }
+}
+
 export component AppWindow inherits Window {
     title: "Playlist Player";
     preferred-width: 1360px;
@@ -604,7 +620,7 @@ export component AppWindow inherits Window {
                     Text { text: "Готово"; color: root.theme_accent; font-size: 12px; }
                     TouchArea { clicked => { root.eq_open = false; } }
                 }
-                Rectangle { height: 54px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px; HorizontalLayout { padding: 8px; spacing: 12px; Text { text: "Эквалайзер включён"; color: #eee8f2; font-size: 12px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.eq_enabled ? "●" : "○"; active: root.eq_enabled; clicked => { root.eq_enabled = !root.eq_enabled; } } GlassButton { label: "+ Добавить точку"; clicked => { root.eq_point_count = root.eq_point_count + 1; } } GlassButton { label: "− Удалить выбранную"; quiet: true; clicked => { root.eq_point_count = root.eq_point_count > 1 ? root.eq_point_count - 1 : 1; } } GlassButton { label: "Сбросить"; danger: true; clicked => { root.eq_point_count = 5; root.eq_scale = 18; root.eq_enabled = true; } } } }
+                Rectangle { height: 54px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px; HorizontalLayout { padding: 8px; spacing: 12px; Text { text: "Эквалайзер включён"; color: #eee8f2; font-size: 12px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.eq_enabled; accent: root.theme_accent; changed(value) => { root.eq_enabled = value; } } GlassButton { label: "+ Добавить точку"; clicked => { root.eq_point_count = root.eq_point_count + 1; } } GlassButton { label: "− Удалить выбранную"; quiet: true; clicked => { root.eq_point_count = root.eq_point_count > 1 ? root.eq_point_count - 1 : 1; } } GlassButton { label: "Сбросить"; danger: true; clicked => { root.eq_point_count = 5; root.eq_scale = 18; root.eq_enabled = true; } } } }
                 Rectangle { height: 70px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px; VerticalLayout { padding: 10px; spacing: 8px; Text { text: "ВЫХОДНОЙ УРОВЕНЬ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Rectangle { height: 5px; background: root.theme_border; border-radius: 99px; Rectangle { x: parent.width * 0.52; width: 12px; height: 12px; y: -3px; background: #fffaff; border-radius: 99px; } } Text { text: "0.0 dB"; color: #aaa4b4; font-size: 10px; } } }
                 Rectangle { height: 70px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px; VerticalLayout { padding: 10px; spacing: 8px; Text { text: "СРАВНЕНИЕ НАСТРОЕК A/B"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { spacing: 8px; GlassButton { label: "A · пусто"; quiet: true; } GlassButton { label: "B · пусто"; quiet: true; } GlassButton { label: "Сохранить A"; } GlassButton { label: "Сохранить B"; } } } }
                 HorizontalLayout { height: 32px; Text { text: "Суммарная АЧХ и вклад полос"; color: #eee8f2; font-size: 12px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; background: transparent; } Text { text: "Масштаб"; color: #aaa4b4; font-size: 10px; vertical-alignment: center; } GlassButton { label: "±6"; quiet: root.eq_scale != 6; clicked => { root.eq_scale = 6; } } GlassButton { label: "±12"; quiet: root.eq_scale != 12; clicked => { root.eq_scale = 12; } } GlassButton { label: "±18"; quiet: root.eq_scale != 18; clicked => { root.eq_scale = 18; } } GlassButton { label: "±24"; quiet: root.eq_scale != 24; clicked => { root.eq_scale = 24; } } GlassButton { label: "Спектр: после EQ"; quiet: true; } GlassButton { label: "Фаза: выкл"; quiet: true; } }
@@ -651,14 +667,14 @@ export component AppWindow inherits Window {
                                 Rectangle { width: 42px; height: 42px; background: #3894ff; border-radius: 99px; border-width: root.theme_choice == 3 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 3; } } }
                                 Rectangle { width: 42px; height: 42px; background: #33d1a8; border-radius: 99px; border-width: root.theme_choice == 4 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 4; } } }
                             }
-                            HorizontalLayout { Text { text: "Анимация обложки"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.cover_animation ? "●" : "○"; active: root.cover_animation; clicked => { root.cover_animation = !root.cover_animation; } } }
-                            HorizontalLayout { Text { text: "Спектр в списке треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.spectrum_list ? "●" : "○"; active: root.spectrum_list; clicked => { root.spectrum_list = !root.spectrum_list; } } }
-                            HorizontalLayout { Text { text: "Спектр в мини-плеере"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.spectrum_mini ? "●" : "○"; active: root.spectrum_mini; clicked => { root.spectrum_mini = !root.spectrum_mini; } } }
-                            HorizontalLayout { Text { text: "Спектр в полном плеере"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.spectrum_full ? "●" : "○"; active: root.spectrum_full; clicked => { root.spectrum_full = !root.spectrum_full; } } }
+                            HorizontalLayout { Text { text: "Анимация обложки"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.cover_animation; accent: root.theme_accent; changed(value) => { root.cover_animation = value; } } }
+                            HorizontalLayout { Text { text: "Спектр в списке треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_list; accent: root.theme_accent; changed(value) => { root.spectrum_list = value; } } }
+                            HorizontalLayout { Text { text: "Спектр в мини-плеере"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_mini; accent: root.theme_accent; changed(value) => { root.spectrum_mini = value; } } }
+                            HorizontalLayout { Text { text: "Спектр в полном плеере"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_full; accent: root.theme_accent; changed(value) => { root.spectrum_full = value; } } }
                         }
                     }
                     Rectangle { height: 160px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 10px; Text { text: "ДИАПАЗОН ШКАЛЫ DBFS"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Диапазон отображения спектра настраивается независимо."; color: #aaa4b4; font-size: 10px; } Text { text: "Список треков                                      −96…0 dBFS"; color: #eee8f2; font-size: 12px; } Text { text: "Мини-плеер                                      −120…0 dBFS"; color: #eee8f2; font-size: 12px; } Text { text: "Полный плеер                                    −144…0 dBFS"; color: #eee8f2; font-size: 12px; } } }
-                    Rectangle { height: 110px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ГЛАВНЫЙ ЭКРАН"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { Text { text: "Недавно прослушанное"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.recent_section ? "●" : "○"; active: root.recent_section; clicked => { root.recent_section = !root.recent_section; } } } HorizontalLayout { Text { text: "Время и запуски треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.play_time_section ? "●" : "○"; active: root.play_time_section; clicked => { root.play_time_section = !root.play_time_section; } } } } }
+                    Rectangle { height: 110px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ГЛАВНЫЙ ЭКРАН"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { Text { text: "Недавно прослушанное"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.recent_section; accent: root.theme_accent; changed(value) => { root.recent_section = value; } } } HorizontalLayout { Text { text: "Время и запуски треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.play_time_section; accent: root.theme_accent; changed(value) => { root.play_time_section = value; } } } } }
                     Rectangle { height: 72px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ВОСПРОИЗВЕДЕНИЕ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Скорость воспроизведения"; color: #eee8f2; font-size: 12px; } } }
                 }
             }
@@ -700,9 +716,9 @@ export component AppWindow inherits Window {
                                         Text { text: playlist.track_count; color: #aaa4b4; font-size: 10px; }
                                     }
                                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                                    IconButton { glyph: playlist.is_pinned ? "⌖" : "☆"; active: playlist.is_pinned; clicked => { root.toggle_pin(playlist.id); } }
-                                    IconButton { glyph: "↑"; clicked => { root.move_playlist(playlist.id, -1); } }
-                                    IconButton { glyph: "↓"; clicked => { root.move_playlist(playlist.id, 1); } }
+                                    IconButton { icon_image: @image-url("icons/pin.svg"); active: playlist.is_pinned; clicked => { root.toggle_pin(playlist.id); } }
+                                    IconButton { icon_image: @image-url("icons/up.svg"); quiet: true; clicked => { root.move_playlist(playlist.id, -1); } }
+                                    IconButton { icon_image: @image-url("icons/down.svg"); quiet: true; clicked => { root.move_playlist(playlist.id, 1); } }
                                     IconButton { icon_image: @image-url("icons/trash.svg"); quiet: true; clicked => { root.delete_playlist(playlist.id); } }
                                 }
                             }
