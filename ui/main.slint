@@ -18,14 +18,15 @@ export struct TrackInfo {
 
 component GlassButton inherits Rectangle {
     in property <string> label: "";
+    in property <color> accent: #ff4d8f;
     in property <bool> quiet: false;
     in property <bool> danger: false;
     callback clicked();
     height: 38px;
     min-width: 88px;
-    background: danger ? #321b25 : quiet ? #252332 : #59304b;
+    background: danger ? #321b25 : quiet ? #252332 : root.accent;
     border-width: 1px;
-    border-color: danger ? #754052 : quiet ? #454050 : #9a5579;
+    border-color: danger ? #754052 : quiet ? #454050 : root.accent;
     border-radius: 999px;
     Text {
         text: root.label;
@@ -40,18 +41,20 @@ component GlassButton inherits Rectangle {
 
 component IconButton inherits Rectangle {
     in property <string> glyph: "";
+    in property <color> accent: #ff4d8f;
+    in property <color> accent_soft: #52243d;
     in property <bool> active: false;
     in property <bool> quiet: false;
     callback clicked();
     width: 38px;
     height: 38px;
-    background: active ? #40283d : quiet ? #191824 : #201f2b;
+    background: active ? root.accent_soft : quiet ? #191824 : #201f2b;
     border-width: 1px;
-    border-color: active ? #80516e : quiet ? #302c3a : #393744;
+    border-color: active ? root.accent : quiet ? #302c3a : #393744;
     border-radius: 12px;
     Text {
         text: root.glyph;
-        color: active ? #ffacd1 : #d2ceda;
+        color: active ? root.accent : #d2ceda;
         font-size: 18px;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -184,7 +187,7 @@ export component AppWindow inherits Window {
                     if root.selected_playlist_id == "" : Text { text: "Музыка"; color: #fffaff; font-size: 20px; font-weight: 800; vertical-alignment: center; width: 110px; }
                     if root.selected_playlist_id != "" : HorizontalLayout {
                         spacing: 10px;
-                        IconButton { glyph: "←"; quiet: true; clicked => { root.back_to_library(); } }
+                        IconButton { accent: root.theme_accent; accent_soft: root.theme_accent_soft; glyph: "←"; quiet: true; clicked => { root.back_to_library(); } }
                         Text { text: root.selected_playlist_title; color: #fffaff; font-size: 18px; font-weight: 800; vertical-alignment: center; overflow: elide; }
                     }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
@@ -266,7 +269,7 @@ export component AppWindow inherits Window {
                                 HorizontalLayout {
                                     alignment: center;
                                     spacing: 10px;
-                                    GlassButton { label: "Выбрать файлы"; clicked => { root.import_files(); } }
+                                    GlassButton { accent: root.theme_accent; label: "Выбрать файлы"; clicked => { root.import_files(); } }
                                     GlassButton { label: "Выбрать папку"; quiet: true; clicked => { root.import_folder(); } }
                                 }
                             }
@@ -483,15 +486,15 @@ export component AppWindow inherits Window {
 
             Rectangle {
                 height: 88px;
-                background: #26152f;
+                background: #e6241e32;
                 border-width: 1px;
-                border-color: #684064;
-                border-radius: 18px;
+                border-color: root.theme_border;
+                border-radius: 22px;
                 HorizontalLayout {
                     padding-left: 22px; padding-right: 22px; spacing: 16px;
                     Rectangle {
-                        width: 56px; height: 56px; background: #39233f;
-                        border-width: 1px; border-color: #75466c; border-radius: 10px;
+                        width: 56px; height: 56px; background: root.theme_surface_raised;
+                        border-width: 1px; border-color: root.theme_border; border-radius: 12px;
                         Text { text: "♫"; color: root.theme_accent; font-size: 25px; horizontal-alignment: center; vertical-alignment: center; }
                         TouchArea { clicked => { root.full_player_open = true; } }
                     }
@@ -504,13 +507,13 @@ export component AppWindow inherits Window {
                     HorizontalLayout {
                         spacing: 12px;
                         alignment: center;
-                        Rectangle { width: 36px; height: 36px; background: #30243a; border-radius: 99px; opacity: 0.42; Text { text: "◀"; color: #e8dce9; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 36px; height: 36px; background: root.theme_surface_raised; border-radius: 99px; opacity: 0.42; Text { text: "◀"; color: #e8dce9; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; } }
                         Rectangle { width: 44px; height: 44px; background: root.theme_accent; border-radius: 99px; opacity: 0.42; Text { text: "▶"; color: #fffaff; font-size: 17px; horizontal-alignment: center; vertical-alignment: center; } }
                         Rectangle { width: 36px; height: 36px; background: #30243a; border-radius: 99px; opacity: 0.42; Text { text: "▶"; color: #e8dce9; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; } }
                     }
                     Rectangle {
-                        width: 300px; height: 4px; background: #4a3150; border-radius: 99px; opacity: 0.65;
-                        Rectangle { width: 0px; height: 4px; background: #e43ba5; border-radius: 99px; }
+                        width: 300px; height: 4px; background: root.theme_border; border-radius: 99px; opacity: 0.65;
+                        Rectangle { width: 0px; height: 4px; background: root.theme_accent; border-radius: 99px; }
                     }
                     HorizontalLayout {
                         spacing: 10px;
@@ -564,8 +567,8 @@ export component AppWindow inherits Window {
                     Rectangle { x: 0px; y: parent.height * 0.53; width: 100%; height: 2px; background: root.theme_accent; opacity: 0.8; }
                     Rectangle { x: parent.width * 0.08; y: parent.height * 0.43; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
                     Rectangle { x: parent.width * 0.18; y: parent.height * 0.35; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
-                    Rectangle { x: parent.width * 0.34; y: parent.height * 0.48; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
-                    Rectangle { x: parent.width * 0.55; y: parent.height * 0.4; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.34; y: parent.height * 0.48; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.55; y: parent.height * 0.4; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
                     Rectangle { x: parent.width * 0.82; y: parent.height * 0.46; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
                     Text { text: "20             50             100             200             500             1k             2k             5k             10k             20k"; color: #8e879b; font-size: 9px; y: parent.height - 18px; }
                 }
