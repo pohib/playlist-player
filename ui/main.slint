@@ -693,10 +693,10 @@ export component AppWindow inherits Window {
                             HorizontalLayout {
                                 Text { text: "GAIN"; color: root.theme_muted; font-size: 9px; }
                                 Rectangle { horizontal-stretch: 1; background: transparent; }
-                                Text { text: band % 2 == 0 ? "+2.0 dB" : "-1.5 dB"; color: root.theme_text; font-size: 10px; font-weight: 700; }
+                                Text { text: Math.mod(band, 2) == 0 ? "+2.0 dB" : "-1.5 dB"; color: root.theme_text; font-size: 10px; font-weight: 700; }
                             }
                             Rectangle { height: 5px; background: root.theme_border; border-radius: 99px;
-                                Rectangle { x: parent.width * (band % 2 == 0 ? 0.62 : 0.38); width: 12px; height: 12px; y: -3px; background: root.theme_accent; border-width: 1px; border-color: #ffffff66; border-radius: 99px; }
+                                Rectangle { x: parent.width * (Math.mod(band, 2) == 0 ? 0.62 : 0.38); width: 12px; height: 12px; y: -3px; background: root.theme_accent; border-width: 1px; border-color: #ffffff66; border-radius: 99px; }
                             }
                             HorizontalLayout {
                                 Text { text: "Q"; color: root.theme_muted; font-size: 9px; }
