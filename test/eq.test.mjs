@@ -179,6 +179,7 @@ const editedBandCalls = eq.filterChains[0][0].frequency.calls;
 eq.setBandParams(0, { freq:55, gain:2, q:1.2 });
 assert.equal(eq.filterChains[1][0].frequency.calls, untouchedBandCalls, 'editing one EQ point must not reschedule unchanged filter parameters on other bands');
 assert.ok(eq.filterChains[0][0].frequency.calls > editedBandCalls, 'editing an EQ point must update its own live filter parameters');
+eq.setBandParams(0, { freq:32, gain:0, q:1 });
 eq.setType(0, 'lowpass'); eq.setSlope(0, 48);
 assert.equal(eq.filterStageCounts[0], 4, '48 dB/octave low-pass must activate exactly four cascaded stages');
 assert.equal(eq.filterChains[0][0].connections[0], eq.filterChains[0][1], 'active slope stages must be connected in series');
