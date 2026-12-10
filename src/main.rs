@@ -113,6 +113,7 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                 .get("tracks")
                 .and_then(serde_json::Value::as_array)
                 .map_or(0, Vec::len);
+            let covers = playlist_cover_images(playlist);
             PlaylistInfo {
                 id: id.into(),
                 title: title.into(),
@@ -122,10 +123,10 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                     .and_then(serde_json::Value::as_bool)
                     .unwrap_or(false),
                 is_favorites: id == FAVORITES_ID,
-                cover: playlist_cover_images(playlist)[0].clone(),
-                cover2: playlist_cover_images(playlist)[1].clone(),
-                cover3: playlist_cover_images(playlist)[2].clone(),
-                cover4: playlist_cover_images(playlist)[3].clone(),
+                cover: covers[0].clone(),
+                cover2: covers[1].clone(),
+                cover3: covers[2].clone(),
+                cover4: covers[3].clone(),
             }
         })
         .collect::<Vec<_>>();
