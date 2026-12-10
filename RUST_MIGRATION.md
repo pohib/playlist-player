@@ -66,7 +66,7 @@ This branch is intentionally kept as a standalone native Rust Windows project. E
 - Slint UI callbacks persist mutations atomically through the existing storage layer and refresh the visible model immediately.
 - Regression tests cover CRUD, ordering, track mutation, unknown-field preservation and favorite de-duplication.
 
-This stage does not yet include file/folder import, cover management, online playlist synchronization, downloads or playback. Those are separate migration stages and must be implemented before claiming parity with Electron.
+Local file/folder import and embedded cover management have a first native implementation. Online playlist synchronization, downloads and playback remain separate migration stages and must be implemented before claiming parity with Electron.
 
 
 ## Local media import stage

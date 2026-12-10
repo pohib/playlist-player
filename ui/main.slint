@@ -232,6 +232,86 @@ export component AppWindow inherits Window {
                             }
                         }
 
+                        // Native migration status: real subsystem milestones, not a guessed percentage.
+                        Rectangle {
+                            height: 104px;
+                            background: #1b1727;
+                            border-width: 1px;
+                            border-color: #63415e;
+                            border-radius: 18px;
+                            HorizontalLayout {
+                                padding-left: 18px;
+                                padding-right: 18px;
+                                padding-top: 13px;
+                                padding-bottom: 13px;
+                                spacing: 18px;
+                                Rectangle {
+                                    width: 42px;
+                                    height: 42px;
+                                    background: #382437;
+                                    border-width: 1px;
+                                    border-color: #895573;
+                                    border-radius: 14px;
+                                    Text {
+                                        text: "↗";
+                                        color: #ffafd2;
+                                        font-size: 22px;
+                                        font-weight: 750;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                VerticalLayout {
+                                    spacing: 5px;
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Text {
+                                            text: "Нативная версия · Rust";
+                                            color: #fff5fb;
+                                            font-size: 14px;
+                                            font-weight: 750;
+                                        }
+                                        Rectangle {
+                                            width: 78px;
+                                            height: 20px;
+                                            background: #382438;
+                                            border-width: 1px;
+                                            border-color: #79506e;
+                                            border-radius: 999px;
+                                            Text {
+                                                text: "PREVIEW";
+                                                color: #f0a8cb;
+                                                font-size: 8px;
+                                                font-weight: 800;
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+                                    Text {
+                                        text: "Библиотека и локальный импорт перенесены. Следующий этап — аудиодвижок и управление воспроизведением.";
+                                        color: #aaa3b5;
+                                        font-size: 11px;
+                                        wrap: word-wrap;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 5px;
+                                        Rectangle { height: 4px; horizontal-stretch: 1; background: #c66b9c; border-radius: 99px; }
+                                        Rectangle { height: 4px; horizontal-stretch: 1; background: #c66b9c; border-radius: 99px; }
+                                        Rectangle { height: 4px; horizontal-stretch: 1; background: #a45b86; opacity: 0.42; border-radius: 99px; }
+                                        Rectangle { height: 4px; horizontal-stretch: 1; background: #514356; border-radius: 99px; }
+                                        Rectangle { height: 4px; horizontal-stretch: 1; background: #514356; border-radius: 99px; }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 4px;
+                                    Text { text: "2 / 5"; color: #f4b4d2; font-size: 18px; font-weight: 800; horizontal-alignment: right; }
+                                    Text { text: "ЭТАПА"; color: #8e879d; font-size: 8px; letter-spacing: 1px; horizontal-alignment: right; }
+                                }
+                            }
+                        }
+
                         Rectangle {
                             height: 54px;
                             background: #191827;
