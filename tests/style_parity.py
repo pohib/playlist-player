@@ -103,7 +103,7 @@ class ElectronStyleParity(unittest.TestCase):
         content = header.group(1)
         self.assertIn('text: "Настройки"', content)
         self.assertIn('label: "Готово"', content)
-        self.assertIn("GlassButton", content)
+        self.assertIn("settings_done := GlassButton", content)
         self.assertIn("clicked => { root.settings_open = false; }", content)
         self.assertIn("horizontal-stretch: 1", content)
 
@@ -117,6 +117,7 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("root.spectrum_list = value", settings)
         self.assertGreaterEqual(settings.count("TouchArea { width: 100%; height: 100%;"), 5)
         self.assertGreaterEqual(settings.count("clicked => { root.theme_choice ="), 5)
+        self.assertIn("cover_animation_toggle := ThemeToggle", settings)
 
     def test_theme_toggle_has_explicit_hit_area_and_press_feedback(self):
         start = SLINT.index("component ThemeToggle")

@@ -1,9 +1,8 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
-slint::include_modules!();
-
 use playlist_player_native::{
     library::{Library, FAVORITES_ID},
+    AppWindow,
     storage,
 };
 use serde_json::json;
