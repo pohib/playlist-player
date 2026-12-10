@@ -448,6 +448,6 @@ assert.equal(dragApplies, 1, 'one pointer-frame update must apply the audio chai
 assert.equal(dragEq.setBandParams(5, { freq: 2400, gain: 3.4, q: 1.8 }), false, 'unchanged drag values must not trigger persistence or DSP updates');
 assert.equal(dragEvents, 1, 'unchanged pointer updates must not emit redundant model changes');
 assert.equal(dragEq.setBandParams(-1, { gain: 2 }), false, 'atomic drag must reject invalid band indices');
-dragEq.setType(2, 'lowpass');
+dragEq.setType(5, 'lowpass');
 assert.equal(dragEq.setBandParams(5, { gain: 9, freq: 2600 }), true, 'slope drag should still update cutoff frequency');
 assert.equal(dragEq.gains[5], 3.4, 'gain-less filters must ignore graph gain updates');
