@@ -130,7 +130,7 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("width: 205px", card)
         self.assertIn("height: 205px", card)
         self.assertIn("Fixed tile geometry", card)
-        self.assertIn("background: transparent", card)
+        self.assertIn("background: @linear-gradient(145deg, #ffffff0d, #ffffff05)", card)
         self.assertIn("max-width: 1336px", SLINT)
         self.assertIn("padding-left: 28px", SLINT)
         self.assertIn("padding-right: 28px", SLINT)
