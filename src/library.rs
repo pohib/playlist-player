@@ -362,10 +362,15 @@ impl Library {
         }
     }
 
-
     /// Create or reuse the special playlist used for individually imported files.
     pub fn singles_id(&mut self) -> String {
-        if let Some(id) = self.playlists.iter().find(|p| p.get("isSinglesBucket").and_then(Value::as_bool) == Some(true)).and_then(|p| p.get("id")).and_then(Value::as_str) {
+        if let Some(id) = self
+            .playlists
+            .iter()
+            .find(|p| p.get("isSinglesBucket").and_then(Value::as_bool) == Some(true))
+            .and_then(|p| p.get("id"))
+            .and_then(Value::as_str)
+        {
             return id.to_owned();
         }
         let id = self.create_playlist("Отдельные треки");
@@ -378,31 +383,75 @@ impl Library {
     /// Add imported local tracks without copying or taking ownership of source audio.
     /// Re-importing the same canonical path into one playlist is idempotent.
     pub fn add_local_tracks(&mut self, playlist_id: &str, tracks: Vec<Value>) -> usize {
-        let Some(index) = self.index(playlist_id) else { return 0; };
-        let existing = self.playlists[index].get("tracks").and_then(Value::as_array)
-            .map(|items| items.iter().filter_map(|t| t.get("localPath").and_then(Value::as_str).map(str::to_owned)).collect::<std::collections::HashSet<_>>())
+        let Some(index) = self.index(playlist_id) else {
+            return 0;
+        };
+        let existing = self.playlists[index]
+            .get("tracks")
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|t| {
+                        t.get("localPath")
+                            .and_then(Value::as_str)
+                            .map(str::to_owned)
+                    })
+                    .collect::<std::collections::HashSet<_>>()
+            })
             .unwrap_or_default();
         let mut seen = existing;
         let mut added = Vec::new();
         for mut track in tracks {
-            let Some(path) = track.get("localPath").and_then(Value::as_str).map(str::to_owned) else { continue; };
-            if !seen.insert(path) { continue; }
-            if !track.is_object() { continue; }
-            if track.get("id").and_then(Value::as_str).is_none() { track["id"] = json!(Uuid::new_v4().to_string()); }
-            if track.get("source").and_then(Value::as_str).is_none() { track["source"] = json!("local"); }
-            if track.get("title").and_then(Value::as_str).is_none_or(|s| s.trim().is_empty()) { track["title"] = json!("Без названия"); }
-            if track.get("artist").and_then(Value::as_str).is_none_or(|s| s.trim().is_empty()) { track["artist"] = json!("Неизвестный исполнитель"); }
+            let Some(path) = track
+                .get("localPath")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+            else {
+                continue;
+            };
+            if !seen.insert(path) {
+                continue;
+            }
+            if !track.is_object() {
+                continue;
+            }
+            if track.get("id").and_then(Value::as_str).is_none() {
+                track["id"] = json!(Uuid::new_v4().to_string());
+            }
+            if track.get("source").and_then(Value::as_str).is_none() {
+                track["source"] = json!("local");
+            }
+            if track
+                .get("title")
+                .and_then(Value::as_str)
+                .is_none_or(|s| s.trim().is_empty())
+            {
+                track["title"] = json!("Без названия");
+            }
+            if track
+                .get("artist")
+                .and_then(Value::as_str)
+                .is_none_or(|s| s.trim().is_empty())
+            {
+                track["artist"] = json!("Неизвестный исполнитель");
+            }
             added.push(track);
         }
         let count = added.len();
         if count > 0 {
-            self.playlists[index]["tracks"].as_array_mut().expect("normalized track array").splice(0..0, added);
+            self.playlists[index]["tracks"]
+                .as_array_mut()
+                .expect("normalized track array")
+                .splice(0..0, added);
         }
         count
     }
 
     pub fn create_folder_playlist(&mut self, title: &str, tracks: Vec<Value>) -> Option<String> {
-        if tracks.is_empty() { return None; }
+        if tracks.is_empty() {
+            return None;
+        }
         let id = self.create_playlist(title);
         self.add_local_tracks(&id, tracks);
         Some(id)

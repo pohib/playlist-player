@@ -4,8 +4,8 @@ use playlist_player_native::{
     library::{Library, FAVORITES_ID},
     storage,
 };
-use slint::{ModelRc, VecModel};
 use serde_json::json;
+use slint::{ModelRc, VecModel};
 use std::path::{Path, PathBuf};
 use std::{cell::RefCell, rc::Rc};
 
@@ -104,7 +104,10 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
     window.set_tracks(ModelRc::new(VecModel::from(Vec::<TrackInfo>::new())));
 }
 
-fn import_audio_paths(paths: &[PathBuf], covers_dir: &Path) -> (Vec<serde_json::Value>, Vec<String>) {
+fn import_audio_paths(
+    paths: &[PathBuf],
+    covers_dir: &Path,
+) -> (Vec<serde_json::Value>, Vec<String>) {
     let mut tracks = Vec::new();
     let mut errors = Vec::new();
     for path in paths {
@@ -414,18 +417,32 @@ fn main() -> anyhow::Result<()> {
         let weak = window.as_weak();
         window.on_import_files(move || {
             let Some(paths) = rfd::FileDialog::new()
-                .add_filter("Аудиофайлы", &["mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "alac", "ogg", "opus"])
-                .pick_files() else { return; };
+                .add_filter(
+                    "Аудиофайлы",
+                    &[
+                        "mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "alac", "ogg", "opus",
+                    ],
+                )
+                .pick_files()
+            else {
+                return;
+            };
             let (tracks, errors) = import_audio_paths(&paths, &covers_dir);
             let mut model = library.borrow_mut();
             let playlist_id = model.singles_id();
             let added = model.add_local_tracks(&playlist_id, tracks);
-            if added > 0 { persist(&model, &data_dir); }
+            if added > 0 {
+                persist(&model, &data_dir);
+            }
             if let Some(window) = weak.upgrade() {
                 refresh_window(&window, &model, Some(&playlist_id));
-                window.set_library_status(format!("Импортировано: {added} · ошибок: {}", errors.len()).into());
+                window.set_library_status(
+                    format!("Импортировано: {added} · ошибок: {}", errors.len()).into(),
+                );
             }
-            if !errors.is_empty() { tracing::warn!(errors = ?errors, "some audio files could not be imported"); }
+            if !errors.is_empty() {
+                tracing::warn!(errors = ?errors, "some audio files could not be imported");
+            }
         });
     }
     {
