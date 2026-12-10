@@ -28,9 +28,9 @@ component GlassButton inherits Rectangle {
     height: 38px;
     min-width: 64px;
     max-width: 180px;
-    background: danger ? #321b25 : quiet ? #16ffffff : root.accent;
+    background: danger ? #321b25 : quiet ? #ffffff16 : root.accent;
     border-width: 1px;
-    border-color: danger ? #754052 : quiet ? #28ffffff : root.accent;
+    border-color: danger ? #754052 : quiet ? #ffffff28 : root.accent;
     border-radius: 999px;
     Text {
         text: root.label;
@@ -54,9 +54,9 @@ component IconButton inherits Rectangle {
     callback clicked();
     width: 36px;
     height: 36px;
-    background: active ? root.accent_soft : quiet ? #12ffffff : #18ffffff;
+    background: active ? root.accent_soft : quiet ? #ffffff12 : #ffffff18;
     border-width: 1px;
-    border-color: active ? root.accent : quiet ? #20ffffff : #28ffffff;
+    border-color: active ? root.accent : quiet ? #ffffff20 : #ffffff28;
     border-radius: 12px;
     if root.icon_image.width > 0 : Image {
         source: root.icon_image;
@@ -128,9 +128,9 @@ export component AppWindow inherits Window {
     out property <color> theme_accent: theme_choice == 0 ? #ff3d8c : theme_choice == 1 ? #ff4d8f : theme_choice == 2 ? #9e5cff : theme_choice == 3 ? #3894ff : #33d1a8;
     out property <color> theme_accent_secondary: theme_choice == 0 ? #c240db : theme_choice == 1 ? #7861ff : theme_choice == 2 ? #594feb : theme_choice == 3 ? #38d1eb : #3da8f0;
     out property <color> theme_accent_soft: theme_choice == 0 ? #51243c : theme_choice == 1 ? #52243d : theme_choice == 2 ? #33224f : theme_choice == 3 ? #1d3550 : #1b4039;
-    out property <color> theme_surface: theme_choice == 3 ? #14263a : theme_choice == 4 ? #142b27 : theme_choice == 2 ? #241b35 : #21182d;
-    out property <color> theme_surface_raised: theme_choice == 3 ? #1d344c : theme_choice == 4 ? #1d3b34 : theme_choice == 2 ? #302342 : #30203a;
-    out property <color> theme_border: theme_choice == 3 ? #355d7a : theme_choice == 4 ? #35695b : theme_choice == 2 ? #594078 : #67405f;
+    out property <color> theme_surface: theme_choice == 3 ? #14263ae8 : theme_choice == 4 ? #142b27e8 : theme_choice == 2 ? #241b35e8 : #21182de8;
+    out property <color> theme_surface_raised: theme_choice == 3 ? #1d344cf0 : theme_choice == 4 ? #1d3b34f0 : theme_choice == 2 ? #302342f0 : #30203af0;
+    out property <color> theme_border: theme_choice == 3 ? #355d7a88 : theme_choice == 4 ? #35695b88 : theme_choice == 2 ? #59407888 : #67405f88;
     out property <color> theme_text: #fffaff;
     out property <color> theme_muted: #aaa4b4;
     in-out property <bool> cover_animation: true;
@@ -196,7 +196,7 @@ export component AppWindow inherits Window {
 
             Rectangle {
                 height: 62px;
-                background: #0dffffff;
+                background: #ffffff0d;
                 border-width: 0px;
                 HorizontalLayout {
                     padding-left: 18px;
@@ -211,8 +211,8 @@ export component AppWindow inherits Window {
                     Rectangle { horizontal-stretch: 1; background: transparent; }
                     Rectangle {
                         width: 360px; height: 40px;
-                        background: @linear-gradient(135deg, #1affffff, #0bffffff);
-                        border-width: 1px; border-color: #4dffffff; border-radius: 12px;
+                        background: @linear-gradient(135deg, #ffffff1a, #ffffff0b);
+                        border-width: 1px; border-color: #ffffff4d; border-radius: 12px;
                         HorizontalLayout {
                             padding-left: 12px; padding-right: 10px; spacing: 8px;
                             Image { source: @image-url("icons/search.svg"); width: 18px; height: 18px; image-fit: contain; vertical-alignment: center; }
@@ -260,7 +260,7 @@ export component AppWindow inherits Window {
 
                         if library_status != "" : Rectangle {
                             height: 38px;
-                            background: #18ffffff;
+                            background: #ffffff18;
                             border-width: 1px;
                             border-color: #3c3448;
                             border-radius: 12px;
@@ -310,9 +310,9 @@ export component AppWindow inherits Window {
                                         min-width: 188px;
                                         max-width: 292px;
                                         height: self.width + 51px;
-                                        background: #08ffffff;
+                                        background: #ffffff08;
                                         border-width: 1px;
-                                        border-color: #18ffffff;
+                                        border-color: #ffffff18;
                                         border-radius: 18px;
                                         VerticalLayout {
                                             padding: 8px;
@@ -356,7 +356,7 @@ export component AppWindow inherits Window {
                                                     y: 8px;
                                                     width: 27px;
                                                     height: 27px;
-                                                    background: #cc171321;
+                                                    background: #171321cc;
                                                     border-width: 1px;
                                                     border-color: root.theme_border;
                                                     border-radius: 99px;
@@ -367,7 +367,7 @@ export component AppWindow inherits Window {
                                                     x: 10px; y: parent.height - 54px;
                                                     width: 44px; height: 44px;
                                                     background: root.theme_accent;
-                                                    border-width: 1px; border-color: #55ffffff;
+                                                    border-width: 1px; border-color: #ffffff55;
                                                     border-radius: 99px;
                                                     Image { source: @image-url("icons/play.svg"); width: 18px; height: 18px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
                                                 }
@@ -463,7 +463,7 @@ export component AppWindow inherits Window {
 
                         if selected_track_id != "" : Rectangle {
                             height: 58px;
-                            background: #20ffffff;
+                            background: #ffffff20;
                             border-width: 1px;
                             border-color: #71465f;
                             border-radius: 14px;
@@ -485,7 +485,7 @@ export component AppWindow inherits Window {
                                 spacing: 5px;
                                 for track[i] in tracks : Rectangle {
                                     height: 72px;
-                                    background: root.selected_track_id == track.id ? root.theme_accent_soft : #14ffffff;
+                                    background: root.selected_track_id == track.id ? root.theme_accent_soft : #ffffff14;
                                     border-width: 1px;
                                     border-color: root.selected_track_id == track.id ? root.theme_accent : root.theme_border;
                                     border-radius: 14px;
@@ -525,7 +525,7 @@ export component AppWindow inherits Window {
 
             Rectangle {
                 height: 88px;
-                background: #14ffffff;
+                background: #ffffff14;
                 border-width: 1px;
                 border-color: root.theme_border;
                 border-radius: 22px;
@@ -546,9 +546,9 @@ export component AppWindow inherits Window {
                     HorizontalLayout {
                         spacing: 12px;
                         alignment: center;
-                        Rectangle { width: 36px; height: 36px; background: #16ffffff; border-width: 1px; border-color: #24ffffff; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/back.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
-                        Rectangle { width: 44px; height: 44px; background: root.theme_accent; border-width: 1px; border-color: #70ffffff; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/play.svg"); width: 18px; height: 18px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
-                        Rectangle { width: 36px; height: 36px; background: #16ffffff; border-width: 1px; border-color: #24ffffff; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/up.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 36px; height: 36px; background: #ffffff16; border-width: 1px; border-color: #ffffff24; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/back.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 44px; height: 44px; background: root.theme_accent; border-width: 1px; border-color: #ffffff70; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/play.svg"); width: 18px; height: 18px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 36px; height: 36px; background: #ffffff16; border-width: 1px; border-color: #ffffff24; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/up.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
                     }
                     Rectangle {
                         width: 220px; height: 4px; background: root.theme_border; border-radius: 99px; opacity: 0.65;
@@ -569,7 +569,7 @@ export component AppWindow inherits Window {
 
         if add_menu_open : Rectangle {
             x: root.width - 310px; y: 66px; width: 276px; height: 252px;
-            background: #d91b1425; border-width: 1px; border-color: root.theme_border; border-radius: 14px;
+            background: #1b1425d9; border-width: 1px; border-color: root.theme_border; border-radius: 14px;
             VerticalLayout {
                 padding: 12px; spacing: 8px;
                 Text { text: "Добавить в библиотеку"; color: #fff5fb; font-size: 13px; font-weight: 700; }
@@ -638,8 +638,8 @@ export component AppWindow inherits Window {
                     }
                 }
                 Rectangle { vertical-stretch: 1; background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 12px; clip: true;
-                    for row in [0, 1, 2, 3, 4, 5] : Rectangle { y: row * parent.height / 6; width: 100%; height: 1px; background: #28ffffff; }
-                    for col in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : Rectangle { x: col * parent.width / 10; width: 1px; height: 100%; background: #18ffffff; }
+                    for row in [0, 1, 2, 3, 4, 5] : Rectangle { y: row * parent.height / 6; width: 100%; height: 1px; background: #ffffff28; }
+                    for col in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : Rectangle { x: col * parent.width / 10; width: 1px; height: 100%; background: #ffffff18; }
                     Rectangle { x: 0px; y: parent.height * 0.53; width: 100%; height: 2px; background: root.theme_accent; opacity: 0.8; }
                     Rectangle { x: parent.width * 0.08; y: parent.height * 0.43; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
                     Rectangle { x: parent.width * 0.18; y: parent.height * 0.35; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
@@ -655,7 +655,7 @@ export component AppWindow inherits Window {
         }
         if settings_open : Rectangle {
             x: 0px; y: 0px; width: 100%; height: 100%;
-            background: #d00a0612;
+            background: #0a0612d0;
             Rectangle {
                 width: parent.width < 700px ? parent.width - 32px : 650px;
                 height: parent.height < 860px ? parent.height - 40px : 820px;
@@ -698,7 +698,7 @@ export component AppWindow inherits Window {
         }
         if playlist_manager_open : Rectangle {
             x: 0px; y: 0px; width: 100%; height: 100%;
-            background: #b9000000;
+            background: #000000b9;
             Rectangle {
                 width: 650px; height: 350px;
                 x: (parent.width - self.width) / 2;
@@ -752,7 +752,7 @@ export component AppWindow inherits Window {
 
         if import_dialog_open : Rectangle {
             x: 0px; y: 0px; width: 100%; height: 100%;
-            background: #b9000000;
+            background: #000000b9;
             Rectangle {
                 width: 560px; height: 520px;
                 x: (parent.width - self.width) / 2;
@@ -814,7 +814,7 @@ export component AppWindow inherits Window {
         }
         if full_player_open : Rectangle {
             x: 0px; y: 0px; width: 100%; height: 100%;
-            background: root.theme_bg;
+            background: #00000038;
             VerticalLayout {
                 padding: 24px; spacing: 16px;
                 HorizontalLayout {
