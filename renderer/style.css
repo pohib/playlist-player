@@ -1369,7 +1369,8 @@ button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini {
 }
 
 /* EQ performance: keep the live spectrum on its own transparent layer. */
-.eq-curve-stack { position:relative; width:100%; min-width:0; isolation:isolate; }
+.eq-curve-stack { position:relative; width:calc(100% + 48px); margin-left:-24px; min-width:0; isolation:isolate; }
+.eq-pro-sheet .eq-curve-stack { width:calc(100% + 48px); margin-left:-24px; }
 .eq-curve-stack canvas { grid-area:1 / 1; }
 .eq-curve-stack .eqcurve { position:relative; z-index:1; display:block; }
 .eq-curve-stack .eq-spectrum-overlay { position:absolute; z-index:2; inset:0; width:100%; height:100%; border:0; border-radius:inherit; background:transparent; pointer-events:none; }

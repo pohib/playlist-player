@@ -66,7 +66,7 @@ assert.ok(sheets.includes('active = eq.enabled && !eq.bypassed[band] && (eq.solo
 assert.ok(sheets.includes('individualDb:interaction.bandDb') && sheets.includes('totalDb:interaction.totalDb') && !sheets.includes('const individualDb = individual.map') && !sheets.includes('const totalDb = new Float32Array(graphPoints)'), 'EQ graph must reuse the interaction analysis dB buffers instead of recalculating the same logarithms');
 assert.ok(equalizer.includes('export function unwrapPhaseRadians(values)'), 'phase unwrap helper must be available for deterministic unit tests');
 assert.ok(sheets.includes("canvas.addEventListener('wheel'") && sheets.includes('event.shiftKey'), 'EQ graph must support fine Q adjustment with Shift + mouse wheel');
-assert.ok(sheets.includes("if (!['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain"), 'low/high-pass graph handles must edit cutoff without applying an irrelevant gain value');
+assert.ok(sheets.includes("!['lowpass','highpass','bandpass','allpass'].includes(eq.types[dragBand])) values.gain") && sheets.includes('eq.setBandParams(dragBand, values)'), 'graph pointer-down and drag updates must use one atomic operation and skip gain for filters without gain controls');
 assert.ok(css.includes('grid-template-columns:minmax(0,1.12fr) minmax(420px,.88fr)'), 'full player must use a wide desktop two-column layout');
 assert.ok(css.includes('.eq-pro-sheet .bands { grid-template-columns:repeat(4,minmax(230px,1fr))'), 'desktop EQ bands must use readable four-column cards');
 assert.ok(css.includes('.pl-head { width:100%; max-width:none; display:grid;'), 'playlist header must expand to desktop window width');

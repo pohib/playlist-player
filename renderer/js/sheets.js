@@ -595,8 +595,9 @@ export function eqSheet(ctx) {
     if (!hit || Math.hypot((hit.x - pt.x) * canvas.clientWidth, (hit.y - pt.y) * canvas.clientHeight) > 18) return;
     if (event.shiftKey) { selectedBand = hit.i; eq.setBypass(hit.i, !eq.bypassed[hit.i]); updateSelectedBand(); updateSliders(); return; }
     selectedBand = hit.i; dragBand = hit.i; updateSelectedBand(); canvas.setPointerCapture(event.pointerId); canvas.classList.add('dragging');
-    const freq = EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x); eq.setFreq(dragBand, freq);
-    if (!event.altKey && !['lowpass','highpass'].includes(eq.types[dragBand])) eq.setGain(dragBand, clamp((0.5 - pt.y) * 2 * graphRangeDb, -EQ.maxGain, EQ.maxGain));
+    const values = { freq:EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x) };
+    if (!event.altKey && !['lowpass','highpass','bandpass','allpass'].includes(eq.types[dragBand])) values.gain = clamp((0.5 - pt.y) * 2 * graphRangeDb, -EQ.maxGain, EQ.maxGain);
+    eq.setBandParams(dragBand, values);
     canvas.dataset.dragMode = event.altKey ? 'q' : 'curve'; canvas.dataset.dragStartY = String(event.clientY); canvas.dataset.dragStartQ = String(eq.q[dragBand]);
   });
   // Pointer events can arrive much faster than the display refresh rate.
