@@ -323,6 +323,10 @@ export component AppWindow inherits Window {
                                 
                                 spacing: 0px;
                                 FlexboxLayout {
+                                    // Match Electron's 1280px content canvas. Without an
+                                    // explicit layout width, Slint resolves the wrapping
+                                    // Flexbox to its intrinsic one-card width inside ScrollView.
+                                    width: 1280px;
                                     flex-direction: row;
                                     flex-wrap: wrap;
                                     spacing-horizontal: 22px;
