@@ -78,6 +78,7 @@ export component AppWindow inherits Window {
     in-out property <string> selected_track_artist: "";
     in-out property <string> library_status: "";
     in property <image> selected_playlist_cover;
+    in-out property <bool> ambient_phase: false;
     in-out property <bool> import_dialog_open: false;
     in-out property <string> import_dialog_title: "Импорт музыки";
     in-out property <string> import_selected_playlist_id: "__new__";
@@ -103,15 +104,42 @@ export component AppWindow inherits Window {
     callback confirm_import(string, string);
     callback cancel_import();
 
-    // Static ambient layers add depth without animation or per-frame rendering.
-    Rectangle {
-        x: -220px; y: -300px; width: 760px; height: 760px;
-        background: #7d286b; opacity: 0.105; border-radius: 999px;
+    // Low-frequency ambient motion is isolated to three translucent layers.
+    // The timer changes targets only once per cycle; the UI is not polled per frame.
+    Timer {
+        interval: 10000ms;
+        running: true;
+        triggered => { root.ambient_phase = !root.ambient_phase; }
     }
     Rectangle {
-        x: parent.width - 560px; y: parent.height - 500px;
+        x: root.ambient_phase ? -120px : -220px;
+        y: root.ambient_phase ? -210px : -300px;
+        width: 760px; height: 760px;
+        background: #8a347a; opacity: root.ambient_phase ? 0.075 : 0.105;
+        border-radius: 999px;
+        animate x { duration: 10000ms; easing: ease-in-out; }
+        animate y { duration: 10000ms; easing: ease-in-out; }
+        animate opacity { duration: 10000ms; easing: ease-in-out; }
+    }
+    Rectangle {
+        x: root.ambient_phase ? parent.width - 650px : parent.width - 560px;
+        y: root.ambient_phase ? parent.height - 590px : parent.height - 500px;
         width: 720px; height: 720px;
-        background: #54265f; opacity: 0.085; border-radius: 999px;
+        background: #54265f; opacity: root.ambient_phase ? 0.105 : 0.07;
+        border-radius: 999px;
+        animate x { duration: 10000ms; easing: ease-in-out; }
+        animate y { duration: 10000ms; easing: ease-in-out; }
+        animate opacity { duration: 10000ms; easing: ease-in-out; }
+    }
+    Rectangle {
+        x: root.ambient_phase ? parent.width * 0.36 : parent.width * 0.44;
+        y: root.ambient_phase ? parent.height * 0.12 : parent.height * 0.2;
+        width: 440px; height: 440px;
+        background: #49234f; opacity: root.ambient_phase ? 0.045 : 0.025;
+        border-radius: 999px;
+        animate x { duration: 10000ms; easing: ease-in-out; }
+        animate y { duration: 10000ms; easing: ease-in-out; }
+        animate opacity { duration: 10000ms; easing: ease-in-out; }
     }
     Rectangle {
         background: transparent;
