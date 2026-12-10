@@ -34,7 +34,10 @@ component GlassButton inherits Rectangle {
     border-width: 1px;
     border-color: danger ? #754052 : quiet ? #ffffff28 : root.accent;
     border-radius: 999px;
+    animate background { duration: 150ms; easing: ease-out; }
+    animate border-color { duration: 150ms; easing: ease-out; }
     HorizontalLayout {
+        alignment: center;
         padding-left: 11px; padding-right: 11px; spacing: 7px;
         if root.icon_image.width > 0 : Image {
             source: root.icon_image; width: 15px; height: 15px;
@@ -67,6 +70,8 @@ component IconButton inherits Rectangle {
     border-width: 1px;
     border-color: active ? root.accent : quiet ? #ffffff20 : #ffffff28;
     border-radius: 12px;
+    animate background { duration: 140ms; easing: ease-out; }
+    animate border-color { duration: 140ms; easing: ease-out; }
     if root.icon_image.width > 0 : Image {
         source: root.icon_image;
         width: 18px; height: 18px;
@@ -731,8 +736,13 @@ export component AppWindow inherits Window {
                     HorizontalLayout {
                         Text { text: "Настройки"; color: #fffaff; font-size: 16px; font-weight: 750; }
                         Rectangle { horizontal-stretch: 1; background: transparent; }
-                        Text { text: "Готово"; color: root.theme_accent; font-size: 12px; }
-                        TouchArea { clicked => { root.settings_open = false; } }
+                        GlassButton {
+                            label: "Готово";
+                            accent: root.theme_accent;
+                            quiet: true;
+                            width: 104px;
+                            clicked => { root.settings_open = false; }
+                        }
                     }
                     Rectangle {
                         height: 260px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;

@@ -1,0 +1,20 @@
+{
+  "source": "pc-port/renderer/style.css :root",
+  "tokens": {
+    "--bg-top": "#0a0a17",
+    "--bg-bottom": "#21123d",
+    "--a-rgb": "255,77,143",
+    "--b-rgb": "120,97,255",
+    "--text": "#fff",
+    "--glass": "rgba(255,255,255,.07)",
+    "--stroke": "rgba(255,255,255,.10)",
+    "--top-h": "52px",
+    "--mini-h": "86px"
+  },
+  "metrics": {
+    "baseFont": "14px/1.35",
+    "topbarHeight": "52px",
+    "iconButton": "36px",
+    "glassRadius": "12px"
+  }
+}

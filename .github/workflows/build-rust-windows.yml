@@ -48,6 +48,10 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+      - name: Verify Electron to Rust visual parity contract
+        shell: pwsh
+        run: python tests/style_parity.py
+
       - name: Run Rust tests
         run: cargo test --all-targets
 
