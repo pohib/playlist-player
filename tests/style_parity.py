@@ -127,6 +127,14 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIsNotNone(content_padding)
         self.assertIn("1280px", content_padding.group(1))
 
+    def test_settings_panel_tracks_electron_viewport_height(self):
+        start = SLINT.index("settings_panel := Rectangle")
+        end = SLINT.index("ScrollView", start)
+        panel = SLINT[start:end]
+        self.assertIn("height: parent.height - 24px", panel)
+        self.assertIn("y: (parent.height - self.height) / 2", panel)
+        self.assertIn("width: parent.width < 700px ? parent.width - 32px : 650px", panel)
+
     def test_settings_controls_have_real_event_bindings(self):
         start = SLINT.index("if settings_open :")
         end = SLINT.index("if playlist_manager_open :", start)
