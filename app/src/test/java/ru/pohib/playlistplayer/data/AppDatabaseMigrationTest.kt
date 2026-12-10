@@ -78,7 +78,7 @@ class AppDatabaseMigrationTest {
             .build()
         try {
             val playlist = migrated.playlistDao().getPlaylist("pinned-playlist")
-            assertEquals(5, migrated.openHelper.readableDatabase.version)
+            assertEquals(6, migrated.openHelper.readableDatabase.version)
             assertEquals("Pinned playlist", playlist?.title)
             assertEquals(true, playlist?.isPinned)
 
@@ -197,7 +197,7 @@ class AppDatabaseMigrationTest {
             val playlist = dao.getPlaylist("legacy-playlist")
             val track = dao.getTrack("legacy-track")
 
-            assertEquals(5, migrated.openHelper.readableDatabase.version)
+            assertEquals(6, migrated.openHelper.readableDatabase.version)
             assertEquals("Legacy playlist", playlist?.title)
             assertEquals(false, playlist?.isPinned)
             assertEquals("Legacy track", track?.title)
