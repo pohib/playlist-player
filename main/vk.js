@@ -289,7 +289,7 @@ function makeTrack(item, audioId) {
   const owner = int(item.owner_id), id = int(item.id);
   if (owner == null || id == null) return null;
   const artist = str(item.artist).trim(), title = str(item.title).trim();
-  if (!artist || !title) return null;
+  if (!artist || !title || artist.toLowerCase() === 'null' || title.toLowerCase() === 'null') return null;
   return { source: 'vk', artist, title, duration: Math.max(0, int(item.duration) ?? 0), coverURL: coverFrom(item), vkAudioId: audioId || `${owner}_${id}` };
 }
 
