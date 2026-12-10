@@ -120,9 +120,13 @@ class LibraryRepository(private val context: Context, private val dao: PlaylistD
             }
             if (destination.exists()) destination.delete()
             check(temporary.renameTo(destination)) { "Не удалось сохранить аудиофайл." }
+            val downloadedCover = track.coverPath ?: track.coverUrl?.let { coverUrl ->
+                runCatching { downloadCover(coverUrl, File(directory, "${track.id}-cover")) }.getOrNull()
+            }
             val updated = track.copy(
                 localUri = Uri.fromFile(destination).toString(),
                 localFilename = destination.name,
+                coverPath = downloadedCover ?: track.coverPath,
                 offlineDownload = true
             )
             dao.upsertTracks(listOf(updated))
@@ -130,6 +134,45 @@ class LibraryRepository(private val context: Context, private val dao: PlaylistD
         } catch (error: Throwable) {
             temporary.delete()
             throw error
+        }
+    }
+
+    private fun downloadCover(url: String, destinationBase: File): String? {
+        val uri = Uri.parse(url)
+        require(uri.scheme == "https" && !uri.host.isNullOrBlank()) { "Некорректная ссылка на обложку." }
+        val request = Request.Builder().url(url)
+            .header("User-Agent", "PlaylistPlayer-Android")
+            .get().build()
+        OkHttpClient().newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IllegalStateException("Не удалось скачать обложку (HTTP ${response.code}).")
+            val body = response.body ?: throw IllegalStateException("Источник вернул пустую обложку.")
+            val extension = when (body.contentType()?.subtype?.lowercase()) {
+                "jpeg", "jpg" -> "jpg"
+                "png" -> "png"
+                "webp" -> "webp"
+                "avif" -> "avif"
+                else -> throw IllegalStateException("Источник не вернул изображение обложки.")
+            }
+            if (body.contentLength() > 12L * 1024 * 1024) throw IllegalStateException("Обложка слишком большая.")
+            val destination = File(destinationBase.parentFile, "${destinationBase.name}.$extension")
+            val temporary = File(destination.parentFile, destination.name + ".part")
+            body.byteStream().use { input ->
+                temporary.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(16 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > 12L * 1024 * 1024) throw IllegalStateException("Обложка слишком большая.")
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            if (temporary.length() == 0L) { temporary.delete(); throw IllegalStateException("Обложка пустая.") }
+            if (destination.exists()) destination.delete()
+            check(temporary.renameTo(destination)) { "Не удалось сохранить обложку." }
+            return destination.absolutePath
         }
     }
 
