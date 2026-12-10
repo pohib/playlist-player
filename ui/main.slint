@@ -533,7 +533,7 @@ export component AppWindow inherits Window {
 
             Rectangle {
                 height: 88px;
-                background: #e6241e32;
+                background: #14ffffff;
                 border-width: 1px;
                 border-color: root.theme_border;
                 border-radius: 22px;
@@ -554,20 +554,20 @@ export component AppWindow inherits Window {
                     HorizontalLayout {
                         spacing: 12px;
                         alignment: center;
-                        Rectangle { width: 36px; height: 36px; background: root.theme_surface_raised; border-radius: 99px; opacity: 0.42; Text { text: "◀"; color: #e8dce9; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; } }
-                        Rectangle { width: 44px; height: 44px; background: root.theme_accent; border-radius: 99px; opacity: 0.42; Text { text: "▶"; color: #fffaff; font-size: 17px; horizontal-alignment: center; vertical-alignment: center; } }
-                        Rectangle { width: 36px; height: 36px; background: #30243a; border-radius: 99px; opacity: 0.42; Text { text: "▶"; color: #e8dce9; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 36px; height: 36px; background: #16ffffff; border-width: 1px; border-color: #24ffffff; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/back.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 44px; height: 44px; background: root.theme_accent; border-width: 1px; border-color: #70ffffff; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/play.svg"); width: 18px; height: 18px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 36px; height: 36px; background: #16ffffff; border-width: 1px; border-color: #24ffffff; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/up.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
                     }
                     Rectangle {
-                        width: 300px; height: 4px; background: root.theme_border; border-radius: 99px; opacity: 0.65;
+                        width: 220px; height: 4px; background: root.theme_border; border-radius: 99px; opacity: 0.65;
                         Rectangle { width: 0px; height: 4px; background: root.theme_accent; border-radius: 99px; }
                     }
                     HorizontalLayout {
                         spacing: 10px;
-                        Text { text: "♡"; color: #ddd2e1; font-size: 19px; opacity: 0.42; }
-                        Text { text: "⤨"; color: #ddd2e1; font-size: 18px; opacity: 0.42; }
-                        Text { text: "⟳"; color: #ddd2e1; font-size: 18px; opacity: 0.42; }
-                        Text { text: "☷"; color: #ddd2e1; font-size: 18px; opacity: 0.42; }
+                        Image { source: @image-url("icons/heart.svg"); width: 16px; height: 16px; image-fit: contain; opacity: 0.42; }
+                        Image { source: @image-url("icons/shuffle.svg"); width: 16px; height: 16px; image-fit: contain; opacity: 0.42; }
+                        Image { source: @image-url("icons/repeat.svg"); width: 16px; height: 16px; image-fit: contain; opacity: 0.42; }
+                        Image { source: @image-url("icons/playlist.svg"); width: 16px; height: 16px; image-fit: contain; opacity: 0.42; }
                         Text { text: "◖"; color: #ddd2e1; font-size: 18px; opacity: 0.42; }
                         Rectangle { width: 84px; height: 4px; background: #4a3150; border-radius: 99px; opacity: 0.65; }
                     }
