@@ -312,7 +312,7 @@ export function eqSheet(ctx) {
       h('div.eq-level-track', inputMeterBar), inputMeterMeta),
     h('div.eq-level-meter', h('div.eq-level-heading', h('b', 'Выход · после EQ'), outputMeterValue),
       h('div.eq-level-track', outputMeterBar), outputMeterMeta));
-  const spectrumSettings = ctx.player.spectrum?.configure?.() || { sensitivityDb:0, smoothing:0.72, peakFall:0.0035, rangeDb:96 };
+  const spectrumSettings = ctx.player.spectrum?.configure?.() || { sensitivityDb:0, smoothing:0.72, peakFall:0.0035, rangeDb:96, resolution:8192 };
   let spectrumRangeDb = clamp(Number(spectrumSettings.rangeDb) || 96, 24, 192);
   const makeSpectrumSetting = (label, key, min, max, step, format) => {
     const value = h('output', format(spectrumSettings[key]));
@@ -332,6 +332,12 @@ export function eqSheet(ctx) {
       makeSpectrumSetting('Чувствительность', 'sensitivityDb', -24, 24, 1, (v) => `${v > 0 ? '+' : ''}${Number(v).toFixed(0)} dB`),
       makeSpectrumSetting('Сглаживание', 'smoothing', 0.1, 0.95, 0.05, (v) => Number(v).toFixed(2)),
       makeSpectrumSetting('Спад пиков', 'peakFall', 0.001, 0.02, 0.001, (v) => Number(v).toFixed(3)),
+      h('label.eq-spectrum-control', h('span', 'Разрешение FFT'), h('select', { value:String(spectrumSettings.resolution), onchange:(event) => {
+        const settings = { resolution:Number(event.target.value) };
+        const updated = ctx.player.spectrum?.configure?.(settings) || { ...spectrumSettings, ...settings };
+        ctx.player.preEqSpectrum?.configure?.(settings);
+        event.target.value = String(updated.resolution);
+      } }, [2048,4096,8192,16384].map((value) => h('option', { value:String(value) }, `${({2048:'Low',4096:'Medium',8192:'High',16384:'Maximum'})[value]} · ${value}`)))),
       makeSpectrumSetting('Диапазон шкалы dBFS', 'rangeDb', 24, 192, 24, (v) => `−${Number(v).toFixed(0)}…0 dBFS`)));
   const spectrumModeLabels = { post:'Спектр: после EQ', pre:'Спектр: до EQ', compare:'Спектр: сравнение' };
   const spectrumModeToggle = h('button.chip.eq-spectrum-mode', { type:'button', title:'Переключить спектр до EQ, после EQ или сравнение', 'aria-label':spectrumModeLabels[spectrumMode], onclick: () => { spectrumMode = ({ post:'pre', pre:'compare', compare:'post' })[spectrumMode]; spectrumModeToggle.textContent = spectrumModeLabels[spectrumMode]; spectrumModeToggle.setAttribute('aria-label', spectrumModeLabels[spectrumMode]); spectrumModeToggle.classList.toggle('on', spectrumMode === 'compare'); drawGraph(); } }, spectrumModeLabels[spectrumMode]);

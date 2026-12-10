@@ -448,16 +448,19 @@ export class SpectrumModel {
   constructor() {
     this.bars = new Float32Array(BARS); this.peaks = new Float32Array(BARS); this.analyser = null; this.buf = null; this.sr = 48000;
     this.minFrequency = 20; this.maxFrequency = 20000; this.minDb = -192; this.maxDb = 0;
-    this.sensitivityDb = 0; this.smoothing = 0.72; this.peakFall = 0.0035; this.rangeDb = 96; this.edges = null; this.lastUpdateMs = null;
+    this.sensitivityDb = 0; this.smoothing = 0.72; this.peakFall = 0.0035; this.rangeDb = 96; this.resolution = 8192; this.edges = null; this.lastUpdateMs = null;
     try { const saved = JSON.parse(localStorage.getItem('spectrum.settings.v1') || 'null'); if (saved) {
       this.sensitivityDb = clamp(Number(saved.sensitivityDb) || 0, -24, 24);
+      this.resolution = [2048, 4096, 8192, 16384].includes(Number(saved.resolution)) ? Number(saved.resolution) : 8192;
       this.smoothing = clamp(Number(saved.smoothing) || 0.72, 0.1, 0.95);
       this.peakFall = clamp(Number(saved.peakFall) || 0.0035, 0.001, 0.02);
       this.rangeDb = clamp(Number(saved.rangeDb) || 96, 24, 192);
     } } catch {}
   }
   attach(analyser, sr) {
-    this.analyser = analyser; this.sr = sr; this.buf = new Float32Array(analyser.frequencyBinCount);
+    this.analyser = analyser; this.sr = sr;
+    try { if (analyser.fftSize !== this.resolution) analyser.fftSize = this.resolution; } catch {}
+    this.buf = new Float32Array(analyser.frequencyBinCount);
     const binHz = sr / (2 * this.buf.length), topHz = Math.min(this.maxFrequency, sr * 0.49);
     this.edges = new Float64Array(BARS + 1);
     for (let i = 0; i <= BARS; i++) this.edges[i] = this.minFrequency * Math.pow(topHz / this.minFrequency, i / BARS) / binHz;
@@ -477,8 +480,22 @@ export class SpectrumModel {
     if (values.smoothing != null) this.smoothing = clamp(Number(values.smoothing), 0.1, 0.95);
     if (values.peakFall != null) this.peakFall = clamp(Number(values.peakFall), 0.001, 0.02);
     if (values.rangeDb != null) this.rangeDb = clamp(Number(values.rangeDb), 24, 192);
-    try { localStorage.setItem('spectrum.settings.v1', JSON.stringify({ sensitivityDb: this.sensitivityDb, smoothing: this.smoothing, peakFall: this.peakFall, rangeDb: this.rangeDb })); } catch {}
-    return { sensitivityDb: this.sensitivityDb, smoothing: this.smoothing, peakFall: this.peakFall, rangeDb: this.rangeDb };
+    if (values.resolution != null) {
+      const requested = Number(values.resolution);
+      this.resolution = [2048, 4096, 8192, 16384].reduce((best, candidate) => Math.abs(candidate - requested) < Math.abs(best - requested) ? candidate : best, 8192);
+      if (this.analyser && this.analyser.fftSize !== this.resolution) {
+        try {
+          this.analyser.fftSize = this.resolution;
+          this.buf = new Float32Array(this.analyser.frequencyBinCount);
+          const binHz = this.sr / (2 * this.buf.length), topHz = Math.min(this.maxFrequency, this.sr * 0.49);
+          this.edges = new Float64Array(BARS + 1);
+          for (let i = 0; i <= BARS; i++) this.edges[i] = this.minFrequency * Math.pow(topHz / this.minFrequency, i / BARS) / binHz;
+          this.reset();
+        } catch {}
+      }
+    }
+    try { localStorage.setItem('spectrum.settings.v1', JSON.stringify({ sensitivityDb: this.sensitivityDb, smoothing: this.smoothing, peakFall: this.peakFall, rangeDb: this.rangeDb, resolution: this.resolution })); } catch {}
+    return { sensitivityDb: this.sensitivityDb, smoothing: this.smoothing, peakFall: this.peakFall, rangeDb: this.rangeDb, resolution: this.resolution };
   }
   reset() { this.bars.fill(0); this.peaks.fill(0); this.lastUpdateMs = null; }
   /** Полный логарифмический спектр 20 Гц–20 кГц в шкале dBFS без искусственного подъёма ВЧ. */
