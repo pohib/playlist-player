@@ -138,10 +138,12 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
         env[f"PLAYLIST_PLAYER_VISUAL_COVER_{index}"] = str(fixtures[f"cover_{index}"])
     env["PLAYLIST_PLAYER_VISUAL_TRACK_COVER"] = str(fixtures["track_cover"])
     command = [str(executable)] + (["--settings"] if settings else [])
-    process = subprocess.Popen(command, env=env, stdout=subprocess.DEVNULL,
-                               stderr=subprocess.PIPE, text=True)
-    try:
-        session = wait_for_server(port, process)
+    log_path = output.with_suffix(".process.log")
+    with log_path.open("w", encoding="utf-8") as process_log:
+        process = subprocess.Popen(command, env=env, stdout=process_log,
+                                   stderr=subprocess.STDOUT, text=True)
+        try:
+            session = wait_for_server(port, process)
         windows_result, session = tool(port, "list_windows", {}, session)
         windows = decode_text_content(windows_result)
         handle = find_window_handle(windows)
@@ -156,13 +158,20 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
         if not image_item:
             raise RuntimeError(f"Slint screenshot response contains no image: {screenshot_result!r}")
         output.write_bytes(base64.b64decode(image_item["data"]))
-    finally:
-        process.terminate()
-        try:
-            process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=5)
+        finally:
+            if process.poll() is None:
+                process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+    if process.returncode not in (0, -15):
+        details = log_path.read_text(encoding="utf-8", errors="replace")
+        raise RuntimeError(
+            f"capture app exited with code {process.returncode}; "
+            f"diagnostics from {log_path.name}:\\n{details[-12000:]}"
+        )
 
 
 def compare(reference: Path, actual: Path, output: Path,
