@@ -81,6 +81,7 @@ struct Playlist: Identifiable, Codable {
     var removeMissingOnSync: Bool?
     
     var customCoverFilename: String?
+    var coverURL: String?
     
     var isSinglesBucket: Bool?
     

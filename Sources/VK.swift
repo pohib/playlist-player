@@ -257,7 +257,7 @@ final class VKClient {
 
     
 
-    func fetchPlaylist(url: String) async throws -> (title: String, tracks: [Track]) {
+    func fetchPlaylist(url: String) async throws -> (title: String, coverURL: String?, tracks: [Track]) {
         guard let p = VKURL.parsePlaylist(url) else {
             throw AppError(message: "Не похоже на ссылку на плейлист VK.")
         }
@@ -348,7 +348,7 @@ final class VKClient {
         guard !tracks.isEmpty else {
             throw AppError(message: "VK не вернул композиции. Проверь, что плейлист публичный.")
         }
-        return (name?.isEmpty == false ? String(name!.prefix(120)) : "Плейлист VK · \(p.id)", tracks)
+        return (name?.isEmpty == false ? String(name!.prefix(120)) : "Плейлист VK · \(p.id)", Self.cover(from: playlistResponse ?? [:]), tracks)
     }
 
     private func postWebAudio(_ values: [String: String]) async throws -> [String: Any] {

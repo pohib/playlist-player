@@ -391,11 +391,12 @@ final class LibraryStore: ObservableObject {
 
     
 
-    func markDownloaded(trackID: UUID, in id: UUID, filename: String) {
+    func markDownloaded(trackID: UUID, in id: UUID, filename: String, coverFilename: String? = nil) {
         mutate(id) { p in
             guard let i = p.tracks.firstIndex(where: { $0.id == trackID }) else { return }
             p.tracks[i].localFilename = filename
             p.tracks[i].folder = id.uuidString
+            if p.tracks[i].coverFilename == nil, let coverFilename { p.tracks[i].coverFilename = coverFilename }
             p.tracks[i].isOfflineDownload = true
         }
     }

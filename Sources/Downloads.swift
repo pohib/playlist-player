@@ -149,7 +149,14 @@ final class DownloadManager: ObservableObject {
                     let name = "\(track.id.uuidString).\(isHLS && track.source == .yandex && track.vkAudioId == nil ? "m4a" : "mp3")"
                     let dest = AudioPaths.ensureDirectory(for: id).appendingPathComponent(name)
                     try await FileDownloader.downloadAudio(audioURL, to: dest)
-                    library?.markDownloaded(trackID: track.id, in: id, filename: name)
+                    var coverFilename: String?
+                    if track.coverFilename == nil, let raw = track.coverURL, let coverURL = URL(string: raw), coverURL.scheme == "https" {
+                        let ext = ["jpg", "jpeg", "png", "webp"].contains(coverURL.pathExtension.lowercased()) ? coverURL.pathExtension.lowercased() : "jpg"
+                        let coverName = "\(track.id.uuidString)-cover.\(ext)"
+                        let coverDest = AudioPaths.ensureDirectory(for: id).appendingPathComponent(coverName)
+                        if (try? await FileDownloader.download(coverURL, to: coverDest)) != nil { coverFilename = coverName }
+                    }
+                    library?.markDownloaded(trackID: track.id, in: id, filename: name, coverFilename: coverFilename)
                     self?.jobs[id]?.done += 1
                 } catch {
                     if Task.isCancelled { break }
