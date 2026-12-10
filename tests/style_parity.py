@@ -189,6 +189,13 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("and not stopped_by_capture", capture)
         self.assertIn("TerminateProcess on Windows", capture)
 
+    def test_visual_capture_emits_overlays_and_region_diffs(self):
+        capture = (ROOT / "tests" / "capture_visuals.py").read_text(encoding="utf-8")
+        self.assertIn('Image.blend(ref, got, 0.5)', capture)
+        self.assertIn('diff-{actual.stem}-{name}.png', capture)
+        self.assertIn('"changed_pixels_over_24"', capture)
+        self.assertIn('"overlay"', capture)
+
     def test_ambient_background_remains_theme_aware(self):
         self.assertIn("theme_accent", SLINT)
         self.assertIn("ambient_phase", SLINT)
