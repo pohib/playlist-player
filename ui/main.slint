@@ -253,8 +253,10 @@ export component AppWindow inherits Window {
             Rectangle {
                 background: transparent;
                 VerticalLayout {
-                    padding-left: 28px;
-                    padding-right: 28px;
+                    // Electron .content-inner is max-width: 1280px with 28px
+                    // inner padding. Keep the content centered at wide window sizes.
+                    padding-left: root.width > 1336px ? (root.width - 1280px) / 2 + 28px : 28px;
+                    padding-right: root.width > 1336px ? (root.width - 1280px) / 2 + 28px : 28px;
                     padding-top: 8px;
                     padding-bottom: 130px;
                     spacing: 12px;
@@ -325,23 +327,24 @@ export component AppWindow inherits Window {
                                     alignment: start;
                                     cross-axis-alignment: start;
                                     for playlist[i] in playlists : Rectangle {
-                                        preferred-width: 264px;
+                                        preferred-width: 227px;
                                         min-width: 188px;
                                         max-width: 292px;
-                                        height: 316px;
-                                        background: #ffffff08;
-                                        border-width: 1px;
-                                        border-color: #ffffff18;
+                                        flex-grow: 1;
+                                        height: self.width + 66px;
+                                        background: transparent;
+                                        border-width: 0px;
                                         border-radius: 18px;
                                         VerticalLayout {
-                                            padding: 8px;
+                                            padding: 0px;
                                             spacing: 9px;
                                             Rectangle {
-                                                height: 246px;
+                                                width: 100%;
+                                                height: parent.width;
                                                 background: playlist.cover.width == 0 ? @linear-gradient(135deg, root.theme_accent, root.theme_accent_secondary) : root.theme_surface_raised;
                                                 border-width: 1px;
-                                                border-color: root.theme_border;
-                                                border-radius: 18px;
+                                                border-color: #ffffff1f;
+                                                border-radius: 16px;
                                                 clip: true;
                                                 if playlist.cover.width > 0 && playlist.cover2.width > 0 && playlist.cover3.width > 0 && playlist.cover4.width > 0 : VerticalLayout {
                                                     width: 100%; height: 100%; spacing: 0px;
@@ -392,14 +395,14 @@ export component AppWindow inherits Window {
                                             Text {
                                                 text: playlist.title;
                                                 color: #fffaff;
-                                                font-size: 16px;
-                                                font-weight: 650;
+                                                font-size: 14px;
+                                                font-weight: 600;
                                                 overflow: elide;
                                             }
                                             Text {
                                                 text: playlist.track_count;
                                                 color: #a7a1b1;
-                                                font-size: 11px;
+                                                font-size: 12px;
                                             }
                                             TouchArea { width: 100%; height: 100%; clicked => { root.open_playlist(playlist.id); } }
                                         }
@@ -725,7 +728,7 @@ export component AppWindow inherits Window {
         if settings_open : Rectangle {
             x: 0px; y: 0px; width: 100%; height: 100%;
             background: #0a061280;
-            Rectangle {
+            settings_panel := Rectangle {
                 width: parent.width < 700px ? parent.width - 32px : 650px;
                 height: parent.height < 860px ? parent.height - 40px : 820px;
                 x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
@@ -734,7 +737,7 @@ export component AppWindow inherits Window {
                     width: 100%; height: 100%; content-width: parent.width;
                     VerticalLayout {
                     padding: 18px; spacing: 10px;
-                    HorizontalLayout {
+                    settings_header := HorizontalLayout {
                         Text { text: "Настройки"; color: #fffaff; font-size: 16px; font-weight: 750; }
                         Rectangle { horizontal-stretch: 1; background: transparent; }
                         settings_done := GlassButton {
