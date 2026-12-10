@@ -178,10 +178,15 @@ class ElectronStyleParity(unittest.TestCase):
 
     def test_settings_changes_are_persisted_by_native_runtime(self):
         self.assertIn("callback preferences_changed();", SLINT)
-        for setting in ("theme_choice", "cover_animation", "spectrum_list",
-                        "spectrum_mini", "spectrum_full", "recent_section",
-                        "play_time_section", "eq_enabled"):
+        for setting in ("cover_animation", "spectrum_list", "spectrum_mini",
+                        "spectrum_full", "recent_section", "play_time_section",
+                        "eq_enabled"):
             self.assertIn("root." + setting + " = value; root.preferences_changed();", SLINT)
+        # Theme swatches use literal palette indices rather than a toggle value.
+        for choice in range(5):
+            self.assertIn(
+                f"root.theme_choice = {choice}; root.preferences_changed();", SLINT
+            )
         main = (ROOT / "src" / "main.rs").read_text(encoding="utf-8")
         storage = (ROOT / "src" / "storage.rs").read_text(encoding="utf-8")
         self.assertIn('storage::load_state(&data_dir, "prefs.json")', main)
