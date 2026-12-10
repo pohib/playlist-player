@@ -1,70 +1,37 @@
-// On-demand renderer performance capture. Sampling is opt-in and stops automatically.
-const listeners = new Set();
-let active = false;
-let latest = null;
-let capture = null;
-const percentile = (values, p) => {
-  if (!values.length) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * p) - 1))];
-};
-const round = (value, digits = 1) => Number.isFinite(value) ? Number(value.toFixed(digits)) : 0;
-export function summarizeAppPerformance({ frameIntervals = [], longTasks = [], timerDrifts = [], operationTimings = {}, scrollIntervals = [], elapsedMs = 0, memory = null, domNodes = 0, resourceCount = 0, animationCount = 0 } = {}) {
-  const meanFrame = frameIntervals.length ? frameIntervals.reduce((sum, value) => sum + value, 0) / frameIntervals.length : 0;
-  const operations = Object.fromEntries(Object.entries(operationTimings).map(([name, values]) => [name, {
-    count: values.length, avgMs: round(values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length), 2),
-    p95Ms: round(percentile(values, .95), 2), maxMs: round(Math.max(0, ...values), 2)
-  }]));
-  const heap = memory && Number.isFinite(memory.usedJSHeapSize) ? { usedMB:round(memory.usedJSHeapSize / 1048576), limitMB:round(memory.jsHeapSizeLimit / 1048576) } : null;
-  return {
-    elapsedMs:Math.round(elapsedMs), fps:round(meanFrame ? 1000 / meanFrame : 0),
-    frameP95Ms:round(percentile(frameIntervals, .95), 2), frameMaxMs:round(Math.max(0, ...frameIntervals), 2),
-    framesOver20Ms:frameIntervals.filter((v) => v > 20).length, framesOver50Ms:frameIntervals.filter((v) => v > 50).length,
-    frameSamples:frameIntervals.length, longTaskCount:longTasks.length,
-    longTaskTotalMs:round(longTasks.reduce((sum, v) => sum + v, 0), 1), longTaskMaxMs:round(Math.max(0, ...longTasks), 1),
-    timerDriftP95Ms:round(percentile(timerDrifts, .95), 1), scrollEvents:scrollIntervals.length,
-    scrollIntervalP95Ms:round(percentile(scrollIntervals, .95), 1), operations, memory:heap,
-    domNodes, resourceCount, animationCount
-  };
+// Automatic renderer performance capture with staged workload.
+const listeners=new Set();let active=false,latest=null,capture=null;
+const percentile=(v,p)=>{if(!v.length)return 0;const s=[...v].sort((a,b)=>a-b);return s[Math.min(s.length-1,Math.max(0,Math.ceil(s.length*p)-1))];};
+const round=(v,d=1)=>Number.isFinite(v)?Number(v.toFixed(d)):0;
+const summarize=(v)=>({count:v.length,avgMs:round(v.reduce((a,b)=>a+b,0)/Math.max(1,v.length),2),p50Ms:round(percentile(v,.5),2),p95Ms:round(percentile(v,.95),2),maxMs:round(Math.max(0,...v),2)});
+const stageSummary=s=>{const f=s.frameIntervals||[],m=f.length?f.reduce((a,b)=>a+b,0)/f.length:0;return{elapsedMs:Math.round(s.elapsedMs||0),fps:round(m?1000/m:0),frameSamples:f.length,frameP50Ms:round(percentile(f,.5),2),frameP95Ms:round(percentile(f,.95),2),frameMaxMs:round(Math.max(0,...f),2),framesOver20Ms:f.filter(v=>v>20).length,framesOver50Ms:f.filter(v=>v>50).length,longTaskCount:(s.longTasks||[]).length,longTaskTotalMs:round((s.longTasks||[]).reduce((a,b)=>a+b,0),1),longTaskMaxMs:round(Math.max(0,...(s.longTasks||[])),1),scrollEvents:(s.scrollIntervals||[]).length,operations:Object.fromEntries(Object.entries(s.operationTimings||{}).map(([k,v])=>[k,summarize(v)]))};};
+export function summarizeAppPerformance({frameIntervals=[],longTasks=[],timerDrifts=[],operationTimings={},scrollIntervals=[],elapsedMs=0,memory=null,domNodes=0,resourceCount=0,animationCount=0,diagnosticStages={},layoutShifts=[],slowResources=[],scrollTargets=[]}={}){
+ const m=frameIntervals.length?frameIntervals.reduce((a,b)=>a+b,0)/frameIntervals.length:0,ops=Object.fromEntries(Object.entries(operationTimings).map(([k,v])=>[k,summarize(v)]));
+ const heap=memory&&Number.isFinite(memory.usedJSHeapSize)?{usedMB:round(memory.usedJSHeapSize/1048576),limitMB:round(memory.jsHeapSizeLimit/1048576),...(Number.isFinite(memory.startJSHeapSize)?{startMB:round(memory.startJSHeapSize/1048576),deltaMB:round((memory.usedJSHeapSize-memory.startJSHeapSize)/1048576)}:{})}:null;
+ return{measuredAt:new Date().toISOString(),elapsedMs:Math.round(elapsedMs),fps:round(m?1000/m:0),frameP50Ms:round(percentile(frameIntervals,.5),2),frameP95Ms:round(percentile(frameIntervals,.95),2),frameMaxMs:round(Math.max(0,...frameIntervals),2),framesOver16Ms:frameIntervals.filter(v=>v>16.67).length,framesOver20Ms:frameIntervals.filter(v=>v>20).length,framesOver50Ms:frameIntervals.filter(v=>v>50).length,frameJankPercent:round(frameIntervals.length?frameIntervals.filter(v=>v>20).length/frameIntervals.length*100:0,2),frameSamples:frameIntervals.length,longTaskCount:longTasks.length,longTaskTotalMs:round(longTasks.reduce((a,b)=>a+b,0),1),longTaskMaxMs:round(Math.max(0,...longTasks),1),timerDriftP95Ms:round(percentile(timerDrifts,.95),1),scrollEvents:scrollIntervals.length,scrollIntervalP50Ms:round(percentile(scrollIntervals,.5),1),scrollIntervalP95Ms:round(percentile(scrollIntervals,.95),1),operations:ops,diagnosticStages:Object.fromEntries(Object.entries(diagnosticStages).map(([k,v])=>[k,stageSummary(v)])),layoutShiftCount:layoutShifts.length,layoutShiftTotal:round(layoutShifts.reduce((a,b)=>a+b,0),4),slowResources,scrollTargets,memory:heap,domNodes,resourceCount,animationCount};
 }
-const emit = () => { const state = { active, latest }; for (const listener of listeners) { try { listener(state); } catch {} } };
-export function getAppPerformanceSnapshot() { return { active, latest }; }
-export function onAppPerformanceChange(listener) { listeners.add(listener); return () => listeners.delete(listener); }
-export function recordAppTiming(name, durationMs) {
-  if (!active || !capture || !Number.isFinite(durationMs) || durationMs < 0) return;
-  const values = capture.operationTimings[name] || (capture.operationTimings[name] = []);
-  values.push(durationMs); if (values.length > 300) values.shift();
-}
-export function startAppPerformanceCapture(durationMs = 15000) {
-  if (active || typeof window === 'undefined' || typeof document === 'undefined') return false;
-  const duration = Math.max(5000, Math.min(60000, Number(durationMs) || 15000));
-  active = true;
-  const startedAt = performance.now();
-  capture = { frameIntervals:[], longTasks:[], timerDrifts:[], operationTimings:{}, scrollIntervals:[] };
-  let lastFrame = 0, expectedTimer = startedAt + 250, lastScroll = 0, rafId = 0;
-  let observer = null;
-  const frame = (now) => {
-    if (!active) return;
-    if (lastFrame) { const interval = now - lastFrame; if (interval > 0 && interval < 1000) capture.frameIntervals.push(interval); }
-    lastFrame = now; rafId = requestAnimationFrame(frame);
-  };
-  const timer = setInterval(() => { const now = performance.now(); capture.timerDrifts.push(Math.max(0, now - expectedTimer)); expectedTimer = now + 250; }, 250);
-  const onScroll = () => { const now = performance.now(); if (lastScroll) capture.scrollIntervals.push(now - lastScroll); lastScroll = now; };
-  document.addEventListener('scroll', onScroll, true);
-  if (typeof PerformanceObserver !== 'undefined') {
-    try { observer = new PerformanceObserver((list) => { for (const entry of list.getEntries()) capture.longTasks.push(entry.duration); }); observer.observe({ type:'longtask', buffered:false }); }
-    catch { observer = null; }
-  }
-  rafId = requestAnimationFrame(frame); emit();
-  setTimeout(() => {
-    if (!active) return;
-    active = false; cancelAnimationFrame(rafId); clearInterval(timer);
-    document.removeEventListener('scroll', onScroll, true); observer?.disconnect();
-    const memory = performance.memory ? { usedJSHeapSize:performance.memory.usedJSHeapSize, jsHeapSizeLimit:performance.memory.jsHeapSizeLimit } : null;
-    latest = summarizeAppPerformance({ ...capture, elapsedMs:performance.now()-startedAt, memory,
-      domNodes:document.getElementsByTagName('*').length, resourceCount:performance.getEntriesByType('resource').length,
-      animationCount:document.getAnimations?.().length || 0 });
-    capture = null; emit();
-  }, duration);
-  return true;
+const emit=()=>{const s={active,latest};for(const fn of listeners){try{fn(s);}catch{}}};
+export function getAppPerformanceSnapshot(){return{active,latest};}
+export function onAppPerformanceChange(fn){listeners.add(fn);return()=>listeners.delete(fn);}
+export function recordAppTiming(name,ms){if(!active||!capture||!Number.isFinite(ms)||ms<0)return;const a=capture.operationTimings[name]||(capture.operationTimings[name]=[]);a.push(ms);if(a.length>500)a.shift();const s=capture.currentStage;if(s){const b=s.operationTimings[name]||(s.operationTimings[name]=[]);b.push(ms);if(b.length>300)b.shift();}}
+const makeStage=(name,t)=>({name,startedAt:t,frameIntervals:[],longTasks:[],scrollIntervals:[],operationTimings:{},scrollEvents:0});
+const scrollTargets=()=>{const a=[],root=document.scrollingElement;if(root&&root.scrollHeight>root.clientHeight+80)a.push({element:root,label:'document'});for(const el of document.querySelectorAll('*')){if(el===root||el.clientHeight<80||el.scrollHeight<=el.clientHeight+80)continue;const o=getComputedStyle(el).overflowY;if(o==='auto'||o==='scroll')a.push({element:el,label:el.className?.toString?.().slice(0,80)||el.tagName.toLowerCase()});}a.sort((x,y)=>(y.element.scrollHeight-y.element.clientHeight)-(x.element.scrollHeight-x.element.clientHeight));return a.slice(0,4);};
+export function startAppPerformanceCapture(durationMs=15000){
+ if(active||typeof window==='undefined'||typeof document==='undefined')return false;
+ const duration=Math.max(8000,Math.min(60000,Number(durationMs)||15000)),started=performance.now(),heapStart=performance.memory?.usedJSHeapSize;active=true;
+ capture={frameIntervals:[],longTasks:[],timerDrifts:[],operationTimings:{},scrollIntervals:[],diagnosticStages:{},layoutShifts:[],slowResources:[],scrollTargets:[]};
+ let lastFrame=0,nextTimer=started+250,lastScroll=0,raf=0,scrollRaf=0,observer=null,shiftObserver=null,stage=null,stageTimer=null;
+ const startStage=name=>{if(stage)stage.elapsedMs=performance.now()-stage.startedAt;stage=makeStage(name,performance.now());capture.diagnosticStages[name]=stage;capture.currentStage=stage;};
+ const frame=now=>{if(!active)return;if(lastFrame){const dt=now-lastFrame;if(dt>0&&dt<1000){capture.frameIntervals.push(dt);if(stage)stage.frameIntervals.push(dt);}}lastFrame=now;raf=requestAnimationFrame(frame);};
+ const timer=setInterval(()=>{const now=performance.now();capture.timerDrifts.push(Math.max(0,now-nextTimer));nextTimer=now+250;},250);
+ const onScroll=()=>{const now=performance.now();if(lastScroll){const dt=now-lastScroll;capture.scrollIntervals.push(dt);if(stage){stage.scrollIntervals.push(dt);stage.scrollEvents++;}}lastScroll=now;};document.addEventListener('scroll',onScroll,true);
+ if(typeof PerformanceObserver!=='undefined'){try{observer=new PerformanceObserver(l=>{for(const e of l.getEntries()){capture.longTasks.push(e.duration);if(stage)stage.longTasks.push(e.duration);}});observer.observe({type:'longtask',buffered:false});}catch{observer=null;}try{shiftObserver=new PerformanceObserver(l=>{for(const e of l.getEntries())if(!e.hadRecentInput)capture.layoutShifts.push(e.value);});shiftObserver.observe({type:'layout-shift',buffered:false});}catch{shiftObserver=null;}}
+ const targets=scrollTargets(),positions=targets.map(t=>t.element.scrollTop);capture.scrollTargets=targets.map(({label,element})=>({label,scrollHeight:element.scrollHeight,clientHeight:element.clientHeight,maxScroll:Math.max(0,element.scrollHeight-element.clientHeight)}));
+ let index=0,direction=1;const autoScroll=()=>{if(!active||!stage||stage.name!=='automaticScroll')return;const t=targets[index];if(t){const el=t.element,max=Math.max(0,el.scrollHeight-el.clientHeight);if(max>0){el.scrollTop+=direction*Math.max(5,el.clientHeight*.055);if(el.scrollTop>=max-1){el.scrollTop=max;direction=-1;}else if(el.scrollTop<=1&&direction<0){el.scrollTop=0;direction=1;index=(index+1)%targets.length;}}}scrollRaf=requestAnimationFrame(autoScroll);};
+ const finish=()=>{if(!active)return;active=false;cancelAnimationFrame(raf);cancelAnimationFrame(scrollRaf);clearInterval(timer);clearTimeout(stageTimer);document.removeEventListener('scroll',onScroll,true);observer?.disconnect();shiftObserver?.disconnect();if(stage)stage.elapsedMs=performance.now()-stage.startedAt;targets.forEach((t,i)=>{t.element.scrollTop=positions[i];});
+ capture.slowResources=performance.getEntriesByType('resource').map(e=>({name:e.name.split('/').slice(-2).join('/').slice(0,120),durationMs:round(e.duration,1),transferSize:e.transferSize||0})).sort((a,b)=>b.durationMs-a.durationMs).slice(0,10);
+ const memory=performance.memory?{usedJSHeapSize:performance.memory.usedJSHeapSize,jsHeapSizeLimit:performance.memory.jsHeapSizeLimit,startJSHeapSize:heapStart}:null;
+ latest=summarizeAppPerformance({...capture,elapsedMs:performance.now()-started,memory,domNodes:document.getElementsByTagName('*').length,resourceCount:performance.getEntriesByType('resource').length,animationCount:document.getAnimations?.().length||0});capture=null;emit();};
+ startStage('baseline');const baseline=Math.min(2500,duration*.2),scrollDuration=Math.max(1000,duration-baseline-2000);
+ stageTimer=setTimeout(()=>{startStage('automaticScroll');scrollRaf=requestAnimationFrame(autoScroll);stageTimer=setTimeout(()=>{startStage('settle');stageTimer=setTimeout(finish,2000);},scrollDuration);},baseline);
+ raf=requestAnimationFrame(frame);emit();return true;
 }

@@ -548,12 +548,11 @@ export class SpectrumModel {
       for (let k = lo; k <= hi; k++) if (Number.isFinite(this.buf[k]) && this.buf[k] > db) db = this.buf[k];
       this.rawBars[i] = clamp((db - floorDb) / (this.maxDb - floorDb), 0, 1);
     }
-    // Smooth only neighboring logarithmic display bands; keep the full FFT resolution.
+    // Keep every logarithmic band independent: temporal attack/decay controls
+    // motion, while the renderer's shape-preserving curve softens the contour.
+    // Do not blur neighboring frequencies; narrow peaks and transients stay visible.
     for (let i = 0; i < BARS; i++) {
-      const l2 = this.rawBars[Math.max(0, i - 2)], l1 = this.rawBars[Math.max(0, i - 1)];
-      const center = this.rawBars[i], r1 = this.rawBars[Math.min(BARS - 1, i + 1)], r2 = this.rawBars[Math.min(BARS - 1, i + 2)];
-      const level = (l2 + 4 * l1 + 6 * center + 4 * r1 + r2) / 16;
-      const current = this.bars[i];
+      const level = this.rawBars[i], current = this.bars[i];
       this.bars[i] = level > current ? current + (level - current) * attack : current * retention + level * (1 - retention);
       if (this.bars[i] >= this.peaks[i]) this.peaks[i] = this.bars[i];
       else this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - peakFall);
