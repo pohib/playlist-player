@@ -730,7 +730,7 @@ export component AppWindow inherits Window {
             background: #0a061280;
             settings_panel := Rectangle {
                 width: parent.width < 700px ? parent.width - 32px : 650px;
-                height: parent.height < 860px ? parent.height - 40px : 820px;
+                height: parent.height - 24px;
                 x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
                 background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 24px;
                 ScrollView {
