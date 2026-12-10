@@ -496,6 +496,10 @@ assert.equal(stagedPerformance.diagnosticStages.automaticScroll.framesOver20Ms, 
 assert.equal(stagedPerformance.diagnosticStages.automaticScroll.operations.libraryRender.p95Ms, 90);
 assert.equal(stagedPerformance.layoutShiftCount, 2);
 assert.equal(stagedPerformance.scrollTargets[0].maxScroll, 1200);
+const detailed = summarizeAppPerformance({ domLayout:{nodes:10000,visibleNodes:450,durationMs:42}, imageDecode:{total:30,loaded:25,pending:5,failed:0,decodeMs:12}, probeErrors:[{name:'test',message:'expected'}] });
+assert.equal(detailed.domLayout.nodes, 10000);
+assert.equal(detailed.imageDecode.loaded, 25);
+assert.equal(detailed.probeErrors[0].name, 'test');
 assert.ok(Number.isFinite(Date.parse(stagedPerformance.measuredAt)), 'diagnostic report must include its timestamp');
 
 const dragEq = new EqualizerModel();
