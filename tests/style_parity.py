@@ -130,6 +130,15 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertNotIn("height: self.width + 66px", SLINT)
         self.assertNotIn("padding-left: root.width >", SLINT)
 
+    def test_scroll_views_do_not_bind_content_width_to_their_viewport(self):
+        # ScrollView's Flickable derives its content extent while resolving
+        # viewport geometry. Binding content-width back to parent.width creates
+        # a reactive cycle during first window instantiation in Slint 1.18.
+        self.assertNotRegex(
+            SLINT,
+            r"content-width\\s*:\\s*(?:parent\\.width|root\\.width)"
+        )
+
     def test_settings_panel_tracks_electron_viewport_height(self):
         start = SLINT.index("settings_panel := Rectangle")
         end = SLINT.index("ScrollView", start)
