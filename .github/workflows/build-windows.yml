@@ -75,6 +75,20 @@ jobs:
             Write-Host "Rolling release does not exist yet; nothing to clean."
           }
 
+      - name: Publish versioned PC release
+        if: github.ref == 'refs/heads/pc-port'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pc-v${{ steps.release_notes.outputs.version }}
+          target_commitish: pc-port
+          name: Playlist Player PC — ${{ steps.release_notes.outputs.version }}
+          body_path: .github/release-notes-pc.md
+          prerelease: false
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: dist/*.exe
+
       - name: Publish latest PC build to GitHub Releases
         if: github.ref == 'refs/heads/pc-port'
         uses: softprops/action-gh-release@v2
