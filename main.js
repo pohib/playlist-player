@@ -104,7 +104,11 @@ handle('audio:download', async ({ track, playlistId, jobId }) => {
     const src = await remoteSource(track);
     const dest = path.join(DIRS.playlists(), playlistId, track.id);
     const out = await files.fetchAudioFile(src, dest, { signal: ctl.signal });
-    return { path: out };
+    let coverPath = null;
+    if (typeof track.coverURL === 'string' && track.coverURL.startsWith('https://')) {
+      try { coverPath = await files.fetchImageFile(track.coverURL, dest + '-cover', { Referer: 'https://vk.ru/' }, ctl.signal); } catch {}
+    }
+    return { path: out, coverPath };
   } finally { if (jobId) jobs.delete(jobId); }
 });
 handle('audio:cancel', (jobId) => { jobs.get(jobId)?.abort(); return true; });

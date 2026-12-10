@@ -20,7 +20,7 @@ export class DownloadManager {
         if (job.cancelled) break;
         const t = this.lib.playlist(pid)?.tracks.find((x) => x.id === id); if (!t) { job.done++; continue; }
         job.current = t; job.jobId = uuid(); this.ev.emit('change', pid);
-        try { const r = await unwrap(window.api.download({ track: t, playlistId: pid, jobId: job.jobId })); this.lib.markDownloaded(id, pid, r.path); }
+        try { const r = await unwrap(window.api.download({ track: t, playlistId: pid, jobId: job.jobId })); this.lib.markDownloaded(id, pid, r.path, r.coverPath || null); }
         catch (e) { if (!job.cancelled) { job.failed++; job.lastError = e.message; } }
         job.done++; this.ev.emit('change', pid);
       }

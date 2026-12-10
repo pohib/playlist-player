@@ -80,7 +80,7 @@ export class LibraryStore {
   trackOwner(trackId) { return this.playlists.find((p) => p.tracks.some((t) => t.id === trackId)) || null; }
 
   // ---------- файлы ----------
-  async _rmFiles(tracks) { const paths = tracks.map((t) => t.localPath).filter(Boolean); if (paths.length) await api().removeFiles(paths); }
+  async _rmFiles(tracks) { const paths = tracks.flatMap((t) => [t.localPath, t.coverPath]).filter(Boolean); if (paths.length) await api().removeFiles(paths); }
 
   createLocal(title) {
     const p = { id: uuid(), title: title.trim() || 'Новый плейлист', tracks: [] };
@@ -186,14 +186,14 @@ export class LibraryStore {
   }
 
   // ---------- офлайн ----------
-  markDownloaded(trackId, id, path) { this.mutate(id, (p) => { const t = p.tracks.find((x) => x.id === trackId); if (t) { t.localPath = path; t.isOfflineDownload = true; } }); }
+  markDownloaded(trackId, id, path, coverPath = null) { this.mutate(id, (p) => { const t = p.tracks.find((x) => x.id === trackId); if (t) { t.localPath = path; t.isOfflineDownload = true; if (coverPath) t.coverPath = coverPath; } }); }
   async removeDownload(trackId, id) {
     const t = this.playlist(id)?.tracks.find((x) => x.id === trackId); if (!t || !isOfflineTrack(t)) return false;
-    await this._rmFiles([t]); this.mutate(id, () => { delete t.localPath; delete t.isOfflineDownload; }); return true;
+    await this._rmFiles([t]); this.mutate(id, () => { delete t.localPath; delete t.coverPath; delete t.isOfflineDownload; }); return true;
   }
   async removeDownloads(id) {
     const p = this.playlist(id); if (!p) return 0; const list = p.tracks.filter(isOfflineTrack);
-    await this._rmFiles(list); this.mutate(id, () => list.forEach((t) => { delete t.localPath; delete t.isOfflineDownload; })); return list.length;
+    await this._rmFiles(list); this.mutate(id, () => list.forEach((t) => { delete t.localPath; delete t.coverPath; delete t.isOfflineDownload; })); return list.length;
   }
 
   // ---------- импорт по ссылке ----------

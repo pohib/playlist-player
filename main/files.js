@@ -80,6 +80,26 @@ async function fetchAudioFile({ url, headers, hls }, destNoExt, opts = {}) {
   return downloadToFile(url, headers, destNoExt + '.mp3', opts.signal);
 }
 
+async function fetchImageFile(url, destNoExt, headers = {}, signal) {
+  let parsed;
+  try { parsed = new URL(url); } catch { throw new AppError('Некорректная ссылка на обложку.'); }
+  if (parsed.protocol !== 'https:') throw new AppError('Обложка должна загружаться по HTTPS.');
+  const r = await net.fetch(parsed.href, { headers: { 'User-Agent': UA, ...headers }, signal, redirect: 'follow' });
+  if (!r.ok || !r.body) throw new AppError(`Не удалось скачать обложку (HTTP ${r.status}).`);
+  const type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif', 'image/gif': 'gif' };
+  const ext = extensions[type];
+  if (!ext) throw new AppError('Источник не вернул изображение обложки.');
+  const length = Number(r.headers.get('content-length') || 0);
+  if (length > 12 * 1024 * 1024) throw new AppError('Обложка превышает допустимый размер.');
+  const bytes = Buffer.from(await r.arrayBuffer());
+  if (!bytes.length || bytes.length > 12 * 1024 * 1024) throw new AppError('Не удалось сохранить обложку.');
+  const dest = destNoExt + '.' + ext;
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.writeFileSync(dest, bytes);
+  return dest;
+}
+
 function trimDir(dir, max) {
   try {
     const files = fs.readdirSync(dir).map((n) => ({ n, t: fs.statSync(path.join(dir, n)).mtimeMs })).sort((a, b) => b.t - a.t);
@@ -87,4 +107,4 @@ function trimDir(dir, max) {
   } catch {}
 }
 
-module.exports = { scanFolder, readMetadata, fetchAudioFile, trimDir, AUDIO_EXT };
+module.exports = { scanFolder, readMetadata, fetchAudioFile, fetchImageFile, trimDir, AUDIO_EXT };
