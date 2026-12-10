@@ -362,7 +362,7 @@ fn run_app() -> anyhow::Result<()> {
                 .create(true)
                 .append(true)
                 .open(&writer_path)
-                .unwrap_or_else(|_| std::io::stderr())
+                .unwrap_or_else(|_| {\n                    std::fs::File::create(std::env::temp_dir().join("PlaylistPlayer-startup-fallback.log"))\n                        .expect("cannot create fallback startup log")\n                })
         })
         .with_ansi(false)
         .with_env_filter(
