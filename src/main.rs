@@ -672,6 +672,8 @@ fn main() -> anyhow::Result<()> {
             } else {
                 new_title.to_string()
             };
+            // Clone per invocation: this callback is FnMut and may run for many imports.
+            let covers_dir = covers_dir.clone();
             let spawn_result = std::thread::Builder::new()
                 .name("playlist-import".to_owned())
                 .spawn(move || {
