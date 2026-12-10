@@ -67,3 +67,13 @@ This branch is intentionally kept as a standalone native Rust Windows project. E
 - Regression tests cover CRUD, ordering, track mutation, unknown-field preservation and favorite de-duplication.
 
 This stage does not yet include file/folder import, cover management, online playlist synchronization, downloads or playback. Those are separate migration stages and must be implemented before claiming parity with Electron.
+
+
+## Local media import stage
+
+- Native multi-file and folder pickers; recursive folder scan without following symlinks.
+- Metadata extraction from embedded tags with filename fallback; duration and first embedded artwork extraction.
+- Artwork is copied into the native data directory; original audio files remain untouched.
+- Folder structure is represented by playlists grouped by the directory containing each audio file.
+- Re-importing an identical canonical file path into the same playlist is idempotent.
+- Import failures are counted and logged while successfully parsed files are retained.

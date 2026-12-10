@@ -12,6 +12,8 @@ publish = false
 anyhow = "1"
 directories = "6"
 serde_json = "1"
+lofty = "0.22"
+rfd = "0.15"
 uuid = { version = "1", features = ["v4"] }
 slint = { version = "1.9", features = ["backend-winit", "renderer-femtovg"] }
 tracing = "0.1"

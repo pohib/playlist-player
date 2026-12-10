@@ -166,3 +166,8 @@ RUST_MIGRATION.md     План и статус переноса
 ## Состав этой ветки
 
 Ветка содержит только исходники и инструменты нативного Windows Rust-приложения. Electron main/renderer, HTML/CSS/JavaScript интерфейс, Node.js manifests, старые JS-тесты и workflow Electron-сборки удалены из этой ветки. Они продолжают жить в отдельной стабильной ветке `pc-port` и не затрагиваются очисткой. iOS и Android исходники остаются в своих ветках.
+
+
+### Native local media library
+
+The Rust edition now imports audio files through a native multi-select dialog and scans selected folders recursively. Supported extensions match the PC edition (MP3, M4A, AAC, WAV, AIFF, FLAC, ALAC, OGG and OPUS). Embedded title/artist tags, duration and the first embedded artwork are read when available; filenames provide a fallback. Artwork is cached under the native application data directory. Source audio remains in its original location and is never moved or deleted by library operations. Folder imports preserve the source folder hierarchy as separate playlists, grouped by the directory containing each audio file. Re-importing an identical canonical path into the same playlist is ignored.

@@ -5,6 +5,8 @@ use playlist_player_native::{
     storage,
 };
 use slint::{ModelRc, VecModel};
+use serde_json::json;
+use std::path::{Path, PathBuf};
 use std::{cell::RefCell, rc::Rc};
 
 fn format_duration(seconds: u64) -> String {
@@ -100,6 +102,26 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
     window.set_selected_track_artist("".into());
     window.set_rename_playlist_title("".into());
     window.set_tracks(ModelRc::new(VecModel::from(Vec::<TrackInfo>::new())));
+}
+
+fn import_audio_paths(paths: &[PathBuf], covers_dir: &Path) -> (Vec<serde_json::Value>, Vec<String>) {
+    let mut tracks = Vec::new();
+    let mut errors = Vec::new();
+    for path in paths {
+        match playlist_player_native::media::read_metadata(path, covers_dir) {
+            Ok(meta) => tracks.push(json!({
+                "id": uuid::Uuid::new_v4().to_string(),
+                "source": "local",
+                "title": meta.title,
+                "artist": meta.artist,
+                "duration": meta.duration,
+                "localPath": meta.path,
+                "coverPath": meta.cover_path
+            })),
+            Err(error) => errors.push(format!("{}: {error:#}", path.display())),
+        }
+    }
+    (tracks, errors)
 }
 
 fn persist(library: &Library, data_dir: &std::path::Path) {
@@ -384,6 +406,61 @@ fn main() -> anyhow::Result<()> {
             refresh_window(&window, &model, None);
         }
     });
+
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let covers_dir = data_dir.join("covers");
+        let weak = window.as_weak();
+        window.on_import_files(move || {
+            let Some(paths) = rfd::FileDialog::new()
+                .add_filter("Аудиофайлы", &["mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "alac", "ogg", "opus"])
+                .pick_files() else { return; };
+            let (tracks, errors) = import_audio_paths(&paths, &covers_dir);
+            let mut model = library.borrow_mut();
+            let playlist_id = model.singles_id();
+            let added = model.add_local_tracks(&playlist_id, tracks);
+            if added > 0 { persist(&model, &data_dir); }
+            if let Some(window) = weak.upgrade() {
+                refresh_window(&window, &model, Some(&playlist_id));
+                window.set_library_status(format!("Импортировано: {added} · ошибок: {}", errors.len()).into());
+            }
+            if !errors.is_empty() { tracing::warn!(errors = ?errors, "some audio files could not be imported"); }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let covers_dir = data_dir.join("covers");
+        let weak = window.as_weak();
+        window.on_import_folder(move || {
+            let Some(roots) = rfd::FileDialog::new().pick_folders() else { return; };
+            let mut model = library.borrow_mut();
+            let mut playlist_count = 0usize;
+            let mut track_count = 0usize;
+            let mut error_count = 0usize;
+            for root in roots {
+                match playlist_player_native::media::scan_folder(&root) {
+                    Ok(groups) => for group in groups {
+                        let (tracks, errors) = import_audio_paths(&group.files, &covers_dir);
+                        error_count += errors.len();
+                        if let Some(id) = model.create_folder_playlist(&group.name, tracks) {
+                            playlist_count += 1;
+                            track_count += model.all().iter()
+                                .find(|p| p.get("id").and_then(serde_json::Value::as_str) == Some(id.as_str()))
+                                .and_then(|p| p.get("tracks")).and_then(serde_json::Value::as_array).map_or(0, Vec::len);
+                        }
+                    },
+                    Err(error) => { error_count += 1; tracing::warn!(path = %root.display(), %error, "folder scan failed"); }
+                }
+            }
+            if track_count > 0 { persist(&model, &data_dir); }
+            if let Some(window) = weak.upgrade() {
+                refresh_window(&window, &model, None);
+                window.set_library_status(format!("Плейлистов: {playlist_count} · треков: {track_count} · ошибок: {error_count}").into());
+            }
+        });
+    }
 
     window.run()?;
     Ok(())

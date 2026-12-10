@@ -62,7 +62,7 @@ export component AppWindow inherits Window {
     callback update_track(string, string, string, string);
     callback toggle_favorite(string);
     callback move_track(string, int);
-    callback sort_tracks(string);
+    callback sort_tracks(string);\n    callback import_files();\n    callback import_folder();\n    in-out property <string> library_status: "";
 
     Rectangle {
         background: #090a11;
@@ -132,6 +132,24 @@ export component AppWindow inherits Window {
                                 clicked => { root.create_playlist(root.new_playlist_title); }
                             }
                         }
+                    }
+                    HorizontalLayout {
+                        height: 36px;
+                        spacing: 8px;
+                        AccentButton {
+                            label: "Добавить аудиофайлы";
+                            clicked => { root.import_files(); }
+                        }
+                        AccentButton {
+                            label: "Импортировать папку";
+                            quiet: true;
+                            clicked => { root.import_folder(); }
+                        }
+                    }
+                    if library_status != "" : Text {
+                        text: library_status;
+                        color: #b7aeba;
+                        font-size: 12px;
                     }
                     if playlists.length == 0 : Rectangle {
                         height: 100px;
