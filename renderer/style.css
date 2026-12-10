@@ -516,7 +516,7 @@ body.win .scrim:has(> .eq-pro-sheet) { padding-top:56px !important; }
 body.win .scrim:has(> .eq-pro-sheet) > .eq-pro-sheet { max-height:calc(100dvh - 68px) !important; }
 .update-progress { height:6px; margin:0 16px 12px; overflow:hidden; border-radius:999px; background:rgba(255,255,255,.09); }
 .update-progress i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--a),var(--b)); box-shadow:0 0 12px rgba(var(--a-rgb),.35); transition:width .18s ease; }
-.topbar,.search,.glasscard,.statbar,.metric,.group,.band,.editbar,.dlpanel,.mini,.sheet,.menu,.busy .card { -webkit-backdrop-filter:blur(30px) saturate(1.55); backdrop-filter:blur(30px) saturate(1.55); }
+.topbar,.search,.glasscard,.statbar,.metric,.group,.band,.editbar,.dlpanel,.sheet,.menu,.busy .card { -webkit-backdrop-filter:blur(30px) saturate(1.55); backdrop-filter:blur(30px) saturate(1.55); }
 .topbar { background:linear-gradient(180deg,rgba(18,15,37,.48),rgba(18,15,37,.20)); border-bottom-color:rgba(255,255,255,.085); box-shadow:0 8px 28px rgba(0,0,0,.10); }
 .search { background:linear-gradient(135deg,rgba(255,255,255,.095),rgba(255,255,255,.025)); border-color:rgba(255,255,255,.12); }
 .glasscard,.statbar,.metric,.group,.band { background:linear-gradient(135deg,rgba(255,255,255,.075),rgba(255,255,255,.025)); border-color:rgba(255,255,255,.105); box-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 12px 32px rgba(0,0,0,.10); }
@@ -656,7 +656,7 @@ body.win .scrim:has(> .eq-pro-sheet) > .eq-pro-sheet { max-height:calc(100dvh - 
 .rtile .cover { width:64px !important; height:64px !important; border-radius:12px; border:1px solid rgba(255,255,255,.14); box-shadow:0 6px 16px rgba(0,0,0,.22); }
 .rtile .t { margin:0; font-size:13px; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
 .rtile .a { margin-top:5px; font-size:12px; }
-.glasscard,.dlpanel,.metric,.rtile,.band,.mini,.full .ctlcard,.full .volrow { border-color:rgba(255,255,255,.13); background-color:rgba(22,18,40,.34); backdrop-filter:blur(30px) saturate(1.38); -webkit-backdrop-filter:blur(30px) saturate(1.38); box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 14px 36px rgba(0,0,0,.16); }
+.glasscard,.dlpanel,.metric,.rtile,.band,.full .ctlcard,.full .volrow { border-color:rgba(255,255,255,.13); background-color:rgba(22,18,40,.34); backdrop-filter:blur(30px) saturate(1.38); -webkit-backdrop-filter:blur(30px) saturate(1.38); box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 14px 36px rgba(0,0,0,.16); }
 .glasscard { background:linear-gradient(135deg,rgba(255,255,255,.095),rgba(255,255,255,.025)); }
 .dlpanel { max-width:none; width:100%; padding:22px 26px; background:linear-gradient(120deg,rgba(255,255,255,.09),rgba(var(--a-rgb),.10),rgba(var(--b-rgb),.10),rgba(255,255,255,.035)); border:1px solid rgba(255,255,255,.14); }
 .trow { background:linear-gradient(110deg,rgba(255,255,255,.065),rgba(255,255,255,.025)); border:1px solid rgba(255,255,255,.075); }
@@ -1082,8 +1082,8 @@ body.full-player-open .mini { opacity:0 !important; visibility:hidden !important
   background:linear-gradient(125deg,rgba(12,13,28,.54),rgba(25,20,45,.48) 48%,rgba(34,20,58,.52)) !important;
   border:1px solid rgba(255,255,255,.19) !important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(255,255,255,.06),0 12px 34px rgba(0,0,0,.24),0 0 34px rgba(var(--a-rgb),.10) !important;
-  backdrop-filter:blur(42px) saturate(1.85) brightness(1) !important;
-  -webkit-backdrop-filter:blur(42px) saturate(1.85) brightness(1) !important;
+  backdrop-filter:blur(14px) saturate(1.2) !important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.2) !important;
   transition:background .35s ease,box-shadow .35s ease,border-color .35s ease,opacity .22s ease,transform .22s ease !important;
 }
 .mini::after { background:linear-gradient(110deg,rgba(255,255,255,.075),rgba(var(--a-rgb),.105) 42%,rgba(var(--b-rgb),.10) 78%,rgba(255,255,255,.035)) !important; opacity:.72; }
@@ -1131,8 +1131,8 @@ body.full-player-open .mini { opacity:0 !important; visibility:hidden !important
   background:linear-gradient(125deg,rgba(12,13,28,.54),rgba(25,20,45,.48) 48%,rgba(34,20,58,.52)) !important;
   border-color:rgba(255,255,255,.19) !important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(255,255,255,.06),0 14px 40px rgba(0,0,0,.27),0 0 36px rgba(var(--a-rgb),.12) !important;
-  -webkit-backdrop-filter:blur(42px) saturate(1.85) brightness(1) !important;
-  backdrop-filter:blur(42px) saturate(1.85) brightness(1) !important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.2) !important;
+  backdrop-filter:blur(14px) saturate(1.2) !important;
 }
 .mini:focus-within { background:linear-gradient(125deg,rgba(12,13,28,.54),rgba(25,20,45,.48) 48%,rgba(34,20,58,.52)) !important; }
 
@@ -1218,8 +1218,8 @@ button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim, .mini, .mini 
 }
 .mini:hover {
   background:linear-gradient(125deg,rgba(12,13,28,.54),rgba(25,20,45,.48) 48%,rgba(34,20,58,.52)) !important;
-  -webkit-backdrop-filter:blur(42px) saturate(1.85) brightness(1) !important;
-  backdrop-filter:blur(42px) saturate(1.85) brightness(1) !important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.2) !important;
+  backdrop-filter:blur(14px) saturate(1.2) !important;
 }
 button, .ibtn, .chip, .card, .rtile, .trow, .band, .sheet, .scrim {
   transition-property:background-color,box-shadow,border-color,color,opacity,transform !important;
