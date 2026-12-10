@@ -26,19 +26,7 @@ fn format_duration(seconds: u64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
-fn playlist_cover_image(playlist: &serde_json::Value) -> slint::Image {
-    let custom = playlist
-        .get("customCover")
-        .and_then(serde_json::Value::as_str);
-    let track_cover = playlist
-        .get("tracks")
-        .and_then(serde_json::Value::as_array)
-        .into_iter()
-        .flatten()
-        .find_map(|track| track.get("coverPath").and_then(serde_json::Value::as_str));
-    let Some(path) = custom.or(track_cover) else {
-        return slint::Image::default();
-    };
+fn cached_cover_image(path: &str) -> slint::Image {
     let path = PathBuf::from(path);
     COVER_CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
@@ -52,6 +40,34 @@ fn playlist_cover_image(playlist: &serde_json::Value) -> slint::Image {
         cache.insert(path, image.clone());
         image
     })
+}
+
+fn playlist_cover_images(playlist: &serde_json::Value) -> [slint::Image; 4] {
+    let empty = slint::Image::default();
+    if let Some(custom) = playlist.get("customCover").and_then(serde_json::Value::as_str) {
+        return [cached_cover_image(custom), empty.clone(), empty.clone(), empty];
+    }
+    let mut paths: Vec<&str> = Vec::new();
+    if let Some(tracks) = playlist.get("tracks").and_then(serde_json::Value::as_array) {
+        for track in tracks {
+            if let Some(path) = track.get("customCoverPath").or_else(|| track.get("coverPath")).and_then(serde_json::Value::as_str) {
+                if !paths.contains(&path) {
+                    paths.push(path);
+                }
+            }
+            if paths.len() == 4 { break; }
+        }
+    }
+    let mut images = [empty.clone(), empty.clone(), empty.clone(), empty];
+    for (index, path) in paths.iter().enumerate() {
+        images[index] = cached_cover_image(path);
+    }
+    images
+}
+
+fn playlist_cover_image(playlist: &serde_json::Value) -> slint::Image {
+    let images = playlist_cover_images(playlist);
+    images.into_iter().find(|image| image.size().width > 0.0).unwrap_or_default()
 }
 
 fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&str>) {
@@ -106,7 +122,10 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                     .and_then(serde_json::Value::as_bool)
                     .unwrap_or(false),
                 is_favorites: id == FAVORITES_ID,
-                cover: playlist_cover_image(playlist),
+                cover: playlist_cover_images(playlist)[0].clone(),
+                cover2: playlist_cover_images(playlist)[1].clone(),
+                cover3: playlist_cover_images(playlist)[2].clone(),
+                cover4: playlist_cover_images(playlist)[3].clone(),
             }
         })
         .collect::<Vec<_>>();

@@ -7,6 +7,9 @@ export struct PlaylistInfo {
     is_pinned: bool,
     is_favorites: bool,
     cover: image,
+    cover2: image,
+    cover3: image,
+    cover4: image,
 }
 
 export struct TrackInfo {
@@ -68,7 +71,7 @@ export component AppWindow inherits Window {
     preferred-height: 900px;
     min-width: 900px;
     min-height: 640px;
-    background: root.theme_bg;
+    background: @linear-gradient(180deg, root.theme_bg, root.theme_bg_bottom);
 
     in property <[PlaylistInfo]> playlists: [];
     in property <[TrackInfo]> tracks: [];
@@ -197,7 +200,7 @@ export component AppWindow inherits Window {
                         border-width: 1px; border-color: root.theme_border; border-radius: 12px;
                         HorizontalLayout {
                             padding-left: 12px; padding-right: 10px; spacing: 8px;
-                            Text { text: "⌕"; color: root.theme_accent; font-size: 21px; vertical-alignment: center; }
+                            Text { text: "S"; color: root.theme_accent; font-size: 15px; font-weight: 800; vertical-alignment: center; }
                             LineEdit {
                                 text <=> root.search_query;
                                 placeholder-text: root.selected_playlist_id == "" ? "Поиск по библиотеке" : "Поиск в плейлисте";
@@ -206,21 +209,21 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                    if root.selected_playlist_id == "" : IconButton { glyph: "☷"; quiet: true; active: root.playlist_manager_open; clicked => { root.playlist_manager_open = !root.playlist_manager_open; } }
-                    IconButton { glyph: "≋"; quiet: true; active: root.eq_open; clicked => { root.eq_open = true; root.settings_open = false; root.playlist_manager_open = false; } }
-                    IconButton { glyph: "⚙"; quiet: true; active: root.settings_open; clicked => { root.settings_open = true; root.eq_open = false; root.playlist_manager_open = false; } }
+                    if root.selected_playlist_id == "" : IconButton { glyph: "PL"; quiet: true; active: root.playlist_manager_open; clicked => { root.playlist_manager_open = !root.playlist_manager_open; } }
+                    IconButton { glyph: "EQ"; quiet: true; active: root.eq_open; clicked => { root.eq_open = true; root.settings_open = false; root.playlist_manager_open = false; } }
+                    IconButton { glyph: "SET"; quiet: true; active: root.settings_open; clicked => { root.settings_open = true; root.eq_open = false; root.playlist_manager_open = false; } }
                     IconButton { glyph: "+"; active: root.add_menu_open; clicked => { root.add_menu_open = !root.add_menu_open; } }
                 }
             }
 
             Rectangle {
-                background: #e6100b1b;
+                background: transparent;
                 VerticalLayout {
-                    padding-left: 44px;
-                    padding-right: 44px;
-                    padding-top: 30px;
-                    padding-bottom: 30px;
-                    spacing: 18px;
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    padding-top: 8px;
+                    padding-bottom: 130px;
+                    spacing: 12px;
 
                     if selected_playlist_id == "" : VerticalLayout {
                         spacing: 16px;
@@ -229,8 +232,8 @@ export component AppWindow inherits Window {
                             Text {
                                 text: "Плейлисты";
                                 color: #fffaff;
-                                font-size: 28px;
-                                font-weight: 800;
+                                font-size: 17px;
+                                font-weight: 700;
                             }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
                             Text {
@@ -289,23 +292,30 @@ export component AppWindow inherits Window {
                                     cross-axis-alignment: start;
                                     for playlist[i] in playlists : Rectangle {
                                         preferred-width: 264px;
-                                        min-width: 236px;
+                                        min-width: 188px;
                                         max-width: 292px;
                                         height: 316px;
-                                        background: root.theme_surface;
+                                        background: #12ffffff;
                                         border-width: 1px;
-                                        border-color: root.theme_border;
-                                        border-radius: 20px;
+                                        border-color: #1affffff;
+                                        border-radius: 18px;
                                         VerticalLayout {
                                             padding: 14px;
                                             spacing: 9px;
                                             Rectangle {
-                                                height: 224px;
+                                                height: 234px;
                                                 background: root.theme_surface_raised;
                                                 border-width: 1px;
                                                 border-color: root.theme_border;
                                                 border-radius: 18px;
-                                                if playlist.cover.width > 0 : Image {
+                                                if playlist.cover.width > 0 && playlist.cover2.width > 0 && playlist.cover3.width > 0 && playlist.cover4.width > 0 : Rectangle {
+                                                    width: 100%; height: 100%; background: transparent;
+                                                    Rectangle { x: 0px; y: 0px; width: 50%; height: 50%; Image { source: playlist.cover; image-fit: cover; width: 100%; height: 100%; } }
+                                                    Rectangle { x: 50%; y: 0px; width: 50%; height: 50%; Image { source: playlist.cover2; image-fit: cover; width: 100%; height: 100%; } }
+                                                    Rectangle { x: 0px; y: 50%; width: 50%; height: 50%; Image { source: playlist.cover3; image-fit: cover; width: 100%; height: 100%; } }
+                                                    Rectangle { x: 50%; y: 50%; width: 50%; height: 50%; Image { source: playlist.cover4; image-fit: cover; width: 100%; height: 100%; } }
+                                                }
+                                                if playlist.cover.width > 0 && (playlist.cover2.width == 0 || playlist.cover3.width == 0 || playlist.cover4.width == 0) : Image {
                                                     source: playlist.cover;
                                                     image-fit: cover;
                                                     width: 100%;
@@ -345,7 +355,7 @@ export component AppWindow inherits Window {
                                                 overflow: elide;
                                             }
                                             Text {
-                                                text: playlist.track_count + " треков";
+                                                text: playlist.track_count;
                                                 color: #a7a1b1;
                                                 font-size: 11px;
                                             }
