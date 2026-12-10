@@ -53,7 +53,7 @@ component GlassButton inherits Rectangle {
             vertical-alignment: center;
         }
     }
-    TouchArea { clicked => { root.clicked(); } }
+    TouchArea { width: 100%; height: 100%; clicked => { root.clicked(); } }
 }
 
 component IconButton inherits Rectangle {
@@ -86,7 +86,7 @@ component IconButton inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
-    TouchArea { clicked => { root.clicked(); } }
+    TouchArea { width: 100%; height: 100%; clicked => { root.clicked(); } }
 }
 
 
@@ -102,7 +102,7 @@ component ThemeToggle inherits Rectangle {
         width: 16px; height: 16px; background: #fffaff; border-radius: 999px;
         animate x { duration: 140ms; easing: ease-out; }
     }
-    TouchArea { clicked => { root.changed(!root.checked); } }
+    TouchArea { width: 100%; height: 100%; clicked => { root.changed(!root.checked); } }
 }
 
 export component AppWindow inherits Window {
@@ -386,7 +386,7 @@ export component AppWindow inherits Window {
                                                     border-radius: 99px;
                                                     Image { source: @image-url("icons/play.svg"); width: 18px; height: 18px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
                                                 }
-                                                TouchArea { clicked => { root.open_playlist(playlist.id); } }
+                                                TouchArea { width: 100%; height: 100%; clicked => { root.open_playlist(playlist.id); } }
                                             }
                                             Text {
                                                 text: playlist.title;
@@ -400,7 +400,7 @@ export component AppWindow inherits Window {
                                                 color: #a7a1b1;
                                                 font-size: 11px;
                                             }
-                                            TouchArea { clicked => { root.open_playlist(playlist.id); } }
+                                            TouchArea { width: 100%; height: 100%; clicked => { root.open_playlist(playlist.id); } }
                                         }
                                     }
                                 }
@@ -523,7 +523,7 @@ export component AppWindow inherits Window {
                                             spacing: 4px;
                                             Text { text: track.title; color: #fffaff; font-size: 14px; font-weight: 600; }
                                             Text { text: track.artist; color: #aaa4b4; font-size: 12px; }
-                                            TouchArea { clicked => { root.select_track(track.id); } }
+                                            TouchArea { width: 100%; height: 100%; clicked => { root.select_track(track.id); } }
                                         }
                                         Rectangle { horizontal-stretch: 1; background: transparent; }
                                         Text { text: track.duration; color: #aaa4b4; font-size: 12px; vertical-alignment: center; }
@@ -552,7 +552,7 @@ export component AppWindow inherits Window {
                         border-width: 1px; border-color: root.theme_border; border-radius: 12px;
                         if root.selected_track_cover.width > 0 : Image { source: root.selected_track_cover; image-fit: cover; width: 100%; height: 100%; }
                         if root.selected_track_cover.width == 0 : Image { source: @image-url("icons/music.svg"); width: 25px; height: 25px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
-                        TouchArea { clicked => { root.full_player_open = true; } }
+                        TouchArea { width: 100%; height: 100%; clicked => { root.full_player_open = true; } }
                     }
                     VerticalLayout {
                         alignment: center; spacing: 4px;
@@ -616,7 +616,7 @@ export component AppWindow inherits Window {
                     Text { text: "Параметрический эквалайзер"; color: #fffaff; font-size: 19px; font-weight: 750; }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
                     Text { text: "Готово"; color: root.theme_accent; font-size: 12px; }
-                    TouchArea { clicked => { root.eq_open = false; } }
+                    TouchArea { width: 100%; height: 100%; clicked => { root.eq_open = false; } }
                 }
                 Rectangle {
                     height: 88px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px;
@@ -751,23 +751,23 @@ export component AppWindow inherits Window {
                             Text { text: "ОФОРМЛЕНИЕ"; color: #aaa2b9; font-size: 10px; font-weight: 750; }
                             HorizontalLayout { spacing: 8px; alignment: center;
                                 VerticalLayout { width: 104px; alignment: center; spacing: 5px;
-                                    Rectangle { width: 42px; height: 42px; background: #ff4d8f; border-radius: 99px; border-width: root.theme_choice == 0 ? 2px : 0px; border-color: white; if root.theme_choice == 0 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { clicked => { root.theme_choice = 0; } } }
+                                    Rectangle { width: 42px; height: 42px; background: #ff4d8f; border-radius: 99px; border-width: root.theme_choice == 0 ? 2px : 0px; border-color: white; if root.theme_choice == 0 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.theme_choice = 0; } } }
                                     Text { text: "По умолчанию"; color: root.theme_choice == 0 ? root.theme_text : root.theme_muted; font-size: 9px; horizontal-alignment: center; }
                                 }
                                 VerticalLayout { width: 92px; alignment: center; spacing: 5px;
-                                    Rectangle { width: 42px; height: 42px; background: #ff3d8c; border-radius: 99px; border-width: root.theme_choice == 1 ? 2px : 0px; border-color: white; if root.theme_choice == 1 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { clicked => { root.theme_choice = 1; } } }
+                                    Rectangle { width: 42px; height: 42px; background: #ff3d8c; border-radius: 99px; border-width: root.theme_choice == 1 ? 2px : 0px; border-color: white; if root.theme_choice == 1 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.theme_choice = 1; } } }
                                     Text { text: "Розовый"; color: root.theme_choice == 1 ? root.theme_text : root.theme_muted; font-size: 9px; horizontal-alignment: center; }
                                 }
                                 VerticalLayout { width: 92px; alignment: center; spacing: 5px;
-                                    Rectangle { width: 42px; height: 42px; background: #9e5cff; border-radius: 99px; border-width: root.theme_choice == 2 ? 2px : 0px; border-color: white; if root.theme_choice == 2 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { clicked => { root.theme_choice = 2; } } }
+                                    Rectangle { width: 42px; height: 42px; background: #9e5cff; border-radius: 99px; border-width: root.theme_choice == 2 ? 2px : 0px; border-color: white; if root.theme_choice == 2 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.theme_choice = 2; } } }
                                     Text { text: "Фиолетовый"; color: root.theme_choice == 2 ? root.theme_text : root.theme_muted; font-size: 9px; horizontal-alignment: center; }
                                 }
                                 VerticalLayout { width: 92px; alignment: center; spacing: 5px;
-                                    Rectangle { width: 42px; height: 42px; background: #3894ff; border-radius: 99px; border-width: root.theme_choice == 3 ? 2px : 0px; border-color: white; if root.theme_choice == 3 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { clicked => { root.theme_choice = 3; } } }
+                                    Rectangle { width: 42px; height: 42px; background: #3894ff; border-radius: 99px; border-width: root.theme_choice == 3 ? 2px : 0px; border-color: white; if root.theme_choice == 3 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.theme_choice = 3; } } }
                                     Text { text: "Синий"; color: root.theme_choice == 3 ? root.theme_text : root.theme_muted; font-size: 9px; horizontal-alignment: center; }
                                 }
                                 VerticalLayout { width: 92px; alignment: center; spacing: 5px;
-                                    Rectangle { width: 42px; height: 42px; background: #33d1a8; border-radius: 99px; border-width: root.theme_choice == 4 ? 2px : 0px; border-color: white; if root.theme_choice == 4 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { clicked => { root.theme_choice = 4; } } }
+                                    Rectangle { width: 42px; height: 42px; background: #33d1a8; border-radius: 99px; border-width: root.theme_choice == 4 ? 2px : 0px; border-color: white; if root.theme_choice == 4 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.theme_choice = 4; } } }
                                     Text { text: "Мятный"; color: root.theme_choice == 4 ? root.theme_text : root.theme_muted; font-size: 9px; horizontal-alignment: center; }
                                 }
                             }
@@ -863,7 +863,7 @@ export component AppWindow inherits Window {
                             Rectangle { horizontal-stretch: 1; background: transparent; }
                             Text { text: root.import_selected_playlist_id == "__new__" ? "✓" : ""; color: #f5c2dc; vertical-alignment: center; }
                         }
-                        TouchArea { clicked => { root.import_selected_playlist_id = "__new__"; } }
+                        TouchArea { width: 100%; height: 100%; clicked => { root.import_selected_playlist_id = "__new__"; } }
                     }
                     if import_selected_playlist_id == "__new__" : LineEdit {
                         text <=> root.import_new_playlist_title;
@@ -887,7 +887,7 @@ export component AppWindow inherits Window {
                                     Rectangle { horizontal-stretch: 1; background: transparent; }
                                     Text { text: root.import_selected_playlist_id == playlist.id ? "✓" : ""; color: #f5c2dc; vertical-alignment: center; }
                                 }
-                                TouchArea { clicked => { root.import_selected_playlist_id = playlist.id; } }
+                                TouchArea { width: 100%; height: 100%; clicked => { root.import_selected_playlist_id = playlist.id; } }
                             }
                         }
                     }

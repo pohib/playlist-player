@@ -115,6 +115,8 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("root.theme_choice =", settings)
         self.assertIn("root.cover_animation = value", settings)
         self.assertIn("root.spectrum_list = value", settings)
+        self.assertNotRegex(settings, r"TouchArea \\{\\s*clicked")
+        self.assertGreaterEqual(settings.count("TouchArea { width: 100%; height: 100%;"), 5)
 
     def test_ambient_background_remains_theme_aware(self):
         self.assertIn("theme_accent", SLINT)
