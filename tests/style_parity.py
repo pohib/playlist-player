@@ -139,16 +139,18 @@ class ElectronStyleParity(unittest.TestCase):
             r"content-width\\s*:\\s*(?:parent\\.width|root\\.width)"
         )
 
-    def test_every_scroll_view_content_uses_explicit_viewport_width(self):
-        # ScrollView's Flickable measures child layout width while resolving
-        # its viewport. An implicit child width can recurse through layout info.
+    def test_scroll_view_content_width_is_not_bound_back_to_viewport(self):
+        # ScrollView's Flickable computes content_width from its child layout.
+        # Pinning that child to 100% of the viewport makes the child layout
+        # depend on Flickable.visible_width while content_width depends on the
+        # child layout, producing a binding cycle during first window show.
         scroll_views = re.findall(r"ScrollView\s*\{([\s\S]*?)(?=\n\s{20,}\})", SLINT)
         self.assertEqual(len(scroll_views), 6)
         for index, block in enumerate(scroll_views):
-            self.assertRegex(
+            self.assertNotRegex(
                 block,
                 r"VerticalLayout\s*\{\s*width:\s*100%",
-                f"ScrollView #{index + 1} must pin content width to its viewport",
+                f"ScrollView #{index + 1} must not bind content width to viewport width",
             )
 
     def test_settings_panel_tracks_electron_viewport_height(self):
