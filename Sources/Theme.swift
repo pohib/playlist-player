@@ -419,15 +419,12 @@ struct PlaylistCover: View {
                         }
                     }
                 } else if let raw = playlist.coverURL, let url = URL(string: raw) {
-                    AsyncImage(url: url) { phase in
-                        if let image = phase.image { image.resizable().scaledToFill() }
-                        else {
-                            ZStack {
-                                Theme.gradient(for: playlist.title)
-                                Image(systemName: "music.note.list")
-                                    .font(.system(size: side * 0.3, weight: .semibold))
-                                    .foregroundStyle(Color.white.opacity(0.85))
-                            }
+                    CachedRemoteImage(url: url, targetSize: side) {
+                        ZStack {
+                            Theme.gradient(for: playlist.title)
+                            Image(systemName: "music.note.list")
+                                .font(.system(size: side * 0.3, weight: .semibold))
+                                .foregroundStyle(Color.white.opacity(0.85))
                         }
                     }
                 } else if tracks.count >= 4 {
