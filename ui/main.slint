@@ -330,10 +330,11 @@ export component AppWindow inherits Window {
                                     alignment: stretch;
                                     cross-axis-alignment: start;
                                     for playlist[i] in playlists : Rectangle {
-                                        preferred-width: 227px;
-                                        min-width: 188px;
+                                        // Fixed tile geometry keeps Flexbox intrinsic-size
+                                        // queries independent from the repeated item's width cache.
+                                        width: 227px;
+                                        min-width: 227px;
                                         max-width: 227px;
-                                        horizontal-stretch: 1;
                                         // Fixed card height avoids a Flexbox width/height
                                         // layout-cache cycle while preserving the 227px tile.
                                         height: 293px;
@@ -348,8 +349,10 @@ export component AppWindow inherits Window {
                                             padding: 0px;
                                             spacing: 9px;
                                             Rectangle {
-                                                width: 100%;
-                                                height: parent.width;
+                                                // A fixed square cover avoids asking the repeated
+                                                // Flexbox item for its width during layout-info.
+                                                width: 227px;
+                                                height: 227px;
                                                 background: playlist.cover.width == 0 ? @linear-gradient(135deg, root.theme_accent, root.theme_accent_secondary) : root.theme_surface_raised;
                                                 border-width: 1px;
                                                 border-color: #ffffff1f;
