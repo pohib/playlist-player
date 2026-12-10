@@ -1,13 +1,13 @@
 {
   "name": "playlist-player-desktop",
   "productName": "Playlist Player",
-  "version": "1.6.88",
+  "version": "1.6.89",
   "description": "Десктопный порт Playlist Player: VK, Яндекс Музыка, Spotify, локальная библиотека, офлайн, эквалайзер",
   "main": "main.js",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "test": "node test/hls.test.js && node test/matching.test.mjs && node test/main.test.js && node test/eq.test.mjs && node test/pc-ui-contract.test.mjs && node test/updater.test.js",
+    "test": "node test/hls.test.js && node test/matching.test.mjs && node test/main.test.js && node test/eq.test.mjs && node test/pc-ui-contract.test.mjs && node test/updater.test.js && node test/release-notes.test.js",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win --x64 --publish never"
   },
