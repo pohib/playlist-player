@@ -165,12 +165,12 @@ export component AppWindow inherits Window {
                                 text <=> root.search_query;
                                 placeholder-text: "Поиск по библиотеке";
                                 font-size: 13px;
-                                edited => { root.search_changed(self.text); }
+                                edited(text) => { root.search_changed(text); }
                             }
                         }
                     }
                     IconButton { glyph: "☷"; quiet: true; clicked => { root.back_to_library(); } }
-                    IconButton { glyph: "☷"; quiet: true; clicked => { root.library_status = "Эквалайзер будет открыт после переноса DSP-интерфейса"; } }
+                    IconButton { glyph: "≋"; quiet: true; clicked => { root.library_status = "Эквалайзер будет открыт после переноса DSP-интерфейса"; } }
                     IconButton { glyph: "⚙"; quiet: true; clicked => { root.library_status = "Настройки будут доступны после переноса их нативного экрана"; } }
                     IconButton { glyph: "+"; active: root.add_menu_open; clicked => { root.add_menu_open = !root.add_menu_open; } }
                 }
