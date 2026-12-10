@@ -352,6 +352,11 @@ assert.ok(sheets.includes('qToOctaves(EQ.minQ) - qToOctaves(eq.q[i])') && sheets
 assert.ok(sheets.includes('startAppPerformanceCapture(15000)') && sheets.includes('Производительность приложения') && sheets.includes('framesOver50Ms') && sheets.includes('longTaskCount') && sheets.includes('scrollIntervalP95Ms'), 'settings must expose an on-demand app-wide performance capture with frame, long-task and scroll metrics');
 assert.ok(app.includes("recordAppTiming('libraryRender'") && playerUi.includes("recordAppTiming('fullPlayerFirstPaint'"), 'library rendering and full-player first paint must be measured during performance capture');
 assert.ok(css.includes('scroll-behavior: auto;') && !css.includes('scroll-behavior: smooth;'), 'native content scrolling must not be animated by CSS smooth-scroll interpolation');
+assert.ok(!/\.trow(?:\.cur)?\s*\{[^}]*backdrop-filter\s*:/.test(css), 'track rows must not create per-row backdrop-filter compositing layers during scrolling');
+assert.ok((css.match(/\.mini\s*\{[^}]*backdrop-filter:\s*blur\((?:1[0-8]|[0-9])px\)/g) || []).length >= 1, 'mini-player glass blur must stay within a lightweight compositing budget');
+assert.ok(playerUi.includes('lastMiniElapsed') && playerUi.includes('lastMiniDuration') && playerUi.includes('lastMiniSeekValue'), 'mini-player time labels and seek slider must skip redundant DOM writes during animation frames');
+assert.ok(playerUi.includes('ensureSeekAnimation') && playerUi.includes('if (!p.isPlaying || document.hidden) return;'), 'mini-player seek animation must stop its frame loop while playback is paused or the document is hidden');
+assert.ok(playerUi.includes('prog.style.transform = `scaleX(') && !playerUi.includes('prog.style.width ='), 'mini-player progress must use a composited transform rather than per-frame layout width changes');
 assert.ok(prefs.includes("getPropertyValue('--bg-top')") && prefs.includes("'#0a0a17'") && main.includes("titleBarOverlay: { color: '#0a0a17'"), 'native titlebar must match the renderer top background instead of using a darker independent shade');
 assert.ok(sheets.includes("['allpass','All-pass']") && sheets.includes("eq.types[i] === 'allpass'") && sheets.includes("['bandpass','allpass'].includes(eq.types[i])"), 'All-pass must be available as a gainless EQ filter and update its controls dynamically');
 

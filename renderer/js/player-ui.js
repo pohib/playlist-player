@@ -32,6 +32,7 @@ function paintVolumeRange(input, value) {
 // ======================= мини-плеер =======================
 export function createMini(ctx) {
   const p = ctx.player, root = h('div'); let lastTrackId = null, lastPrefs = '', prog, miniSeek, miniElapsed, miniDuration, volSlider, seeking = false, lastSeekCommit = null;
+  let lastMiniElapsed = null, lastMiniDuration = null, lastMiniProgress = -1, lastMiniSeekValue = -1, seekRaf = 0;
   let playBtn, favBtn, shuffleBtn, repeatBtn, volumeBtn, info, coverNode, miniRoot;
   const commitMiniSeek = (input) => {
     const d = p.duration || p.currentTrack?.duration || 0, value = Number(input?.value);
@@ -44,6 +45,7 @@ export function createMini(ctx) {
   const prefsKey = () => `${prefs.get('app.spectrum.mini.enabled')}|${prefs.get('app.coverAnimation.enabled')}`;
   const build = () => {
     const wasMounted = lastTrackId !== null;
+    lastMiniElapsed = lastMiniDuration = null; lastMiniProgress = lastMiniSeekValue = -1;
     const t = p.currentTrack;
     if (!t) { root.replaceChildren(); document.body.classList.remove('has-mini'); lastTrackId = null; return; }
     document.body.classList.add('has-mini');
@@ -101,28 +103,45 @@ export function createMini(ctx) {
   };
   const time = (position = p.currentTime) => {
     const d = p.duration || p.currentTrack?.duration || 0, cur = clamp(Number(position) || 0, 0, d || Infinity);
-    if (prog) prog.style.width = (d > 0 ? clamp(cur / d, 0, 1) * 100 : 0) + '%';
-    if (miniDuration) miniDuration.textContent = d > 0 ? formatTime(d) : '—:—';
+    const progress = d > 0 ? clamp(cur / d, 0, 1) : 0;
+    if (prog) {
+      const scaled = Math.round(progress * 1000) / 1000;
+      if (scaled !== lastMiniProgress) { prog.style.transform = `scaleX(${scaled})`; lastMiniProgress = scaled; }
+    }
+    const durationLabel = d > 0 ? formatTime(d) : '—:—';
+    if (miniDuration && durationLabel !== lastMiniDuration) { miniDuration.textContent = durationLabel; lastMiniDuration = durationLabel; }
     if (miniSeek) {
       const input = miniSeek.querySelector('input');
       if (input && !seeking && document.activeElement !== input) {
-        const value = d > 0 ? Math.round(clamp(cur / d, 0, 1) * 1000) : 0;
-        input.value = value; input.style.setProperty('--seek-progress', (value / 10) + '%');
+        const value = d > 0 ? Math.round(progress * 1000) : 0;
+        if (value !== lastMiniSeekValue) {
+          input.value = value; input.style.setProperty('--seek-progress', (value / 10) + '%');
+          lastMiniSeekValue = value;
+        }
       }
-      if (miniElapsed && !seeking) miniElapsed.textContent = formatTime(cur);
+      if (miniElapsed && !seeking) {
+        const elapsedLabel = formatTime(cur);
+        if (elapsedLabel !== lastMiniElapsed) { miniElapsed.textContent = elapsedLabel; lastMiniElapsed = elapsedLabel; }
+      }
     }
   };
-  p.on('state', patch); p.on('time', time); ctx.lib.on('change', patch);
-  // Audio time is sampled by the browser at frame cadence; the player's
-  // 250 ms state tick remains for persistence, not visual seek rendering.
-  const animateSeek = () => {
-    if (p.isPlaying && !seeking && !document.hidden) {
+  const ensureSeekAnimation = () => {
+    if (p.isPlaying && !seekRaf && !document.hidden) seekRaf = requestAnimationFrame(animateSeek);
+  };
+  const onPlayerState = () => { patch(); ensureSeekAnimation(); };
+  p.on('state', onPlayerState); p.on('time', time); ctx.lib.on('change', patch);
+  // Keep the seek preview synchronized at display cadence only while audio plays.
+  // Text and slider DOM writes are deduplicated inside time().
+  function animateSeek() {
+    seekRaf = 0;
+    if (!p.isPlaying || document.hidden) return;
+    if (!seeking) {
       const audioTime = Number(p.audio?.currentTime);
       time(Number.isFinite(audioTime) ? audioTime : p.currentTime);
     }
-    requestAnimationFrame(animateSeek);
-  };
-  build(); requestAnimationFrame(animateSeek); return { el: root, update: patch, rebuild: build };
+    ensureSeekAnimation();
+  }
+  build(); ensureSeekAnimation(); return { el: root, update: patch, rebuild: build };
 }
 
 // ======================= полный плеер =======================

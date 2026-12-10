@@ -283,12 +283,13 @@ body.has-mini .content-inner { padding-bottom: 150px; } body.has-mini { --mini-h
 .pl-head { justify-content: center; align-items: center; max-width: 920px; margin: 0 auto; }
 .pl-head .meta { align-items: flex-start; }
 .dlpanel { width: min(640px, 100%); margin: 0 auto 18px; background: linear-gradient(135deg, rgba(34,26,56,.58), rgba(var(--a-rgb), .12), rgba(var(--b-rgb), .12), rgba(23,20,43,.52)); border-color: rgba(var(--a-rgb), .28); backdrop-filter: blur(30px) saturate(1.35); -webkit-backdrop-filter: blur(30px) saturate(1.35); }
-.trow { background: linear-gradient(135deg, rgba(255,255,255,.105), rgba(255,255,255,.045)); backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2); }
-.trow.cur { background: linear-gradient(135deg, rgba(18,14,34,.68), rgba(42,25,72,.58)); backdrop-filter: blur(22px) saturate(1.35); -webkit-backdrop-filter: blur(22px) saturate(1.35); }
+.trow { background: linear-gradient(135deg, rgba(255,255,255,.105), rgba(255,255,255,.045)); }
+/* Per-row backdrop filters create a separate expensive compositing surface for every visible track. */
+.trow.cur { background: linear-gradient(135deg, rgba(18,14,34,.82), rgba(42,25,72,.76)); }
 .trow.cur.pl { background: linear-gradient(135deg, rgba(18,14,34,.68), rgba(42,25,72,.58)) padding-box, var(--grad) border-box; }
 .group, .band { background: linear-gradient(135deg, rgba(255,255,255,.085), rgba(255,255,255,.035)); border-color: rgba(255,255,255,.11); backdrop-filter: blur(22px) saturate(1.25); -webkit-backdrop-filter: blur(22px) saturate(1.25); }
 .sheet { background: linear-gradient(180deg, rgba(24,18,44,.78), rgba(17,13,33,.82)); backdrop-filter: blur(36px) saturate(1.4); -webkit-backdrop-filter: blur(36px) saturate(1.4); }
-.mini { background: linear-gradient(135deg, rgba(30,24,52,.70), rgba(20,16,38,.62)); backdrop-filter: blur(32px) saturate(1.45); -webkit-backdrop-filter: blur(32px) saturate(1.45); border: 1px solid rgba(255,255,255,.13); }
+.mini { background: linear-gradient(135deg, rgba(30,24,52,.70), rgba(20,16,38,.62)); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); border: 1px solid rgba(255,255,255,.13); }
 .mini .vol input, .full .volrow input { background: linear-gradient(90deg, var(--a), var(--b) 50%, rgba(255,255,255,.14) 50%, rgba(255,255,255,.14) 100%); }
 @media (max-width: 900px) { .pl-head { flex-direction: column; align-items: center; text-align: center; } .pl-head .meta { align-items: center; } }
 
@@ -421,8 +422,8 @@ html, body { background: var(--bg-top); }
   border: 1px solid rgba(255,255,255,.14);
   background: linear-gradient(120deg, rgba(34,29,55,.90), rgba(19,17,37,.88));
   box-shadow: 0 18px 52px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.09);
-  backdrop-filter: blur(34px) saturate(1.45);
-  -webkit-backdrop-filter: blur(34px) saturate(1.45);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
 }
 .empty { max-width: 720px; margin: 8vh auto 0; }
 .empty .art { filter: drop-shadow(0 18px 36px rgba(var(--b-rgb),.18)); }
