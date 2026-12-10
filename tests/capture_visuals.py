@@ -209,7 +209,12 @@ def compare(reference: Path, actual: Path, output: Path,
         got.save(actual)
     diff = ImageChops.difference(ref, got)
     diff.save(output)
+    # Keep both a high-contrast difference image and a 50/50 overlay. The
+    # overlay makes positional drift and sizing errors much easier to inspect.
+    overlay = Image.blend(ref, got, 0.5)
+    overlay.save(output.with_name(f"overlay-{actual.stem}.png"))
     stat = ImageStat.Stat(diff)
+    all_pixels = list(diff.convert("L").getdata())
     base_width, base_height = 1360, 900
     scale_x, scale_y = ref.width / base_width, ref.height / base_height
     region_results: dict[str, Any] = {}
@@ -219,6 +224,7 @@ def compare(reference: Path, actual: Path, output: Path,
         ref_crop = ref.crop((x, y, x + width, y + height))
         got_crop = got.crop((x, y, x + width, y + height))
         crop_diff = ImageChops.difference(ref_crop, got_crop)
+        crop_diff.save(output.with_name(f"diff-{actual.stem}-{name}.png"))
         crop_stat = ImageStat.Stat(crop_diff)
         pixels = list(crop_diff.convert("L").getdata())
         region_results[name] = {
@@ -233,6 +239,11 @@ def compare(reference: Path, actual: Path, output: Path,
         "reference_size": list(ref.size),
         "captured_size_before_normalization": list(original_size),
         "mae_rgb": round(sum(stat.mean) / 3, 3),
+        "changed_pixels_over_24": round(
+            sum(value > 24 for value in all_pixels) * 100 / len(all_pixels), 2
+        ),
+        "overlay": f"overlay-{actual.stem}.png",
+        "difference_image": output.name,
         "regions": region_results,
     }
 
