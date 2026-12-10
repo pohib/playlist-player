@@ -162,8 +162,8 @@ export function settingsSheet(ctx) {
       h('div.group', h('div.gh', 'Spotify'), ...spBlock),
       h('div.group', h('div.gh', 'Производительность приложения'),
         row('activity', 'Собрать замер производительности', h('button.btn.sm.grad', { disabled:performanceSnapshot.active, onclick:() => {
-          if (startAppPerformanceCapture(15000)) { s.close(); toast('Автодиагностика запущена на 15 секунд: приложение само проверит прокрутку и нагрузку интерфейса.'); }
-        } }, performanceSnapshot.active ? 'Идёт замер…' : 'Автодиагностика · 15 с'), 'Настройки закроются; диагностика сама прокрутит доступные области и соберёт статистику по этапам.'),
+          if (startAppPerformanceCapture(20000)) { s.close(); toast('Автодиагностика запущена на 15 секунд: приложение само проверит прокрутку и нагрузку интерфейса.'); }
+        } }, performanceSnapshot.active ? 'Идёт замер…' : 'Полная автодиагностика · 20 с'), 'Настройки закроются; диагностика повторно построит библиотеку, обновит строки, проверит layout, прокрутку, изображения и восстановление.'),
         performanceSnapshot.active ? h('div.help', 'Идёт сбор кадров, длинных задач главного потока, задержек таймера и прокрутки. Продолжайте пользоваться приложением.') :
         performanceSnapshot.latest ? [
           row('copy', 'Результат диагностического замера', h('button.btn.sm', { type:'button', onclick:async () => { try { await api().writeClipboard(JSON.stringify({ application:'Playlist Player', ...performanceSnapshot.latest }, null, 2)); toast('Результат замера скопирован в JSON.'); } catch { toast('Не удалось скопировать результат замера.', { error:true }); } } }, icon('copy',14), 'Копировать JSON'), 'Полный отчёт со сводными показателями, памятью и профилем операций.'),

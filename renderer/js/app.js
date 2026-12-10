@@ -11,7 +11,7 @@ import { toast, popMenu, showBusy, closeTopSheet, closeMenu, hasSheet } from './
 import { renderHome, renderPlaylist, addMenuItems, playlistToolsMenu, editBar, syncAction, addFiles, addFolders } from './views.js';
 import { createMini, openFullPlayer } from './player-ui.js';
 import { settingsSheet, eqSheet, managerSheet, importLinkSheet } from './sheets.js';
-import { recordAppTiming } from './performance.js';
+import { recordAppTiming, registerAppPerformanceProbe } from './performance.js';
 
 const lib = new LibraryStore(); const player = new Player(lib); const dl = new DownloadManager(lib);
 const ctx = { lib, player, dl, query: '', pl: { edit: false, sel: new Set() }, full: null };
@@ -59,6 +59,8 @@ function render() {
     contentEl.scrollTop = scroll;
   } finally { recordAppTiming('libraryRender', performance.now() - startedAt); }
 }
+registerAppPerformanceProbe('libraryRender', () => { const previous = contentEl.scrollTop; for (let i = 0; i < 3; i++) { render(); contentEl.scrollTop = previous; } });
+registerAppPerformanceProbe('rowRefresh', () => refreshRows());
 const debRender = debounce(render, 120);
 let pending = false; const refresh = () => { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; render(); }); };
 ctx.refresh = () => { document.body.classList.toggle('noanim', !prefs.get('app.coverAnimation.enabled')); refresh(); miniApi?.update(); ctx.full ? null : null; };

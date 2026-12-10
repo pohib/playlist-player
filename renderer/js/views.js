@@ -188,7 +188,7 @@ function downloadPanel(ctx, p) {
       h('button.x', { title: 'Отменить', onclick: () => dl.cancel(p.id) }, icon('x', 14))));
   } else {
     const rest = s.total - s.saved;
-    el.append(h('div.acts', rest ? h('button.btn.dashed', { onclick: () => dl.start(p.id) }, icon('download', 17), s.saved ? `Докачать (${rest})` : 'Скачать плейлист') : h('div.btn.dashed.green', { style: { flex: 1, cursor: 'default' } }, icon('check-circle', 17), 'Всё скачано'),
+    el.append(h('div.acts', rest ? h('button.btn.dashed', { onclick: () => dl.start(p.id) }, icon('download', 17), s.saved ? `Докачать (${rest})` : 'Скачать плейлист') : h('div.btn.dashed.dl-complete', { style: { flex: 1, cursor: 'default' } }, icon('check-circle', 17), 'Всё скачано'),
       s.offline ? h('button.trash', { title: 'Удалить скачанное', onclick: async () => { if (await confirmDialog({ title: 'Удалить скачанные файлы?', message: 'Треки останутся в плейлисте и будут играть онлайн.', ok: 'Удалить', danger: true })) { const n = await ctx.lib.removeDownloads(p.id); toast(`Удалено файлов: ${n}`); } } }, icon('trash', 18)) : null));
     if (dl.lastResult?.pid === p.id && dl.lastResult.failed) el.append(h('div.tiny.orange', `Не удалось скачать ${dl.lastResult.failed}: ${dl.lastResult.error || ''}`));
   }
