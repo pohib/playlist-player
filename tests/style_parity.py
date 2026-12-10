@@ -119,10 +119,10 @@ class ElectronStyleParity(unittest.TestCase):
         card_end = SLINT.index("if selected_playlist_id !=", card_start)
         card = SLINT[card_start:card_end]
         self.assertIn("width: 227px", card)
-        self.assertIn("min-width: 227px", card)
+        self.assertNotIn("min-width:", card)
+        self.assertNotIn("max-width:", card)
         self.assertNotIn("horizontal-stretch: 1", card)
         self.assertIn("height: 293px", card)
-        self.assertIn("max-width: 227px", card)
         self.assertIn("height: 227px", card)
         self.assertIn("Fixed tile geometry", card)
         self.assertIn("background: transparent", card)
