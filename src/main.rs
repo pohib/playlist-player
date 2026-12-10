@@ -2,7 +2,8 @@
 
 use playlist_player_native::{
     library::{Library, FAVORITES_ID},
-    playback::AudioPlayer, storage, AppWindow, PlaylistInfo, TrackInfo,
+    playback::AudioPlayer,
+    storage, AppWindow, PlaylistInfo, TrackInfo,
 };
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -388,7 +389,13 @@ fn run_app() -> anyhow::Result<()> {
         "native library loaded"
     );
 
-    let audio_player = match AudioPlayer::new() { Ok(player) => Some(Rc::new(RefCell::new(player))), Err(error) => { tracing::warn!(%error, "audio output unavailable; library remains usable"); None } };
+    let audio_player = match AudioPlayer::new() {
+        Ok(player) => Some(Rc::new(RefCell::new(player))),
+        Err(error) => {
+            tracing::warn!(%error, "audio output unavailable; library remains usable");
+            None
+        }
+    };
     let window = AppWindow::new()?;
     if let Some(preferences) = storage::load_state(&data_dir, "prefs.json")? {
         window
@@ -503,9 +510,21 @@ fn run_app() -> anyhow::Result<()> {
         let audio_player = audio_player.clone();
         let weak = window.as_weak();
         window.on_toggle_playback(move || {
-            let Some(window) = weak.upgrade() else { return; };
-            let Some(player) = &audio_player else { window.set_library_status("Аудиоустройство вывода недоступно".into()); return; };
-            match player.borrow_mut().toggle() { Ok(playing) => window.set_is_playing(playing), Err(error) => { window.set_is_playing(false); window.set_library_status(format!("Ошибка воспроизведения: {}", error).into()); tracing::warn!(%error, "playback toggle failed"); } }
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let Some(player) = &audio_player else {
+                window.set_library_status("Аудиоустройство вывода недоступно".into());
+                return;
+            };
+            match player.borrow_mut().toggle() {
+                Ok(playing) => window.set_is_playing(playing),
+                Err(error) => {
+                    window.set_is_playing(false);
+                    window.set_library_status(format!("Ошибка воспроизведения: {}", error).into());
+                    tracing::warn!(%error, "playback toggle failed");
+                }
+            }
         });
     }
     {
@@ -682,9 +701,24 @@ fn run_app() -> anyhow::Result<()> {
             if let Some(track) = track {
                 if let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str) {
                     if let Some(player) = &audio_player_for_selection {
-                        match player.borrow_mut().play(path) { Ok(()) => window.set_is_playing(true), Err(error) => { window.set_is_playing(false); window.set_library_status(format!("Не удалось воспроизвести трек: {}", error).into()); tracing::warn!(%error, path, "local playback failed"); } }
-                    } else { window.set_library_status("Аудиоустройство вывода недоступно".into()); }
-                } else { window.set_library_status("Этот источник пока нельзя воспроизвести в нативной версии".into()); }
+                        match player.borrow_mut().play(path) {
+                            Ok(()) => window.set_is_playing(true),
+                            Err(error) => {
+                                window.set_is_playing(false);
+                                window.set_library_status(
+                                    format!("Не удалось воспроизвести трек: {}", error).into(),
+                                );
+                                tracing::warn!(%error, path, "local playback failed");
+                            }
+                        }
+                    } else {
+                        window.set_library_status("Аудиоустройство вывода недоступно".into());
+                    }
+                } else {
+                    window.set_library_status(
+                        "Этот источник пока нельзя воспроизвести в нативной версии".into(),
+                    );
+                }
                 window.set_selected_track_id(track_id.clone());
                 window.set_selected_track_title(
                     track
