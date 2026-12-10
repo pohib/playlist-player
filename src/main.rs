@@ -277,7 +277,7 @@ fn main() {
         let details = panic_info.to_string();
         let _ = rfd::MessageDialog::new()
             .set_title("Playlist Player — ошибка запуска")
-            .set_description(&format!(
+            .set_description(format!(
                 "Приложение аварийно завершилось. Передайте этот текст разработчику:\n\n{details}"
             ))
             .set_level(rfd::MessageLevel::Error)
@@ -289,7 +289,7 @@ fn main() {
         tracing::error!(%details, "application startup failed");
         let _ = rfd::MessageDialog::new()
             .set_title("Playlist Player — не удалось запуститься")
-            .set_description(&format!("Приложение не смогло запуститься:\n\n{details}"))
+            .set_description(format!("Приложение не смогло запуститься:\n\n{details}"))
             .set_level(rfd::MessageLevel::Error)
             .show();
     }
