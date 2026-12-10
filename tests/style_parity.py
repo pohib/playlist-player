@@ -108,6 +108,25 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("clicked => { root.settings_open = false; }", content)
         self.assertIn("horizontal-stretch: 1", content)
 
+    def test_playlist_grid_tracks_electron_responsive_geometry(self):
+        grid = re.search(r"FlexboxLayout\\s*\\{([\\s\\S]*?)for playlist\\[i\\]", SLINT)
+        self.assertIsNotNone(grid)
+        block = grid.group(1)
+        self.assertIn("spacing-horizontal: 22px", block)
+        self.assertIn("spacing-vertical: 24px", block)
+        self.assertIn("flex-wrap: wrap", block)
+        card_start = SLINT.index("for playlist[i] in playlists")
+        card_end = SLINT.index("if selected_playlist_id !=", card_start)
+        card = SLINT[card_start:card_end]
+        self.assertIn("preferred-width: 227px", card)
+        self.assertIn("min-width: 188px", card)
+        self.assertIn("flex-grow: 1", card)
+        self.assertIn("height: parent.width", card)
+        self.assertIn("background: transparent", card)
+        content_padding = re.search(r"padding-left: root\\.width > 1336px \\? ([^;]+);", SLINT)
+        self.assertIsNotNone(content_padding)
+        self.assertIn("1280px", content_padding.group(1))
+
     def test_settings_controls_have_real_event_bindings(self):
         start = SLINT.index("if settings_open :")
         end = SLINT.index("if playlist_manager_open :", start)
