@@ -403,9 +403,10 @@ fn main() -> anyhow::Result<()> {
     }
 
     let back_window = window.as_weak();
+    let back_library = Rc::clone(&library);
     window.on_back_to_library(move || {
         if let Some(window) = back_window.upgrade() {
-            let model = library.borrow();
+            let model = back_library.borrow();
             refresh_window(&window, &model, None);
         }
     });
