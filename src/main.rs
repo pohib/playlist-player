@@ -55,9 +55,21 @@ fn playlist_cover_image(playlist: &serde_json::Value) -> slint::Image {
 }
 
 fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&str>) {
+    let query = window.get_search_query().trim().to_lowercase();
     let playlists = library
         .ordered()
         .into_iter()
+        .filter(|playlist| {
+            if query.is_empty() { return true; }
+            let title = playlist.get("title").and_then(serde_json::Value::as_str).unwrap_or_default();
+            let tracks = playlist.get("tracks").and_then(serde_json::Value::as_array);
+            title.to_lowercase().contains(&query)
+                || tracks.is_some_and(|items| items.iter().any(|track| {
+                    let title = track.get("title").and_then(serde_json::Value::as_str).unwrap_or_default();
+                    let artist = track.get("artist").and_then(serde_json::Value::as_str).unwrap_or_default();
+                    title.to_lowercase().contains(&query) || artist.to_lowercase().contains(&query)
+                }))
+        })
         .map(|playlist| {
             let id = playlist
                 .get("id")
@@ -282,7 +294,17 @@ fn main() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
         let weak = window.as_weak();
-        window.on_create_playlist(move |title| {
+        {
+        let search_library = Rc::clone(&library);
+        let search_window = window.as_weak();
+        window.on_search_changed(move |_| {
+            if let Some(window) = search_window.upgrade() {
+                refresh_window(&window, &search_library.borrow(), None);
+            }
+        });
+    }
+
+    window.on_create_playlist(move |title| {
             let mut model = library.borrow_mut();
             model.create_playlist(title.as_str());
             persist(&model, &data_dir);

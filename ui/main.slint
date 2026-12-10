@@ -78,7 +78,7 @@ export component AppWindow inherits Window {
     in-out property <string> selected_track_artist: "";
     in-out property <string> library_status: "";
     in property <image> selected_playlist_cover;
-    in-out property <bool> ambient_phase: false;
+    in-out property <bool> ambient_phase: false;\n    in-out property <string> search_query: "";\n    in-out property <bool> add_menu_open: false;
     in-out property <bool> import_dialog_open: false;
     in-out property <string> import_dialog_title: "Импорт музыки";
     in-out property <string> import_selected_playlist_id: "__new__";
@@ -102,7 +102,7 @@ export component AppWindow inherits Window {
     callback import_folder();
     callback import_files_to_playlist(string);
     callback confirm_import(string, string);
-    callback cancel_import();
+    callback cancel_import();\n    callback search_changed(string);
 
     // Low-frequency ambient motion is isolated to three translucent layers.
     // The timer changes targets only once per cycle; the UI is not polled per frame.
@@ -146,62 +146,33 @@ export component AppWindow inherits Window {
         VerticalLayout {
             spacing: 0px;
 
-            // Native counterpart of Electron's 62px desktop topbar.
             Rectangle {
-                height: 72px;
-                background: #171123;
-                border-width: 0px;
-                border-color: #51304f;
+                height: 62px;
+                background: #160f24;
                 HorizontalLayout {
-                    padding-left: 24px;
-                    padding-right: 22px;
-                    spacing: 12px;
-                    if selected_playlist_id != "" : IconButton {
-                        glyph: "‹";
-                        clicked => { root.back_to_library(); }
-                    }
-                    Rectangle {
-                        width: 38px;
-                        height: 38px;
-                        background: #382437;
-                        border-width: 1px;
-                        border-color: #87516e;
-                        border-radius: 12px;
-                        Text {
-                            text: "♫";
-                            color: #ffafd2;
-                            font-size: 23px;
-                            font-weight: 800;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        spacing: 2px;
-                        Text {
-                            text: "Playlist Player";
-                            color: #fffaff;
-                            font-size: 20px;
-                            font-weight: 800;
-                        }
-                        Text {
-                            text: selected_playlist_id == "" ? "МУЗЫКАЛЬНАЯ БИБЛИОТЕКА" : "СЕЙЧАС ОТКРЫТ ПЛЕЙЛИСТ";
-                            color: #858195;
-                            font-size: 8px;
-                            letter-spacing: 1px;
-                        }
-                    }
+                    padding-left: 18px;
+                    padding-right: 142px;
+                    spacing: 16px;
+                    Text { text: "Музыка"; color: #fffaff; font-size: 20px; font-weight: 800; vertical-alignment: center; width: 110px; }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                    if selected_playlist_id == "" : GlassButton {
-                        label: "Аудиофайлы";
-                        clicked => { root.import_files(); }
+                    Rectangle {
+                        width: 420px; height: 38px; background: #211a31;
+                        border-width: 1px; border-color: #41334f; border-radius: 12px;
+                        HorizontalLayout {
+                            padding-left: 12px; padding-right: 10px; spacing: 8px;
+                            Text { text: "⌕"; color: #ef3c9f; font-size: 21px; vertical-alignment: center; }
+                            LineEdit {
+                                text <=> root.search_query;
+                                placeholder-text: "Поиск по библиотеке";
+                                font-size: 13px;
+                                edited => { root.search_changed(self.text); }
+                            }
+                        }
                     }
-                    GlassButton {
-                        label: "Папка с музыкой";
-                        quiet: true;
-                        clicked => { root.import_folder(); }
-                    }
+                    IconButton { glyph: "☷"; quiet: true; clicked => { root.back_to_library(); } }
+                    IconButton { glyph: "☷"; quiet: true; clicked => { root.library_status = "Эквалайзер будет открыт после переноса DSP-интерфейса"; } }
+                    IconButton { glyph: "⚙"; quiet: true; clicked => { root.library_status = "Настройки будут доступны после переноса их нативного экрана"; } }
+                    IconButton { glyph: "+"; active: root.add_menu_open; clicked => { root.add_menu_open = !root.add_menu_open; } }
                 }
             }
 
@@ -229,107 +200,6 @@ export component AppWindow inherits Window {
                                 text: playlists.length == 1 ? "1 плейлист" : playlists.length + " плейлистов";
                                 color: #a7a1b1;
                                 font-size: 12px;
-                            }
-                        }
-
-                        // Native migration status: real subsystem milestones, not a guessed percentage.
-                        Rectangle {
-                            height: 104px;
-                            background: #1b1727;
-                            border-width: 1px;
-                            border-color: #63415e;
-                            border-radius: 18px;
-                            HorizontalLayout {
-                                padding-left: 18px;
-                                padding-right: 18px;
-                                padding-top: 13px;
-                                padding-bottom: 13px;
-                                spacing: 18px;
-                                Rectangle {
-                                    width: 42px;
-                                    height: 42px;
-                                    background: #382437;
-                                    border-width: 1px;
-                                    border-color: #895573;
-                                    border-radius: 14px;
-                                    Text {
-                                        text: "↗";
-                                        color: #ffafd2;
-                                        font-size: 22px;
-                                        font-weight: 750;
-                                        horizontal-alignment: center;
-                                        vertical-alignment: center;
-                                    }
-                                }
-                                VerticalLayout {
-                                    spacing: 5px;
-                                    HorizontalLayout {
-                                        spacing: 8px;
-                                        Text {
-                                            text: "Нативная версия · Rust";
-                                            color: #fff5fb;
-                                            font-size: 14px;
-                                            font-weight: 750;
-                                        }
-                                        Rectangle {
-                                            width: 78px;
-                                            height: 20px;
-                                            background: #382438;
-                                            border-width: 1px;
-                                            border-color: #79506e;
-                                            border-radius: 999px;
-                                            Text {
-                                                text: "PREVIEW";
-                                                color: #f0a8cb;
-                                                font-size: 8px;
-                                                font-weight: 800;
-                                                horizontal-alignment: center;
-                                                vertical-alignment: center;
-                                            }
-                                        }
-                                    }
-                                    Text {
-                                        text: "Библиотека и локальный импорт перенесены. Следующий этап — аудиодвижок и управление воспроизведением.";
-                                        color: #aaa3b5;
-                                        font-size: 11px;
-                                        wrap: word-wrap;
-                                    }
-                                    HorizontalLayout {
-                                        spacing: 5px;
-                                        Rectangle { height: 4px; horizontal-stretch: 1; background: #c66b9c; border-radius: 99px; }
-                                        Rectangle { height: 4px; horizontal-stretch: 1; background: #c66b9c; border-radius: 99px; }
-                                        Rectangle { height: 4px; horizontal-stretch: 1; background: #a45b86; opacity: 0.42; border-radius: 99px; }
-                                        Rectangle { height: 4px; horizontal-stretch: 1; background: #514356; border-radius: 99px; }
-                                        Rectangle { height: 4px; horizontal-stretch: 1; background: #514356; border-radius: 99px; }
-                                    }
-                                }
-                                VerticalLayout {
-                                    alignment: center;
-                                    spacing: 4px;
-                                    Text { text: "2 / 5"; color: #f4b4d2; font-size: 18px; font-weight: 800; horizontal-alignment: right; }
-                                    Text { text: "ЭТАПА"; color: #8e879d; font-size: 8px; letter-spacing: 1px; horizontal-alignment: right; }
-                                }
-                            }
-                        }
-
-                        Rectangle {
-                            height: 54px;
-                            background: #191827;
-                            border-width: 1px;
-                            border-color: #343044;
-                            border-radius: 14px;
-                            HorizontalLayout {
-                                padding: 7px;
-                                spacing: 10px;
-                                LineEdit {
-                                    text <=> root.new_playlist_title;
-                                    placeholder-text: "Название нового плейлиста";
-                                    font-size: 13px;
-                                }
-                                GlassButton {
-                                    label: "Создать";
-                                    clicked => { root.create_playlist(root.new_playlist_title); }
-                                }
                             }
                         }
 
@@ -393,7 +263,7 @@ export component AppWindow inherits Window {
                                             padding: 14px;
                                             spacing: 9px;
                                             Rectangle {
-                                                height: 222px;
+                                                height: 234px;
                                                 background: #39223d;
                                                 border-width: 1px;
                                                 border-color: #a45b86;
@@ -442,23 +312,7 @@ export component AppWindow inherits Window {
                                                 color: #a7a1b1;
                                                 font-size: 11px;
                                             }
-                                            HorizontalLayout {
-                                                spacing: 6px;
-                                                GlassButton {
-                                                    label: "Открыть";
-                                                    clicked => { root.open_playlist(playlist.id); }
-                                                }
-                                                if !playlist.is_favorites : IconButton {
-                                                    glyph: playlist.is_pinned ? "⌖" : "＋";
-                                                    active: playlist.is_pinned;
-                                                    clicked => { root.toggle_pin(playlist.id); }
-                                                }
-                                                if !playlist.is_favorites : IconButton {
-                                                    glyph: "⋯";
-                                                    quiet: true;
-                                                    clicked => { root.duplicate_playlist(playlist.id); }
-                                                }
-                                            }
+                                            TouchArea { clicked => { root.open_playlist(playlist.id); } }
                                         }
                                     }
                                 }
@@ -591,6 +445,45 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
+                }
+            }
+
+            Rectangle {
+                height: 88px;
+                background: #26152f;
+                border-width: 1px;
+                border-color: #684064;
+                border-radius: 18px;
+                HorizontalLayout {
+                    padding-left: 22px; padding-right: 22px; spacing: 16px;
+                    Rectangle {
+                        width: 56px; height: 56px; background: #39233f;
+                        border-width: 1px; border-color: #75466c; border-radius: 10px;
+                        Text { text: "♫"; color: #f1a2ca; font-size: 25px; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    VerticalLayout {
+                        alignment: center; spacing: 4px;
+                        Text { text: selected_track_title == "" ? "Ничего не воспроизводится" : selected_track_title; color: #fffaff; font-size: 13px; font-weight: 700; }
+                        Text { text: selected_track_artist == "" ? "Выберите трек в плейлисте" : selected_track_artist; color: #aaa1b4; font-size: 11px; }
+                    }
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                    Text { text: "Аудиодвижок переносится"; color: #b7a5bc; font-size: 11px; }
+                    Rectangle { width: 280px; height: 4px; background: #4a3150; border-radius: 99px; }
+                }
+            }
+        }
+
+        if add_menu_open : Rectangle {
+            x: root.width - 310px; y: 66px; width: 276px; height: 174px;
+            background: #21172d; border-width: 1px; border-color: #684064; border-radius: 14px;
+            VerticalLayout {
+                padding: 12px; spacing: 8px;
+                Text { text: "Добавить в библиотеку"; color: #fff5fb; font-size: 13px; font-weight: 700; }
+                GlassButton { label: "Аудиофайлы"; clicked => { root.add_menu_open = false; root.import_files(); } }
+                GlassButton { label: "Папку с музыкой"; quiet: true; clicked => { root.add_menu_open = false; root.import_folder(); } }
+                HorizontalLayout {
+                    LineEdit { text <=> root.new_playlist_title; placeholder-text: "Новый плейлист"; font-size: 12px; }
+                    GlassButton { label: "Создать"; clicked => { root.create_playlist(root.new_playlist_title); root.add_menu_open = false; } }
                 }
             }
         }
