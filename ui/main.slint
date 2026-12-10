@@ -93,11 +93,11 @@ export component AppWindow inherits Window {
     // --glass and --stroke variables. Theme changes propagate immediately.
     out property <color> theme_bg: #0a0a17;
     out property <color> theme_bg_bottom: #21123d;
-    out property <color> theme_accent: theme_choice == 0 ? #d04c9b : theme_choice == 1 ? #ff4d8f : theme_choice == 2 ? #7548e8 : theme_choice == 3 ? #279edb : #29b8a4;
-    out property <color> theme_accent_soft: theme_choice == 0 ? #512744 : theme_choice == 1 ? #52243d : theme_choice == 2 ? #33245b : theme_choice == 3 ? #203b55 : #1d4845;
-    out property <color> theme_surface: theme_choice == 0 ? #211827 : theme_choice == 1 ? #21182d : theme_choice == 2 ? #1d1930 : theme_choice == 3 ? #17202e : #172421;
-    out property <color> theme_surface_raised: theme_choice == 0 ? #302038 : theme_choice == 1 ? #30203a : theme_choice == 2 ? #29213f : theme_choice == 3 ? #202c3e : #20322f;
-    out property <color> theme_border: theme_choice == 0 ? #69445f : theme_choice == 1 ? #67405f : theme_choice == 2 ? #514477 : theme_choice == 3 ? #3d5d78 : #3c6b62;
+    out property <color> theme_accent: theme_choice == 0 ? #ff3d8c : theme_choice == 1 ? #ff4d8f : theme_choice == 2 ? #9e5cff : theme_choice == 3 ? #3894ff : #33d1a8;
+    out property <color> theme_accent_soft: theme_choice == 0 ? #51243c : theme_choice == 1 ? #52243d : theme_choice == 2 ? #33224f : theme_choice == 3 ? #1d3550 : #1b4039;
+    out property <color> theme_surface: #21182d;
+    out property <color> theme_surface_raised: #30203a;
+    out property <color> theme_border: #67405f;
     out property <color> theme_text: #fffaff;
     out property <color> theme_muted: #aaa4b4;
     in-out property <bool> cover_animation: true;
@@ -545,7 +545,7 @@ export component AppWindow inherits Window {
 
         if eq_open : Rectangle {
             x: 0px; y: 0px; width: 100%; height: 100%;
-            background: #100b1b;
+            background: root.theme_bg;
             VerticalLayout {
                 padding: 28px; spacing: 12px;
                 HorizontalLayout {
@@ -563,7 +563,7 @@ export component AppWindow inherits Window {
                     for col in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : Rectangle { x: col * parent.width / 10; width: 1px; height: 100%; background: #342b41; }
                     Rectangle { x: 0px; y: parent.height * 0.53; width: 100%; height: 2px; background: root.theme_accent; opacity: 0.8; }
                     Rectangle { x: parent.width * 0.08; y: parent.height * 0.43; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
-                    Rectangle { x: parent.width * 0.18; y: parent.height * 0.35; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.18; y: parent.height * 0.35; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
                     Rectangle { x: parent.width * 0.34; y: parent.height * 0.48; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
                     Rectangle { x: parent.width * 0.55; y: parent.height * 0.4; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
                     Rectangle { x: parent.width * 0.82; y: parent.height * 0.46; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
@@ -595,11 +595,11 @@ export component AppWindow inherits Window {
                             padding: 14px; spacing: 10px;
                             Text { text: "ОФОРМЛЕНИЕ"; color: #aaa2b9; font-size: 10px; font-weight: 750; }
                             HorizontalLayout { spacing: 16px;
-                                Rectangle { width: 42px; height: 42px; background: #d04c9b; border-radius: 99px; border-width: root.theme_choice == 0 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 0; } } }
-                                Rectangle { width: 42px; height: 42px; background: #dc3ba5; border-radius: 99px; border-width: root.theme_choice == 1 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 1; } } }
-                                Rectangle { width: 42px; height: 42px; background: #7548e8; border-radius: 99px; border-width: root.theme_choice == 2 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 2; } } }
-                                Rectangle { width: 42px; height: 42px; background: #279edb; border-radius: 99px; border-width: root.theme_choice == 3 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 3; } } }
-                                Rectangle { width: 42px; height: 42px; background: #29b8a4; border-radius: 99px; border-width: root.theme_choice == 4 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 4; } } }
+                                Rectangle { width: 42px; height: 42px; background: #ff3d8c; border-radius: 99px; border-width: root.theme_choice == 0 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 0; } } }
+                                Rectangle { width: 42px; height: 42px; background: #ff4d8f; border-radius: 99px; border-width: root.theme_choice == 1 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 1; } } }
+                                Rectangle { width: 42px; height: 42px; background: #9e5cff; border-radius: 99px; border-width: root.theme_choice == 2 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 2; } } }
+                                Rectangle { width: 42px; height: 42px; background: #3894ff; border-radius: 99px; border-width: root.theme_choice == 3 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 3; } } }
+                                Rectangle { width: 42px; height: 42px; background: #33d1a8; border-radius: 99px; border-width: root.theme_choice == 4 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 4; } } }
                             }
                             HorizontalLayout { Text { text: "Анимация обложки"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.cover_animation ? "●" : "○"; active: root.cover_animation; clicked => { root.cover_animation = !root.cover_animation; } } }
                             HorizontalLayout { Text { text: "Спектр в списке треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.spectrum_list ? "●" : "○"; active: root.spectrum_list; clicked => { root.spectrum_list = !root.spectrum_list; } } }
