@@ -6,6 +6,13 @@ export struct PlaylistInfo {
     track_count: string,
 }
 
+export struct TrackInfo {
+    id: string,
+    title: string,
+    artist: string,
+    duration: string,
+}
+
 export component AppWindow inherits Window {
     title: "Playlist Player";
     width: 1240px;
@@ -14,7 +21,10 @@ export component AppWindow inherits Window {
     min-height: 600px;
     background: #0a0a17;
     in property <[PlaylistInfo]> playlists: [];
+    in property <[TrackInfo]> tracks: [];
+    in property <string> selected_playlist_title: "";
     callback open_playlist(string);
+    callback back_to_library();
 
     Rectangle {
         background: #0a0a17;
@@ -44,6 +54,9 @@ export component AppWindow inherits Window {
                             vertical-alignment: center;
                             x: 12px;
                         }
+                        TouchArea {
+                            clicked => { root.back_to_library(); }
+                        }
                     }
                     Text { text: "Избранное"; color: #9290a3; font-size: 14px; }
                     Text { text: "Недавно прослушано"; color: #9290a3; font-size: 14px; }
@@ -54,7 +67,7 @@ export component AppWindow inherits Window {
             }
             Rectangle {
                 background: #0c0c16;
-                VerticalLayout {
+                if selected_playlist_title == "" : VerticalLayout {
                     padding: 30px;
                     spacing: 18px;
                     Text {
@@ -115,6 +128,55 @@ export component AppWindow inherits Window {
                                 }
                                 TouchArea {
                                     clicked => { root.open_playlist(playlist.id); }
+                                }
+                            }
+                        }
+                    }
+                    Rectangle { vertical-stretch: 1; background: transparent; }
+                }
+                if selected_playlist_title != "" : VerticalLayout {
+                    padding: 30px;
+                    spacing: 18px;
+                    Rectangle {
+                        height: 30px;
+                        horizontal-stretch: 1;
+                        Text { text: "‹  Медиатека"; color: #aaa5bb; font-size: 13px; vertical-alignment: center; }
+                        TouchArea { clicked => { root.back_to_library(); } }
+                    }
+                    Text {
+                        text: selected_playlist_title;
+                        color: #f4f2fa;
+                        font-size: 28px;
+                        font-weight: 700;
+                    }
+                    Text { text: tracks.length == 1 ? "1 трек" : tracks.length + " треков"; color: #a5a2b5; font-size: 13px; }
+                    ScrollView {
+                        VerticalLayout {
+                            spacing: 4px;
+                            for track[i] in tracks: Rectangle {
+                                height: 58px;
+                                background: i % 2 == 0 ? #11111d : #0e0e19;
+                                border-radius: 7px;
+                                horizontal-stretch: 1;
+                                HorizontalLayout {
+                                    padding: 10px;
+                                    spacing: 12px;
+                                    Text { text: (i + 1) + ""; color: #777487; font-size: 12px; width: 28px; vertical-alignment: center; horizontal-alignment: center; }
+                                    Rectangle {
+                                        width: 38px;
+                                        height: 38px;
+                                        background: #252238;
+                                        border-radius: 6px;
+                                        Text { text: "♫"; color: #bda0e8; font-size: 17px; horizontal-alignment: center; vertical-alignment: center; }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        spacing: 3px;
+                                        Text { text: track.title; color: #f1eff7; font-size: 13px; }
+                                        Text { text: track.artist; color: #8f8b9e; font-size: 11px; }
+                                    }
+                                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                                    Text { text: track.duration; color: #8f8b9e; font-size: 11px; vertical-alignment: center; }
                                 }
                             }
                         }
