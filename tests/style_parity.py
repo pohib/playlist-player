@@ -74,12 +74,13 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertRegex(icon_button, r"height:\s*36px")
         self.assertRegex(glass_button, r"justify-content:\s*center")
         self.assertEqual(self.tokens["--top-h"], "52px")
-        topbar_start = SLINT.index('height: 52px;', SLINT.index('export component AppWindow'))
-        topbar_end = SLINT.index('if root.selected_playlist_id == "" : Text', topbar_start)
+        app_start = SLINT.index("export component AppWindow")
+        topbar_start = SLINT.index("height: 52px;", app_start)
+        topbar_end = SLINT.index("if root.selected_playlist_id == \"\" : IconButton", topbar_start)
         rust_topbar = SLINT[topbar_start:topbar_end]
         self.assertIn("padding-left: 18px", rust_topbar)
         self.assertIn("padding-right: 16px", rust_topbar)
-        self.assertIn("width: 440px; height: 40px", rust_topbar)
+        self.assertRegex(rust_topbar, r"width: 440px; height: 40px")
 
     def test_shared_buttons_center_content_and_animate(self):
         button = re.search(r"component GlassButton[\s\S]*?\n}\n", SLINT)
@@ -110,7 +111,7 @@ class ElectronStyleParity(unittest.TestCase):
         start = SLINT.index("if settings_open :")
         end = SLINT.index("if playlist_manager_open :", start)
         settings = SLINT[start:end]
-        self.assertGreaterEqual(settings.count("TouchArea { clicked =>"), 5)
+        self.assertGreaterEqual(len(re.findall(r"TouchArea \\{[^}]*clicked =>", settings)), 5)
         self.assertGreaterEqual(settings.count("changed(value) =>"), 6)
         self.assertIn("root.theme_choice =", settings)
         self.assertIn("root.cover_animation = value", settings)
