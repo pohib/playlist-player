@@ -82,6 +82,15 @@ export component AppWindow inherits Window {
     in-out property <string> search_query: "";
     in-out property <bool> add_menu_open: false;
     in-out property <bool> playlist_manager_open: false;
+    in-out property <bool> settings_open: false;
+    in-out property <bool> eq_open: false;
+    in-out property <int> theme_choice: 1;
+    in-out property <bool> cover_animation: true;
+    in-out property <bool> spectrum_list: true;
+    in-out property <bool> spectrum_mini: true;
+    in-out property <bool> spectrum_full: true;
+    in-out property <bool> recent_section: false;
+    in-out property <bool> play_time_section: false;
     in-out property <bool> import_dialog_open: false;
     in-out property <string> import_dialog_title: "Импорт музыки";
     in-out property <string> import_selected_playlist_id: "__new__";
@@ -179,8 +188,8 @@ export component AppWindow inherits Window {
                         }
                     }
                     if root.selected_playlist_id == "" : IconButton { glyph: "☷"; quiet: true; active: root.playlist_manager_open; clicked => { root.playlist_manager_open = !root.playlist_manager_open; } }
-                    IconButton { glyph: "≋"; quiet: true; clicked => { root.library_status = "Эквалайзер будет открыт после переноса DSP-интерфейса"; } }
-                    IconButton { glyph: "⚙"; quiet: true; clicked => { root.library_status = "Настройки будут доступны после переноса их нативного экрана"; } }
+                    IconButton { glyph: "≋"; quiet: true; active: root.eq_open; clicked => { root.eq_open = true; root.settings_open = false; root.playlist_manager_open = false; } }
+                    IconButton { glyph: "⚙"; quiet: true; active: root.settings_open; clicked => { root.settings_open = true; root.eq_open = false; root.playlist_manager_open = false; } }
                     IconButton { glyph: "+"; active: root.add_menu_open; clicked => { root.add_menu_open = !root.add_menu_open; } }
                 }
             }
@@ -519,7 +528,7 @@ export component AppWindow inherits Window {
             x: 0px; y: 0px; width: 100%; height: 100%;
             background: #b9000000;
             Rectangle {
-                width: 760px; height: 620px;
+                width: 650px; height: 350px;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 background: #1a1225; border-width: 1px;
@@ -531,7 +540,7 @@ export component AppWindow inherits Window {
                         Rectangle { horizontal-stretch: 1; background: transparent; }
                         IconButton { glyph: "×"; quiet: true; clicked => { root.playlist_manager_open = false; } }
                     }
-                    Text { text: "Закрепляйте, сортируйте и создавайте копии плейлистов."; color: #aaa4b4; font-size: 12px; }
+                    
                     ScrollView {
                         content-width: parent.width;
                         VerticalLayout {
@@ -555,7 +564,7 @@ export component AppWindow inherits Window {
                                     IconButton { glyph: playlist.is_pinned ? "⌖" : "☆"; active: playlist.is_pinned; clicked => { root.toggle_pin(playlist.id); } }
                                     IconButton { glyph: "↑"; clicked => { root.move_playlist(playlist.id, -1); } }
                                     IconButton { glyph: "↓"; clicked => { root.move_playlist(playlist.id, 1); } }
-                                    IconButton { glyph: "▣"; clicked => { root.duplicate_playlist(playlist.id); } }
+                                    IconButton { glyph: "▢"; quiet: true; clicked => { root.delete_playlist(playlist.id); } }
                                 }
                             }
                         }
