@@ -50,3 +50,8 @@ branch remains the stable Electron release and is not modified by this work.
 The current native shell is a migration foundation, not a feature-complete
 replacement. Release assets are previews until parity and performance are
 verified on Windows hardware.
+
+
+## Repository scope
+
+This branch is intentionally kept as a standalone native Rust Windows project. Electron main/renderer sources, Node.js manifests, legacy JavaScript tests, and the Electron packaging workflow are not part of this branch. The stable Electron implementation remains in `pc-port`; iOS and Android remain in their platform branches. Native migration work must not modify those branches.

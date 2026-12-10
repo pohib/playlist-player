@@ -65,7 +65,8 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
-          & $iscc /DSourceDir="dist" "installer/windows.iss"
+          $sourceDir = (Resolve-Path "dist").Path
+          & $iscc "/DSourceDir=$sourceDir" "installer/windows.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
           $installer = "dist/Playlist Player PC Rust Setup.exe"
           if (!(Test-Path $installer)) { throw "Installer was not produced: $installer" }

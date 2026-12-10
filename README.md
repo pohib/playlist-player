@@ -138,6 +138,8 @@ Workflow **Build native Rust Windows app** запускается при push в
 ## Структура Rust-порта
 
 ~~~text
+assets/
+  app-icon.png        Иконка приложения (исходный ресурс PC-проекта)
 src/
   lib.rs              Экспорт модулей приложения
   main.rs             Запуск native UI и связывание моделей с интерфейсом
@@ -159,3 +161,8 @@ RUST_MIGRATION.md     План и статус переноса
 
 - [Стабильная PC-версия и её Releases](https://github.com/pohib/playlist-player/releases/tag/pc-port-latest)
 - [Исходный код стабильной PC-версии](https://github.com/pohib/playlist-player/tree/pc-port)
+
+
+## Состав этой ветки
+
+Ветка содержит только исходники и инструменты нативного Windows Rust-приложения. Electron main/renderer, HTML/CSS/JavaScript интерфейс, Node.js manifests, старые JS-тесты и workflow Electron-сборки удалены из этой ветки. Они продолжают жить в отдельной стабильной ветке `pc-port` и не затрагиваются очисткой. iOS и Android исходники остаются в своих ветках.
