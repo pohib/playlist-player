@@ -379,4 +379,4 @@ assert.ok(!sheets.includes("eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ
 
 assert.ok(sheets.includes("h('div.tiny.muted.dbfs-range-note'") && !sheets.includes("h('div.tiny.muted', 'Диапазон шкалы dBFS для каждого спектра настраивается независимо.')"), 'the dBFS helper note must only be rendered in the dBFS range group');
 assert.ok(css.includes('.group > .dbfs-range-note { padding: 0 16px;'), 'the dBFS explanatory note must have horizontal inset');
-assert.ok(playback.includes('preFastAn.fftSize = 4096') && playback.includes('fastAn.fftSize = 4096') && playback.includes('attach(preAn, ctx.sampleRate, preFastAn)'), 'high-resolution FFT must be paired with short-window transient analyzers');
+assert.ok(playback.includes('preFastAn.fftSize = 2048') && playback.includes('fastAn.fftSize = 2048') && playback.includes('attach(preAn, ctx.sampleRate, preFastAn)'), 'high-resolution FFT must be paired with short-window transient analyzers');
