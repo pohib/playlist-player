@@ -277,7 +277,9 @@ fn main() {
         let details = panic_info.to_string();
         let _ = rfd::MessageDialog::new()
             .set_title("Playlist Player — ошибка запуска")
-            .set_description(&format!("Приложение аварийно завершилось. Передайте этот текст разработчику:\n\n{details}"))
+            .set_description(&format!(
+                "Приложение аварийно завершилось. Передайте этот текст разработчику:\n\n{details}"
+            ))
             .set_level(rfd::MessageLevel::Error)
             .show();
     }));
