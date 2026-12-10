@@ -140,6 +140,7 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
     env["PLAYLIST_PLAYER_VISUAL_TRACK_COVER"] = str(fixtures["track_cover"])
     command = [str(executable)] + (["--settings"] if settings else [])
     log_path = output.with_suffix(".process.log")
+    stopped_by_capture = False
     with log_path.open("w", encoding="utf-8") as process_log:
         process = subprocess.Popen(command, env=env, stdout=process_log,
                                    stderr=subprocess.STDOUT, text=True)
@@ -181,13 +182,17 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
             ) from error
         finally:
             if process.poll() is None:
+                # Popen.terminate() maps to TerminateProcess on Windows, whose
+                # exit code is 1. This is expected after a successful screenshot;
+                # do not confuse our own cleanup with an application crash.
+                stopped_by_capture = True
                 process.terminate()
             try:
                 process.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait(timeout=5)
-    if process.returncode not in (0, -15):
+    if process.returncode not in (0, -15) and not stopped_by_capture:
         details = log_path.read_text(encoding="utf-8", errors="replace")
         raise RuntimeError(
             f"capture app exited with code {process.returncode}; "
