@@ -441,9 +441,9 @@ mod tests {
     fn track_edit_move_sort_and_delete_preserve_unknown_fields() {
         let mut lib = sample();
         assert!(lib.update_track("p1", "t1", "Renamed", "Artist"));
-        assert!(lib.move_track("p1", "t1", -1));
+        assert!(lib.move_track("p1", "t2", -1));
         assert!(lib.sort_tracks("p1", "title"));
-        assert_eq!(lib.all()[0]["tracks"][0]["future"], "kept");
+        assert_eq!(lib.all()[0]["tracks"][1]["future"], "kept");
         assert!(lib.delete_track("p1", "t1"));
         assert_eq!(lib.all()[0]["tracks"].as_array().unwrap().len(), 1);
     }
