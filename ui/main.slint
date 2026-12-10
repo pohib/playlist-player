@@ -183,6 +183,8 @@ export component AppWindow inherits Window {
     callback search_changed(string);
     callback preferences_changed();
     callback toggle_playback();
+    callback previous_track();
+    callback next_track();
 
     // Low-frequency ambient motion is isolated to three translucent layers.
     // The timer changes targets only once per cycle; the UI is not polled per frame.
@@ -584,9 +586,9 @@ VerticalLayout {
                     HorizontalLayout {
                         spacing: 12px;
                         alignment: center;
-                        Rectangle { width: 36px; height: 36px; background: #ffffff16; border-width: 1px; border-color: #ffffff24; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/back.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 36px; height: 36px; background: #ffffff16; border-width: 1px; border-color: #ffffff24; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/back.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.previous_track(); } } }
                         Rectangle { width: 44px; height: 44px; background: root.theme_accent; border-width: 1px; border-color: #ffffff70; border-radius: 99px; Text { text: root.is_playing ? "Ⅱ" : "▶"; color: #fffaff; font-size: 17px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.toggle_playback(); } } }
-                        Rectangle { width: 36px; height: 36px; background: #ffffff16; border-width: 1px; border-color: #ffffff24; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/up.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 36px; height: 36px; background: #ffffff16; border-width: 1px; border-color: #ffffff24; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/up.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.next_track(); } } }
                     }
                     Rectangle {
                         width: 220px; height: 4px; background: root.theme_border; border-radius: 99px; opacity: 0.65;
