@@ -272,31 +272,99 @@ fn persist(library: &Library, data_dir: &std::path::Path) {
     }
 }
 
+fn startup_log_path() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("PlaylistPlayer")
+        .join("logs")
+        .join("startup.log")
+}
+
+fn append_startup_log(path: &Path, contents: &str) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        use std::io::Write;
+        let _ = writeln!(file, "{contents}");
+        let _ = file.flush();
+    }
+}
+
 fn main() {
-    std::panic::set_hook(Box::new(|panic_info| {
-        let details = panic_info.to_string();
+    let log_path = startup_log_path();
+    let panic_log_path = log_path.clone();
+
+    std::panic::set_hook(Box::new(move |panic_info| {
+        let backtrace = std::backtrace::Backtrace::force_capture();
+        let details = format!(
+            "PANIC\\nTime: {:?}\\nExecutable: {:?}\\nWorking directory: {:?}\\nThread: {:?}\\nPanic: {panic_info}\\n\\nBacktrace:\\n{backtrace}",
+            std::time::SystemTime::now(),
+            std::env::current_exe().ok(),
+            std::env::current_dir().ok(),
+            std::thread::current().name()
+        );
+        append_startup_log(&panic_log_path, &details);
+        let description = format!(
+            "Приложение аварийно завершилось. Подробный отчёт сохранён в:\\n{}\\n\\n{}",
+            panic_log_path.display(),
+            details
+        );
         let _ = rfd::MessageDialog::new()
-            .set_title("Playlist Player — ошибка запуска")
-            .set_description(format!(
-                "Приложение аварийно завершилось. Передайте этот текст разработчику:\n\n{details}"
-            ))
+            .set_title("Playlist Player — аварийная ошибка")
+            .set_description(description)
             .set_level(rfd::MessageLevel::Error)
             .show();
     }));
 
+    if let Some(parent) = log_path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    append_startup_log(
+        &log_path,
+        &format!(
+            "\\n===== STARTUP {:?} =====\\nExecutable: {:?}\\nWorking directory: {:?}\\nArguments: {:?}\\nOS: {}\\nArchitecture: {}",
+            std::time::SystemTime::now(),
+            std::env::current_exe().ok(),
+            std::env::current_dir().ok(),
+            std::env::args_os().collect::<Vec<_>>(),
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        ),
+    );
+
     if let Err(error) = run_app() {
-        let details = format!("{error:#}");
-        tracing::error!(%details, "application startup failed");
+        let details = format!(
+            "STARTUP ERROR\\nError chain: {error:#}\\n\\nBacktrace:\\n{}",
+            std::backtrace::Backtrace::force_capture()
+        );
+        append_startup_log(&log_path, &details);
+        let description = format!(
+            "Не удалось запустить приложение. Подробный отчёт сохранён в:\\n{}\\n\\n{}",
+            log_path.display(),
+            details
+        );
         let _ = rfd::MessageDialog::new()
-            .set_title("Playlist Player — не удалось запуститься")
-            .set_description(format!("Приложение не смогло запуститься:\n\n{details}"))
+            .set_title("Playlist Player — ошибка запуска")
+            .set_description(description)
             .set_level(rfd::MessageLevel::Error)
             .show();
     }
 }
 
 fn run_app() -> anyhow::Result<()> {
+    let log_path = startup_log_path();
+    let writer_path = log_path.clone();
     tracing_subscriber::fmt()
+        .with_writer(move || {
+            std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&writer_path)
+                .unwrap_or_else(|_| std::io::stderr())
+        })
+        .with_ansi(false)
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| "playlist_player_native=info".into()),
