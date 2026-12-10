@@ -14,7 +14,9 @@ fn format_duration(seconds: u64) -> String {
 }
 
 fn playlist_cover_image(playlist: &serde_json::Value) -> slint::Image {
-    let custom = playlist.get("customCover").and_then(serde_json::Value::as_str);
+    let custom = playlist
+        .get("customCover")
+        .and_then(serde_json::Value::as_str);
     let track_cover = playlist
         .get("tracks")
         .and_then(serde_json::Value::as_array)
