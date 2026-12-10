@@ -109,7 +109,7 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("horizontal-stretch: 1", content)
 
     def test_playlist_grid_tracks_electron_responsive_geometry(self):
-        grid = re.search(r"FlexboxLayout\\s*\\{([\\s\\S]*?)for playlist\\[i\\]", SLINT)
+        grid = re.search(r"FlexboxLayout\s*\{([\s\S]*?)for playlist\[i\]", SLINT)
         self.assertIsNotNone(grid)
         block = grid.group(1)
         self.assertIn("spacing-horizontal: 22px", block)
@@ -123,7 +123,7 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("flex-grow: 1", card)
         self.assertIn("height: parent.width", card)
         self.assertIn("background: transparent", card)
-        content_padding = re.search(r"padding-left: root\\.width > 1336px \\? ([^;]+);", SLINT)
+        content_padding = re.search(r"padding-left: root\.width > 1336px \? ([^;]+);", SLINT)
         self.assertIsNotNone(content_padding)
         self.assertIn("1280px", content_padding.group(1))
 
