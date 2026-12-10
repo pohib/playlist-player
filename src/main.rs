@@ -203,6 +203,7 @@ fn main() -> anyhow::Result<()> {
     let pending_import = Rc::new(RefCell::new(None::<PendingImport>));
     let import_busy = Rc::new(RefCell::new(false));
     let (import_tx, import_rx) = mpsc::channel::<(String, String, Vec<serde_json::Value>, Vec<String>)>();
+    let (folder_tx, folder_rx) = mpsc::channel::<(Vec<PathBuf>, String, Vec<String>)>();
 
     // Metadata probing and cover extraction run off the UI thread. A lightweight
     // Slint timer only polls the result channel; all model and widget mutations
@@ -211,8 +212,33 @@ fn main() -> anyhow::Result<()> {
     let import_data_dir = data_dir.clone();
     let import_window = window.as_weak();
     let import_busy_for_timer = Rc::clone(&import_busy);
+    let pending_for_timer = Rc::clone(&pending_import);
+    let folder_window = window.as_weak();
     let mut import_result_timer = slint::Timer::default();
     import_result_timer.start(slint::TimerMode::Repeated, Duration::from_millis(100), move || {
+        if let Ok((files, title, errors)) = folder_rx.try_recv() {
+            *import_busy_for_timer.borrow_mut() = false;
+            if !errors.is_empty() {
+                tracing::warn!(errors = ?errors, "some folders could not be scanned");
+            }
+            if files.is_empty() {
+                if let Some(window) = folder_window.upgrade() {
+                    window.set_library_status("В выбранных папках аудиофайлы не найдены".into());
+                }
+            } else {
+                *pending_for_timer.borrow_mut() = Some(PendingImport {
+                    files,
+                    suggested_title: title.clone(),
+                });
+                if let Some(window) = folder_window.upgrade() {
+                    window.set_import_dialog_title("Импорт папки с музыкой".into());
+                    window.set_import_new_playlist_title(title.into());
+                    window.set_import_selected_playlist_id("__new__".into());
+                    window.set_import_dialog_open(true);
+                }
+            }
+            return;
+        }
         let Ok((destination, new_title, tracks, errors)) = import_rx.try_recv() else {
             return;
         };
@@ -568,40 +594,49 @@ fn main() -> anyhow::Result<()> {
         });
     }
     {
-        let pending = Rc::clone(&pending_import);
+        let busy = Rc::clone(&import_busy);
+        let tx = folder_tx.clone();
         let weak = window.as_weak();
         window.on_import_folder(move || {
+            if *busy.borrow() {
+                return;
+            }
             let Some(roots) = rfd::FileDialog::new().pick_folders() else {
                 return;
             };
-            let mut files = Vec::new();
-            let mut suggested_title = "Музыка".to_owned();
-            for root in roots {
-                if let Some(name) = root.file_name().and_then(|value| value.to_str()) {
-                    suggested_title = name.to_owned();
-                }
-                match playlist_player_native::media::scan_folder(&root) {
-                    Ok(groups) => files.extend(groups.into_iter().flat_map(|group| group.files)),
-                    Err(error) => {
-                        tracing::warn!(path = %root.display(), %error, "folder scan failed")
-                    }
-                }
-            }
-            files.sort();
-            files.dedup();
-            if files.is_empty() {
+            if roots.is_empty() {
                 return;
             }
-            *pending.borrow_mut() = Some(PendingImport {
-                files,
-                suggested_title: suggested_title.clone(),
-            });
+            *busy.borrow_mut() = true;
             if let Some(window) = weak.upgrade() {
-                window.set_import_dialog_title("Импорт папки с музыкой".into());
-                window.set_import_new_playlist_title(suggested_title.into());
-                window.set_import_selected_playlist_id("__new__".into());
-                window.set_import_dialog_open(true);
+                window.set_library_status("Сканируем папки с музыкой…".into());
             }
+            let tx = tx.clone();
+            std::thread::Builder::new()
+                .name("playlist-folder-scan".to_owned())
+                .spawn(move || {
+                    let mut files = Vec::new();
+                    let mut title = "Музыка".to_owned();
+                    let mut errors = Vec::new();
+                    for root in roots {
+                        if let Some(name) = root.file_name().and_then(|value| value.to_str()) {
+                            title = name.to_owned();
+                        }
+                        match playlist_player_native::media::scan_folder(&root) {
+                            Ok(groups) => files.extend(groups.into_iter().flat_map(|group| group.files)),
+                            Err(error) => errors.push(format!("{}: {error:#}", root.display())),
+                        }
+                    }
+                    files.sort();
+                    files.dedup();
+                    if tx.send((files, title, errors)).is_err() {
+                        tracing::debug!("folder scan result receiver was dropped");
+                    }
+                })
+                .unwrap_or_else(|error| {
+                    *busy.borrow_mut() = false;
+                    tracing::error!(%error, "could not start folder scan");
+                });
         });
     }
     {
