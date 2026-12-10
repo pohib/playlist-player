@@ -171,6 +171,7 @@ export function calculateHeadroom(responseDb, outputGainDb=0, ceilingDb=-1) {
 
 export const EQ = { defaultFreqs: [32, 90, 220, 520, 1200, 3000, 7200, 16000], maxGain: 18, minF: 20, maxF: 20000, minQ: 0.1, maxQ: 18, bands: 8, maxBands: 16 };
 const BAND_TYPES = ['peaking', 'lowshelf', 'highshelf', 'notch', 'bandpass', 'allpass', 'lowpass', 'highpass'];
+const soloStageCount = (active, type, slope, solo) => active && !solo && (type === 'lowpass' || type === 'highpass') ? ([12,24,36,48].includes(Number(slope)) ? Number(slope) / 12 : 1) : 1;
 const expandLegacyBands = (values, fallback) => values?.length === 8 || (values?.length > 8 && values.length <= EQ.maxBands) ? [...values] : values?.length === 5 ? [values[0], values[0], values[1], values[2], values[3], values[3], values[4], values[4]] : [...fallback];
 const normalizeBandArray = (values, fallback, map = (value) => value) => (Array.isArray(values) && values.length >= 1 && values.length <= EQ.maxBands ? values : fallback).map(map);
 export const EQ_PRESETS = [
@@ -218,16 +219,15 @@ export class EqualizerModel {
   /** Создаёт цепочку фильтров внутри AudioContext. Возвращает [вход, выход]. */
   build(ctx) {
     this.input = ctx.createGain(); let previous = this.input;
-    this.nodes = []; this.stages = [];
-    this.filterChains = [];
+    this.nodes = []; this.stages = []; this.filterChains = []; this.filterStageCounts = [];
     for (let i = 0; i < EQ.maxBands; i++) {
       const chain = Array.from({ length: 4 }, () => ctx.createBiquadFilter());
       const dry = ctx.createGain(), wet = ctx.createGain(), sum = ctx.createGain();
       previous.connect(dry);
-      let stageInput = previous;
-      for (const filter of chain) { stageInput.connect(filter); stageInput = filter; }
-      stageInput.connect(wet); wet.connect(sum); dry.connect(sum);
-      this.nodes.push(chain[0]); this.filterChains.push(chain); this.stages.push({ dry, wet, sum }); previous = sum;
+      previous.connect(chain[0]);
+      chain[0].connect(wet); wet.connect(sum); dry.connect(sum);
+      this.nodes.push(chain[0]); this.filterChains.push(chain); this.filterStageCounts.push(1);
+      this.stages.push({ dry, wet, sum }); previous = sum;
     }
     this.pre = ctx.createGain(); previous.connect(this.pre); this.apply();
     return [this.input, this.pre];
@@ -239,7 +239,14 @@ export class EqualizerModel {
     this.nodes.forEach((_, i) => {
       const chain = this.filterChains[i], active = i < this.gains.length;
       const type = active ? this.types[i] : 'peaking', isSlope = type === 'lowpass' || type === 'highpass';
-      const activeStages = isSlope ? this.slopes[i] / 12 : 1, solo = active && this.soloBand === i;
+      const activeStages = soloStageCount(active, type, this.slopes[i], this.soloBand === i);
+      if (this.filterStageCounts[i] !== activeStages) {
+        chain.forEach((filter) => filter.disconnect());
+        for (let stage = 0; stage < activeStages - 1; stage++) chain[stage].connect(chain[stage + 1]);
+        chain[activeStages - 1].connect(this.stages[i].wet);
+        this.filterStageCounts[i] = activeStages;
+      }
+      const solo = active && this.soloBand === i;
       chain.forEach((f, stage) => {
         f.type = solo ? (stage === 0 ? 'bandpass' : 'peaking') : (stage < activeStages ? type : 'peaking');
         f.frequency.setTargetAtTime(active ? this.freqs[i] : 1000, t, 0.01);
