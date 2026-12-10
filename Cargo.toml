@@ -12,6 +12,7 @@ publish = false
 anyhow = "1"
 directories = "6"
 serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
 slint = { version = "1.9", features = ["backend-winit", "renderer-femtovg"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
