@@ -39,7 +39,7 @@ assert.ok(css.includes('backdrop-filter: blur(30px) saturate(1.35)'), 'download 
 const cssRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
 assert.ok(css.includes('.trow { background: linear-gradient') && !cssRules.some(([, selector, body]) => selector.includes('.trow') && /backdrop-filter\s*:/.test(body)), 'track rows must retain their glass surface without per-row backdrop-filter compositing layers');
 const miniRule = cssRules.filter(([, selector]) => selector.trim() === '.mini').at(-1)?.[2] || '';
-assert.match(miniRule, /backdrop-filter\s*:\s*blur\\((?:[0-9]|1[0-8])px\\)/, 'mini player must keep a low-cost glass blur no stronger than 18px');
+assert.match(miniRule, /backdrop-filter\s*:\s*blur\((?:[0-9]|1[0-8])px\)/, 'mini player must keep a low-cost glass blur no stronger than 18px');
 assert.ok(css.includes('backdrop-filter: blur(36px) saturate(1.4)'), 'modal sheets must use glass blur');
 
 const informalAddress = /\b(ты|тебе|тебя|твой|твоя|твои|твоё|твоего|твоей|твоим|твою|можешь|нажми|выбери|введи|открой|перезапусти|укажи|подключи|перетащи|добавь|вставь|сохрани|проверь|запусти|перейди|скачай|установи|создай|авторизуйся|выйди|привяжи|попробуй|посмотри|включи|отключи)\b/i;
