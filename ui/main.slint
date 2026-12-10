@@ -84,6 +84,9 @@ export component AppWindow inherits Window {
     in-out property <bool> playlist_manager_open: false;
     in-out property <bool> settings_open: false;
     in-out property <bool> eq_open: false;
+    in-out property <int> eq_point_count: 5;
+    in-out property <int> eq_scale: 18;
+    in-out property <bool> eq_enabled: true;
     in-out property <int> theme_choice: 1;
     in-out property <bool> cover_animation: true;
     in-out property <bool> spectrum_list: true;
@@ -524,6 +527,37 @@ export component AppWindow inherits Window {
             }
         }
 
+        if eq_open : Rectangle {
+            x: 0px; y: 0px; width: 100%; height: 100%;
+            background: #100b1b;
+            VerticalLayout {
+                padding: 28px; spacing: 12px;
+                HorizontalLayout {
+                    Text { text: "Параметрический эквалайзер"; color: #fffaff; font-size: 19px; font-weight: 750; }
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                    Text { text: "Готово"; color: #f044a6; font-size: 12px; }
+                    TouchArea { clicked => { root.eq_open = false; } }
+                }
+                Rectangle { height: 54px; background: #29233d; border-width: 1px; border-color: #514064; border-radius: 14px; HorizontalLayout { padding: 8px; spacing: 12px; Text { text: "Эквалайзер включён"; color: #eee8f2; font-size: 12px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.eq_enabled ? "●" : "○"; active: root.eq_enabled; clicked => { root.eq_enabled = !root.eq_enabled; } } GlassButton { label: "+ Добавить точку"; clicked => { root.eq_point_count = root.eq_point_count + 1; } } GlassButton { label: "− Удалить выбранную"; quiet: true; clicked => { root.eq_point_count = root.eq_point_count > 1 ? root.eq_point_count - 1 : 1; } } GlassButton { label: "Сбросить"; danger: true; clicked => { root.eq_point_count = 5; root.eq_scale = 18; root.eq_enabled = true; } } } }
+                Rectangle { height: 70px; background: #29233d; border-width: 1px; border-color: #4a3d5d; border-radius: 14px; VerticalLayout { padding: 10px; spacing: 8px; Text { text: "ВЫХОДНОЙ УРОВЕНЬ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Rectangle { height: 5px; background: #51445f; border-radius: 99px; Rectangle { x: 52%; width: 12px; height: 12px; y: -3px; background: #fffaff; border-radius: 99px; } } Text { text: "0.0 dB"; color: #aaa4b4; font-size: 10px; } } }
+                Rectangle { height: 70px; background: #29233d; border-width: 1px; border-color: #4a3d5d; border-radius: 14px; VerticalLayout { padding: 10px; spacing: 8px; Text { text: "СРАВНЕНИЕ НАСТРОЕК A/B"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { spacing: 8px; GlassButton { label: "A · пусто"; quiet: true; } GlassButton { label: "B · пусто"; quiet: true; } GlassButton { label: "Сохранить A"; } GlassButton { label: "Сохранить B"; } } } }
+                HorizontalLayout { height: 32px; Text { text: "Суммарная АЧХ и вклад полос"; color: #eee8f2; font-size: 12px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; background: transparent; } Text { text: "Масштаб"; color: #aaa4b4; font-size: 10px; vertical-alignment: center; } GlassButton { label: "±6"; quiet: root.eq_scale != 6; clicked => { root.eq_scale = 6; } } GlassButton { label: "±12"; quiet: root.eq_scale != 12; clicked => { root.eq_scale = 12; } } GlassButton { label: "±18"; quiet: root.eq_scale != 18; clicked => { root.eq_scale = 18; } } GlassButton { label: "±24"; quiet: root.eq_scale != 24; clicked => { root.eq_scale = 24; } } GlassButton { label: "Спектр: после EQ"; quiet: true; } GlassButton { label: "Фаза: выкл"; quiet: true; } }
+                Rectangle { vertical-stretch: 1; background: #1b172b; border-width: 1px; border-color: #493c5b; border-radius: 12px; clip: true;
+                    for row in [0, 1, 2, 3, 4, 5] : Rectangle { y: row * parent.height / 6; width: 100%; height: 1px; background: #3a3048; }
+                    for col in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : Rectangle { x: col * parent.width / 10; width: 1px; height: 100%; background: #342b41; }
+                    Rectangle { x: 0px; y: parent.height * 0.53; width: 100%; height: 2px; background: #e83da8; opacity: 0.8; }
+                    Rectangle { x: parent.width * 0.08; y: parent.height * 0.43; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.18; y: parent.height * 0.35; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.34; y: parent.height * 0.48; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.55; y: parent.height * 0.4; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.82; y: parent.height * 0.46; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
+                    Text { text: "20             50             100             200             500             1k             2k             5k             10k             20k"; color: #8e879b; font-size: 9px; y: parent.height - 18px; }
+                }
+                Rectangle { height: 28px; background: #211b30; border-width: 1px; border-color: #44374f; border-radius: 9px; Text { text: "▸ Настройки спектроанализатора"; color: #d7d0de; font-size: 10px; x: 12px; vertical-alignment: center; } }
+                HorizontalLayout { height: 54px; spacing: 10px; Rectangle { horizontal-stretch: 1; background: #211b30; border-width: 1px; border-color: #44374f; border-radius: 10px; VerticalLayout { padding: 8px; Text { text: "Вход · до EQ"; color: #eee8f2; font-size: 10px; } Rectangle { height: 5px; background: #4b3b58; border-radius: 99px; Rectangle { width: 68%; height: 5px; background: #e83da8; border-radius: 99px; } } } } Rectangle { horizontal-stretch: 1; background: #211b30; border-width: 1px; border-color: #44374f; border-radius: 10px; VerticalLayout { padding: 8px; Text { text: "Выход · после EQ"; color: #eee8f2; font-size: 10px; } Rectangle { height: 5px; background: #4b3b58; border-radius: 99px; Rectangle { width: 82%; height: 5px; background: #e83da8; border-radius: 99px; } } } } }
+                Text { text: "Активных точек эквалайзера: " + root.eq_point_count; color: #c9c1d1; font-size: 11px; }
+            }
+        }
         if settings_open : Rectangle {
             x: 0px; y: 0px; width: 100%; height: 100%;
             background: #d00a0612;
