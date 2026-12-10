@@ -84,6 +84,9 @@ assert.equal(adaptiveAnalyzer.fftSize, 32768, 'Maximum resolution must reach the
 assert.equal(adaptiveSpectrum.buf.length, 16384, 'Maximum FFT resolution must allocate the full reusable frequency buffer');
 assert.equal(adaptiveSpectrum.edges.length, BARS + 1, 'changing FFT resolution should rebuild logarithmic bucket edges');
 assert.equal(adaptiveSpectrum.ranges.length, BARS * 2, 'FFT bucket scan bounds should be precomputed for every spectrum bar');
+const nonFiniteAnalyzer={frequencyBinCount:1024,getFloatFrequencyData(target){target.fill(-192);target[40]=NaN;target[41]=-9;}};
+const nonFiniteSpectrum=new SpectrumModel();nonFiniteSpectrum.attach(nonFiniteAnalyzer,48000);nonFiniteSpectrum.configure({smoothing:.1});nonFiniteSpectrum.update(0);
+assert.ok(nonFiniteSpectrum.rawBars.every(Number.isFinite) && Math.max(...nonFiniteSpectrum.rawBars)>0, 'single-pass FFT aggregation must ignore invalid bins without poisoning neighboring bands');
 const smoothProbe = new SpectrumModel();
 const smoothAnalyzer = { fftSize:32768, get frequencyBinCount() { return this.fftSize / 2; }, getFloatFrequencyData(target) { target.fill(-192); target[500] = 0; } };
 smoothProbe.attach(smoothAnalyzer, 48000);

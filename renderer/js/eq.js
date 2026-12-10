@@ -539,20 +539,18 @@ export class SpectrumModel {
     const frameScale = elapsedMs / (1000 / 60);
     const a = this.analyser; if (!a || !this.buf) return this.decay(elapsedMs);
     a.getFloatFrequencyData(this.buf);
-    const n = this.buf.length, retention = Math.pow(this.smoothing, frameScale), attack = 1 - retention, peakFall = this.peakFall * frameScale;
-    const floorDb = this.minDb - this.sensitivityDb;
+    const retention = Math.pow(this.smoothing, frameScale), attack = 1 - retention, peakFall = this.peakFall * frameScale;
+    const floorDb = this.minDb - this.sensitivityDb, inverseSpan = 1 / (this.maxDb - floorDb);
+    // Aggregate each FFT bucket and update its temporal envelope in one pass.
+    // Comparisons naturally ignore NaN/-Infinity bins, avoiding a redundant finite check.
+    // Adjacent bands remain independent: narrow peaks are never frequency-blurred.
     for (let i = 0; i < BARS; i++) {
-      const lo = this.ranges[i * 2];
-      const hi = this.ranges[i * 2 + 1];
+      const lo = this.ranges[i * 2], hi = this.ranges[i * 2 + 1];
       let db = -Infinity;
-      for (let k = lo; k <= hi; k++) if (Number.isFinite(this.buf[k]) && this.buf[k] > db) db = this.buf[k];
-      this.rawBars[i] = clamp((db - floorDb) / (this.maxDb - floorDb), 0, 1);
-    }
-    // Keep every logarithmic band independent: temporal attack/decay controls
-    // motion, while the renderer's shape-preserving curve softens the contour.
-    // Do not blur neighboring frequencies; narrow peaks and transients stay visible.
-    for (let i = 0; i < BARS; i++) {
-      const level = this.rawBars[i], current = this.bars[i];
+      for (let k = lo; k <= hi; k++) { const value = this.buf[k]; if (value > db) db = value; }
+      const level = clamp((db - floorDb) * inverseSpan, 0, 1);
+      this.rawBars[i] = level;
+      const current = this.bars[i];
       this.bars[i] = level > current ? current + (level - current) * attack : current * retention + level * (1 - retention);
       if (this.bars[i] >= this.peaks[i]) this.peaks[i] = this.bars[i];
       else this.peaks[i] = Math.max(this.bars[i], this.peaks[i] - peakFall);
