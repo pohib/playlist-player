@@ -67,9 +67,11 @@ jobs:
 
       - name: Capture and compare native UI screenshots
         shell: pwsh
+        env:
+          SLINT_EMIT_DEBUG_INFO: "1"
         run: |
           python -m pip install --disable-pip-version-check pillow
-          cargo build --bin ui_capture --features slint/mcp
+          cargo build --bin ui_capture --features slint/mcp,slint/renderer-software
           python tests/capture_visuals.py --exe target/debug/ui_capture.exe --baseline-dir tests/visual-baseline --output-dir target/ui-captures
 
       - name: Upload visual parity report
