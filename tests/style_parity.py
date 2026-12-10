@@ -74,6 +74,12 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertRegex(icon_button, r"height:\s*36px")
         self.assertRegex(glass_button, r"justify-content:\s*center")
         self.assertEqual(self.tokens["--top-h"], "52px")
+        topbar_start = SLINT.index('height: 52px;', SLINT.index('export component AppWindow'))
+        topbar_end = SLINT.index('if root.selected_playlist_id == "" : Text', topbar_start)
+        rust_topbar = SLINT[topbar_start:topbar_end]
+        self.assertIn("padding-left: 18px", rust_topbar)
+        self.assertIn("padding-right: 16px", rust_topbar)
+        self.assertIn("width: 440px; height: 40px", rust_topbar)
 
     def test_shared_buttons_center_content_and_animate(self):
         button = re.search(r"component GlassButton[\s\S]*?\n}\n", SLINT)

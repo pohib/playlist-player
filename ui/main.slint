@@ -213,12 +213,12 @@ export component AppWindow inherits Window {
             spacing: 0px;
 
             Rectangle {
-                height: 62px;
+                height: 52px;
                 background: #ffffff0d;
                 border-width: 0px;
                 HorizontalLayout {
                     padding-left: 18px;
-                    padding-right: 148px;
+                    padding-right: 16px;
                     spacing: 12px;
                     if root.selected_playlist_id == "" : Text { text: "Музыка"; color: #fffaff; font-size: 22px; font-weight: 800; vertical-alignment: center; width: 110px; }
                     if root.selected_playlist_id != "" : HorizontalLayout {
@@ -228,7 +228,7 @@ export component AppWindow inherits Window {
                     }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
                     Rectangle {
-                        width: 360px; height: 40px;
+                        width: 440px; height: 40px;
                         background: @linear-gradient(135deg, #ffffff1a, #ffffff0b);
                         border-width: 1px; border-color: #ffffff4d; border-radius: 12px;
                         HorizontalLayout {
