@@ -1,0 +1,194 @@
+name: Build native Rust Windows app
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - rust-pc-port
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rust-pc-port-windows-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout native migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: rust-pc-port
+
+      - name: Checkout canonical Electron UI reference
+        uses: actions/checkout@v4
+        with:
+          ref: pc-port
+          path: electron-reference
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Apply and commit rustfmt formatting
+        shell: pwsh
+        run: |
+          cargo fmt --all
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src tests
+          if (!(git diff --cached --quiet)) {
+            git commit -m "style(rust): apply rustfmt"
+            git push origin HEAD:refs/heads/rust-pc-port
+          }
+          $buildSha = (git rev-parse HEAD).Trim()
+          "RUST_BUILD_SHA=$buildSha" >> $env:GITHUB_ENV
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Check source-level style contracts (not pixel parity)
+        shell: pwsh
+        env:
+          ELECTRON_STYLE_PATH: electron-reference/renderer/style.css
+        run: python tests/style_parity.py
+
+      - name: Run Rust tests
+        env:
+          SLINT_EMIT_DEBUG_INFO: "1"
+        run: cargo test --all-targets
+
+      - name: Capture and compare native UI screenshots
+        shell: pwsh
+        env:
+          SLINT_EMIT_DEBUG_INFO: "1"
+        run: |
+          python -m pip install --disable-pip-version-check pillow
+          cargo build --bin ui_capture --features slint/mcp,slint/renderer-software
+          python tests/capture_visuals.py --exe target/debug/ui_capture.exe --baseline-dir tests/visual-baseline --output-dir target/ui-captures
+
+      - name: Generate Slint panic diagnostics
+        if: always()
+        shell: pwsh
+        run: |
+          python tests/slint_panic_diagnostics.py --capture-dir target/ui-captures --build-root target/debug/build --slint-source ui/main.slint
+
+      - name: Upload visual parity report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rust-UI-visual-parity-report
+          path: target/ui-captures/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Build native Windows executable
+        shell: pwsh
+        run: |
+          $env:RUSTFLAGS = "-C target-feature=+crt-static"
+          cargo build --release --target x86_64-pc-windows-msvc
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Prepare portable executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $source = "target/x86_64-pc-windows-msvc/release/playlist-player-native.exe"
+          if (!(Test-Path $source)) { throw "Native Release executable was not produced: $source" }
+          Copy-Item $source "dist/Playlist Player PC Rust.exe"
+          $icon = Get-ChildItem -Path "target/x86_64-pc-windows-msvc/release/build" -Filter "playlist-player.ico" -Recurse | Select-Object -First 1
+          if (!$icon) { throw "Windows application icon was not generated" }
+          Copy-Item $icon.FullName "dist/Playlist Player PC Rust.ico"
+          if ((Get-Item "dist/Playlist Player PC Rust.exe").Length -lt 100KB) {
+            throw "Portable executable is unexpectedly small"
+          }
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          $sourceDir = (Resolve-Path "dist").Path
+          & $iscc "/DSourceDir=$sourceDir" "installer/windows.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
+          $installer = "dist/Playlist Player PC Rust Setup.exe"
+          if (!(Test-Path $installer)) { throw "Installer was not produced: $installer" }
+          if ((Get-Item $installer).Length -lt 100KB) { throw "Installer executable is unexpectedly small" }
+
+      - name: Upload native EXE artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlaylistPlayer-Rust-Windows-x64
+          path: |
+            dist/Playlist Player PC Rust.exe
+            dist/Playlist Player PC Rust Setup.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Move latest preview tag to this build
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const tag = "pc-rust-latest";
+            const sha = process.env.RUST_BUILD_SHA || context.sha;
+            const ref = "tags/" + tag;
+            try {
+              await github.rest.git.getRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref
+              });
+              await github.rest.git.updateRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref,
+                sha,
+                force: true
+              });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              await github.rest.git.createRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: "refs/" + ref,
+                sha
+              });
+            }
+
+      - name: Publish Playlist Player PC Rust - latest
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pc-rust-latest
+          name: Playlist Player PC Rust - latest
+          target_commitish: rust-pc-port
+          body: |
+            # Playlist Player для Windows — нативная версия на Rust
+
+            Экспериментальная нативная сборка для Windows x64. Интерфейс реализован на Slint; HTML, WebView и Chromium не используются.
+
+            **Статус:** предварительная версия в активной разработке. Сейчас переносится и улучшается весь интерфейс Electron-версии; перенос логики воспроизведения, музыкальных сервисов и остальных подсистем будет выполняться после завершения интерфейсного этапа. Полное визуальное и функциональное соответствие пока не достигнуто. Не заменяйте этой сборкой стабильную версию приложения.
+
+            Импортёр не изменяет исходные пользовательские данные Electron. Нативная версия использует отдельный каталог данных.
+
+            **Файлы сборки**
+            - **Playlist Player PC Rust Setup.exe** — установщик для текущего пользователя Windows.
+            - **Playlist Player PC Rust.exe** — переносимая версия, не требующая установки.
+          files: |
+            dist/Playlist Player PC Rust.exe
+            dist/Playlist Player PC Rust Setup.exe
+          prerelease: false
+          make_latest: true
+          overwrite_files: true
+          fail_on_unmatched_files: true

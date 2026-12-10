@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Audit the Rust UI against tokens extracted from the canonical Electron CSS."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SLINT = (ROOT / "ui" / "main.slint").read_text(encoding="utf-8")
+BASELINE = json.loads((ROOT / "tests" / "electron-style-baseline.json").read_text(encoding="utf-8"))
+ELECTRON_CSS = Path(os.environ.get(
+    "ELECTRON_STYLE_PATH", ROOT.parent / "electron-reference" / "renderer" / "style.css"
+))
+
+
+def css_root_tokens(css: str) -> dict[str, str]:
+    match = re.search(r":root\s*\{([\s\S]*?)\}", css)
+    if not match:
+        raise AssertionError("Canonical Electron CSS has no :root token block")
+    declarations = {}
+    for name, value in re.findall(r"(--[\w-]+)\s*:\s*([^;]+);", match.group(1)):
+        declarations[name] = re.sub(r"\s+", " ", value.strip())
+    return declarations
+
+
+def css_rule(css: str, selector: str) -> str:
+    match = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", css)
+    if not match:
+        raise AssertionError(f"Missing canonical Electron selector: {selector}")
+    return match.group(1)
+
+
+class ElectronStyleParity(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not ELECTRON_CSS.is_file():
+            raise AssertionError(
+                f"Canonical Electron CSS is unavailable: {ELECTRON_CSS}. "
+                "CI must checkout pc-port into electron-reference."
+            )
+        cls.css = ELECTRON_CSS.read_text(encoding="utf-8")
+        cls.tokens = css_root_tokens(cls.css)
+
+    def test_baseline_is_extracted_from_real_electron_root(self):
+        self.assertEqual(BASELINE["source"], "pc-port/renderer/style.css :root")
+        self.assertEqual(BASELINE["tokens"], self.tokens)
+        self.assertGreaterEqual(len(self.tokens), 10)
+
+    def test_rust_background_matches_electron(self):
+        for token in ("--bg-top", "--bg-bottom"):
+            self.assertIn(self.tokens[token].lower(), SLINT.lower())
+
+    def test_rust_default_accent_matches_electron(self):
+        self.assertIn("#ff4d8f", SLINT.lower())
+        self.assertIn("#7861ff", SLINT.lower())
+        self.assertEqual(self.tokens["--a-rgb"], "255,77,143")
+        self.assertEqual(self.tokens["--b-rgb"], "120,97,255")
+
+    def test_rust_surface_preserves_electron_alpha_values(self):
+        self.assertRegex(self.tokens["--glass"], r"rgba\(255,255,255,\.07\)")
+        self.assertRegex(self.tokens["--stroke"], r"rgba\(255,255,255,\.10\)")
+        self.assertIn("theme_surface:", SLINT)
+        self.assertIn("theme_border:", SLINT)
+
+    def test_electron_geometry_contract_is_read_from_selectors(self):
+        topbar = css_rule(self.css, ".topbar")
+        icon_button = css_rule(self.css, ".ibtn")
+        glass_button = css_rule(self.css, ".btn")
+        self.assertRegex(topbar, r"height:\s*var\(--top-h\)")
+        self.assertRegex(icon_button, r"width:\s*36px")
+        self.assertRegex(icon_button, r"height:\s*36px")
+        self.assertRegex(glass_button, r"justify-content:\s*center")
+        self.assertEqual(self.tokens["--top-h"], "52px")
+        app_start = SLINT.index("export component AppWindow")
+        topbar_start = SLINT.index("height: 52px;", app_start)
+        topbar_end = SLINT.index("if root.selected_playlist_id == \"\" : IconButton", topbar_start)
+        rust_topbar = SLINT[topbar_start:topbar_end]
+        self.assertIn("padding-left: 18px", rust_topbar)
+        self.assertIn("padding-right: 16px", rust_topbar)
+        self.assertRegex(rust_topbar, r"width: 440px; height: 40px")
+
+    def test_shared_buttons_center_content_and_animate(self):
+        button = re.search(r"component GlassButton[\s\S]*?\n}\n", SLINT)
+        icon = re.search(r"component IconButton[\s\S]*?\n}\n", SLINT)
+        self.assertIsNotNone(button)
+        self.assertIsNotNone(icon)
+        for name, match in (("GlassButton", button), ("IconButton", icon)):
+            block = match.group()
+            self.assertIn("vertical-alignment: center", block, name)
+            self.assertIn("animate background", block, name)
+            self.assertIn("animate border-color", block, name)
+        self.assertIn("horizontal-alignment: center", button.group())
+
+    def test_settings_done_is_in_the_header_and_closes_settings(self):
+        start = SLINT.index("if settings_open :")
+        end = SLINT.index("if playlist_manager_open :", start)
+        settings = SLINT[start:end]
+        header = re.search(r"HorizontalLayout\s*\{([\s\S]*?)\n                    }", settings)
+        self.assertIsNotNone(header)
+        content = header.group(1)
+        self.assertIn('text: "Настройки"', content)
+        self.assertIn('label: "Готово"', content)
+        self.assertIn("settings_done := GlassButton", content)
+        self.assertIn("settings_open_button := IconButton", SLINT)
+        self.assertIn("clicked => { root.settings_open = false; }", content)
+        self.assertIn("horizontal-stretch: 1", content)
+
+    def test_playlist_grid_tracks_electron_responsive_geometry(self):
+        grid = re.search(r"FlexboxLayout\s*\{([\s\S]*?)for playlist\[i\]", SLINT)
+        self.assertIsNotNone(grid)
+        block = grid.group(1)
+        self.assertIn("spacing-horizontal: 22px", block)
+        self.assertIn("spacing-vertical: 24px", block)
+        self.assertIn("flex-wrap: wrap", block)
+        # Regression guard: the wrapping container must receive a real content
+        # width instead of collapsing to the intrinsic width of one playlist tile.
+        self.assertIn("width: 1280px", block)
+        card_start = SLINT.index("for playlist[i] in playlists")
+        card_end = SLINT.index("if selected_playlist_id !=", card_start)
+        card = SLINT[card_start:card_end]
+        self.assertIn("width: 227px", card)
+        self.assertNotIn("min-width:", card)
+        self.assertNotIn("max-width:", card)
+        self.assertNotIn("horizontal-stretch: 1", card)
+        self.assertIn("height: 275px", card)
+        self.assertIn("padding: 10px", card)
+        self.assertIn("width: 205px", card)
+        self.assertIn("height: 205px", card)
+        self.assertIn("Fixed tile geometry", card)
+        self.assertIn("background: @linear-gradient(145deg, #ffffff0d, #ffffff05)", card)
+        self.assertIn("max-width: 1336px", SLINT)
+        self.assertIn("padding-left: 28px", SLINT)
+        self.assertIn("padding-right: 28px", SLINT)
+        self.assertNotIn("height: self.width + 66px", SLINT)
+        self.assertNotIn("padding-left: root.width >", SLINT)
+
+    def test_scroll_views_do_not_bind_content_width_to_their_viewport(self):
+        # ScrollView's Flickable derives its content extent while resolving
+        # viewport geometry. Binding content-width back to parent.width creates
+        # a reactive cycle during first window instantiation in Slint 1.18.
+        self.assertNotRegex(
+            SLINT,
+            r"content-width\\s*:\\s*(?:parent\\.width|root\\.width)"
+        )
+
+    def test_scroll_view_content_width_is_not_bound_back_to_viewport(self):
+        # Only inspect the ScrollView's immediate content layout. A nested
+        # playlist-card VerticalLayout may legitimately use width: 100%.
+        self.assertEqual(len(re.findall(r"\bScrollView\s*\{", SLINT)), 6)
+        self.assertNotRegex(
+            SLINT,
+            r"ScrollView\s*\{[^{}]*VerticalLayout\s*\{\s*width:\s*100%",
+            "A ScrollView's immediate content layout must not bind its width to the viewport",
+        )
+
+    def test_settings_panel_tracks_electron_viewport_height(self):
+        start = SLINT.index("settings_panel := Rectangle")
+        end = SLINT.index("ScrollView", start)
+        panel = SLINT[start:end]
+        self.assertIn("height: parent.height - 24px", panel)
+        self.assertIn("y: (parent.height - self.height) / 2", panel)
+        self.assertIn("width: parent.width < 700px ? parent.width - 32px : 650px", panel)
+
+    def test_settings_controls_have_real_event_bindings(self):
+        start = SLINT.index("if settings_open :")
+        end = SLINT.index("if playlist_manager_open :", start)
+        settings = SLINT[start:end]
+        self.assertGreaterEqual(settings.count("changed(value) =>"), 6)
+        self.assertIn("root.theme_choice =", settings)
+        self.assertIn("root.cover_animation = value", settings)
+        self.assertIn("root.spectrum_list = value", settings)
+        self.assertGreaterEqual(settings.count("TouchArea { width: 100%; height: 100%;"), 5)
+        self.assertGreaterEqual(settings.count("clicked => { root.theme_choice ="), 5)
+        self.assertIn("cover_animation_toggle := ThemeToggle", settings)
+
+    def test_settings_changes_are_persisted_by_native_runtime(self):
+        self.assertIn("callback preferences_changed();", SLINT)
+        for setting in ("cover_animation", "spectrum_list", "spectrum_mini",
+                        "spectrum_full", "recent_section", "play_time_section",
+                        "eq_enabled"):
+            self.assertIn("root." + setting + " = value; root.preferences_changed();", SLINT)
+        # Theme swatches use literal palette indices rather than a toggle value.
+        for choice in range(5):
+            self.assertIn(
+                f"root.theme_choice = {choice}; root.preferences_changed();", SLINT
+            )
+        main = (ROOT / "src" / "main.rs").read_text(encoding="utf-8")
+        storage = (ROOT / "src" / "storage.rs").read_text(encoding="utf-8")
+        self.assertIn('storage::load_state(&data_dir, "prefs.json")', main)
+        self.assertIn('storage::save_state(&preferences_dir, "prefs.json"', main)
+        self.assertIn("pub fn load_state", storage)
+        self.assertIn("pub fn save_state", storage)
+
+    def test_theme_toggle_has_explicit_hit_area_and_press_feedback(self):
+        start = SLINT.index("component ThemeToggle")
+        end = SLINT.index("export component AppWindow", start)
+        toggle = SLINT[start:end]
+        self.assertIn("toggle_hit_area := TouchArea", toggle)
+        self.assertIn("width: 100%; height: 100%", toggle)
+        self.assertIn("toggle_hit_area.pressed", toggle)
+        self.assertIn("animate background", toggle)
+
+    def test_visual_capture_accepts_intentional_windows_shutdown(self):
+        capture = (ROOT / "tests" / "capture_visuals.py").read_text(encoding="utf-8")
+        self.assertIn("stopped_by_capture = True", capture)
+        self.assertIn("and not stopped_by_capture", capture)
+        self.assertIn("TerminateProcess on Windows", capture)
+
+    def test_visual_capture_emits_overlays_and_region_diffs(self):
+        capture = (ROOT / "tests" / "capture_visuals.py").read_text(encoding="utf-8")
+        self.assertIn('Image.blend(ref, got, 0.5)', capture)
+        self.assertIn('diff-{actual.stem}-{name}.png', capture)
+        self.assertIn('"changed_pixels_over_24"', capture)
+        self.assertIn('"overlay"', capture)
+
+    def test_ambient_background_remains_theme_aware(self):
+        self.assertIn("theme_accent", SLINT)
+        self.assertIn("ambient_phase", SLINT)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Capture Slint screens through its embedded MCP server and compare with Electron references.
+
+The first rollout is report-only: pixel differences are uploaded as CI artifacts while
+the Rust UI is still being brought to parity. A threshold must not be enabled until
+the fixture data and renderer are stable across Windows runner images.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import subprocess
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from PIL import Image, ImageChops, ImageStat
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def rpc(port: int, method: str, params: dict[str, Any] | None = None,
+        session_id: str | None = None, timeout: int = 15) -> tuple[dict[str, Any], str | None]:
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
+                       "params": params or {}}).encode()
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}/mcp", data=body, method="POST",
+        headers={"Content-Type": "application/json",
+                 "Accept": "application/json, text/event-stream",
+                 **({"Mcp-Session-Id": session_id} if session_id else {})},
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        raw = response.read().decode("utf-8")
+        session_id = response.headers.get("Mcp-Session-Id", session_id)
+    messages = [line[6:] for line in raw.splitlines() if line.startswith("data: ")]
+    if messages:
+        parsed = [json.loads(line) for line in messages if line.strip()]
+        return parsed[-1], session_id
+    return json.loads(raw), session_id
+
+
+def tool(port: int, name: str, arguments: dict[str, Any],
+        session_id: str | None, timeout: int = 15) -> tuple[dict[str, Any], str | None]:
+    return rpc(port, "tools/call", {"name": name, "arguments": arguments},
+               session_id, timeout=timeout)
+
+
+def decode_text_content(result: dict[str, Any]) -> Any:
+    for item in result.get("result", {}).get("content", []):
+        if item.get("type") == "text":
+            try:
+                return json.loads(item["text"])
+            except (KeyError, json.JSONDecodeError):
+                continue
+    return result.get("result", {})
+
+
+def find_window_handle(value: Any) -> dict[str, str] | None:
+    if isinstance(value, dict):
+        if "index" in value and "generation" in value:
+            return {"index": str(value["index"]), "generation": str(value["generation"])}
+        for child in value.values():
+            found = find_window_handle(child)
+            if found:
+                return found
+    elif isinstance(value, list):
+        for child in value:
+            found = find_window_handle(child)
+            if found:
+                return found
+    return None
+
+
+def notify_initialized(port: int, session_id: str | None) -> None:
+    body = json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}).encode()
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}/mcp", data=body, method="POST",
+        headers={"Content-Type": "application/json",
+                 "Accept": "application/json, text/event-stream",
+                 **({"Mcp-Session-Id": session_id} if session_id else {})},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            response.read()
+    except urllib.error.HTTPError as error:
+        if error.code not in (200, 202, 204):
+            raise
+
+
+def wait_for_server(port: int, process: subprocess.Popen[str]) -> str | None:
+    deadline = time.monotonic() + 60
+    last_error: Exception | None = None
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(f"capture app exited early with code {process.returncode}")
+        try:
+            result, session = rpc(port, "initialize", {
+                "protocolVersion": "2024-11-05", "capabilities": {},
+                "clientInfo": {"name": "playlist-player-visual-test", "version": "1.0"},
+            })
+            notify_initialized(port, session)
+            return session
+        except (OSError, urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+            last_error = error
+            time.sleep(0.5)
+    raise RuntimeError(f"Slint MCP server did not start: {last_error}")
+
+
+def extract_visual_fixtures(reference: Path, output_dir: Path) -> dict[str, Path]:
+    """Reuse the exact Electron artwork so diffs measure layout, not unrelated cover art."""
+    image = Image.open(reference).convert("RGB")
+    sx, sy = image.width / 1500, image.height / 1000
+    boxes = {
+        "cover_0": (60, 173, 294, 408),
+        "cover_1": (348, 173, 582, 408),
+        "cover_2": (635, 173, 870, 408),
+        "cover_3": (923, 173, 1158, 408),
+        "track_cover": (58, 878, 113, 933),
+    }
+    fixtures: dict[str, Path] = {}
+    for name, (left, top, right, bottom) in boxes.items():
+        box = (round(left * sx), round(top * sy), round(right * sx), round(bottom * sy))
+        path = output_dir / f"fixture-{name}.png"
+        image.crop(box).save(path)
+        fixtures[name] = path
+    return fixtures
+
+
+def capture(executable: Path, port: int, settings: bool, output: Path,
+            fixtures: dict[str, Path]) -> None:
+    env = os.environ.copy()
+    env.update({"SLINT_BACKEND": "headless", "SLINT_MCP_PORT": str(port),
+                "SLINT_EMIT_DEBUG_INFO": "1", "RUST_BACKTRACE": "full"})
+    for index in range(4):
+        env[f"PLAYLIST_PLAYER_VISUAL_COVER_{index}"] = str(fixtures[f"cover_{index}"])
+    env["PLAYLIST_PLAYER_VISUAL_TRACK_COVER"] = str(fixtures["track_cover"])
+    command = [str(executable)] + (["--settings"] if settings else [])
+    log_path = output.with_suffix(".process.log")
+    stopped_by_capture = False
+    with log_path.open("w", encoding="utf-8") as process_log:
+        process = subprocess.Popen(command, env=env, stdout=process_log,
+                                   stderr=subprocess.STDOUT, text=True)
+        try:
+            session = wait_for_server(port, process)
+            windows_result, session = tool(port, "list_windows", {}, session)
+            windows = decode_text_content(windows_result)
+            handle = find_window_handle(windows)
+            if not handle:
+                raise RuntimeError(f"Slint returned no window handle: {windows!r}")
+            # Slint's software renderer performs a full frame render and PNG
+            # encoding inside this MCP request. On Windows CI this can exceed
+            # the short RPC timeout even though the app and MCP server are healthy.
+            screenshot_result, session = tool(
+                port, "take_screenshot",
+                {"windowHandle": handle, "imageMimeType": "image/png"}, session,
+                timeout=90,
+            )
+            image_items = screenshot_result.get("result", {}).get("content", [])
+            image_item = next((item for item in image_items
+                               if item.get("type") == "image" and item.get("data")), None)
+            if not image_item:
+                raise RuntimeError(
+                    f"Slint screenshot response contains no image: {screenshot_result!r}"
+                )
+            output.write_bytes(base64.b64decode(image_item["data"]))
+        except Exception as error:
+            if process.poll() is None:
+                process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+            details = log_path.read_text(encoding="utf-8", errors="replace")
+            raise RuntimeError(
+                f"{error}; capture process diagnostics from {log_path.name}:\\n"
+                f"{details[-100000:]}"
+            ) from error
+        finally:
+            if process.poll() is None:
+                # Popen.terminate() maps to TerminateProcess on Windows, whose
+                # exit code is 1. This is expected after a successful screenshot;
+                # do not confuse our own cleanup with an application crash.
+                stopped_by_capture = True
+                process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+    if process.returncode not in (0, -15) and not stopped_by_capture:
+        details = log_path.read_text(encoding="utf-8", errors="replace")
+        raise RuntimeError(
+            f"capture app exited with code {process.returncode}; "
+            f"diagnostics from {log_path.name}:\\n{details[-12000:]}"
+        )
+
+def compare(reference: Path, actual: Path, output: Path,
+            regions: dict[str, tuple[int, int, int, int]]) -> dict[str, Any]:
+    ref = Image.open(reference).convert("RGB")
+    got = Image.open(actual).convert("RGB")
+    original_size = got.size
+    if got.size != ref.size:
+        got = got.resize(ref.size, Image.Resampling.LANCZOS)
+        got.save(actual)
+    diff = ImageChops.difference(ref, got)
+    diff.save(output)
+    # Keep both a high-contrast difference image and a 50/50 overlay. The
+    # overlay makes positional drift and sizing errors much easier to inspect.
+    overlay = Image.blend(ref, got, 0.5)
+    overlay.save(output.with_name(f"overlay-{actual.stem}.png"))
+    stat = ImageStat.Stat(diff)
+    all_pixels = list(diff.convert("L").getdata())
+    base_width, base_height = 1360, 900
+    scale_x, scale_y = ref.width / base_width, ref.height / base_height
+    region_results: dict[str, Any] = {}
+    for name, (x, y, width, height) in regions.items():
+        x, y = round(x * scale_x), round(y * scale_y)
+        width, height = round(width * scale_x), round(height * scale_y)
+        ref_crop = ref.crop((x, y, x + width, y + height))
+        got_crop = got.crop((x, y, x + width, y + height))
+        crop_diff = ImageChops.difference(ref_crop, got_crop)
+        crop_diff.save(output.with_name(f"diff-{actual.stem}-{name}.png"))
+        crop_stat = ImageStat.Stat(crop_diff)
+        pixels = list(crop_diff.convert("L").getdata())
+        region_results[name] = {
+            "bounds": {"x": x, "y": y, "width": width, "height": height},
+            "mae_rgb": round(sum(crop_stat.mean) / 3, 3),
+            "changed_pixels_over_24": round(
+                sum(value > 24 for value in pixels) * 100 / len(pixels), 2
+            ),
+        }
+    return {
+        "reference": str(reference.name),
+        "reference_size": list(ref.size),
+        "captured_size_before_normalization": list(original_size),
+        "mae_rgb": round(sum(stat.mean) / 3, 3),
+        "changed_pixels_over_24": round(
+            sum(value > 24 for value in all_pixels) * 100 / len(all_pixels), 2
+        ),
+        "overlay": f"overlay-{actual.stem}.png",
+        "difference_image": output.name,
+        "regions": region_results,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--exe", type=Path, required=True)
+    parser.add_argument("--baseline-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    args = parser.parse_args()
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+
+    main_reference = args.baseline_dir / "electron-version.png"
+    settings_reference = args.baseline_dir / "electron-settings.png"
+    for reference in (main_reference, settings_reference):
+        if not reference.is_file():
+            raise FileNotFoundError(f"Missing canonical Electron screenshot: {reference}")
+    fixtures = extract_visual_fixtures(main_reference, args.output_dir)
+
+    captures = [
+        ("main", main_reference, False, 8091, {
+            "topbar": (0, 0, 1360, 64),
+            "playlist_grid": (30, 100, 1200, 400),
+            "mini_player": (0, 740, 1360, 160),
+        }),
+        ("settings", settings_reference, True, 8092, {
+            "settings_panel": (350, 0, 660, 900),
+        }),
+    ]
+    report: dict[str, Any] = {"mode": "report-only", "screens": {}}
+    for name, reference, settings, port, regions in captures:
+        actual = args.output_dir / f"rust-{name}.png"
+        capture(args.exe.resolve(), port, settings, actual, fixtures)
+        report["screens"][name] = compare(
+            reference, actual, args.output_dir / f"diff-{name}.png", regions
+        )
+    report_path = args.output_dir / "visual-diff-report.json"
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(report_path.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    main()
