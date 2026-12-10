@@ -1,9 +1,57 @@
 slint::include_modules!();
 
+use playlist_player_native::{library::Library, storage};
 use slint::{ModelRc, VecModel};
+use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 fn format_duration(seconds: u64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
+}
+
+fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&str>) {
+    let playlists = library.ordered().into_iter().map(|playlist| {
+        let id = playlist.get("id").and_then(serde_json::Value::as_str).unwrap_or_default();
+        let title = playlist.get("title").and_then(serde_json::Value::as_str).unwrap_or("Без названия");
+        let count = playlist.get("tracks").and_then(serde_json::Value::as_array).map_or(0, Vec::len);
+        PlaylistInfo {
+            id: id.into(),
+            title: title.into(),
+            track_count: format!("{count} треков").into(),
+            is_pinned: playlist.get("isPinned").and_then(serde_json::Value::as_bool).unwrap_or(false),
+            is_favorites: id == storage::FAVORITES_ID,
+        }
+    }).collect::<Vec<_>>();
+    window.set_playlists(ModelRc::new(VecModel::from(playlists)));
+
+    if let Some(id) = selected_id {
+        if let Some(playlist) = library.all().iter().find(|p| p.get("id").and_then(serde_json::Value::as_str) == Some(id)) {
+            let title = playlist.get("title").and_then(serde_json::Value::as_str).unwrap_or("Без названия");
+            let tracks = playlist.get("tracks").and_then(serde_json::Value::as_array).into_iter().flatten().map(|track| {
+                let seconds = track.get("duration").and_then(serde_json::Value::as_u64);
+                TrackInfo {
+                    id: track.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().into(),
+                    title: track.get("title").and_then(serde_json::Value::as_str).unwrap_or("Без названия").into(),
+                    artist: track.get("artist").and_then(serde_json::Value::as_str).unwrap_or("Неизвестный исполнитель").into(),
+                    duration: seconds.map(format_duration).unwrap_or_else(|| "—:—".to_string()).into(),
+                }
+            }).collect::<Vec<_>>();
+            window.set_selected_playlist_id(id.into());
+            window.set_selected_playlist_title(title.into());
+            window.set_rename_playlist_title(title.into());
+            window.set_tracks(ModelRc::new(VecModel::from(tracks)));
+            return;
+        }
+    }
+    window.set_selected_playlist_id("".into());
+    window.set_selected_playlist_title("".into());
+    window.set_rename_playlist_title("".into());
+    window.set_tracks(ModelRc::new(VecModel::from(Vec::<TrackInfo>::new())));
+}
+
+fn persist(library: &Library, data_dir: &std::path::Path) {
+    if let Err(error) = storage::save_library(data_dir, library.all()) {
+        tracing::error!(%error, "could not save library");
+    }
 }
 
 fn main() -> anyhow::Result<()> {
@@ -14,102 +62,169 @@ fn main() -> anyhow::Result<()> {
         )
         .init();
 
-    let data_dir = playlist_player_native::storage::data_directory()?;
+    let data_dir = storage::data_directory()?;
     std::fs::create_dir_all(&data_dir)?;
-    let playlists = playlist_player_native::storage::load_or_import_library(&data_dir)?;
+    let loaded = storage::load_or_import_library(&data_dir)?;
+    let library = Rc::new(RefCell::new(Library::new(loaded)));
     tracing::info!(
         path = %data_dir.display(),
-        playlists = playlists.len(),
+        playlists = library.borrow().all().len(),
         "native library loaded"
     );
 
-    let rows = playlists
-        .iter()
-        .map(|playlist| {
-            let title = playlist
-                .get("title")
-                .and_then(serde_json::Value::as_str)
-                .filter(|value| !value.trim().is_empty() && !value.eq_ignore_ascii_case("null"))
-                .unwrap_or("Без названия");
-            let id = playlist
-                .get("id")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or_default();
-            let count = playlist
-                .get("tracks")
-                .and_then(serde_json::Value::as_array)
-                .map_or(0, Vec::len);
-            PlaylistInfo {
-                id: id.into(),
-                title: title.into(),
-                track_count: format!("{count} треков").into(),
-            }
-        })
-        .collect::<Vec<_>>();
-
     let window = AppWindow::new()?;
-    window.set_playlists(ModelRc::new(VecModel::from(rows)));
+    refresh_window(&window, &library.borrow(), None);
 
-    let library_for_navigation = playlists.clone();
-    let navigation_window = window.as_weak();
-    window.on_open_playlist(move |playlist_id| {
-        let Some(window) = navigation_window.upgrade() else {
-            return;
-        };
-        let Some(playlist) = library_for_navigation.iter().find(|playlist| {
-            playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id.as_str())
-        }) else {
-            return;
-        };
-
-        let title = playlist
-            .get("title")
-            .and_then(serde_json::Value::as_str)
-            .filter(|value| !value.trim().is_empty() && !value.eq_ignore_ascii_case("null"))
-            .unwrap_or("Без названия");
-        let tracks = playlist
-            .get("tracks")
-            .and_then(serde_json::Value::as_array)
-            .into_iter()
-            .flatten()
-            .map(|track| {
-                let title = track
-                    .get("title")
-                    .and_then(serde_json::Value::as_str)
-                    .filter(|value| !value.trim().is_empty() && !value.eq_ignore_ascii_case("null"))
-                    .unwrap_or("Без названия");
-                let artist = track
-                    .get("artist")
-                    .and_then(serde_json::Value::as_str)
-                    .filter(|value| !value.trim().is_empty())
-                    .unwrap_or("Неизвестный исполнитель");
-                let duration = track
-                    .get("duration")
-                    .and_then(serde_json::Value::as_u64)
-                    .map(format_duration)
-                    .unwrap_or_else(|| "—:—".to_string());
-                let id = track
-                    .get("id")
-                    .and_then(serde_json::Value::as_str)
-                    .unwrap_or_default();
-                TrackInfo {
-                    id: id.into(),
-                    title: title.into(),
-                    artist: artist.into(),
-                    duration: duration.into(),
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_create_playlist(move |title| {
+            let mut model = library.borrow_mut();
+            let id = model.create_playlist(title.as_str());
+            persist(&model, &data_dir);
+            if let Some(window) = weak.upgrade() {
+                window.set_new_playlist_title("".into());
+                refresh_window(&window, &model, None);
+                let _ = id;
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_open_playlist(move |id| {
+            let model = library.borrow();
+            if let Some(window) = weak.upgrade() {
+                refresh_window(&window, &model, Some(id.as_str()));
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_rename_playlist(move |id, title| {
+            let mut model = library.borrow_mut();
+            if model.rename_playlist(id.as_str(), title.as_str()) {
+                persist(&model, &data_dir);
+                if let Some(window) = weak.upgrade() {
+                    refresh_window(&window, &model, Some(id.as_str()));
                 }
-            })
-            .collect::<Vec<_>>();
-
-        window.set_selected_playlist_title(title.into());
-        window.set_tracks(ModelRc::new(VecModel::from(tracks)));
-    });
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_delete_playlist(move |id| {
+            let mut model = library.borrow_mut();
+            if model.delete_playlist(id.as_str()) {
+                persist(&model, &data_dir);
+                if let Some(window) = weak.upgrade() {
+                    refresh_window(&window, &model, None);
+                }
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_toggle_pin(move |id| {
+            let mut model = library.borrow_mut();
+            let pinned = model.all().iter().find(|p| p.get("id").and_then(serde_json::Value::as_str) == Some(id.as_str()))
+                .and_then(|p| p.get("isPinned")).and_then(serde_json::Value::as_bool).unwrap_or(false);
+            if model.set_pinned(id.as_str(), !pinned) {
+                persist(&model, &data_dir);
+                if let Some(window) = weak.upgrade() { refresh_window(&window, &model, None); }
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_move_playlist(move |id, offset| {
+            let mut model = library.borrow_mut();
+            if model.move_playlist(id.as_str(), offset) {
+                persist(&model, &data_dir);
+                if let Some(window) = weak.upgrade() { refresh_window(&window, &model, None); }
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_duplicate_playlist(move |id| {
+            let mut model = library.borrow_mut();
+            if model.duplicate_playlist(id.as_str()).is_some() {
+                persist(&model, &data_dir);
+                if let Some(window) = weak.upgrade() { refresh_window(&window, &model, None); }
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_delete_track(move |track_id| {
+            let mut model = library.borrow_mut();
+            let selected = weak.upgrade().map(|w| w.get_selected_playlist_id().to_string()).unwrap_or_default();
+            if model.delete_track(&selected, track_id.as_str()) {
+                persist(&model, &data_dir);
+                if let Some(window) = weak.upgrade() { refresh_window(&window, &model, Some(&selected)); }
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_toggle_favorite(move |track_id| {
+            let selected = weak.upgrade().map(|w| w.get_selected_playlist_id().to_string()).unwrap_or_default();
+            let mut model = library.borrow_mut();
+            if model.toggle_favorite(&selected, track_id.as_str()).is_some() {
+                persist(&model, &data_dir);
+                if let Some(window) = weak.upgrade() { refresh_window(&window, &model, Some(&selected)); }
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_move_track(move |track_id, offset| {
+            let selected = weak.upgrade().map(|w| w.get_selected_playlist_id().to_string()).unwrap_or_default();
+            let mut model = library.borrow_mut();
+            if model.move_track(&selected, track_id.as_str(), offset) {
+                persist(&model, &data_dir);
+                if let Some(window) = weak.upgrade() { refresh_window(&window, &model, Some(&selected)); }
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_sort_tracks(move |mode| {
+            let selected = weak.upgrade().map(|w| w.get_selected_playlist_id().to_string()).unwrap_or_default();
+            let mut model = library.borrow_mut();
+            if model.sort_tracks(&selected, mode.as_str()) {
+                persist(&model, &data_dir);
+                if let Some(window) = weak.upgrade() { refresh_window(&window, &model, Some(&selected)); }
+            }
+        });
+    }
 
     let back_window = window.as_weak();
     window.on_back_to_library(move || {
         if let Some(window) = back_window.upgrade() {
-            window.set_selected_playlist_title("".into());
-            window.set_tracks(ModelRc::new(VecModel::from(Vec::<TrackInfo>::new())));
+            let model = library.borrow();
+            refresh_window(&window, &model, None);
         }
     });
 

@@ -1,9 +1,11 @@
-import { ScrollView } from "std-widgets.slint";
+import { ScrollView, TextInput } from "std-widgets.slint";
 
 export struct PlaylistInfo {
     id: string,
     title: string,
     track_count: string,
+    is_pinned: bool,
+    is_favorites: bool,
 }
 
 export struct TrackInfo {
@@ -13,77 +15,130 @@ export struct TrackInfo {
     duration: string,
 }
 
+component AccentButton inherits Rectangle {
+    in property <string> label: "";
+    in property <bool> quiet: false;
+    callback clicked();
+    height: 34px;
+    min-width: 62px;
+    background: quiet ? #20212b : #352033;
+    border-width: 1px;
+    border-color: quiet ? #343541 : #75405f;
+    border-radius: 8px;
+    Text {
+        text: root.label;
+        color: quiet ? #c4c0ce : #fff0f7;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
 export component AppWindow inherits Window {
     title: "Playlist Player";
     width: 1240px;
     height: 820px;
-    background: #0a0a17;
+    min-width: 920px;
+    min-height: 640px;
+    background: #090a11;
     in property <[PlaylistInfo]> playlists: [];
     in property <[TrackInfo]> tracks: [];
-    in property <string> selected_playlist_title: "";
+    in-out property <string> selected_playlist_title: "";
+    in-out property <string> selected_playlist_id: "";
+    in-out property <string> new_playlist_title: "";
+    in-out property <string> rename_playlist_title: "";
     callback open_playlist(string);
     callback back_to_library();
+    callback create_playlist(string);
+    callback rename_playlist(string, string);
+    callback delete_playlist(string);
+    callback toggle_pin(string);
+    callback move_playlist(string, int);
+    callback duplicate_playlist(string);
+    callback delete_track(string);
+    callback toggle_favorite(string);
+    callback move_track(string, int);
+    callback sort_tracks(string);
 
     Rectangle {
-        background: #0a0a17;
+        background: #090a11;
         HorizontalLayout {
             spacing: 0px;
             Rectangle {
-                width: 248px;
-                background: #10101b;
+                width: 252px;
+                background: #11121a;
+                border-width: 0px;
                 VerticalLayout {
                     padding: 22px;
                     spacing: 18px;
                     Text {
                         text: "PLAYLIST PLAYER";
-                        color: #f1f0f7;
+                        color: #f5f2f7;
                         font-size: 17px;
                         font-weight: 700;
                     }
-                    Rectangle { height: 1px; background: #292838; }
+                    Rectangle { height: 1px; background: #292a35; }
                     Rectangle {
                         height: 38px;
-                        background: #211a2d;
+                        background: #28202b;
                         border-radius: 8px;
                         Text {
                             text: "Медиатека";
-                            color: #f2f0f8;
+                            color: #fff0f7;
                             font-size: 14px;
                             vertical-alignment: center;
                             x: 12px;
                         }
-                        TouchArea {
-                            clicked => { root.back_to_library(); }
-                        }
+                        TouchArea { clicked => { root.back_to_library(); } }
                     }
-                    Text { text: "Избранное"; color: #9290a3; font-size: 14px; }
-                    Text { text: "Недавно прослушано"; color: #9290a3; font-size: 14px; }
-                    Text { text: "Настройки"; color: #9290a3; font-size: 14px; }
+                    Text { text: "Избранное"; color: #a5a1b0; font-size: 13px; }
+                    Text { text: "Недавно прослушано"; color: #a5a1b0; font-size: 13px; }
                     Rectangle { vertical-stretch: 1; background: transparent; }
-                    Text { text: "NATIVE EDITION · WINDOWS"; color: #777487; font-size: 10px; }
+                    Text { text: "NATIVE EDITION · WINDOWS"; color: #777382; font-size: 10px; }
                 }
             }
             Rectangle {
-                background: #0c0c16;
-                if selected_playlist_title == "" : VerticalLayout {
-                    padding: 30px;
-                    spacing: 18px;
+                background: #0d0e15;
+                if selected_playlist_id == "" : VerticalLayout {
+                    padding: 28px;
+                    spacing: 16px;
                     Text {
                         text: "Музыка";
-                        color: #f4f2fa;
+                        color: #f5f2f7;
                         font-size: 28px;
                         font-weight: 700;
                     }
-                    Text { text: "Ваша библиотека"; color: #a5a2b5; font-size: 14px; }
+                    Text { text: "Ваша библиотека"; color: #a5a1b0; font-size: 13px; }
+                    Rectangle {
+                        height: 46px;
+                        background: #151620;
+                        border-width: 1px;
+                        border-color: #2b2c37;
+                        border-radius: 10px;
+                        HorizontalLayout {
+                            padding: 6px;
+                            spacing: 8px;
+                            TextInput {
+                                text <=> root.new_playlist_title;
+                                placeholder-text: "Название нового плейлиста";
+                                font-size: 13px;
+                            }
+                            AccentButton {
+                                label: "Создать";
+                                clicked => { root.create_playlist(root.new_playlist_title); }
+                            }
+                        }
+                    }
                     if playlists.length == 0 : Rectangle {
                         height: 100px;
-                        background: #151522;
+                        background: #151620;
                         border-width: 1px;
-                        border-color: #302d40;
-                        border-radius: 14px;
+                        border-color: #2b2c37;
+                        border-radius: 12px;
                         Text {
                             text: "Библиотека пока пуста";
-                            color: #aaa7ba;
+                            color: #aaa6b4;
                             font-size: 14px;
                             horizontal-alignment: center;
                             vertical-alignment: center;
@@ -93,24 +148,24 @@ export component AppWindow inherits Window {
                         VerticalLayout {
                             spacing: 8px;
                             for playlist in playlists: Rectangle {
-                                height: 68px;
-                                background: #151522;
+                                height: 70px;
+                                background: #151620;
                                 border-width: 1px;
-                                border-color: #302d40;
+                                border-color: #2b2c37;
                                 border-radius: 10px;
                                 horizontal-stretch: 1;
                                 HorizontalLayout {
-                                    padding: 14px;
-                                    spacing: 12px;
+                                    padding: 10px;
+                                    spacing: 9px;
                                     Rectangle {
-                                        width: 40px;
-                                        height: 40px;
-                                        border-radius: 7px;
-                                        background: #252238;
+                                        width: 42px;
+                                        height: 42px;
+                                        border-radius: 8px;
+                                        background: #28202f;
                                         Text {
-                                            text: "♫";
-                                            color: #c9a5ff;
-                                            font-size: 20px;
+                                            text: playlist.is_favorites ? "♥" : "♫";
+                                            color: #ff78ad;
+                                            font-size: 19px;
                                             horizontal-alignment: center;
                                             vertical-alignment: center;
                                         }
@@ -118,63 +173,120 @@ export component AppWindow inherits Window {
                                     VerticalLayout {
                                         alignment: center;
                                         spacing: 3px;
-                                        Text { text: playlist.title; color: #f1eff7; font-size: 14px; }
-                                        Text { text: playlist.track_count; color: #8f8b9e; font-size: 11px; }
+                                        Text { text: playlist.title; color: #f2eff5; font-size: 13px; }
+                                        Text {
+                                            text: playlist.is_pinned ? "Закреплён · " + playlist.track_count : playlist.track_count;
+                                            color: #918d9c;
+                                            font-size: 11px;
+                                        }
                                     }
                                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                                    Text { text: "›"; color: #777487; font-size: 22px; vertical-alignment: center; }
-                                }
-                                TouchArea {
-                                    clicked => { root.open_playlist(playlist.id); }
+                                    if !playlist.is_favorites : AccentButton {
+                                        label: playlist.is_pinned ? "Открепить" : "Закрепить";
+                                        quiet: true;
+                                        clicked => { root.toggle_pin(playlist.id); }
+                                    }
+                                    AccentButton {
+                                        label: "↑";
+                                        quiet: true;
+                                        clicked => { root.move_playlist(playlist.id, -1); }
+                                    }
+                                    AccentButton {
+                                        label: "↓";
+                                        quiet: true;
+                                        clicked => { root.move_playlist(playlist.id, 1); }
+                                    }
+                                    AccentButton {
+                                        label: "Копия";
+                                        quiet: true;
+                                        clicked => { root.duplicate_playlist(playlist.id); }
+                                    }
+                                    Rectangle {
+                                        width: 30px;
+                                        height: 34px;
+                                        Text { text: "›"; color: #8e899a; font-size: 22px; horizontal-alignment: center; vertical-alignment: center; }
+                                        TouchArea { clicked => { root.open_playlist(playlist.id); } }
+                                    }
                                 }
                             }
                         }
                     }
                     Rectangle { vertical-stretch: 1; background: transparent; }
                 }
-                if selected_playlist_title != "" : VerticalLayout {
-                    padding: 30px;
-                    spacing: 18px;
+                if selected_playlist_id != "" : VerticalLayout {
+                    padding: 28px;
+                    spacing: 14px;
                     Rectangle {
                         height: 30px;
                         horizontal-stretch: 1;
-                        Text { text: "‹  Медиатека"; color: #aaa5bb; font-size: 13px; vertical-alignment: center; }
+                        Text { text: "‹  Медиатека"; color: #aaa5b3; font-size: 13px; vertical-alignment: center; }
                         TouchArea { clicked => { root.back_to_library(); } }
                     }
                     Text {
                         text: selected_playlist_title;
-                        color: #f4f2fa;
-                        font-size: 28px;
+                        color: #f5f2f7;
+                        font-size: 27px;
                         font-weight: 700;
                     }
-                    Text { text: tracks.length == 1 ? "1 трек" : tracks.length + " треков"; color: #a5a2b5; font-size: 13px; }
+                    HorizontalLayout {
+                        height: 42px;
+                        spacing: 8px;
+                        TextInput {
+                            text <=> root.rename_playlist_title;
+                            placeholder-text: "Новое название";
+                            font-size: 13px;
+                        }
+                        AccentButton {
+                            label: "Сохранить";
+                            clicked => { root.rename_playlist(root.selected_playlist_id, root.rename_playlist_title); }
+                        }
+                        AccentButton {
+                            label: "Удалить плейлист";
+                            quiet: true;
+                            clicked => { root.delete_playlist(root.selected_playlist_id); }
+                        }
+                    }
+                    HorizontalLayout {
+                        height: 34px;
+                        spacing: 8px;
+                        Text { text: tracks.length == 1 ? "1 трек" : tracks.length + " треков"; color: #a5a2b0; font-size: 12px; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; background: transparent; }
+                        AccentButton { label: "По названию"; quiet: true; clicked => { root.sort_tracks("title"); } }
+                        AccentButton { label: "По исполнителю"; quiet: true; clicked => { root.sort_tracks("artist"); } }
+                        AccentButton { label: "По длительности"; quiet: true; clicked => { root.sort_tracks("duration"); } }
+                        AccentButton { label: "Обратно"; quiet: true; clicked => { root.sort_tracks("reverse"); } }
+                    }
                     ScrollView {
                         VerticalLayout {
                             spacing: 4px;
                             for track[i] in tracks: Rectangle {
-                                height: 58px;
-                                background: Math.mod(i, 2) == 0 ? #11111d : #0e0e19;
-                                border-radius: 7px;
+                                height: 60px;
+                                background: Math.mod(i, 2) == 0 ? #14151e : #101119;
+                                border-radius: 8px;
                                 horizontal-stretch: 1;
                                 HorizontalLayout {
-                                    padding: 10px;
-                                    spacing: 12px;
-                                    Text { text: (i + 1) + ""; color: #777487; font-size: 12px; width: 28px; vertical-alignment: center; horizontal-alignment: center; }
+                                    padding: 9px;
+                                    spacing: 10px;
+                                    Text { text: (i + 1) + ""; color: #777382; font-size: 11px; width: 24px; vertical-alignment: center; horizontal-alignment: center; }
                                     Rectangle {
-                                        width: 38px;
-                                        height: 38px;
-                                        background: #252238;
-                                        border-radius: 6px;
-                                        Text { text: "♫"; color: #bda0e8; font-size: 17px; horizontal-alignment: center; vertical-alignment: center; }
+                                        width: 40px;
+                                        height: 40px;
+                                        background: #28202f;
+                                        border-radius: 7px;
+                                        Text { text: "♫"; color: #ff78ad; font-size: 17px; horizontal-alignment: center; vertical-alignment: center; }
                                     }
                                     VerticalLayout {
                                         alignment: center;
                                         spacing: 3px;
-                                        Text { text: track.title; color: #f1eff7; font-size: 13px; }
-                                        Text { text: track.artist; color: #8f8b9e; font-size: 11px; }
+                                        Text { text: track.title; color: #f2eff5; font-size: 13px; }
+                                        Text { text: track.artist; color: #918d9c; font-size: 11px; }
                                     }
                                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                                    Text { text: track.duration; color: #8f8b9e; font-size: 11px; vertical-alignment: center; }
+                                    Text { text: track.duration; color: #8f8b9b; font-size: 11px; vertical-alignment: center; }
+                                    AccentButton { label: "↑"; quiet: true; clicked => { root.move_track(track.id, -1); } }
+                                    AccentButton { label: "↓"; quiet: true; clicked => { root.move_track(track.id, 1); } }
+                                    AccentButton { label: "♥"; quiet: true; clicked => { root.toggle_favorite(track.id); } }
+                                    AccentButton { label: "Удалить"; quiet: true; clicked => { root.delete_track(track.id); } }
                                 }
                             }
                         }
