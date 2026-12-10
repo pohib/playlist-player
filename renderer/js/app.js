@@ -62,6 +62,7 @@ function render() {
 registerAppPerformanceProbe('libraryRender', () => { const previous = contentEl.scrollTop; for (let i = 0; i < 3; i++) { render(); contentEl.scrollTop = previous; } });
 registerAppPerformanceProbe('rowRefresh', () => refreshRows());
 registerAppPerformanceProbe('miniPlayerUpdate', () => miniApi?.update());
+registerAppPerformanceProbe('fullPlayerOpenClose', async () => { if (!player.currentTrack) return { available:false, reason:'no-active-track' }; if (ctx.full) return { available:true, skipped:'already-open' }; const started = performance.now(); ctx.openFull(); await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))); const opened = !!ctx.full; if (opened) { ctx.full.close(); await new Promise((resolve) => setTimeout(resolve, 270)); } return { available:true, opened, elapsedMs:Number((performance.now() - started).toFixed(2)) }; });
 const debRender = debounce(render, 120);
 let pending = false; const refresh = () => { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; render(); }); };
 ctx.refresh = () => { document.body.classList.toggle('noanim', !prefs.get('app.coverAnimation.enabled')); refresh(); miniApi?.update(); ctx.full ? null : null; };
