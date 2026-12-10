@@ -10,7 +10,7 @@ import androidx.room.TypeConverters
 
 @Database(
     entities = [PlaylistEntity::class, TrackEntity::class],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(DatabaseConverters::class)
@@ -74,11 +74,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE playlists ADD COLUMN coverUrl TEXT")
+                db.execSQL("UPDATE tracks SET title = 'Без названия' WHERE lower(trim(title)) = 'null' OR trim(title) = ''")
+            }
+        }
+
         internal val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
             MIGRATION_3_4,
-            MIGRATION_4_5
+            MIGRATION_4_5,
+            MIGRATION_5_6
         )
 
         @Volatile private var instance: AppDatabase? = null

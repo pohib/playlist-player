@@ -22,7 +22,7 @@ data class VkReference(val ownerId: String, val itemId: String, val accessKey: S
     val audioId: String get() = "${ownerId}_${itemId}" + (accessKey?.let { "_$it" } ?: "")
 }
 
-data class VkPlaylistImport(val title: String, val sourceUrl: String, val tracks: List<TrackEntity>)
+data class VkPlaylistImport(val title: String, val sourceUrl: String, val coverUrl: String?, val tracks: List<TrackEntity>)
 
 /** VK metadata importer for individual tracks and public playlists. */
 class VkClient {
@@ -106,7 +106,8 @@ class VkClient {
         val title = titlePayload?.optJSONObject("response")?.optString("title")
             ?.trim()?.takeIf { !it.isNullOrBlank() && it != "null" }
             ?.take(120) ?: "Плейлист VK · ${ref.itemId}"
-        return VkPlaylistImport(title, ref.canonicalPlaylistUrl, ordered)
+        val coverUrl = titlePayload?.optJSONObject("response")?.let(::findCover)
+        return VkPlaylistImport(title, ref.canonicalPlaylistUrl, coverUrl, ordered)
     }
 
     private fun postWebAudio(values: Map<String, String>): JSONObject {
@@ -286,7 +287,7 @@ class VkClient {
         val id = item.optLong("id", 0L)
         val artist = item.optString("artist").trim()
         val title = item.optString("title").trim()
-        if (owner == 0L || id == 0L || artist.isBlank() || title.isBlank()) return null
+        if (owner == 0L || id == 0L || artist.isBlank() || title.isBlank() || artist.equals("null", true) || title.equals("null", true)) return null
         val cover = findCover(item)
         return TrackEntity(
             id = UUID.randomUUID().toString(),

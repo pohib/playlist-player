@@ -25,6 +25,7 @@ data class PlaylistEntity(
     val lastSyncedAt: Long? = null,
     val removeMissingOnSync: Boolean = false,
     val customCoverPath: String? = null,
+    val coverUrl: String? = null,
     val isSinglesBucket: Boolean = false,
     val sortOrder: Int = 0,
     @ColumnInfo(defaultValue = "0") val isPinned: Boolean = false
