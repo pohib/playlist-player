@@ -523,8 +523,8 @@ final class LibraryStore: ObservableObject {
             _ = try await syncPlaylist(id: existing.id)
             return existing.id
         }
-        let (title, tracks) = try await VKClient.shared.fetchPlaylist(url: canonical)
-        let playlist = Playlist(title: title, sourceURL: canonical, tracks: tracks, lastSyncedAt: Date())
+        let (title, coverURL, tracks) = try await VKClient.shared.fetchPlaylist(url: canonical)
+        let playlist = Playlist(title: title, sourceURL: canonical, tracks: tracks, lastSyncedAt: Date(), coverURL: coverURL)
         playlists.insert(playlist, at: 0)
         save()
         return playlist.id
