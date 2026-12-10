@@ -523,6 +523,10 @@ const detailed = summarizeAppPerformance({ domLayout:{nodes:10000,visibleNodes:4
 assert.equal(detailed.domLayout.nodes, 10000);
 assert.equal(detailed.imageDecode.loaded, 25);
 assert.equal(detailed.probeErrors[0].name, 'test');
+const interactiveReport = summarizeAppPerformance({ interactionSweep:{tabs:{found:4,visited:4,restored:true},details:{found:6,toggled:6},fields:{found:12,focused:12},errors:[],elapsedMs:82}, eqResponse:{syntheticFramesPerSecond:12000,measurementKind:'unpaced-synthetic-aggregation'} });
+assert.equal(interactiveReport.interactionSweep.tabs.visited, 4, 'full diagnostics must retain safe tab interaction results');
+assert.equal(interactiveReport.interactionSweep.fields.focused, 12, 'full diagnostics must retain field focus coverage');
+assert.equal(interactiveReport.eqResponse.measurementKind, 'unpaced-synthetic-aggregation', 'synthetic FFT throughput must not be reported as real-time analyzer FPS');
 const eqReport = summarizeAppPerformance({ eqResponse:{iterations:4,bands:16,points:2048,elapsedMs:32} });
 assert.equal(eqReport.eqResponse.bands, 16);
 assert.ok(Number.isFinite(Date.parse(stagedPerformance.measuredAt)), 'diagnostic report must include its timestamp');
