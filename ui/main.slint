@@ -341,6 +341,10 @@ export component AppWindow inherits Window {
                                         border-width: 0px;
                                         border-radius: 18px;
                                         VerticalLayout {
+                                            // The flex item owns the tile width; make the
+                                            // inner stack inherit that known width instead
+                                            // of deriving it from its 100%-width cover child.
+                                            width: 100%;
                                             padding: 0px;
                                             spacing: 9px;
                                             Rectangle {
