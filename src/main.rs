@@ -2,10 +2,10 @@
 
 use playlist_player_native::{
     library::{Library, FAVORITES_ID},
-    storage, AppWindow,
+    storage, AppWindow, PlaylistInfo, TrackInfo,
 };
 use serde_json::json;
-use slint::{ModelRc, VecModel};
+use slint::{ComponentHandle, ModelRc, VecModel};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
