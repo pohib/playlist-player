@@ -74,6 +74,22 @@ def find_window_handle(value: Any) -> dict[str, str] | None:
     return None
 
 
+def notify_initialized(port: int, session_id: str | None) -> None:
+    body = json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}).encode()
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}/mcp", data=body, method="POST",
+        headers={"Content-Type": "application/json",
+                 "Accept": "application/json, text/event-stream",
+                 **({"Mcp-Session-Id": session_id} if session_id else {})},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            response.read()
+    except urllib.error.HTTPError as error:
+        if error.code not in (200, 202, 204):
+            raise
+
+
 def wait_for_server(port: int, process: subprocess.Popen[str]) -> str | None:
     deadline = time.monotonic() + 60
     last_error: Exception | None = None
@@ -85,7 +101,7 @@ def wait_for_server(port: int, process: subprocess.Popen[str]) -> str | None:
                 "protocolVersion": "2024-11-05", "capabilities": {},
                 "clientInfo": {"name": "playlist-player-visual-test", "version": "1.0"},
             })
-            rpc(port, "notifications/initialized", {}, session)
+            notify_initialized(port, session)
             return session
         except (OSError, urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
             last_error = error
@@ -135,7 +151,11 @@ def compare(reference: Path, actual: Path, output: Path, region: tuple[int, int,
     diff = ImageChops.difference(ref, got)
     diff.save(output)
     stat = ImageStat.Stat(diff)
+    base_width, base_height = 1360, 900
+    scale_x, scale_y = ref.width / base_width, ref.height / base_height
     x, y, width, height = region
+    x, y = round(x * scale_x), round(y * scale_y)
+    width, height = round(width * scale_x), round(height * scale_y)
     ref_crop = ref.crop((x, y, x + width, y + height))
     got_crop = got.crop((x, y, x + width, y + height))
     crop_diff = ImageChops.difference(ref_crop, got_crop)
