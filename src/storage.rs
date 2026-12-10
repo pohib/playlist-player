@@ -178,7 +178,11 @@ mod tests {
         let legacy = root.path().join("legacy");
         let native = root.path().join("native");
         fs::create_dir_all(legacy.join("data")).unwrap();
-        fs::write(legacy.join("data/library.json"), r#"[{"id":"favorites","tracks":[]}]"#).unwrap();
+        fs::write(
+            legacy.join("data/library.json"),
+            r#"[{"id":"favorites","tracks":[]}]"#,
+        )
+        .unwrap();
         let prefs = r#"{"theme":"custom","futurePreference":true}"#;
         let eq = r#"{"bands":[{"frequency":120,"gain":3.5}],"futureEq":7}"#;
         let history = r#"{"recent":["track-1"],"futureHistory":"keep"}"#;
@@ -188,12 +192,24 @@ mod tests {
 
         import_library_from(&legacy, &native).unwrap();
 
-        assert_eq!(fs::read_to_string(native.join("prefs.json")).unwrap(), prefs);
+        assert_eq!(
+            fs::read_to_string(native.join("prefs.json")).unwrap(),
+            prefs
+        );
         assert_eq!(fs::read_to_string(native.join("eq.json")).unwrap(), eq);
-        assert_eq!(fs::read_to_string(native.join("history.json")).unwrap(), history);
-        assert_eq!(fs::read_to_string(legacy.join("data/prefs.json")).unwrap(), prefs);
+        assert_eq!(
+            fs::read_to_string(native.join("history.json")).unwrap(),
+            history
+        );
+        assert_eq!(
+            fs::read_to_string(legacy.join("data/prefs.json")).unwrap(),
+            prefs
+        );
         assert_eq!(fs::read_to_string(legacy.join("data/eq.json")).unwrap(), eq);
-        assert_eq!(fs::read_to_string(legacy.join("data/history.json")).unwrap(), history);
+        assert_eq!(
+            fs::read_to_string(legacy.join("data/history.json")).unwrap(),
+            history
+        );
     }
 
     #[test]
@@ -203,9 +219,17 @@ mod tests {
         let native = root.path().join("native");
         fs::create_dir_all(legacy.join("data")).unwrap();
         fs::create_dir_all(&native).unwrap();
-        fs::write(legacy.join("data/library.json"), r#"[{"id":"legacy","tracks":[]}]"#).unwrap();
+        fs::write(
+            legacy.join("data/library.json"),
+            r#"[{"id":"legacy","tracks":[]}]"#,
+        )
+        .unwrap();
         fs::write(legacy.join("data/prefs.json"), r#"{"theme":"legacy"}"#).unwrap();
-        fs::write(native.join("library.json"), r#"[{"id":"native","tracks":[]}]"#).unwrap();
+        fs::write(
+            native.join("library.json"),
+            r#"[{"id":"native","tracks":[]}]"#,
+        )
+        .unwrap();
         fs::write(native.join("prefs.json"), r#"{"theme":"native"}"#).unwrap();
 
         let library = import_library_from(&legacy, &native).unwrap();
