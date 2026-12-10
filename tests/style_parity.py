@@ -104,6 +104,7 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn('text: "Настройки"', content)
         self.assertIn('label: "Готово"', content)
         self.assertIn("settings_done := GlassButton", content)
+        self.assertIn("settings_open_button := IconButton", SLINT)
         self.assertIn("clicked => { root.settings_open = false; }", content)
         self.assertIn("horizontal-stretch: 1", content)
 

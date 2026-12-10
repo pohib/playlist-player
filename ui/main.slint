@@ -245,7 +245,7 @@ export component AppWindow inherits Window {
                     }
                     if root.selected_playlist_id == "" : IconButton { icon_image: @image-url("icons/playlist.svg"); quiet: true; active: root.playlist_manager_open; clicked => { root.playlist_manager_open = !root.playlist_manager_open; } }
                     IconButton { icon_image: @image-url("icons/eq.svg"); quiet: true; active: root.eq_open; clicked => { root.eq_open = true; root.settings_open = false; root.playlist_manager_open = false; } }
-                    IconButton { icon_image: @image-url("icons/settings.svg"); quiet: true; active: root.settings_open; clicked => { root.settings_open = true; root.eq_open = false; root.playlist_manager_open = false; } }
+                    settings_open_button := IconButton { icon_image: @image-url("icons/settings.svg"); quiet: true; active: root.settings_open; clicked => { root.settings_open = true; root.eq_open = false; root.playlist_manager_open = false; } }
                     IconButton { icon_image: @image-url("icons/plus.svg"); active: root.add_menu_open; clicked => { root.add_menu_open = !root.add_menu_open; } }
                 }
             }

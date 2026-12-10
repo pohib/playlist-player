@@ -8,7 +8,18 @@ fn settings_controls_receive_real_pointer_clicks() {
 
     slint::spawn_local(async move {
         let app = AppWindow::new().expect("create AppWindow");
-        app.set_settings_open(true);
+
+        let settings_button = ElementHandle::find_by_element_id(
+            &app,
+            "AppWindow::settings_open_button",
+        )
+        .next()
+        .expect("settings toolbar button is present");
+        let settings_button_size = settings_button.size();
+        assert_eq!(settings_button_size.width, 36.0);
+        assert_eq!(settings_button_size.height, 36.0);
+        settings_button.single_click(PointerEventButton::Left).await;
+        assert!(app.get_settings_open(), "toolbar settings button must open settings");
         app.set_theme_choice(4);
 
         let default_theme = ElementHandle::find_by_element_id(
@@ -37,6 +48,14 @@ fn settings_controls_receive_real_pointer_clicks() {
         let done = ElementHandle::find_by_element_id(&app, "AppWindow::settings_done")
             .next()
             .expect("settings Done button is present");
+        let done_size = done.size();
+        assert_eq!(done_size.width, 104.0);
+        assert_eq!(done_size.height, 38.0);
+        let done_position = done.absolute_position();
+        assert!(
+            done_position.x > 680.0,
+            "Done must remain aligned to the upper-right side of the settings header"
+        );
         done.single_click(PointerEventButton::Left).await;
         assert!(!app.get_settings_open(), "Done must close settings");
 
