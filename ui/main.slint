@@ -17,29 +17,38 @@ export struct TrackInfo {
     title: string,
     artist: string,
     duration: string,
+    cover: image,
 }
 
 component GlassButton inherits Rectangle {
     in property <string> label: "";
+    in property <image> icon_image;
     in property <color> accent: #ff4d8f;
     in property <bool> quiet: false;
     in property <bool> danger: false;
     callback clicked();
     height: 38px;
     min-width: 64px;
-    max-width: 180px;
+    max-width: 224px;
     background: danger ? #321b25 : quiet ? #ffffff16 : root.accent;
     border-width: 1px;
     border-color: danger ? #754052 : quiet ? #ffffff28 : root.accent;
     border-radius: 999px;
-    Text {
-        text: root.label;
-        color: danger ? #ff9aa9 : quiet ? #e4dce9 : #fff4fa;
-        font-size: 11px;
-        font-weight: 650;
-        overflow: elide;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    HorizontalLayout {
+        padding-left: 11px; padding-right: 11px; spacing: 7px;
+        if root.icon_image.width > 0 : Image {
+            source: root.icon_image; width: 15px; height: 15px;
+            image-fit: contain; vertical-alignment: center;
+        }
+        Text {
+            text: root.label;
+            color: danger ? #ff9aa9 : quiet ? #e4dce9 : #fff4fa;
+            font-size: 11px;
+            font-weight: 650;
+            overflow: elide;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
     }
     TouchArea { clicked => { root.clicked(); } }
 }
@@ -110,6 +119,7 @@ export component AppWindow inherits Window {
     in-out property <string> selected_track_artist: "";
     in-out property <string> library_status: "";
     in property <image> selected_playlist_cover;
+    in-out property <image> selected_track_cover;
     in-out property <bool> ambient_phase: false;
     in-out property <string> search_query: "";
     in-out property <bool> add_menu_open: false;
@@ -123,14 +133,14 @@ export component AppWindow inherits Window {
     in-out property <int> theme_choice: 1;
     // Palette tokens mirror Electron's --bg-top/--bg-bottom, --a-rgb,
     // --glass and --stroke variables. Theme changes propagate immediately.
-    out property <color> theme_bg: theme_choice == 0 ? #100916 : theme_choice == 1 ? #0a0a17 : theme_choice == 2 ? #100b1e : theme_choice == 3 ? #071321 : #071713;
-    out property <color> theme_bg_bottom: theme_choice == 0 ? #32132d : theme_choice == 1 ? #21123d : theme_choice == 2 ? #24123e : theme_choice == 3 ? #102c49 : #10372f;
-    out property <color> theme_accent: theme_choice == 0 ? #ff3d8c : theme_choice == 1 ? #ff4d8f : theme_choice == 2 ? #9e5cff : theme_choice == 3 ? #3894ff : #33d1a8;
-    out property <color> theme_accent_secondary: theme_choice == 0 ? #c240db : theme_choice == 1 ? #7861ff : theme_choice == 2 ? #594feb : theme_choice == 3 ? #38d1eb : #3da8f0;
-    out property <color> theme_accent_soft: theme_choice == 0 ? #51243c : theme_choice == 1 ? #52243d : theme_choice == 2 ? #33224f : theme_choice == 3 ? #1d3550 : #1b4039;
-    out property <color> theme_surface: theme_choice == 3 ? #14263ae8 : theme_choice == 4 ? #142b27e8 : theme_choice == 2 ? #241b35e8 : #21182de8;
-    out property <color> theme_surface_raised: theme_choice == 3 ? #1d344cf0 : theme_choice == 4 ? #1d3b34f0 : theme_choice == 2 ? #302342f0 : #30203af0;
-    out property <color> theme_border: theme_choice == 3 ? #355d7a88 : theme_choice == 4 ? #35695b88 : theme_choice == 2 ? #59407888 : #67405f88;
+    out property <color> theme_bg: #0a0a17;
+    out property <color> theme_bg_bottom: #21123d;
+    out property <color> theme_accent: theme_choice == 0 ? #ff4d8f : theme_choice == 1 ? #ff3d8c : theme_choice == 2 ? #9e5cff : theme_choice == 3 ? #3894ff : #33d1a8;
+    out property <color> theme_accent_secondary: theme_choice == 0 ? #7861ff : theme_choice == 1 ? #c240db : theme_choice == 2 ? #594feb : theme_choice == 3 ? #38d1eb : #3da8f0;
+    out property <color> theme_accent_soft: theme_choice == 0 ? #52243d : theme_choice == 1 ? #51243c : theme_choice == 2 ? #33224f : theme_choice == 3 ? #1d3550 : #1b4039;
+    out property <color> theme_surface: #21182de8;
+    out property <color> theme_surface_raised: #30203af0;
+    out property <color> theme_border: theme_choice == 2 ? #59407888 : theme_choice == 3 ? #355d7a88 : theme_choice == 4 ? #35695b88 : #67405f88;
     out property <color> theme_text: #fffaff;
     out property <color> theme_muted: #aaa4b4;
     in-out property <bool> cover_animation: true;
@@ -289,7 +299,7 @@ export component AppWindow inherits Window {
                                     alignment: center;
                                     spacing: 10px;
                                     GlassButton { accent: root.theme_accent; label: "Выбрать файлы"; clicked => { root.import_files(); } }
-                                    GlassButton { label: "Выбрать папку"; quiet: true; clicked => { root.import_folder(); } }
+                                    GlassButton { accent: root.theme_accent; label: "Выбрать папку"; quiet: true; clicked => { root.import_folder(); } }
                                 }
                             }
                         }
@@ -437,9 +447,9 @@ export component AppWindow inherits Window {
                                 }
                                 HorizontalLayout {
                                     spacing: 8px;
-                                    GlassButton { label: "Добавить файлы"; clicked => { root.import_files_to_playlist(root.selected_playlist_id); } }
-                                    GlassButton { label: "Сохранить"; quiet: true; clicked => { root.rename_playlist(root.selected_playlist_id, root.rename_playlist_title); } }
-                                    GlassButton { label: "Удалить"; danger: true; clicked => { root.delete_playlist(root.selected_playlist_id); } }
+                                    GlassButton { accent: root.theme_accent; label: "Добавить файлы"; clicked => { root.import_files_to_playlist(root.selected_playlist_id); } }
+                                    GlassButton { accent: root.theme_accent; label: "Сохранить"; quiet: true; clicked => { root.rename_playlist(root.selected_playlist_id, root.rename_playlist_title); } }
+                                    GlassButton { accent: root.theme_accent; label: "Удалить"; danger: true; clicked => { root.delete_playlist(root.selected_playlist_id); } }
                                 }
                                 LineEdit {
                                     text <=> root.rename_playlist_title;
@@ -455,10 +465,10 @@ export component AppWindow inherits Window {
                             spacing: 8px;
                             Text { text: "Треки"; color: #fffaff; font-size: 19px; font-weight: 700; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
-                            GlassButton { label: "Название"; quiet: true; clicked => { root.sort_tracks("title"); } }
-                            GlassButton { label: "Исполнитель"; quiet: true; clicked => { root.sort_tracks("artist"); } }
-                            GlassButton { label: "Длительность"; quiet: true; clicked => { root.sort_tracks("duration"); } }
-                            GlassButton { label: "Обратно"; quiet: true; clicked => { root.sort_tracks("reverse"); } }
+                            GlassButton { accent: root.theme_accent; label: "Название"; quiet: true; clicked => { root.sort_tracks("title"); } }
+                            GlassButton { accent: root.theme_accent; label: "Исполнитель"; quiet: true; clicked => { root.sort_tracks("artist"); } }
+                            GlassButton { accent: root.theme_accent; label: "Длительность"; quiet: true; clicked => { root.sort_tracks("duration"); } }
+                            GlassButton { accent: root.theme_accent; label: "Обратно"; quiet: true; clicked => { root.sort_tracks("reverse"); } }
                         }
 
                         if selected_track_id != "" : Rectangle {
@@ -472,7 +482,7 @@ export component AppWindow inherits Window {
                                 spacing: 8px;
                                 LineEdit { text <=> root.selected_track_title; placeholder-text: "Название"; font-size: 12px; }
                                 LineEdit { text <=> root.selected_track_artist; placeholder-text: "Исполнитель"; font-size: 12px; }
-                                GlassButton {
+                                GlassButton { accent: root.theme_accent;
                                     label: "Сохранить трек";
                                     clicked => { root.update_track(root.selected_playlist_id, root.selected_track_id, root.selected_track_title, root.selected_track_artist); }
                                 }
@@ -573,14 +583,14 @@ export component AppWindow inherits Window {
             VerticalLayout {
                 padding: 12px; spacing: 8px;
                 Text { text: "Добавить в библиотеку"; color: #fff5fb; font-size: 13px; font-weight: 700; }
-                GlassButton { label: "Добавить по ссылке..."; quiet: true; clicked => { root.add_menu_open = false; root.library_status = "Импорт по ссылке появится после переноса провайдеров"; } }
-                GlassButton { label: "Добавить аудиофайлы"; clicked => { root.add_menu_open = false; root.import_files(); } }
-                GlassButton { label: "Добавить папку с музыкой..."; quiet: true; clicked => { root.add_menu_open = false; root.import_folder(); } }
-                GlassButton { label: "Плейлисты из Яндекс Музыки..."; quiet: true; clicked => { root.add_menu_open = false; root.library_status = "Импорт Яндекс Музыки будет перенесён на следующем этапе"; } }
-                GlassButton { label: "Плейлисты из Spotify..."; quiet: true; clicked => { root.add_menu_open = false; root.library_status = "Импорт Spotify будет перенесён на следующем этапе"; } }
+                GlassButton { accent: root.theme_accent; label: "Добавить по ссылке..."; quiet: true; clicked => { root.add_menu_open = false; root.library_status = "Импорт по ссылке появится после переноса провайдеров"; } }
+                GlassButton { accent: root.theme_accent; label: "Добавить аудиофайлы"; clicked => { root.add_menu_open = false; root.import_files(); } }
+                GlassButton { accent: root.theme_accent; label: "Добавить папку с музыкой..."; quiet: true; clicked => { root.add_menu_open = false; root.import_folder(); } }
+                GlassButton { accent: root.theme_accent; label: "Плейлисты из Яндекс Музыки..."; quiet: true; clicked => { root.add_menu_open = false; root.library_status = "Импорт Яндекс Музыки будет перенесён на следующем этапе"; } }
+                GlassButton { accent: root.theme_accent; label: "Плейлисты из Spotify..."; quiet: true; clicked => { root.add_menu_open = false; root.library_status = "Импорт Spotify будет перенесён на следующем этапе"; } }
                 HorizontalLayout {
                     LineEdit { text <=> root.new_playlist_title; placeholder-text: "Новый плейлист"; font-size: 12px; }
-                    GlassButton { label: "Создать"; clicked => { root.create_playlist(root.new_playlist_title); root.add_menu_open = false; } }
+                    GlassButton { accent: root.theme_accent; label: "Создать"; clicked => { root.create_playlist(root.new_playlist_title); root.add_menu_open = false; } }
                 }
             }
         }
@@ -605,19 +615,19 @@ export component AppWindow inherits Window {
                             Rectangle { horizontal-stretch: 1; background: transparent; }
                             Text { text: root.eq_enabled ? "Включён" : "Выключен"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
                             ThemeToggle { checked: root.eq_enabled; accent: root.theme_accent; changed(value) => { root.eq_enabled = value; } }
-                            GlassButton { label: "+ Добавить точку"; clicked => { root.eq_point_count = root.eq_point_count + 1; } }
+                            GlassButton { accent: root.theme_accent; label: "+ Добавить точку"; clicked => { root.eq_point_count = root.eq_point_count + 1; } }
                         }
                         HorizontalLayout {
                             spacing: 8px;
                             Text { text: "Точки кривой"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
-                            GlassButton { label: "Удалить выбранную"; quiet: true; clicked => { root.eq_point_count = root.eq_point_count > 1 ? root.eq_point_count - 1 : 1; } }
-                            GlassButton { label: "Сбросить"; danger: true; clicked => { root.eq_point_count = 5; root.eq_scale = 18; root.eq_enabled = true; } }
+                            GlassButton { accent: root.theme_accent; label: "Удалить выбранную"; quiet: true; clicked => { root.eq_point_count = root.eq_point_count > 1 ? root.eq_point_count - 1 : 1; } }
+                            GlassButton { accent: root.theme_accent; label: "Сбросить"; danger: true; clicked => { root.eq_point_count = 5; root.eq_scale = 18; root.eq_enabled = true; } }
                         }
                     }
                 }
                 Rectangle { height: 70px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px; VerticalLayout { padding: 10px; spacing: 8px; Text { text: "ВЫХОДНОЙ УРОВЕНЬ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Rectangle { height: 5px; background: root.theme_border; border-radius: 99px; Rectangle { x: parent.width * 0.52; width: 12px; height: 12px; y: -3px; background: #fffaff; border-radius: 99px; } } Text { text: "0.0 dB"; color: #aaa4b4; font-size: 10px; } } }
-                Rectangle { height: 70px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px; VerticalLayout { padding: 10px; spacing: 8px; Text { text: "СРАВНЕНИЕ НАСТРОЕК A/B"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { spacing: 8px; GlassButton { label: "A · пусто"; quiet: true; } GlassButton { label: "B · пусто"; quiet: true; } GlassButton { label: "Сохранить A"; } GlassButton { label: "Сохранить B"; } } } }
+                Rectangle { height: 70px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px; VerticalLayout { padding: 10px; spacing: 8px; Text { text: "СРАВНЕНИЕ НАСТРОЕК A/B"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { spacing: 8px; GlassButton { accent: root.theme_accent; label: "A · пусто"; quiet: true; } GlassButton { accent: root.theme_accent; label: "B · пусто"; quiet: true; } GlassButton { accent: root.theme_accent; label: "Сохранить A"; } GlassButton { accent: root.theme_accent; label: "Сохранить B"; } } } }
                 VerticalLayout {
                     height: 62px; spacing: 4px;
                     HorizontalLayout {
@@ -625,16 +635,16 @@ export component AppWindow inherits Window {
                         Text { text: "Суммарная АЧХ и вклад полос"; color: #eee8f2; font-size: 12px; vertical-alignment: center; }
                         Rectangle { horizontal-stretch: 1; background: transparent; }
                         Text { text: "Масштаб"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
-                        GlassButton { label: "±6"; quiet: root.eq_scale != 6; clicked => { root.eq_scale = 6; } }
-                        GlassButton { label: "±12"; quiet: root.eq_scale != 12; clicked => { root.eq_scale = 12; } }
-                        GlassButton { label: "±18"; quiet: root.eq_scale != 18; clicked => { root.eq_scale = 18; } }
-                        GlassButton { label: "±24"; quiet: root.eq_scale != 24; clicked => { root.eq_scale = 24; } }
+                        GlassButton { accent: root.theme_accent; label: "±6"; quiet: root.eq_scale != 6; clicked => { root.eq_scale = 6; } }
+                        GlassButton { accent: root.theme_accent; label: "±12"; quiet: root.eq_scale != 12; clicked => { root.eq_scale = 12; } }
+                        GlassButton { accent: root.theme_accent; label: "±18"; quiet: root.eq_scale != 18; clicked => { root.eq_scale = 18; } }
+                        GlassButton { accent: root.theme_accent; label: "±24"; quiet: root.eq_scale != 24; clicked => { root.eq_scale = 24; } }
                     }
                     HorizontalLayout {
                         height: 28px; spacing: 8px;
                         Rectangle { horizontal-stretch: 1; background: transparent; }
-                        GlassButton { label: "Спектр: после EQ"; quiet: true; }
-                        GlassButton { label: "Фаза: выкл"; quiet: true; }
+                        GlassButton { accent: root.theme_accent; label: "Спектр: после EQ"; quiet: true; }
+                        GlassButton { accent: root.theme_accent; label: "Фаза: выкл"; quiet: true; }
                     }
                 }
                 Rectangle { vertical-stretch: 1; background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 12px; clip: true;
@@ -744,7 +754,7 @@ export component AppWindow inherits Window {
                     Rectangle { vertical-stretch: 1; background: transparent; }
                     HorizontalLayout {
                         alignment: end;
-                        GlassButton { label: "Готово"; clicked => { root.playlist_manager_open = false; } }
+                        GlassButton { accent: root.theme_accent; label: "Готово"; clicked => { root.playlist_manager_open = false; } }
                     }
                 }
             }
@@ -806,8 +816,8 @@ export component AppWindow inherits Window {
                     Rectangle { vertical-stretch: 1; background: transparent; }
                     HorizontalLayout {
                         alignment: end; spacing: 8px;
-                        GlassButton { label: "Отмена"; quiet: true; clicked => { root.cancel_import(); } }
-                        GlassButton { label: "Импортировать"; clicked => { root.confirm_import(root.import_selected_playlist_id, root.import_new_playlist_title); } }
+                        GlassButton { accent: root.theme_accent; label: "Отмена"; quiet: true; clicked => { root.cancel_import(); } }
+                        GlassButton { accent: root.theme_accent; label: "Импортировать"; clicked => { root.confirm_import(root.import_selected_playlist_id, root.import_new_playlist_title); } }
                     }
                 }
             }
