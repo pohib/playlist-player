@@ -114,9 +114,6 @@ mod tests {
         let path = dir.path().join("library.json");
         fs::write(&path, r#"{"invalid":true}"#).unwrap();
         assert!(load_or_import_library(dir.path()).is_err());
-        assert_eq!(
-            fs::read_to_string(path).unwrap(),
-            r#"{"invalid":true}"#
-        );
+        assert_eq!(fs::read_to_string(path).unwrap(), r#"{"invalid":true}"#);
     }
 }
