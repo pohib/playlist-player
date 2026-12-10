@@ -39,7 +39,9 @@ def locate_generated_file(raw_path: str, build_root: Path) -> Path | None:
         candidate_normalized = str(candidate).replace("\\", "/").lower()
         if candidate_normalized.endswith(tail):
             return candidate
-    return package_matches[0] if len(package_matches) == 1 else None
+    if len(package_matches) == 1:
+        return package_matches[0]
+    return matches[0] if len(matches) == 1 else None
 
 
 def analyze_log(log_path: Path, build_root: Path, slint_path: Path) -> dict[str, Any]:
