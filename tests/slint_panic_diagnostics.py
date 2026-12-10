@@ -23,13 +23,23 @@ def locate_generated_file(raw_path: str, build_root: Path) -> Path | None:
     direct = Path(raw_path)
     if direct.is_file():
         return direct
-    matches = list(build_root.glob("*/out/main.rs"))
+    matches = list(build_root.rglob("main.rs"))
     normalized = raw_path.replace("\\", "/").lower()
+    # Cargo's on-disk OUT_DIR may flatten the package/hash portion while
+    # rustc's embedded source path keeps those as separate path segments.
+    package_matches = [
+        candidate for candidate in matches
+        if candidate.parent.name.lower() == "out"
+        and candidate.parent.parent.name.lower().startswith("playlist-player-native")
+    ]
+    if len(package_matches) == 1:
+        return package_matches[0]
+    tail = normalized.split("target/")[-1]
     for candidate in matches:
         candidate_normalized = str(candidate).replace("\\", "/").lower()
-        if candidate_normalized.endswith(normalized.split("target/")[-1]):
+        if candidate_normalized.endswith(tail):
             return candidate
-    return matches[0] if len(matches) == 1 else None
+    return package_matches[0] if len(package_matches) == 1 else None
 
 
 def analyze_log(log_path: Path, build_root: Path, slint_path: Path) -> dict[str, Any]:
