@@ -161,6 +161,19 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
                     f"Slint screenshot response contains no image: {screenshot_result!r}"
                 )
             output.write_bytes(base64.b64decode(image_item["data"]))
+        except Exception as error:
+            if process.poll() is None:
+                process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+            details = log_path.read_text(encoding="utf-8", errors="replace")
+            raise RuntimeError(
+                f"{error}; capture process diagnostics from {log_path.name}:\\n"
+                f"{details[-16000:]}"
+            ) from error
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -169,12 +182,6 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait(timeout=5)
-        except Exception as error:
-            details = log_path.read_text(encoding="utf-8", errors="replace")
-            raise RuntimeError(
-                f"{error}; capture process diagnostics from {log_path.name}:\\n"
-                f"{details[-16000:]}"
-            ) from error
     if process.returncode not in (0, -15):
         details = log_path.read_text(encoding="utf-8", errors="replace")
         raise RuntimeError(
