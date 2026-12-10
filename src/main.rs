@@ -202,10 +202,17 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
             let selected_cover = playlist
                 .get("tracks")
                 .and_then(serde_json::Value::as_array)
-                .and_then(|items| items.iter().find(|track| {
-                    track.get("id").and_then(serde_json::Value::as_str) == Some(selected_track_id.as_str())
-                }))
-                .and_then(|track| track.get("customCoverPath").or_else(|| track.get("coverPath")))
+                .and_then(|items| {
+                    items.iter().find(|track| {
+                        track.get("id").and_then(serde_json::Value::as_str)
+                            == Some(selected_track_id.as_str())
+                    })
+                })
+                .and_then(|track| {
+                    track
+                        .get("customCoverPath")
+                        .or_else(|| track.get("coverPath"))
+                })
                 .and_then(serde_json::Value::as_str)
                 .map(cached_cover_image)
                 .unwrap_or_default();
