@@ -74,6 +74,12 @@ jobs:
           cargo build --bin ui_capture --features slint/mcp,slint/renderer-software
           python tests/capture_visuals.py --exe target/debug/ui_capture.exe --baseline-dir tests/visual-baseline --output-dir target/ui-captures
 
+      - name: Generate Slint panic diagnostics
+        if: always()
+        shell: pwsh
+        run: |
+          python tests/slint_panic_diagnostics.py --capture-dir target/ui-captures --build-root target/debug/build --slint-source ui/main.slint
+
       - name: Upload visual parity report
         if: always()
         uses: actions/upload-artifact@v4
