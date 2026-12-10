@@ -186,12 +186,30 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                             .map(format_duration)
                             .unwrap_or_else(|| "—:—".to_string())
                             .into(),
+                        cover: track
+                            .get("customCoverPath")
+                            .or_else(|| track.get("coverPath"))
+                            .and_then(serde_json::Value::as_str)
+                            .map(cached_cover_image)
+                            .unwrap_or_default(),
                     }
                 })
                 .collect::<Vec<_>>();
             window.set_selected_playlist_id(id.into());
             window.set_selected_playlist_title(title.into());
             window.set_selected_playlist_cover(playlist_cover_image(playlist));
+            let selected_track_id = window.get_selected_track_id().to_string();
+            let selected_cover = playlist
+                .get("tracks")
+                .and_then(serde_json::Value::as_array)
+                .and_then(|items| items.iter().find(|track| {
+                    track.get("id").and_then(serde_json::Value::as_str) == Some(selected_track_id.as_str())
+                }))
+                .and_then(|track| track.get("customCoverPath").or_else(|| track.get("coverPath")))
+                .and_then(serde_json::Value::as_str)
+                .map(cached_cover_image)
+                .unwrap_or_default();
+            window.set_selected_track_cover(selected_cover);
             window.set_rename_playlist_title(title.into());
             window.set_tracks(ModelRc::new(VecModel::from(tracks)));
             if window.get_selected_track_id().is_empty() {
@@ -204,6 +222,7 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
     window.set_selected_playlist_id("".into());
     window.set_selected_playlist_title("".into());
     window.set_selected_playlist_cover(slint::Image::default());
+    window.set_selected_track_cover(slint::Image::default());
     window.set_selected_track_id("".into());
     window.set_selected_track_title("".into());
     window.set_selected_track_artist("".into());
@@ -383,6 +402,7 @@ fn main() -> anyhow::Result<()> {
                 window.set_selected_track_id("".into());
                 window.set_selected_track_title("".into());
                 window.set_selected_track_artist("".into());
+                window.set_selected_track_cover(slint::Image::default());
                 refresh_window(&window, &model, Some(id.as_str()));
             }
         });
@@ -481,6 +501,7 @@ fn main() -> anyhow::Result<()> {
                         window.set_selected_track_id("".into());
                         window.set_selected_track_title("".into());
                         window.set_selected_track_artist("".into());
+                        window.set_selected_track_cover(slint::Image::default());
                     }
                     refresh_window(&window, &model, Some(&selected));
                 }
@@ -524,6 +545,14 @@ fn main() -> anyhow::Result<()> {
                         .and_then(serde_json::Value::as_str)
                         .unwrap_or("")
                         .into(),
+                );
+                window.set_selected_track_cover(
+                    track
+                        .get("customCoverPath")
+                        .or_else(|| track.get("coverPath"))
+                        .and_then(serde_json::Value::as_str)
+                        .map(cached_cover_image)
+                        .unwrap_or_default(),
                 );
             }
         });
