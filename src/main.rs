@@ -606,8 +606,6 @@ fn main() -> anyhow::Result<()> {
     }
     {
         let pending = Rc::clone(&pending_import);
-        let library = Rc::clone(&library);
-        let data_dir = data_dir.clone();
         let covers_dir = data_dir.join("covers");
         let tx = import_tx.clone();
         let busy = Rc::clone(&import_busy);
