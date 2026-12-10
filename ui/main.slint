@@ -133,6 +133,7 @@ export component AppWindow inherits Window {
     in-out property <bool> settings_open: false;
     in-out property <bool> eq_open: false;
     in-out property <bool> full_player_open: false;
+    in-out property <bool> is_playing: false;
     in-out property <int> eq_point_count: 5;
     in-out property <int> eq_scale: 18;
     in-out property <bool> eq_enabled: true;
@@ -181,6 +182,7 @@ export component AppWindow inherits Window {
     callback cancel_import();
     callback search_changed(string);
     callback preferences_changed();
+    callback toggle_playback();
 
     // Low-frequency ambient motion is isolated to three translucent layers.
     // The timer changes targets only once per cycle; the UI is not polled per frame.
@@ -583,7 +585,7 @@ VerticalLayout {
                         spacing: 12px;
                         alignment: center;
                         Rectangle { width: 36px; height: 36px; background: #ffffff16; border-width: 1px; border-color: #ffffff24; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/back.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
-                        Rectangle { width: 44px; height: 44px; background: root.theme_accent; border-width: 1px; border-color: #ffffff70; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/play.svg"); width: 18px; height: 18px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 44px; height: 44px; background: root.theme_accent; border-width: 1px; border-color: #ffffff70; border-radius: 99px; Text { text: root.is_playing ? "Ⅱ" : "▶"; color: #fffaff; font-size: 17px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.toggle_playback(); } } }
                         Rectangle { width: 36px; height: 36px; background: #ffffff16; border-width: 1px; border-color: #ffffff24; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/up.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
                     }
                     Rectangle {
