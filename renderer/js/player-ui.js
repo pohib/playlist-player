@@ -129,6 +129,7 @@ export function createMini(ctx) {
     if (p.isPlaying && !seekRaf && !document.hidden) seekRaf = requestAnimationFrame(animateSeek);
   };
   const onPlayerState = () => { patch(); ensureSeekAnimation(); };
+  document.addEventListener('visibilitychange', ensureSeekAnimation);
   p.on('state', onPlayerState); p.on('time', time); ctx.lib.on('change', patch);
   // Keep the seek preview synchronized at display cadence only while audio plays.
   // Text and slider DOM writes are deduplicated inside time().
