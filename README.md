@@ -1,3 +1,5 @@
+> **Native Rust migration branch.** This branch is the in-progress Windows-only rewrite. The current Electron release remains on [`pc-port`](https://github.com/pohib/playlist-player/tree/pc-port). The native application is being rebuilt without HTML/WebView; it is not yet a replacement for the stable release. See [RUST_MIGRATION.md](RUST_MIGRATION.md) for the migration plan and feature-parity checklist.
+
 # Playlist Player для Windows и настольных систем
 
 **Playlist Player** — настольная версия музыкального приложения с библиотекой плейлистов, VK, Яндекс Музыкой, Spotify, локальными аудиофайлами, офлайн-загрузкой, эквалайзером и визуализатором спектра.
