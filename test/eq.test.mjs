@@ -84,6 +84,14 @@ assert.equal(adaptiveAnalyzer.fftSize, 32768, 'Maximum resolution must reach the
 assert.equal(adaptiveSpectrum.buf.length, 16384, 'Maximum FFT resolution must allocate the full reusable frequency buffer');
 assert.equal(adaptiveSpectrum.edges.length, BARS + 1, 'changing FFT resolution should rebuild logarithmic bucket edges');
 assert.equal(adaptiveSpectrum.ranges.length, BARS * 2, 'FFT bucket scan bounds should be precomputed for every spectrum bar');
+const smoothProbe = new SpectrumModel();
+const smoothAnalyzer = { fftSize:32768, get frequencyBinCount() { return this.fftSize / 2; }, getFloatFrequencyData(target) { target.fill(-192); target[500] = 0; } };
+smoothProbe.attach(smoothAnalyzer, 48000);
+smoothProbe.configure({ resolution:32768, smoothing:0.1 });
+smoothProbe.update(0);
+const strongestRawBand = smoothProbe.rawBars.indexOf(Math.max(...smoothProbe.rawBars));
+assert.ok(smoothProbe.rawBars[strongestRawBand] > smoothProbe.bars[strongestRawBand], 'display smoothing must soften isolated FFT-bin jumps without altering raw FFT samples');
+assert.ok(smoothProbe.bars[strongestRawBand - 1] > 0 && smoothProbe.bars[strongestRawBand + 1] > 0, 'frequency smoothing should interpolate energy into adjacent logarithmic bands to avoid a jagged analyzer trace');
 assert.ok(adaptiveSpectrum.ranges.every((value, index) => index % 2 === 0 || value < adaptiveSpectrum.buf.length), 'precomputed FFT bucket bounds should stay inside the reusable FFT buffer');
 spectrum.configure({ rangeDb: 42 });
 assert.equal(spectrum.rangeDb, 42, 'spectrum dBFS range should be independently configurable');

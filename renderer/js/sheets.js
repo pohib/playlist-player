@@ -593,7 +593,7 @@ export function eqSheet(ctx) {
     if (event.button !== undefined && event.button !== 0) return;
     const pt = graphValues(event);
     if (['peaking','notch'].includes(eq.types[selectedBand])) {
-      const handles = qHandleXs(selectedBand), widthPx = Math.max(1, canvas.clientWidth);
+      const handles = qHandleXs(selectedBand), widthPx = Math.max(1, canvas.clientWidth - 28);
       const handleIndex = handles.map((x, i) => ({ i, distance: Math.abs(x - pt.x) * widthPx })).sort((a, b) => a.distance - b.distance)[0];
       if (handleIndex.distance <= 14) {
         dragBand = selectedBand; canvas.dataset.dragMode = 'q-width'; canvas.dataset.qHandle = String(handleIndex.i); canvas.setPointerCapture(event.pointerId); canvas.classList.add('dragging'); return;
