@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def rpc(port: int, method: str, params: dict[str, Any] | None = None,
-        session_id: str | None = None) -> tuple[dict[str, Any], str | None]:
+        session_id: str | None = None, timeout: int = 15) -> tuple[dict[str, Any], str | None]:
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
                        "params": params or {}}).encode()
     request = urllib.request.Request(
@@ -33,7 +33,7 @@ def rpc(port: int, method: str, params: dict[str, Any] | None = None,
                  "Accept": "application/json, text/event-stream",
                  **({"Mcp-Session-Id": session_id} if session_id else {})},
     )
-    with urllib.request.urlopen(request, timeout=15) as response:
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         raw = response.read().decode("utf-8")
         session_id = response.headers.get("Mcp-Session-Id", session_id)
     messages = [line[6:] for line in raw.splitlines() if line.startswith("data: ")]
@@ -44,8 +44,9 @@ def rpc(port: int, method: str, params: dict[str, Any] | None = None,
 
 
 def tool(port: int, name: str, arguments: dict[str, Any],
-         session_id: str | None) -> tuple[dict[str, Any], str | None]:
-    return rpc(port, "tools/call", {"name": name, "arguments": arguments}, session_id)
+        session_id: str | None, timeout: int = 15) -> tuple[dict[str, Any], str | None]:
+    return rpc(port, "tools/call", {"name": name, "arguments": arguments},
+               session_id, timeout=timeout)
 
 
 def decode_text_content(result: dict[str, Any]) -> Any:
@@ -149,9 +150,13 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
             handle = find_window_handle(windows)
             if not handle:
                 raise RuntimeError(f"Slint returned no window handle: {windows!r}")
+            # Slint's software renderer performs a full frame render and PNG
+            # encoding inside this MCP request. On Windows CI this can exceed
+            # the short RPC timeout even though the app and MCP server are healthy.
             screenshot_result, session = tool(
                 port, "take_screenshot",
-                {"windowHandle": handle, "imageMimeType": "image/png"}, session
+                {"windowHandle": handle, "imageMimeType": "image/png"}, session,
+                timeout=90,
             )
             image_items = screenshot_result.get("result", {}).get("content", [])
             image_item = next((item for item in image_items
