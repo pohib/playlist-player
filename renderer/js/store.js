@@ -31,6 +31,11 @@ export class LibraryStore {
 
   async load() {
     try { const r = await api().kv.get('library'); if (r.ok && Array.isArray(r.v)) this.playlists = r.v; } catch {}
+    let normalized = false;
+    for (const playlist of this.playlists) for (const track of playlist.tracks || []) {
+      if (typeof track.title !== 'string' || !track.title.trim() || track.title.trim().toLowerCase() === 'null') { track.title = 'Без названия'; normalized = true; }
+    }
+    if (normalized) this.save();
     this.changed();
     this.verifyFiles();
   }
