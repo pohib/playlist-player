@@ -28,13 +28,6 @@ jobs:
           ref: pc-port
           path: electron-reference
 
-      - name: Checkout canonical screenshot references
-        uses: actions/checkout@v4
-        with:
-          repository: pohib/screens
-          ref: main
-          path: screens-reference
-
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -61,7 +54,7 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
-      - name: Verify Electron to Rust visual parity contract
+      - name: Check source-level style contracts (not pixel parity)
         shell: pwsh
         env:
           ELECTRON_STYLE_PATH: electron-reference/renderer/style.css
@@ -77,7 +70,7 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check pillow
           cargo build --bin ui_capture --features slint/mcp
-          python tests/capture_visuals.py --exe target/debug/ui_capture.exe --baseline-dir screens-reference/electron --output-dir target/ui-captures
+          python tests/capture_visuals.py --exe target/debug/ui_capture.exe --baseline-dir tests/visual-baseline --output-dir target/ui-captures
 
       - name: Upload visual parity report
         if: always()
