@@ -187,8 +187,11 @@ export component AppWindow inherits Window {
     Image {
         x: root.ambient_phase ? -18px : 0px;
         y: root.ambient_phase ? -12px : 0px;
-        width: parent.width + 36px;
-        height: parent.height + 24px;
+        // Keep the ambient layer independent from Window's content-size
+        // negotiation. A parent-sized image here can recurse while Slint
+        // resolves the initial Window geometry on some Windows backends.
+        width: 1360px;
+        height: 900px;
         image-fit: cover;
         opacity: 0.96;
         source: root.theme_choice == 0 ? @image-url("backgrounds/ambient-pink.svg")
