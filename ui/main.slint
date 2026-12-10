@@ -78,6 +78,10 @@ export component AppWindow inherits Window {
     in-out property <string> selected_track_artist: "";
     in-out property <string> library_status: "";
     in property <image> selected_playlist_cover;
+    in-out property <bool> import_dialog_open: false;
+    in-out property <string> import_dialog_title: "Импорт музыки";
+    in-out property <string> import_selected_playlist_id: "__new__";
+    in-out property <string> import_new_playlist_title: "Новая музыка";
 
     callback open_playlist(string);
     callback back_to_library();
@@ -96,6 +100,8 @@ export component AppWindow inherits Window {
     callback import_files();
     callback import_folder();
     callback import_files_to_playlist(string);
+    callback confirm_import(string, string);
+    callback cancel_import();
 
     Rectangle {
         background: #0a0a17;
@@ -449,6 +455,69 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        if import_dialog_open : Rectangle {
+            x: 0px; y: 0px; width: 100%; height: 100%;
+            background: #b9000000;
+            Rectangle {
+                width: 560px; height: 520px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                background: #171622; border-width: 1px;
+                border-color: #76506b; border-radius: 22px;
+                VerticalLayout {
+                    padding: 22px; spacing: 12px;
+                    Text { text: root.import_dialog_title; color: #fffaff; font-size: 22px; font-weight: 750; }
+                    Text { text: "Выберите, куда добавить найденные аудиофайлы."; color: #aaa4b4; font-size: 12px; }
+                    Rectangle {
+                        height: 42px;
+                        background: root.import_selected_playlist_id == "__new__" ? #38283a : #211f2c;
+                        border-width: 1px;
+                        border-color: root.import_selected_playlist_id == "__new__" ? #a35c82 : #3b3746;
+                        border-radius: 11px;
+                        HorizontalLayout {
+                            padding-left: 12px; padding-right: 12px;
+                            Text { text: "＋  Создать новый плейлист"; color: #f5c2dc; font-size: 13px; font-weight: 650; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; background: transparent; }
+                            Text { text: root.import_selected_playlist_id == "__new__" ? "✓" : ""; color: #f5c2dc; vertical-alignment: center; }
+                        }
+                        TouchArea { clicked => { root.import_selected_playlist_id = "__new__"; } }
+                    }
+                    if import_selected_playlist_id == "__new__" : LineEdit {
+                        text <=> root.import_new_playlist_title;
+                        placeholder-text: "Название нового плейлиста";
+                        font-size: 13px;
+                    }
+                    Text { text: "Существующие плейлисты"; color: #c5bdcc; font-size: 11px; }
+                    ScrollView {
+                        height: 250px; content-width: parent.width;
+                        VerticalLayout {
+                            spacing: 6px;
+                            for playlist[i] in playlists : if !playlist.is_favorites : Rectangle {
+                                height: 40px;
+                                background: root.import_selected_playlist_id == playlist.id ? #38283a : #211f2c;
+                                border-width: 1px;
+                                border-color: root.import_selected_playlist_id == playlist.id ? #a35c82 : #393544;
+                                border-radius: 10px;
+                                HorizontalLayout {
+                                    padding-left: 12px; padding-right: 12px;
+                                    Text { text: playlist.title; color: #eee8f0; font-size: 12px; vertical-alignment: center; }
+                                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                                    Text { text: root.import_selected_playlist_id == playlist.id ? "✓" : ""; color: #f5c2dc; vertical-alignment: center; }
+                                }
+                                TouchArea { clicked => { root.import_selected_playlist_id = playlist.id; } }
+                            }
+                        }
+                    }
+                    Rectangle { vertical-stretch: 1; background: transparent; }
+                    HorizontalLayout {
+                        alignment: end; spacing: 8px;
+                        GlassButton { label: "Отмена"; quiet: true; clicked => { root.cancel_import(); } }
+                        GlassButton { label: "Импортировать"; clicked => { root.confirm_import(root.import_selected_playlist_id, root.import_new_playlist_title); } }
                     }
                 }
             }

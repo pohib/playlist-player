@@ -123,6 +123,12 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
     window.set_tracks(ModelRc::new(VecModel::from(Vec::<TrackInfo>::new())));
 }
 
+#[derive(Clone, Debug)]
+struct PendingImport {
+    files: Vec<PathBuf>,
+    suggested_title: String,
+}
+
 fn import_audio_paths(
     paths: &[PathBuf],
     covers_dir: &Path,
@@ -171,6 +177,7 @@ fn main() -> anyhow::Result<()> {
     );
 
     let window = AppWindow::new()?;
+    let pending_import = Rc::new(RefCell::new(None::<PendingImport>));
     refresh_window(&window, &library.borrow(), None);
 
     {
@@ -430,107 +437,106 @@ fn main() -> anyhow::Result<()> {
         }
     });
 
+    // Stage import files until the user confirms a destination.
     {
-        let library = Rc::clone(&library);
-        let data_dir = data_dir.clone();
-        let covers_dir = data_dir.join("covers");
+        let pending = Rc::clone(&pending_import);
         let weak = window.as_weak();
         window.on_import_files(move || {
             let Some(paths) = rfd::FileDialog::new()
-                .add_filter(
-                    "Аудиофайлы",
-                    &[
-                        "mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "alac", "ogg", "opus",
-                    ],
-                )
+                .add_filter("Аудиофайлы", &["mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "alac", "ogg", "opus"])
                 .pick_files()
-            else {
-                return;
-            };
-            let (tracks, errors) = import_audio_paths(&paths, &covers_dir);
-            let mut model = library.borrow_mut();
-            let playlist_id = model.singles_id();
-            let added = model.add_local_tracks(&playlist_id, tracks);
-            if added > 0 {
-                persist(&model, &data_dir);
-            }
+            else { return; };
+            if paths.is_empty() { return; }
+            *pending.borrow_mut() = Some(PendingImport {
+                files: paths,
+                suggested_title: "Импортированная музыка".to_owned(),
+            });
             if let Some(window) = weak.upgrade() {
-                refresh_window(&window, &model, Some(&playlist_id));
-                window.set_library_status(
-                    format!("Импортировано: {added} · ошибок: {}", errors.len()).into(),
-                );
-            }
-            if !errors.is_empty() {
-                tracing::warn!(errors = ?errors, "some audio files could not be imported");
+                let current = window.get_selected_playlist_id().to_string();
+                window.set_import_dialog_title("Импорт аудиофайлов".into());
+                window.set_import_new_playlist_title("Импортированная музыка".into());
+                window.set_import_selected_playlist_id(if current.is_empty() { "__new__".into() } else { current.into() });
+                window.set_import_dialog_open(true);
             }
         });
     }
     {
-        let library = Rc::clone(&library);
-        let data_dir = data_dir.clone();
-        let covers_dir = data_dir.join("covers");
+        let pending = Rc::clone(&pending_import);
         let weak = window.as_weak();
         window.on_import_files_to_playlist(move |playlist_id| {
             let Some(paths) = rfd::FileDialog::new()
-                .add_filter(
-                    "Аудиофайлы",
-                    &[
-                        "mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "alac", "ogg", "opus",
-                    ],
-                )
+                .add_filter("Аудиофайлы", &["mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "alac", "ogg", "opus"])
                 .pick_files()
-            else {
-                return;
-            };
-            let (tracks, errors) = import_audio_paths(&paths, &covers_dir);
-            let mut model = library.borrow_mut();
-            let added = model.add_local_tracks(playlist_id.as_str(), tracks);
-            if added > 0 {
-                persist(&model, &data_dir);
-            }
+            else { return; };
+            if paths.is_empty() { return; }
+            *pending.borrow_mut() = Some(PendingImport { files: paths, suggested_title: "Новая музыка".to_owned() });
             if let Some(window) = weak.upgrade() {
-                refresh_window(&window, &model, Some(playlist_id.as_str()));
-                window.set_library_status(
-                    format!("Добавлено в плейлист: {added} · ошибок: {}", errors.len()).into(),
-                );
-            }
-            if !errors.is_empty() {
-                tracing::warn!(errors = ?errors, "some audio files could not be imported");
+                window.set_import_dialog_title("Добавить аудиофайлы".into());
+                window.set_import_new_playlist_title("Новая музыка".into());
+                window.set_import_selected_playlist_id(playlist_id);
+                window.set_import_dialog_open(true);
             }
         });
     }
-
     {
+        let pending = Rc::clone(&pending_import);
+        let weak = window.as_weak();
+        window.on_import_folder(move || {
+            let Some(roots) = rfd::FileDialog::new().pick_folders() else { return; };
+            let mut files = Vec::new();
+            let mut suggested_title = "Музыка".to_owned();
+            for root in roots {
+                if let Some(name) = root.file_name().and_then(|value| value.to_str()) {
+                    suggested_title = name.to_owned();
+                }
+                match playlist_player_native::media::scan_folder(&root) {
+                    Ok(groups) => files.extend(groups.into_iter().flat_map(|group| group.files)),
+                    Err(error) => tracing::warn!(path = %root.display(), %error, "folder scan failed"),
+                }
+            }
+            files.sort();
+            files.dedup();
+            if files.is_empty() { return; }
+            *pending.borrow_mut() = Some(PendingImport { files, suggested_title: suggested_title.clone() });
+            if let Some(window) = weak.upgrade() {
+                window.set_import_dialog_title("Импорт папки с музыкой".into());
+                window.set_import_new_playlist_title(suggested_title.into());
+                window.set_import_selected_playlist_id("__new__".into());
+                window.set_import_dialog_open(true);
+            }
+        });
+    }
+    {
+        let pending = Rc::clone(&pending_import);
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
         let covers_dir = data_dir.join("covers");
         let weak = window.as_weak();
-        window.on_import_folder(move || {
-            let Some(roots) = rfd::FileDialog::new().pick_folders() else { return; };
+        window.on_confirm_import(move |destination, new_title| {
+            let Some(job) = pending.borrow_mut().take() else { return; };
+            let (tracks, errors) = import_audio_paths(&job.files, &covers_dir);
             let mut model = library.borrow_mut();
-            let mut playlist_count = 0usize;
-            let mut track_count = 0usize;
-            let mut error_count = 0usize;
-            for root in roots {
-                match playlist_player_native::media::scan_folder(&root) {
-                    Ok(groups) => for group in groups {
-                        let (tracks, errors) = import_audio_paths(&group.files, &covers_dir);
-                        error_count += errors.len();
-                        if let Some(id) = model.create_folder_playlist(&group.name, tracks) {
-                            playlist_count += 1;
-                            track_count += model.all().iter()
-                                .find(|p| p.get("id").and_then(serde_json::Value::as_str) == Some(id.as_str()))
-                                .and_then(|p| p.get("tracks")).and_then(serde_json::Value::as_array).map_or(0, Vec::len);
-                        }
-                    },
-                    Err(error) => { error_count += 1; tracing::warn!(path = %root.display(), %error, "folder scan failed"); }
-                }
-            }
-            if track_count > 0 { persist(&model, &data_dir); }
+            let destination_id = if destination == "__new__" {
+                model.create_playlist(if new_title.trim().is_empty() { &job.suggested_title } else { new_title.as_str() })
+            } else {
+                destination.to_string()
+            };
+            let added = model.add_local_tracks(&destination_id, tracks);
+            if added > 0 { persist(&model, &data_dir); }
             if let Some(window) = weak.upgrade() {
-                refresh_window(&window, &model, None);
-                window.set_library_status(format!("Плейлистов: {playlist_count} · треков: {track_count} · ошибок: {error_count}").into());
+                window.set_import_dialog_open(false);
+                refresh_window(&window, &model, Some(&destination_id));
+                window.set_library_status(format!("Добавлено: {added} · ошибок: {}", errors.len()).into());
             }
+            if !errors.is_empty() { tracing::warn!(errors = ?errors, "some audio files could not be imported"); }
+        });
+    }
+    {
+        let pending = Rc::clone(&pending_import);
+        let weak = window.as_weak();
+        window.on_cancel_import(move || {
+            pending.borrow_mut().take();
+            if let Some(window) = weak.upgrade() { window.set_import_dialog_open(false); }
         });
     }
 
