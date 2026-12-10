@@ -524,6 +524,45 @@ export component AppWindow inherits Window {
             }
         }
 
+        if settings_open : Rectangle {
+            x: 0px; y: 0px; width: 100%; height: 100%;
+            background: #d00a0612;
+            Rectangle {
+                width: 650px; height: 820px;
+                x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                background: #171326; border-width: 1px; border-color: #514064; border-radius: 24px;
+                VerticalLayout {
+                    padding: 18px; spacing: 10px;
+                    HorizontalLayout {
+                        Text { text: "Настройки"; color: #fffaff; font-size: 16px; font-weight: 750; }
+                        Rectangle { horizontal-stretch: 1; background: transparent; }
+                        Text { text: "Готово"; color: #f044a6; font-size: 12px; }
+                        TouchArea { clicked => { root.settings_open = false; } }
+                    }
+                    Rectangle {
+                        height: 220px; background: #29233d; border-width: 1px; border-color: #4a3d5d; border-radius: 16px;
+                        VerticalLayout {
+                            padding: 14px; spacing: 10px;
+                            Text { text: "ОФОРМЛЕНИЕ"; color: #aaa2b9; font-size: 10px; font-weight: 750; }
+                            HorizontalLayout { spacing: 16px;
+                                Rectangle { width: 42px; height: 42px; background: #d04c9b; border-radius: 99px; border-width: root.theme_choice == 0 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 0; } } }
+                                Rectangle { width: 42px; height: 42px; background: #dc3ba5; border-radius: 99px; border-width: root.theme_choice == 1 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 1; } } }
+                                Rectangle { width: 42px; height: 42px; background: #7548e8; border-radius: 99px; border-width: root.theme_choice == 2 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 2; } } }
+                                Rectangle { width: 42px; height: 42px; background: #279edb; border-radius: 99px; border-width: root.theme_choice == 3 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 3; } } }
+                                Rectangle { width: 42px; height: 42px; background: #29b8a4; border-radius: 99px; border-width: root.theme_choice == 4 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 4; } } }
+                            }
+                            HorizontalLayout { Text { text: "Анимация обложки"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.cover_animation ? "●" : "○"; active: root.cover_animation; clicked => { root.cover_animation = !root.cover_animation; } } }
+                            HorizontalLayout { Text { text: "Спектр в списке треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.spectrum_list ? "●" : "○"; active: root.spectrum_list; clicked => { root.spectrum_list = !root.spectrum_list; } } }
+                            HorizontalLayout { Text { text: "Спектр в мини-плеере"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.spectrum_mini ? "●" : "○"; active: root.spectrum_mini; clicked => { root.spectrum_mini = !root.spectrum_mini; } } }
+                            HorizontalLayout { Text { text: "Спектр в полном плеере"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.spectrum_full ? "●" : "○"; active: root.spectrum_full; clicked => { root.spectrum_full = !root.spectrum_full; } } }
+                        }
+                    }
+                    Rectangle { height: 160px; background: #29233d; border-width: 1px; border-color: #4a3d5d; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 10px; Text { text: "ДИАПАЗОН ШКАЛЫ DBFS"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Диапазон отображения спектра настраивается независимо."; color: #aaa4b4; font-size: 10px; } Text { text: "Список треков                                      −96…0 dBFS"; color: #eee8f2; font-size: 12px; } Text { text: "Мини-плеер                                      −120…0 dBFS"; color: #eee8f2; font-size: 12px; } Text { text: "Полный плеер                                    −144…0 dBFS"; color: #eee8f2; font-size: 12px; } } }
+                    Rectangle { height: 110px; background: #29233d; border-width: 1px; border-color: #4a3d5d; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ГЛАВНЫЙ ЭКРАН"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { Text { text: "Недавно прослушанное"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.recent_section ? "●" : "○"; active: root.recent_section; clicked => { root.recent_section = !root.recent_section; } } } HorizontalLayout { Text { text: "Время и запуски треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.play_time_section ? "●" : "○"; active: root.play_time_section; clicked => { root.play_time_section = !root.play_time_section; } } } } }
+                    Rectangle { height: 72px; background: #29233d; border-width: 1px; border-color: #4a3d5d; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ВОСПРОИЗВЕДЕНИЕ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Скорость воспроизведения"; color: #eee8f2; font-size: 12px; } } }
+                }
+            }
+        }
         if playlist_manager_open : Rectangle {
             x: 0px; y: 0px; width: 100%; height: 100%;
             background: #b9000000;
