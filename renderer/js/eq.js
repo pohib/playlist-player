@@ -493,6 +493,11 @@ export class SpectrumModel {
     if (!this.buf?.length) { this.edges = null; this.ranges = null; return; }
     const binHz = this.sr / (2 * this.buf.length), topHz = Math.min(this.maxFrequency, this.sr * 0.49);
     this.edges = new Float64Array(BARS + 1);
+    // Keep the public logarithmic frequency edges populated for graph labels,
+    // diagnostics and tests; ranges below are independently mapped per FFT.
+    for (let i = 0; i <= BARS; i++) {
+      this.edges[i] = this.minFrequency * Math.pow(topHz / this.minFrequency, i / BARS) / binHz;
+    }
     const makeRanges = (buffer) => {
       if (!buffer?.length) return null;
       const binHz = this.sr / (2 * buffer.length), ranges = new Uint32Array(BARS * 2);
