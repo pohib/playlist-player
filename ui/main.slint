@@ -46,6 +46,9 @@ export component AppWindow inherits Window {
     in-out property <string> selected_playlist_id: "";
     in-out property <string> new_playlist_title: "";
     in-out property <string> rename_playlist_title: "";
+    in-out property <string> selected_track_id: "";
+    in-out property <string> selected_track_title: "";
+    in-out property <string> selected_track_artist: "";
     callback open_playlist(string);
     callback back_to_library();
     callback create_playlist(string);
@@ -55,6 +58,8 @@ export component AppWindow inherits Window {
     callback move_playlist(string, int);
     callback duplicate_playlist(string);
     callback delete_track(string);
+    callback select_track(string);
+    callback update_track(string, string, string, string);
     callback toggle_favorite(string);
     callback move_track(string, int);
     callback sort_tracks(string);
@@ -254,6 +259,31 @@ export component AppWindow inherits Window {
                         AccentButton { label: "По длительности"; quiet: true; clicked => { root.sort_tracks("duration"); } }
                         AccentButton { label: "Обратно"; quiet: true; clicked => { root.sort_tracks("reverse"); } }
                     }
+                    if selected_track_id != "" : Rectangle {
+                        height: 48px;
+                        background: #19151f;
+                        border-width: 1px;
+                        border-color: #5b354d;
+                        border-radius: 9px;
+                        HorizontalLayout {
+                            padding: 6px;
+                            spacing: 8px;
+                            LineEdit {
+                                text <=> root.selected_track_title;
+                                placeholder-text: "Название";
+                                font-size: 12px;
+                            }
+                            LineEdit {
+                                text <=> root.selected_track_artist;
+                                placeholder-text: "Исполнитель";
+                                font-size: 12px;
+                            }
+                            AccentButton {
+                                label: "Сохранить трек";
+                                clicked => { root.update_track(root.selected_playlist_id, root.selected_track_id, root.selected_track_title, root.selected_track_artist); }
+                            }
+                        }
+                    }
                     ScrollView {
                         VerticalLayout {
                             spacing: 4px;
@@ -278,6 +308,7 @@ export component AppWindow inherits Window {
                                         spacing: 3px;
                                         Text { text: track.title; color: #f2eff5; font-size: 13px; }
                                         Text { text: track.artist; color: #918d9c; font-size: 11px; }
+                                        TouchArea { clicked => { root.select_track(track.id); } }
                                     }
                                     Rectangle { horizontal-stretch: 1; background: transparent; }
                                     Text { text: track.duration; color: #8f8b9b; font-size: 11px; vertical-alignment: center; }
