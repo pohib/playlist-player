@@ -257,18 +257,40 @@ fn main() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let weak = window.as_weak();
         window.on_select_track(move |track_id| {
-            let Some(window) = weak.upgrade() else { return; };
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
             let playlist_id = window.get_selected_playlist_id().to_string();
             let model = library.borrow();
-            let track = model.all().iter()
-                .find(|p| p.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id.as_str()))
+            let track = model
+                .all()
+                .iter()
+                .find(|p| {
+                    p.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id.as_str())
+                })
                 .and_then(|p| p.get("tracks"))
                 .and_then(serde_json::Value::as_array)
-                .and_then(|tracks| tracks.iter().find(|t| t.get("id").and_then(serde_json::Value::as_str) == Some(track_id.as_str())));
+                .and_then(|tracks| {
+                    tracks.iter().find(|t| {
+                        t.get("id").and_then(serde_json::Value::as_str) == Some(track_id.as_str())
+                    })
+                });
             if let Some(track) = track {
                 window.set_selected_track_id(track_id);
-                window.set_selected_track_title(track.get("title").and_then(serde_json::Value::as_str).unwrap_or("").into());
-                window.set_selected_track_artist(track.get("artist").and_then(serde_json::Value::as_str).unwrap_or("").into());
+                window.set_selected_track_title(
+                    track
+                        .get("title")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("")
+                        .into(),
+                );
+                window.set_selected_track_artist(
+                    track
+                        .get("artist")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("")
+                        .into(),
+                );
             }
         });
     }
@@ -278,7 +300,12 @@ fn main() -> anyhow::Result<()> {
         let weak = window.as_weak();
         window.on_update_track(move |playlist_id, track_id, title, artist| {
             let mut model = library.borrow_mut();
-            if model.update_track(playlist_id.as_str(), track_id.as_str(), title.as_str(), artist.as_str()) {
+            if model.update_track(
+                playlist_id.as_str(),
+                track_id.as_str(),
+                title.as_str(),
+                artist.as_str(),
+            ) {
                 persist(&model, &data_dir);
                 if let Some(window) = weak.upgrade() {
                     refresh_window(&window, &model, Some(playlist_id.as_str()));
