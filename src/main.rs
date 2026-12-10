@@ -6,8 +6,17 @@ use playlist_player_native::{
 };
 use serde_json::json;
 use slint::{ModelRc, VecModel};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::{cell::RefCell, rc::Rc};
+
+thread_local! {
+    // Covers are immutable UUID-named files in the native cache. Reuse decoded
+    // Slint images across library refreshes instead of reopening them on every
+    // playlist mutation; cap the cache to keep memory bounded.
+    static COVER_CACHE: RefCell<HashMap<PathBuf, slint::Image>> =
+        RefCell::new(HashMap::new());
+}
 
 fn format_duration(seconds: u64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
@@ -26,7 +35,19 @@ fn playlist_cover_image(playlist: &serde_json::Value) -> slint::Image {
     let Some(path) = custom.or(track_cover) else {
         return slint::Image::default();
     };
-    slint::Image::load_from_path(Path::new(path)).unwrap_or_default()
+    let path = PathBuf::from(path);
+    COVER_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if let Some(image) = cache.get(&path) {
+            return image.clone();
+        }
+        let image = slint::Image::load_from_path(Path::new(&path)).unwrap_or_default();
+        if cache.len() >= 256 {
+            cache.clear();
+        }
+        cache.insert(path, image.clone());
+        image
+    })
 }
 
 fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&str>) {
