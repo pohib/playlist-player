@@ -389,6 +389,36 @@ fn run_app() -> anyhow::Result<()> {
     );
 
     let window = AppWindow::new()?;
+    if let Some(preferences) = storage::load_state(&data_dir, "prefs.json")? {
+        window.set_theme_choice(preferences["themeChoice"].as_i64().unwrap_or(0).clamp(0, 4) as i32);
+        window.set_cover_animation(preferences["coverAnimation"].as_bool().unwrap_or(true));
+        window.set_spectrum_list(preferences["spectrumList"].as_bool().unwrap_or(true));
+        window.set_spectrum_mini(preferences["spectrumMini"].as_bool().unwrap_or(true));
+        window.set_spectrum_full(preferences["spectrumFull"].as_bool().unwrap_or(true));
+        window.set_recent_section(preferences["recentSection"].as_bool().unwrap_or(false));
+        window.set_play_time_section(preferences["playTimeSection"].as_bool().unwrap_or(false));
+        window.set_eq_enabled(preferences["eqEnabled"].as_bool().unwrap_or(true));
+    }
+    {
+        let weak = window.as_weak();
+        let preferences_dir = data_dir.clone();
+        window.on_preferences_changed(move || {
+            let Some(window) = weak.upgrade() else { return; };
+            let preferences = json!({
+                "themeChoice": window.get_theme_choice(),
+                "coverAnimation": window.get_cover_animation(),
+                "spectrumList": window.get_spectrum_list(),
+                "spectrumMini": window.get_spectrum_mini(),
+                "spectrumFull": window.get_spectrum_full(),
+                "recentSection": window.get_recent_section(),
+                "playTimeSection": window.get_play_time_section(),
+                "eqEnabled": window.get_eq_enabled()
+            });
+            if let Err(error) = storage::save_state(&preferences_dir, "prefs.json", &preferences) {
+                tracing::error!(%error, "could not save preferences");
+            }
+        });
+    }
     let pending_import = Rc::new(RefCell::new(None::<PendingImport>));
     let import_busy = Rc::new(RefCell::new(false));
     let (import_tx, import_rx) =
