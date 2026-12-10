@@ -9,6 +9,8 @@ use slint::{ModelRc, VecModel};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::{cell::RefCell, rc::Rc};
+use std::sync::mpsc;
+use std::time::Duration;
 
 thread_local! {
     // Covers are immutable UUID-named files in the native cache. Reuse decoded
@@ -199,6 +201,47 @@ fn main() -> anyhow::Result<()> {
 
     let window = AppWindow::new()?;
     let pending_import = Rc::new(RefCell::new(None::<PendingImport>));
+    let import_busy = Rc::new(RefCell::new(false));
+    let (import_tx, import_rx) = mpsc::channel::<(String, String, Vec<serde_json::Value>, Vec<String>)>();
+
+    // Metadata probing and cover extraction run off the UI thread. A lightweight
+    // Slint timer only polls the result channel; all model and widget mutations
+    // remain on the event-loop thread.
+    let import_library = Rc::clone(&library);
+    let import_data_dir = data_dir.clone();
+    let import_window = window.as_weak();
+    let import_busy_for_timer = Rc::clone(&import_busy);
+    let mut import_result_timer = slint::Timer::default();
+    import_result_timer.start(slint::TimerMode::Repeated, Duration::from_millis(100), move || {
+        let Ok((destination, new_title, tracks, errors)) = import_rx.try_recv() else {
+            return;
+        };
+        *import_busy_for_timer.borrow_mut() = false;
+        let mut model = import_library.borrow_mut();
+        let destination_id = if destination == "__new__" {
+            model.create_playlist(if new_title.trim().is_empty() {
+                "Импортированная музыка"
+            } else {
+                new_title.as_str()
+            })
+        } else {
+            destination
+        };
+        let added = model.add_local_tracks(&destination_id, tracks);
+        if added > 0 {
+            persist(&model, &import_data_dir);
+        }
+        if let Some(window) = import_window.upgrade() {
+            window.set_import_dialog_open(false);
+            refresh_window(&window, &model, Some(&destination_id));
+            window.set_library_status(
+                format!("Добавлено: {added} · ошибок: {}", errors.len()).into(),
+            );
+        }
+        if !errors.is_empty() {
+            tracing::warn!(errors = ?errors, "some audio files could not be imported");
+        }
+    });
     refresh_window(&window, &library.borrow(), None);
 
     {
@@ -566,36 +609,39 @@ fn main() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
         let covers_dir = data_dir.join("covers");
+        let tx = import_tx.clone();
+        let busy = Rc::clone(&import_busy);
         let weak = window.as_weak();
         window.on_confirm_import(move |destination, new_title| {
+            if *busy.borrow() {
+                return;
+            }
             let Some(job) = pending.borrow_mut().take() else {
                 return;
             };
-            let (tracks, errors) = import_audio_paths(&job.files, &covers_dir);
-            let mut model = library.borrow_mut();
-            let destination_id = if destination == "__new__" {
-                model.create_playlist(if new_title.trim().is_empty() {
-                    &job.suggested_title
-                } else {
-                    new_title.as_str()
-                })
-            } else {
-                destination.to_string()
-            };
-            let added = model.add_local_tracks(&destination_id, tracks);
-            if added > 0 {
-                persist(&model, &data_dir);
-            }
+            *busy.borrow_mut() = true;
             if let Some(window) = weak.upgrade() {
-                window.set_import_dialog_open(false);
-                refresh_window(&window, &model, Some(&destination_id));
-                window.set_library_status(
-                    format!("Добавлено: {added} · ошибок: {}", errors.len()).into(),
-                );
+                window.set_library_status(format!("Обрабатываем {} файлов…", job.files.len()).into());
             }
-            if !errors.is_empty() {
-                tracing::warn!(errors = ?errors, "some audio files could not be imported");
-            }
+            let tx = tx.clone();
+            let destination = destination.to_string();
+            let new_title = if new_title.trim().is_empty() {
+                job.suggested_title
+            } else {
+                new_title.to_string()
+            };
+            std::thread::Builder::new()
+                .name("playlist-import".to_owned())
+                .spawn(move || {
+                    let (tracks, errors) = import_audio_paths(&job.files, &covers_dir);
+                    if tx.send((destination, new_title, tracks, errors)).is_err() {
+                        tracing::debug!("import result receiver was dropped");
+                    }
+                })
+                .unwrap_or_else(|error| {
+                    *busy.borrow_mut() = false;
+                    tracing::error!(%error, "could not start background import");
+                });
         });
     }
     {
