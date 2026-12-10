@@ -272,7 +272,28 @@ fn persist(library: &Library, data_dir: &std::path::Path) {
     }
 }
 
-fn main() -> anyhow::Result<()> {
+fn main() {
+    std::panic::set_hook(Box::new(|panic_info| {
+        let details = panic_info.to_string();
+        let _ = rfd::MessageDialog::new()
+            .set_title("Playlist Player — ошибка запуска")
+            .set_description(&format!("Приложение аварийно завершилось. Передайте этот текст разработчику:\n\n{details}"))
+            .set_level(rfd::MessageLevel::Error)
+            .show();
+    }));
+
+    if let Err(error) = run_app() {
+        let details = format!("{error:#}");
+        tracing::error!(%details, "application startup failed");
+        let _ = rfd::MessageDialog::new()
+            .set_title("Playlist Player — не удалось запуститься")
+            .set_description(&format!("Приложение не смогло запуститься:\n\n{details}"))
+            .set_level(rfd::MessageLevel::Error)
+            .show();
+    }
+}
+
+fn run_app() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
