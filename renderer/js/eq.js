@@ -76,13 +76,22 @@ function biquadCoefficients(type, frequency, q, gainDb, sampleRate) {
   }
   return [b0/a0,b1/a0,b2/a0,a1/a0,a2/a0];
 }
-function biquadMagnitudeDb(coefficients, frequency, sampleRate) {
-  const w=2*Math.PI*frequency/sampleRate, c=Math.cos(w), s=Math.sin(w), c2=Math.cos(2*w), s2=Math.sin(2*w);
+function biquadMagnitudeDb(coefficients, cosW, sinW, cos2W, sin2W) {
   const [b0,b1,b2,a1,a2]=coefficients;
-  const nr=b0+b1*c+b2*c2, ni=-b1*s-b2*s2;
-  const dr=1+a1*c+a2*c2, di=-a1*s-a2*s2;
+  const nr=b0+b1*cosW+b2*cos2W, ni=-b1*sinW-b2*sin2W;
+  const dr=1+a1*cosW+a2*cos2W, di=-a1*sinW-a2*sin2W;
   const magnitude=Math.hypot(nr,ni)/Math.max(1e-12,Math.hypot(dr,di));
   return 20*Math.log10(Math.max(1e-12,magnitude));
+}
+function makeResponseGrid(count, sampleRate, maxFrequency) {
+  const frequencies=new Float32Array(count), cosW=new Float32Array(count), sinW=new Float32Array(count);
+  const cos2W=new Float32Array(count), sin2W=new Float32Array(count);
+  for(let i=0;i<count;i++) {
+    const frequency=EQ.minF*Math.pow(maxFrequency/EQ.minF,i/(count-1)), w=2*Math.PI*frequency/sampleRate;
+    const c=Math.cos(w), s=Math.sin(w);
+    frequencies[i]=frequency; cosW[i]=c; sinW[i]=s; cos2W[i]=c*c-s*s; sin2W[i]=2*c*s;
+  }
+  return {frequencies,cosW,sinW,cos2W,sin2W};
 }
 
 /**
@@ -92,9 +101,9 @@ function biquadMagnitudeDb(coefficients, frequency, sampleRate) {
  */
 export function calculateEqPhaseResponseRadians(state, { sampleRate = 48000, points = 2048 } = {}) {
   const count = Math.max(16, Math.floor(points));
-  const frequencies = new Float32Array(count);
-  const phaseRadians = new Float32Array(count);
   const maxFrequency = Math.min(EQ.maxF, sampleRate * 0.49);
+  const grid=makeResponseGrid(count,sampleRate,maxFrequency), frequencies=grid.frequencies;
+  const phaseRadians = new Float32Array(count);
   const butterworthQ = { 12:[.7071], 24:[.5412,1.3065], 36:[.5176,.7071,1.9319], 48:[.5098,.6013,.8999,2.5629] };
   const chains = [];
   if (state.enabled !== false) for (let band = 0; band < Math.min(EQ.maxBands, state.gains?.length || EQ.bands); band++) {
@@ -113,13 +122,13 @@ export function calculateEqPhaseResponseRadians(state, { sampleRate = 48000, poi
   for (let i = 0; i < count; i++) {
     const frequency = EQ.minF * Math.pow(maxFrequency / EQ.minF, i / (count - 1));
     frequencies[i] = frequency;
-    const w = 2 * Math.PI * frequency / sampleRate;
+    const c=grid.cosW[i], s=grid.sinW[i], c2=grid.cos2W[i], s2=grid.sin2W[i];
     let phase = 0;
     for (const chain of chains) for (const [b0,b1,b2,a1,a2] of chain) {
-      const nr = b0 + b1 * Math.cos(w) + b2 * Math.cos(2 * w);
-      const ni = -b1 * Math.sin(w) - b2 * Math.sin(2 * w);
-      const dr = 1 + a1 * Math.cos(w) + a2 * Math.cos(2 * w);
-      const di = -a1 * Math.sin(w) - a2 * Math.sin(2 * w);
+      const nr = b0 + b1*c + b2*c2;
+      const ni = -b1*s - b2*s2;
+      const dr = 1 + a1*c + a2*c2;
+      const di = -a1*s - a2*s2;
       phase += Math.atan2(ni, nr) - Math.atan2(di, dr);
     }
     phaseRadians[i] = phase;
@@ -129,9 +138,8 @@ export function calculateEqPhaseResponseRadians(state, { sampleRate = 48000, poi
 
 /** Sample the real cascaded EQ response, respecting master, BYP and Solo states. */
 export function calculateEqResponseDb(state, { sampleRate = 48000, points = 2048 } = {}) {
-  const count=Math.max(16,Math.floor(points)), frequencies=new Float32Array(count), responseDb=new Float32Array(count);
-  const maxFrequency=Math.min(EQ.maxF,sampleRate*.49);
-  for(let i=0;i<count;i++) frequencies[i]=EQ.minF*Math.pow(maxFrequency/EQ.minF,i/(count-1));
+  const count=Math.max(16,Math.floor(points)), responseDb=new Float32Array(count);
+  const maxFrequency=Math.min(EQ.maxF,sampleRate*.49), grid=makeResponseGrid(count,sampleRate,maxFrequency), frequencies=grid.frequencies;
   const butterworthQ={12:[.7071],24:[.5412,1.3065],36:[.5176,.7071,1.9319],48:[.5098,.6013,.8999,2.5629]};
   const active=state.enabled!==false;
   const chains=[];
@@ -147,7 +155,7 @@ export function calculateEqResponseDb(state, { sampleRate = 48000, points = 2048
   }
   for(let i=0;i<count;i++) {
     let total=0;
-    for(const chain of chains) for(const coefficients of chain) total+=biquadMagnitudeDb(coefficients,frequencies[i],sampleRate);
+    for(const chain of chains) for(const coefficients of chain) total+=biquadMagnitudeDb(coefficients,grid.cosW[i],grid.sinW[i],grid.cos2W[i],grid.sin2W[i]);
     responseDb[i]=total;
   }
   return { frequencies, responseDb };
