@@ -176,8 +176,12 @@ def compare(reference: Path, actual: Path, output: Path,
     diff = ImageChops.difference(ref, got)
     diff.save(output)
     stat = ImageStat.Stat(diff)
+    base_width, base_height = 1360, 900
+    scale_x, scale_y = ref.width / base_width, ref.height / base_height
     region_results: dict[str, Any] = {}
     for name, (x, y, width, height) in regions.items():
+        x, y = round(x * scale_x), round(y * scale_y)
+        width, height = round(width * scale_x), round(height * scale_y)
         ref_crop = ref.crop((x, y, x + width, y + height))
         got_crop = got.crop((x, y, x + width, y + height))
         crop_diff = ImageChops.difference(ref_crop, got_crop)
@@ -216,12 +220,12 @@ def main() -> None:
 
     captures = [
         ("main", main_reference, False, 8091, {
-            "topbar": (0, 0, 1500, 64),
+            "topbar": (0, 0, 1360, 64),
             "playlist_grid": (30, 100, 1200, 400),
-            "mini_player": (0, 840, 1500, 160),
+            "mini_player": (0, 740, 1360, 160),
         }),
         ("settings", settings_reference, True, 8092, {
-            "settings_panel": (420, 0, 660, 1000),
+            "settings_panel": (350, 0, 660, 900),
         }),
     ]
     report: dict[str, Any] = {"mode": "report-only", "screens": {}}
