@@ -109,10 +109,34 @@ def wait_for_server(port: int, process: subprocess.Popen[str]) -> str | None:
     raise RuntimeError(f"Slint MCP server did not start: {last_error}")
 
 
-def capture(executable: Path, port: int, settings: bool, output: Path) -> None:
+def extract_visual_fixtures(reference: Path, output_dir: Path) -> dict[str, Path]:
+    """Reuse the exact Electron artwork so diffs measure layout, not unrelated cover art."""
+    image = Image.open(reference).convert("RGB")
+    sx, sy = image.width / 1500, image.height / 1000
+    boxes = {
+        "cover_0": (60, 173, 294, 408),
+        "cover_1": (348, 173, 582, 408),
+        "cover_2": (635, 173, 870, 408),
+        "cover_3": (923, 173, 1158, 408),
+        "track_cover": (58, 878, 113, 933),
+    }
+    fixtures: dict[str, Path] = {}
+    for name, (left, top, right, bottom) in boxes.items():
+        box = (round(left * sx), round(top * sy), round(right * sx), round(bottom * sy))
+        path = output_dir / f"fixture-{name}.png"
+        image.crop(box).save(path)
+        fixtures[name] = path
+    return fixtures
+
+
+def capture(executable: Path, port: int, settings: bool, output: Path,
+            fixtures: dict[str, Path]) -> None:
     env = os.environ.copy()
     env.update({"SLINT_BACKEND": "headless", "SLINT_MCP_PORT": str(port),
                 "SLINT_EMIT_DEBUG_INFO": "1"})
+    for index in range(4):
+        env[f"PLAYLIST_PLAYER_VISUAL_COVER_{index}"] = str(fixtures[f"cover_{index}"])
+    env["PLAYLIST_PLAYER_VISUAL_TRACK_COVER"] = str(fixtures["track_cover"])
     command = [str(executable)] + (["--settings"] if settings else [])
     process = subprocess.Popen(command, env=env, stdout=subprocess.DEVNULL,
                                stderr=subprocess.PIPE, text=True)
@@ -141,7 +165,8 @@ def capture(executable: Path, port: int, settings: bool, output: Path) -> None:
             process.wait(timeout=5)
 
 
-def compare(reference: Path, actual: Path, output: Path, region: tuple[int, int, int, int]) -> dict[str, Any]:
+def compare(reference: Path, actual: Path, output: Path,
+            regions: dict[str, tuple[int, int, int, int]]) -> dict[str, Any]:
     ref = Image.open(reference).convert("RGB")
     got = Image.open(actual).convert("RGB")
     original_size = got.size
@@ -151,24 +176,26 @@ def compare(reference: Path, actual: Path, output: Path, region: tuple[int, int,
     diff = ImageChops.difference(ref, got)
     diff.save(output)
     stat = ImageStat.Stat(diff)
-    base_width, base_height = 1360, 900
-    scale_x, scale_y = ref.width / base_width, ref.height / base_height
-    x, y, width, height = region
-    x, y = round(x * scale_x), round(y * scale_y)
-    width, height = round(width * scale_x), round(height * scale_y)
-    ref_crop = ref.crop((x, y, x + width, y + height))
-    got_crop = got.crop((x, y, x + width, y + height))
-    crop_diff = ImageChops.difference(ref_crop, got_crop)
-    crop_stat = ImageStat.Stat(crop_diff)
-    pixels = list(crop_diff.convert("L").getdata())
+    region_results: dict[str, Any] = {}
+    for name, (x, y, width, height) in regions.items():
+        ref_crop = ref.crop((x, y, x + width, y + height))
+        got_crop = got.crop((x, y, x + width, y + height))
+        crop_diff = ImageChops.difference(ref_crop, got_crop)
+        crop_stat = ImageStat.Stat(crop_diff)
+        pixels = list(crop_diff.convert("L").getdata())
+        region_results[name] = {
+            "bounds": {"x": x, "y": y, "width": width, "height": height},
+            "mae_rgb": round(sum(crop_stat.mean) / 3, 3),
+            "changed_pixels_over_24": round(
+                sum(value > 24 for value in pixels) * 100 / len(pixels), 2
+            ),
+        }
     return {
         "reference": str(reference.name),
         "reference_size": list(ref.size),
         "captured_size_before_normalization": list(original_size),
         "mae_rgb": round(sum(stat.mean) / 3, 3),
-        "changed_pixels_over_24": round(sum(value > 24 for value in pixels) * 100 / len(pixels), 2),
-        "region": {"x": x, "y": y, "width": width, "height": height},
-        "region_mae_rgb": round(sum(crop_stat.mean) / 3, 3),
+        "regions": region_results,
     }
 
 
@@ -180,19 +207,29 @@ def main() -> None:
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
-    captures = [
-        ("main", "electron-version.png", False, 8091, (0, 0, 1360, 64)),
-        ("settings", "electron-settings.png", True, 8092, (350, 35, 660, 830)),
-    ]
-    report: dict[str, Any] = {"mode": "report-only", "screens": {}}
-    for name, reference_name, settings, port, region in captures:
-        reference = args.baseline_dir / reference_name
+    main_reference = args.baseline_dir / "electron-version.png"
+    settings_reference = args.baseline_dir / "electron-settings.png"
+    for reference in (main_reference, settings_reference):
         if not reference.is_file():
             raise FileNotFoundError(f"Missing canonical Electron screenshot: {reference}")
+    fixtures = extract_visual_fixtures(main_reference, args.output_dir)
+
+    captures = [
+        ("main", main_reference, False, 8091, {
+            "topbar": (0, 0, 1500, 64),
+            "playlist_grid": (30, 100, 1200, 400),
+            "mini_player": (0, 840, 1500, 160),
+        }),
+        ("settings", settings_reference, True, 8092, {
+            "settings_panel": (420, 0, 660, 1000),
+        }),
+    ]
+    report: dict[str, Any] = {"mode": "report-only", "screens": {}}
+    for name, reference, settings, port, regions in captures:
         actual = args.output_dir / f"rust-{name}.png"
-        capture(args.exe.resolve(), port, settings, actual)
+        capture(args.exe.resolve(), port, settings, actual, fixtures)
         report["screens"][name] = compare(
-            reference, actual, args.output_dir / f"diff-{name}.png", region
+            reference, actual, args.output_dir / f"diff-{name}.png", regions
         )
     report_path = args.output_dir / "visual-diff-report.json"
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
