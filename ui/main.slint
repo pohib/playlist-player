@@ -324,13 +324,13 @@ export component AppWindow inherits Window {
                                     flex-wrap: wrap;
                                     spacing-horizontal: 22px;
                                     spacing-vertical: 24px;
-                                    alignment: start;
+                                    alignment: stretch;
                                     cross-axis-alignment: start;
                                     for playlist[i] in playlists : Rectangle {
                                         preferred-width: 227px;
                                         min-width: 188px;
                                         max-width: 292px;
-                                        flex-grow: 1;
+                                        horizontal-stretch: 1;
                                         height: self.width + 66px;
                                         background: transparent;
                                         border-width: 0px;
