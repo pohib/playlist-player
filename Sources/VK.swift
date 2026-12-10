@@ -486,7 +486,7 @@ final class VKClient {
         guard let owner = int(item["owner_id"]), let id = int(item["id"]) else { return nil }
         let artist = (item["artist"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let title = (item["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !artist.isEmpty, !title.isEmpty else { return nil }
+        guard !artist.isEmpty, !title.isEmpty, artist.lowercased() != "null", title.lowercased() != "null" else { return nil }
         return Track(source: .vk, artist: artist, title: title,
                      duration: max(0, int(item["duration"]) ?? 0),
                      coverURL: cover(from: item),
