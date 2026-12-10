@@ -250,13 +250,16 @@ export component AppWindow inherits Window {
                 }
             }
 
-            Rectangle {
-                background: transparent;
-                VerticalLayout {
-                    // Electron .content-inner is max-width: 1280px with 28px
-                    // inner padding. Keep the content centered at wide window sizes.
-                    padding-left: root.width > 1336px ? (root.width - 1280px) / 2 + 28px : 28px;
-                    padding-right: root.width > 1336px ? (root.width - 1280px) / 2 + 28px : 28px;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    max-width: 1336px;
+                    background: transparent;
+                    VerticalLayout {
+                    // Electron .content-inner: 1280px content plus 28px gutters.
+                    padding-left: 28px;
+                    padding-right: 28px;
                     padding-top: 8px;
                     padding-bottom: 130px;
                     spacing: 12px;
@@ -329,9 +332,11 @@ export component AppWindow inherits Window {
                                     for playlist[i] in playlists : Rectangle {
                                         preferred-width: 227px;
                                         min-width: 188px;
-                                        max-width: 292px;
+                                        max-width: 227px;
                                         horizontal-stretch: 1;
-                                        height: self.width + 66px;
+                                        // Fixed card height avoids a Flexbox width/height
+                                        // layout-cache cycle while preserving the 227px tile.
+                                        height: 293px;
                                         background: transparent;
                                         border-width: 0px;
                                         border-radius: 18px;
@@ -539,6 +544,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
