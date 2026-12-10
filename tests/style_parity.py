@@ -120,7 +120,7 @@ class ElectronStyleParity(unittest.TestCase):
         card = SLINT[card_start:card_end]
         self.assertIn("preferred-width: 227px", card)
         self.assertIn("min-width: 188px", card)
-        self.assertIn("flex-grow: 1", card)
+        self.assertIn("horizontal-stretch: 1", card)
         self.assertIn("height: parent.width", card)
         self.assertIn("background: transparent", card)
         content_padding = re.search(r"padding-left: root\.width > 1336px \? ([^;]+);", SLINT)
