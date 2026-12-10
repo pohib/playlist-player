@@ -339,24 +339,21 @@ export component AppWindow inherits Window {
                                         // Slint rejects width together with min-width/max-width.
                                         // The fixed preferred width is sufficient for this tile.
                                         width: 227px;
-                                        // Fixed card height avoids a Flexbox width/height
-                                        // layout-cache cycle while preserving the 227px tile.
-                                        height: 293px;
-                                        background: transparent;
-                                        border-width: 0px;
+                                        // Match Electron's padded glass playlist card while
+                                        // keeping all dimensions independent of Flexbox feedback.
+                                        height: 275px;
+                                        background: @linear-gradient(145deg, #ffffff0d, #ffffff05);
+                                        border-width: 1px;
+                                        border-color: #ffffff12;
                                         border-radius: 18px;
                                         VerticalLayout {
-                                            // Let Flexbox assign the card width before its
-                                            // children report layout constraints. A 100%-width
-                                            // layout here feeds its own assigned width back into
-                                            // Flexbox's intrinsic-size calculation.
-                                            padding: 0px;
-                                            spacing: 9px;
+                                            padding: 10px;
+                                            spacing: 11px;
                                             Rectangle {
-                                                // A fixed square cover avoids asking the repeated
-                                                // Flexbox item for its width during layout-info.
-                                                width: 227px;
-                                                height: 227px;
+                                                // Fixed inner cover size mirrors the 10px
+                                                // Electron card inset at the reference viewport.
+                                                width: 205px;
+                                                height: 205px;
                                                 background: playlist.cover.width == 0 ? @linear-gradient(135deg, root.theme_accent, root.theme_accent_secondary) : root.theme_surface_raised;
                                                 border-width: 1px;
                                                 border-color: #ffffff1f;
