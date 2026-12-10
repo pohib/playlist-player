@@ -63,8 +63,8 @@ export class Player {
     const preAn = ctx.createAnalyser(); preAn.fftSize = 8192; preAn.smoothingTimeConstant = 0; preAn.minDecibels = -110; preAn.maxDecibels = 0;
     const an = ctx.createAnalyser(); an.fftSize = 8192; an.smoothingTimeConstant = 0; an.minDecibels = -110; an.maxDecibels = 0;
     // Short-window analyzers preserve transient timing at 16384/32768 FFT sizes.
-    const preFastAn = ctx.createAnalyser(); preFastAn.fftSize = 4096; preFastAn.smoothingTimeConstant = 0; preFastAn.minDecibels = -110; preFastAn.maxDecibels = 0;
-    const fastAn = ctx.createAnalyser(); fastAn.fftSize = 4096; fastAn.smoothingTimeConstant = 0; fastAn.minDecibels = -110; fastAn.maxDecibels = 0;
+    const preFastAn = ctx.createAnalyser(); preFastAn.fftSize = 2048; preFastAn.smoothingTimeConstant = 0; preFastAn.minDecibels = -110; preFastAn.maxDecibels = 0;
+    const fastAn = ctx.createAnalyser(); fastAn.fftSize = 2048; fastAn.smoothingTimeConstant = 0; fastAn.minDecibels = -110; fastAn.maxDecibels = 0;
     src.connect(preAn); src.connect(preFastAn); preAn.connect(inp); out.connect(an); out.connect(fastAn); an.connect(ctx.destination);
     const inputMeterSplitter = ctx.createChannelSplitter(2), outputMeterSplitter = ctx.createChannelSplitter(2);
     const makeMeterChannels = (splitter) => [0, 1].map((channel) => {
