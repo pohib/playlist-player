@@ -78,7 +78,9 @@ export component AppWindow inherits Window {
     in-out property <string> selected_track_artist: "";
     in-out property <string> library_status: "";
     in property <image> selected_playlist_cover;
-    in-out property <bool> ambient_phase: false;\n    in-out property <string> search_query: "";\n    in-out property <bool> add_menu_open: false;
+    in-out property <bool> ambient_phase: false;
+    in-out property <string> search_query: "";
+    in-out property <bool> add_menu_open: false;
     in-out property <bool> import_dialog_open: false;
     in-out property <string> import_dialog_title: "Импорт музыки";
     in-out property <string> import_selected_playlist_id: "__new__";
@@ -102,7 +104,8 @@ export component AppWindow inherits Window {
     callback import_folder();
     callback import_files_to_playlist(string);
     callback confirm_import(string, string);
-    callback cancel_import();\n    callback search_changed(string);
+    callback cancel_import();
+    callback search_changed(string);
 
     // Low-frequency ambient motion is isolated to three translucent layers.
     // The timer changes targets only once per cycle; the UI is not polled per frame.
