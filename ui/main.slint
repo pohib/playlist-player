@@ -332,9 +332,9 @@ export component AppWindow inherits Window {
                                     for playlist[i] in playlists : Rectangle {
                                         // Fixed tile geometry keeps Flexbox intrinsic-size
                                         // queries independent from the repeated item's width cache.
+                                        // Slint rejects width together with min-width/max-width.
+                                        // The fixed preferred width is sufficient for this tile.
                                         width: 227px;
-                                        min-width: 227px;
-                                        max-width: 227px;
                                         // Fixed card height avoids a Flexbox width/height
                                         // layout-cache cycle while preserving the 227px tile.
                                         height: 293px;
