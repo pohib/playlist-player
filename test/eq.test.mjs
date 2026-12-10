@@ -137,7 +137,7 @@ for (let frame = 121; frame <= 240; frame++) oneTwentyFps.model.update(frame * 1
 assert.ok(Math.abs(sixtyFps.model.bars[40] - oneTwentyFps.model.bars[40]) < 1e-4, 'spectrum release must decay at the same rate on different refresh rates');
 assert.ok(Math.abs(sixtyFps.model.peaks[40] - oneTwentyFps.model.peaks[40]) < 1e-4, 'peak markers must decay at the same rate on different refresh rates');
 
-const param = (value = 0) => ({ value, setTargetAtTime(next) { this.value = next; } });
+const param = (value = 0) => ({ value, calls:0, setTargetAtTime(next) { this.calls++; this.value = next; } });
 const makeNode = () => ({
   context: { currentTime: 0 },
   frequency: param(1000), Q: param(1), gain: param(0),
@@ -174,6 +174,11 @@ assert.equal(eq.stages[0].dry.gain.value, 0, 'enabled bands should not mix the d
 assert.equal(eq.filterStageCounts[0], 1, 'a Bell band must process through one active biquad stage');
 assert.equal(eq.filterChains[0][0].connections.length, 1, 'the first Bell stage must connect directly to the wet path');
 assert.equal(eq.filterChains[0][1].connections?.length || 0, 0, 'unused biquad stages must remain disconnected from the audio graph');
+const untouchedBandCalls = eq.filterChains[1][0].frequency.calls;
+const editedBandCalls = eq.filterChains[0][0].frequency.calls;
+eq.setBandParams(0, { freq:55, gain:2, q:1.2 });
+assert.equal(eq.filterChains[1][0].frequency.calls, untouchedBandCalls, 'editing one EQ point must not reschedule unchanged filter parameters on other bands');
+assert.ok(eq.filterChains[0][0].frequency.calls > editedBandCalls, 'editing an EQ point must update its own live filter parameters');
 eq.setType(0, 'lowpass'); eq.setSlope(0, 48);
 assert.equal(eq.filterStageCounts[0], 4, '48 dB/octave low-pass must activate exactly four cascaded stages');
 assert.equal(eq.filterChains[0][0].connections[0], eq.filterChains[0][1], 'active slope stages must be connected in series');

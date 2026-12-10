@@ -209,7 +209,7 @@ export class EqualizerModel {
         for (const key of ['freqs','q','types','slopes','bypassed']) if (this[key].length !== count) this[key] = defaults[key].slice();
       }
     } catch {}
-    this.nodes = null; this.stages = null; this.input = null; this.pre = null; this.headroom = calculateHeadroom(new Float32Array([0]), 0); this.listeners = new Set(); this.abSnapshots = { A: null, B: null }; this.abActive = null;
+    this.nodes = null; this.stages = null; this.input = null; this.pre = null; this.appliedFilterValues = null; this.appliedStageGains = null; this.appliedOutputGain = null; this.headroom = calculateHeadroom(new Float32Array([0]), 0); this.listeners = new Set(); this.abSnapshots = { A: null, B: null }; this.abActive = null;
   }
   get allPresets() { return [...EQ_PRESETS, ...this.userPresets]; }
   isUser(n) { return this.userPresets.some((p) => p.name === n); }
@@ -219,7 +219,7 @@ export class EqualizerModel {
   /** Создаёт цепочку фильтров внутри AudioContext. Возвращает [вход, выход]. */
   build(ctx) {
     this.input = ctx.createGain(); let previous = this.input;
-    this.nodes = []; this.stages = []; this.filterChains = []; this.filterStageCounts = []; this.bandInputs = []; this.filterInputConnected = [];
+    this.nodes = []; this.stages = []; this.filterChains = []; this.filterStageCounts = []; this.bandInputs = []; this.filterInputConnected = []; this.appliedFilterValues = []; this.appliedStageGains = [];
     for (let i = 0; i < EQ.maxBands; i++) {
       const chain = Array.from({ length: 4 }, () => ctx.createBiquadFilter());
       const dry = ctx.createGain(), wet = ctx.createGain(), sum = ctx.createGain();
@@ -227,7 +227,7 @@ export class EqualizerModel {
       previous.connect(dry);
       previous.connect(chain[0]);
       chain[0].connect(wet); wet.connect(sum); dry.connect(sum);
-      this.nodes.push(chain[0]); this.filterChains.push(chain); this.filterStageCounts.push(1); this.filterInputConnected.push(true);
+      this.nodes.push(chain[0]); this.filterChains.push(chain); this.filterStageCounts.push(1); this.filterInputConnected.push(true); this.appliedFilterValues.push(chain.map(() => ({ type:null, frequency:null, q:null, gain:null }))); this.appliedStageGains.push({ dry:null, wet:null });
       this.stages.push({ dry, wet, sum }); previous = sum;
     }
     this.pre = ctx.createGain(); previous.connect(this.pre); this.apply();
@@ -255,20 +255,31 @@ export class EqualizerModel {
       }
       const solo = active && this.soloBand === i;
       chain.forEach((f, stage) => {
-        f.type = solo ? (stage === 0 ? 'bandpass' : 'peaking') : (stage < activeStages ? type : 'peaking');
-        f.frequency.setTargetAtTime(active ? this.freqs[i] : 1000, t, 0.01);
-        f.Q.setTargetAtTime(active ? (isSlope && !solo && stage < activeStages ? butterworthQ[this.slopes[i]][stage] : this.q[i]) : 1, t, 0.01);
-        f.gain.setTargetAtTime(active && !solo && stage === 0 && !isSlope ? this.gains[i] : 0, t, 0.01);
+        const cached = this.appliedFilterValues[i][stage];
+        const nextType = solo ? (stage === 0 ? 'bandpass' : 'peaking') : (stage < activeStages ? type : 'peaking');
+        const nextFrequency = active ? this.freqs[i] : 1000;
+        const nextQ = active ? (isSlope && !solo && stage < activeStages ? butterworthQ[this.slopes[i]][stage] : this.q[i]) : 1;
+        const nextGain = active && !solo && stage === 0 && !isSlope ? this.gains[i] : 0;
+        if (cached.type !== nextType) { f.type = nextType; cached.type = nextType; }
+        if (cached.frequency !== nextFrequency) { f.frequency.setTargetAtTime(nextFrequency, t, 0.01); cached.frequency = nextFrequency; }
+        if (cached.q !== nextQ) { f.Q.setTargetAtTime(nextQ, t, 0.01); cached.q = nextQ; }
+        if (cached.gain !== nextGain) { f.gain.setTargetAtTime(nextGain, t, 0.01); cached.gain = nextGain; }
       });
       const soloOther = this.soloBand != null && !solo, bypass = !active || !this.enabled || this.bypassed[i] || soloOther;
-      this.stages[i].dry.gain.setTargetAtTime(bypass ? 1 : 0, t, 0.01);
-      this.stages[i].wet.gain.setTargetAtTime(active && this.enabled && !this.bypassed[i] && (this.soloBand == null || solo) ? 1 : 0, t, 0.01);
+      const stageGains = this.appliedStageGains[i];
+      const dryGain = bypass ? 1 : 0;
+      const wetGain = active && this.enabled && !this.bypassed[i] && (this.soloBand == null || solo) ? 1 : 0;
+      if (stageGains.dry !== dryGain) { this.stages[i].dry.gain.setTargetAtTime(dryGain, t, 0.01); stageGains.dry = dryGain; }
+      if (stageGains.wet !== wetGain) { this.stages[i].wet.gain.setTargetAtTime(wetGain, t, 0.01); stageGains.wet = wetGain; }
     });
     const response = calculateEqResponseDb(this, { sampleRate: this.nodes[0].context.sampleRate || 48000, points: 1024 });
     this.headroom = calculateHeadroom(response.responseDb, this.outputGain);
     // Zero-latency/minimum-phase mode must preserve the processed signal's level.
     // Headroom remains a diagnostic only; never auto-attenuate the whole mix after a Bell boost.
-    this.pre.gain.setTargetAtTime(Math.pow(10, this.outputGain / 20), t, 0.01);
+    if (this.appliedOutputGain !== this.outputGain) {
+      this.pre.gain.setTargetAtTime(Math.pow(10, this.outputGain / 20), t, 0.01);
+      this.appliedOutputGain = this.outputGain;
+    }
   }
   setEnabled(v) { this.enabled = v; this.save(); }
   setOutputGain(v) { const n = clamp(Math.round(v * 2) / 2, -18, 18); if (n === this.outputGain) return; this.outputGain = n; this.save(); }
