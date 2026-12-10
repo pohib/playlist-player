@@ -6,6 +6,7 @@ export struct PlaylistInfo {
     track_count: string,
     is_pinned: bool,
     is_favorites: bool,
+    cover: image,
 }
 
 export struct TrackInfo {
@@ -76,6 +77,7 @@ export component AppWindow inherits Window {
     in-out property <string> selected_track_title: "";
     in-out property <string> selected_track_artist: "";
     in-out property <string> library_status: "";
+    in property <image> selected_playlist_cover;
 
     callback open_playlist(string);
     callback back_to_library();
@@ -255,7 +257,13 @@ export component AppWindow inherits Window {
                                                 border-width: 1px;
                                                 border-color: #59405a;
                                                 border-radius: 15px;
-                                                Text {
+                                                if playlist.cover.width > 0 : Image {
+                                                    source: playlist.cover;
+                                                    image-fit: cover;
+                                                    width: 100%;
+                                                    height: 100%;
+                                                }
+                                                if playlist.cover.width == 0 : Text {
                                                     text: playlist.is_favorites ? "♥" : "♫";
                                                     color: #f08fbd;
                                                     font-size: 54px;
@@ -329,7 +337,13 @@ export component AppWindow inherits Window {
                                 border-width: 1px;
                                 border-color: #60445f;
                                 border-radius: 22px;
-                                Text {
+                                if selected_playlist_cover.width > 0 : Image {
+                                    source: selected_playlist_cover;
+                                    image-fit: cover;
+                                    width: 100%;
+                                    height: 100%;
+                                }
+                                if selected_playlist_cover.width == 0 : Text {
                                     text: "♫";
                                     color: #f08fbd;
                                     font-size: 76px;

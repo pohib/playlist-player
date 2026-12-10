@@ -13,6 +13,20 @@ fn format_duration(seconds: u64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
+fn playlist_cover_image(playlist: &serde_json::Value) -> slint::Image {
+    let custom = playlist.get("customCover").and_then(serde_json::Value::as_str);
+    let track_cover = playlist
+        .get("tracks")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .find_map(|track| track.get("coverPath").and_then(serde_json::Value::as_str));
+    let Some(path) = custom.or(track_cover) else {
+        return slint::Image::default();
+    };
+    slint::Image::load_from_path(Path::new(path)).unwrap_or_default()
+}
+
 fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&str>) {
     let playlists = library
         .ordered()
@@ -39,6 +53,7 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                     .and_then(serde_json::Value::as_bool)
                     .unwrap_or(false),
                 is_favorites: id == FAVORITES_ID,
+                cover: playlist_cover_image(playlist),
             }
         })
         .collect::<Vec<_>>();
@@ -86,6 +101,7 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                 .collect::<Vec<_>>();
             window.set_selected_playlist_id(id.into());
             window.set_selected_playlist_title(title.into());
+            window.set_selected_playlist_cover(playlist_cover_image(playlist));
             window.set_rename_playlist_title(title.into());
             window.set_tracks(ModelRc::new(VecModel::from(tracks)));
             if window.get_selected_track_id().is_empty() {
@@ -97,6 +113,7 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
     }
     window.set_selected_playlist_id("".into());
     window.set_selected_playlist_title("".into());
+    window.set_selected_playlist_cover(slint::Image::default());
     window.set_selected_track_id("".into());
     window.set_selected_track_title("".into());
     window.set_selected_track_artist("".into());
