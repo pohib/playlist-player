@@ -25,17 +25,19 @@ fn main() -> Result<(), slint::PlatformError> {
     ]
     .into_iter()
     .enumerate()
-    .map(|(index, (id, title, track_count, is_pinned, is_favorites))| PlaylistInfo {
-        id: id.into(),
-        title: title.into(),
-        track_count: track_count.into(),
-        is_pinned,
-        is_favorites,
-        cover: covers[index].clone(),
-        cover2: slint::Image::default(),
-        cover3: slint::Image::default(),
-        cover4: slint::Image::default(),
-    })
+    .map(
+        |(index, (id, title, track_count, is_pinned, is_favorites))| PlaylistInfo {
+            id: id.into(),
+            title: title.into(),
+            track_count: track_count.into(),
+            is_pinned,
+            is_favorites,
+            cover: covers[index].clone(),
+            cover2: slint::Image::default(),
+            cover3: slint::Image::default(),
+            cover4: slint::Image::default(),
+        },
+    )
     .collect::<Vec<_>>();
 
     let settings = std::env::args().any(|arg| arg == "--settings");
@@ -45,6 +47,7 @@ fn main() -> Result<(), slint::PlatformError> {
     app.set_selected_track_artist("LILDRUGHILL".into());
     app.set_selected_track_cover(image_from_env("PLAYLIST_PLAYER_VISUAL_TRACK_COVER"));
     app.set_settings_open(settings);
-    app.window().set_size(slint::LogicalSize::new(1360.0, 900.0));
+    app.window()
+        .set_size(slint::LogicalSize::new(1360.0, 900.0));
     app.run()
 }
