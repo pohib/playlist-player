@@ -2,8 +2,7 @@
 
 use playlist_player_native::{
     library::{Library, FAVORITES_ID},
-    AppWindow,
-    storage,
+    storage, AppWindow,
 };
 use serde_json::json;
 use slint::{ModelRc, VecModel};

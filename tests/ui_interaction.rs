@@ -9,34 +9,35 @@ fn settings_controls_receive_real_pointer_clicks() {
     slint::spawn_local(async move {
         let app = AppWindow::new().expect("create AppWindow");
 
-        let settings_button = ElementHandle::find_by_element_id(
-            &app,
-            "AppWindow::settings_open_button",
-        )
-        .next()
-        .expect("settings toolbar button is present");
+        let settings_button =
+            ElementHandle::find_by_element_id(&app, "AppWindow::settings_open_button")
+                .next()
+                .expect("settings toolbar button is present");
         let settings_button_size = settings_button.size();
         assert_eq!(settings_button_size.width, 36.0);
         assert_eq!(settings_button_size.height, 36.0);
         settings_button.single_click(PointerEventButton::Left).await;
-        assert!(app.get_settings_open(), "toolbar settings button must open settings");
+        assert!(
+            app.get_settings_open(),
+            "toolbar settings button must open settings"
+        );
         app.set_theme_choice(4);
 
-        let default_theme = ElementHandle::find_by_element_id(
-            &app,
-            "AppWindow::theme_default_touch",
-        )
-        .next()
-        .expect("default theme swatch is present");
+        let default_theme =
+            ElementHandle::find_by_element_id(&app, "AppWindow::theme_default_touch")
+                .next()
+                .expect("default theme swatch is present");
         default_theme.single_click(PointerEventButton::Left).await;
-        assert_eq!(app.get_theme_choice(), 0, "theme swatch must react to pointer input");
+        assert_eq!(
+            app.get_theme_choice(),
+            0,
+            "theme swatch must react to pointer input"
+        );
 
-        let cover_toggle = ElementHandle::find_by_element_id(
-            &app,
-            "AppWindow::cover_animation_toggle",
-        )
-        .next()
-        .expect("cover animation toggle is present");
+        let cover_toggle =
+            ElementHandle::find_by_element_id(&app, "AppWindow::cover_animation_toggle")
+                .next()
+                .expect("cover animation toggle is present");
         let before = app.get_cover_animation();
         cover_toggle.single_click(PointerEventButton::Left).await;
         assert_ne!(
