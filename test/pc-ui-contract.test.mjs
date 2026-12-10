@@ -38,8 +38,8 @@ assert.ok(css.includes('.dlpanel { width: min(640px, 100%); margin: 0 auto 18px;
 assert.ok(css.includes('backdrop-filter: blur(30px) saturate(1.35)'), 'download panel must use glass blur');
 const cssRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
 assert.ok(css.includes('.trow { background: linear-gradient') && !cssRules.some(([, selector, body]) => selector.includes('.trow') && /backdrop-filter\s*:/.test(body)), 'track rows must retain their glass surface without per-row backdrop-filter compositing layers');
-const miniRule = cssRules.filter(([, selector]) => selector.trim() === '.mini').at(-1)?.[2] || '';
-assert.match(miniRule, /backdrop-filter\s*:\s*blur\((?:[0-9]|1[0-8])px\)/, 'mini player must keep a low-cost glass blur no stronger than 18px');
+const miniBlurValues = cssRules.filter(([, selector]) => selector.includes('.mini')).flatMap(([, , body]) => [...body.matchAll(/(?:-webkit-)?backdrop-filter\s*:\s*blur\((\d+)px/g)].map(([, value]) => Number(value)));
+assert.ok(miniBlurValues.length > 0 && miniBlurValues.every((value) => value <= 18), 'all mini-player surfaces and hover states must keep blur at or below 18px');
 assert.ok(css.includes('backdrop-filter: blur(36px) saturate(1.4)'), 'modal sheets must use glass blur');
 
 const informalAddress = /\b(ты|тебе|тебя|твой|твоя|твои|твоё|твоего|твоей|твоим|твою|можешь|нажми|выбери|введи|открой|перезапусти|укажи|подключи|перетащи|добавь|вставь|сохрани|проверь|запусти|перейди|скачай|установи|создай|авторизуйся|выйди|привяжи|попробуй|посмотри|включи|отключи)\b/i;
