@@ -1,12 +1,16 @@
 use i_slint_backend_testing::ElementHandle;
 use playlist_player_native::AppWindow;
 use slint::platform::PointerEventButton;
+use std::{cell::Cell, rc::Rc};
 
 #[test]
 fn settings_controls_receive_real_pointer_clicks() {
     i_slint_backend_testing::init_no_event_loop();
 
     let app = AppWindow::new().expect("create AppWindow");
+    let preference_events = Rc::new(Cell::new(0));
+    let event_counter = Rc::clone(&preference_events);
+    app.on_preferences_changed(move || event_counter.set(event_counter.get() + 1));
 
     let settings_button =
         ElementHandle::find_by_element_id(&app, "AppWindow::settings_open_button")
@@ -31,6 +35,11 @@ fn settings_controls_receive_real_pointer_clicks() {
         0,
         "theme swatch must react to pointer input"
     );
+    assert_eq!(
+        preference_events.get(),
+        1,
+        "theme changes must emit a persistence event"
+    );
 
     let cover_toggle = ElementHandle::find_by_element_id(&app, "AppWindow::cover_animation_toggle")
         .next()
@@ -41,6 +50,11 @@ fn settings_controls_receive_real_pointer_clicks() {
         app.get_cover_animation(),
         before,
         "settings toggle must react to pointer input"
+    );
+    assert_eq!(
+        preference_events.get(),
+        2,
+        "toggle changes must emit a persistence event"
     );
 
     let done = ElementHandle::find_by_element_id(&app, "AppWindow::settings_done")
