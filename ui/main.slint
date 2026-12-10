@@ -731,61 +731,51 @@ export component AppWindow inherits Window {
         }
         if full_player_open : Rectangle {
             x: 0px; y: 0px; width: 100%; height: 100%;
-            background: #f20b0815;
-            Rectangle {
-                x: 24px; y: 24px; width: parent.width - 48px; height: parent.height - 48px;
-                background: root.theme_bg; border-width: 1px; border-color: root.theme_border; border-radius: 26px;
-                VerticalLayout {
-                    padding: 22px; spacing: 16px;
-                    HorizontalLayout {
-                        Text { text: "СЕЙЧАС ИГРАЕТ"; color: root.theme_accent; font-size: 10px; font-weight: 750; letter-spacing: 1px; vertical-alignment: center; }
-                        Rectangle { horizontal-stretch: 1; background: transparent; }
-                        IconButton { glyph: "⌄"; quiet: true; clicked => { root.full_player_open = false; } }
-                    }
-                    HorizontalLayout {
-                        spacing: 26px;
-                        Rectangle {
-                            horizontal-stretch: 3; vertical-stretch: 1; min-width: 300px;
-                            background: root.theme_surface; border-width: 1px; border-color: #51374f; border-radius: 22px;
-                            VerticalLayout {
-                                alignment: center; spacing: 18px; padding: 24px;
-                                Rectangle {
-                                    width: min(parent.width - 64px, parent.height - 190px);
-                                    height: min(parent.width - 64px, parent.height - 190px);
-                                    min-width: 180px; min-height: 180px;
-                                    background: #39233f; border-width: 1px; border-color: #8d527c; border-radius: 20px;
-                                    Text { text: "♫"; color: root.theme_accent; font-size: 76px; horizontal-alignment: center; vertical-alignment: center; }
-                                }
-                                Text { text: root.selected_track_title == "" ? "Ничего не воспроизводится" : root.selected_track_title; color: #fffaff; font-size: 22px; font-weight: 750; horizontal-alignment: center; }
-                                Text { text: root.selected_track_artist == "" ? "Выберите трек в библиотеке" : root.selected_track_artist; color: #aaa4b4; font-size: 14px; horizontal-alignment: center; }
-                                Rectangle { width: 100%; height: 5px; background: #49364f; border-radius: 99px; }
-                                HorizontalLayout {
-                                    alignment: center; spacing: 18px;
-                                    IconButton { glyph: "⤨"; quiet: true; }
-                                    IconButton { glyph: "◀"; quiet: true; }
-                                    Rectangle { width: 54px; height: 54px; background: root.theme_accent; border-width: 1px; border-color: root.theme_accent; border-radius: 99px; Text { text: "▶"; color: #fffaff; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; } }
-                                    IconButton { glyph: "▶"; quiet: true; }
-                                    IconButton { glyph: "⟳"; quiet: true; }
-                                }
+            background: root.theme_bg;
+            VerticalLayout {
+                padding: 24px; spacing: 16px;
+                HorizontalLayout {
+                    Text { text: "СЕЙЧАС ИГРАЕТ"; color: root.theme_accent; font-size: 11px; font-weight: 750; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                    IconButton { glyph: "⌄"; quiet: true; clicked => { root.full_player_open = false; } }
+                }
+                HorizontalLayout {
+                    vertical-stretch: 1; spacing: 18px;
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 22px;
+                        VerticalLayout {
+                            alignment: center; spacing: 14px; padding: 18px;
+                            Rectangle {
+                                width: 260px; height: 260px;
+                                background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 20px;
+                                Text { text: "♫"; color: root.theme_accent; font-size: 72px; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            Text { text: root.selected_track_title == "" ? "Ничего не воспроизводится" : root.selected_track_title; color: root.theme_text; font-size: 22px; font-weight: 750; horizontal-alignment: center; }
+                            Text { text: root.selected_track_artist == "" ? "Выберите трек в библиотеке" : root.selected_track_artist; color: root.theme_muted; font-size: 14px; horizontal-alignment: center; }
+                            Rectangle { width: 70%; height: 5px; background: root.theme_border; border-radius: 99px; }
+                            HorizontalLayout {
+                                alignment: center; spacing: 14px;
+                                IconButton { glyph: "⤨"; quiet: true; }
+                                IconButton { glyph: "◀"; quiet: true; }
+                                Rectangle { width: 52px; height: 52px; background: root.theme_accent; border-radius: 99px; Text { text: "▶"; color: #ffffff; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; } }
+                                IconButton { glyph: "▶"; quiet: true; }
+                                IconButton { glyph: "⟳"; quiet: true; }
                             }
                         }
-                        Rectangle {
-                            horizontal-stretch: 2; vertical-stretch: 1; min-width: 250px;
-                            background: #211a2b; border-width: 1px; border-color: root.theme_border; border-radius: 20px;
-                            VerticalLayout {
-                                padding: 18px; spacing: 12px;
-                                HorizontalLayout {
-                                    Text { text: "Очередь воспроизведения"; color: #fffaff; font-size: 16px; font-weight: 750; }
-                                    Rectangle { horizontal-stretch: 1; background: transparent; }
-                                    Text { text: "•••"; color: #c7b9cc; font-size: 16px; }
-                                }
-                                Rectangle { height: 1px; background: #49364f; }
-                                Text { text: "Текущий трек"; color: root.theme_accent; font-size: 11px; }
-                                Text { text: root.selected_track_title == "" ? "Очередь пока пуста" : root.selected_track_title; color: #fffaff; font-size: 13px; font-weight: 650; }
-                                Text { text: root.selected_track_artist; color: #aaa4b4; font-size: 11px; }
-                                Rectangle { vertical-stretch: 1; background: transparent; }
-                                Text { text: "Следующие треки появятся здесь"; color: #8f8799; font-size: 11px; horizontal-alignment: center; }
-                            }
+                    }
+                    Rectangle {
+                        width: 280px;
+                        background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 20px;
+                        VerticalLayout {
+                            padding: 18px; spacing: 12px;
+                            Text { text: "Очередь воспроизведения"; color: root.theme_text; font-size: 16px; font-weight: 750; }
+                            Rectangle { height: 1px; background: root.theme_border; }
+                            Text { text: "Текущий трек"; color: root.theme_accent; font-size: 11px; }
+                            Text { text: root.selected_track_title == "" ? "Очередь пока пуста" : root.selected_track_title; color: root.theme_text; font-size: 13px; font-weight: 650; }
+                            Text { text: root.selected_track_artist; color: root.theme_muted; font-size: 11px; }
+                            Rectangle { vertical-stretch: 1; background: transparent; }
+                            Text { text: "Следующие треки появятся здесь"; color: root.theme_muted; font-size: 11px; horizontal-alignment: center; }
                         }
                     }
                 }
