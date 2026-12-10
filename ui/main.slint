@@ -467,8 +467,26 @@ export component AppWindow inherits Window {
                         Text { text: selected_track_artist == "" ? "Выберите трек в плейлисте" : selected_track_artist; color: #aaa1b4; font-size: 11px; }
                     }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                    Text { text: "Аудиодвижок переносится"; color: #b7a5bc; font-size: 11px; }
-                    Rectangle { width: 280px; height: 4px; background: #4a3150; border-radius: 99px; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: center;
+                        Rectangle { width: 36px; height: 36px; background: #30243a; border-radius: 99px; opacity: 0.42; Text { text: "◀"; color: #e8dce9; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 44px; height: 44px; background: #d83a9e; border-radius: 99px; opacity: 0.42; Text { text: "▶"; color: #fffaff; font-size: 17px; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 36px; height: 36px; background: #30243a; border-radius: 99px; opacity: 0.42; Text { text: "▶"; color: #e8dce9; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; } }
+                    }
+                    Rectangle {
+                        width: 300px; height: 4px; background: #4a3150; border-radius: 99px; opacity: 0.65;
+                        Rectangle { width: 0px; height: 4px; background: #e43ba5; border-radius: 99px; }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text { text: "♡"; color: #ddd2e1; font-size: 19px; opacity: 0.42; }
+                        Text { text: "⤨"; color: #ddd2e1; font-size: 18px; opacity: 0.42; }
+                        Text { text: "⟳"; color: #ddd2e1; font-size: 18px; opacity: 0.42; }
+                        Text { text: "☷"; color: #ddd2e1; font-size: 18px; opacity: 0.42; }
+                        Text { text: "◖"; color: #ddd2e1; font-size: 18px; opacity: 0.42; }
+                        Rectangle { width: 84px; height: 4px; background: #4a3150; border-radius: 99px; opacity: 0.65; }
+                    }
                 }
             }
         }

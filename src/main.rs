@@ -299,7 +299,12 @@ fn main() -> anyhow::Result<()> {
         let search_window = window.as_weak();
         window.on_search_changed(move |_| {
             if let Some(window) = search_window.upgrade() {
-                refresh_window(&window, &search_library.borrow(), None);
+                let selected = window.get_selected_playlist_id().to_string();
+                refresh_window(
+                    &window,
+                    &search_library.borrow(),
+                    if selected.is_empty() { None } else { Some(selected.as_str()) },
+                );
             }
         });
     }
