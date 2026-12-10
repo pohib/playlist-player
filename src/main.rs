@@ -149,6 +149,9 @@ fn main() -> anyhow::Result<()> {
         window.on_open_playlist(move |id| {
             let model = library.borrow();
             if let Some(window) = weak.upgrade() {
+                window.set_selected_track_id("".into());
+                window.set_selected_track_title("".into());
+                window.set_selected_track_artist("".into());
                 refresh_window(&window, &model, Some(id.as_str()));
             }
         });
