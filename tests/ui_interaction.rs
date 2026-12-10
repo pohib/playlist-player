@@ -49,10 +49,21 @@ fn settings_controls_receive_real_pointer_clicks() {
     let done_size = done.size();
     assert_eq!(done_size.width, 104.0);
     assert_eq!(done_size.height, 38.0);
+    let panel = ElementHandle::find_by_element_id(&app, "AppWindow::settings_panel")
+        .next()
+        .expect("settings panel is present");
+    let panel_position = panel.absolute_position();
+    let panel_size = panel.size();
     let done_position = done.absolute_position();
+    let done_right = done_position.x + done_size.width;
+    let panel_right = panel_position.x + panel_size.width;
     assert!(
-        done_position.x > 680.0,
-        "Done must remain aligned to the upper-right side of the settings header"
+        done_position.x > panel_position.x + panel_size.width / 2.0,
+        "Done must stay in the right half of the settings header"
+    );
+    assert!(
+        done_right <= panel_right - 12.0,
+        "Done must stay inside the settings panel with right padding"
     );
     done.mock_single_click(PointerEventButton::Left);
     assert!(!app.get_settings_open(), "Done must close settings");
