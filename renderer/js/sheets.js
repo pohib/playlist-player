@@ -166,6 +166,7 @@ export function settingsSheet(ctx) {
         } }, performanceSnapshot.active ? 'Идёт замер…' : 'Замерить · 15 с'), 'Настройки закроются на время замера, чтобы измерить реальную работу плеера и прокрутки.'),
         performanceSnapshot.active ? h('div.help', 'Идёт сбор кадров, длинных задач главного потока, задержек таймера и прокрутки. Продолжайте пользоваться приложением.') :
         performanceSnapshot.latest ? [
+          row('copy', 'Результат диагностического замера', h('button.btn.sm', { type:'button', onclick:async () => { try { await api().writeClipboard(JSON.stringify({ application:'Playlist Player', measuredAt:new Date().toISOString(), ...performanceSnapshot.latest }, null, 2)); toast('Результат замера скопирован в JSON.'); } catch { toast('Не удалось скопировать результат замера.', { error:true }); } } }, icon('copy',14), 'Копировать JSON'), 'Полный отчёт со сводными показателями, памятью и профилем операций.'),
           row('gauge', 'Средняя частота кадров', h('strong', `${performanceSnapshot.latest.fps} FPS`), `P95 кадра: ${performanceSnapshot.latest.frameP95Ms} мс · максимум: ${performanceSnapshot.latest.frameMaxMs} мс`),
           row('activity', 'Просадки кадров', h('strong', `${performanceSnapshot.latest.framesOver20Ms} / ${performanceSnapshot.latest.framesOver50Ms}`), 'Количество кадров дольше 20 / 50 мс'),
           row('cpu', 'Длинные задачи UI', h('strong', String(performanceSnapshot.latest.longTaskCount)), `Суммарно: ${performanceSnapshot.latest.longTaskTotalMs} мс · максимум: ${performanceSnapshot.latest.longTaskMaxMs} мс`),
@@ -337,7 +338,7 @@ export function eqSheet(ctx) {
         const updated = ctx.player.spectrum?.configure?.(settings) || { ...spectrumSettings, ...settings };
         ctx.player.preEqSpectrum?.configure?.(settings);
         event.target.value = String(updated.resolution);
-      } }, [2048,4096,8192,16384].map((value) => h('option', { value:String(value) }, `${({2048:'Low',4096:'Medium',8192:'High',16384:'Maximum'})[value]} · ${value}`)))),
+      } }, [2048,4096,8192,16384,32768].map((value) => h('option', { value:String(value) }, `${({2048:'Low',4096:'Medium',8192:'High',16384:'Very high',32768:'Maximum'})[value]} · ${value}`)))),
       makeSpectrumSetting('Диапазон шкалы dBFS', 'rangeDb', 24, 192, 24, (v) => `−${Number(v).toFixed(0)}…0 dBFS`)));
   const spectrumModeLabels = { post:'Спектр: после EQ', pre:'Спектр: до EQ', compare:'Спектр: сравнение' };
   const spectrumModeToggle = h('button.chip.eq-spectrum-mode', { type:'button', title:'Переключить спектр до EQ, после EQ или сравнение', 'aria-label':spectrumModeLabels[spectrumMode], onclick: () => { spectrumMode = ({ post:'pre', pre:'compare', compare:'post' })[spectrumMode]; spectrumModeToggle.textContent = spectrumModeLabels[spectrumMode]; spectrumModeToggle.setAttribute('aria-label', spectrumModeLabels[spectrumMode]); spectrumModeToggle.classList.toggle('on', spectrumMode === 'compare'); drawGraph(); } }, spectrumModeLabels[spectrumMode]);
@@ -345,7 +346,7 @@ export function eqSheet(ctx) {
   // The frequency/dB grid is independent of the live EQ response. Rasterize it
   // once per canvas size and vertical range, then composite it for each curve update.
   let graphGridCanvas = null, graphGridKey = null;
-  const getGraphGrid = (width, height, d) => {
+  const getGraphGrid = (width, height, d, inset) => {
     const key = width + ':' + height + ':' + graphRangeDb;
     if (key === graphGridKey && graphGridCanvas) return graphGridCanvas;
     if (!graphGridCanvas) graphGridCanvas = document.createElement('canvas');
@@ -359,12 +360,12 @@ export function eqSheet(ctx) {
     grid.beginPath();
     for (const db of [-graphRangeDb, -graphRangeDb * 2 / 3, -graphRangeDb / 3, 0, graphRangeDb / 3, graphRangeDb * 2 / 3, graphRangeDb]) {
       const y = height / 2 - (db / graphRangeDb) * (height / 2);
-      grid.moveTo(0, y); grid.lineTo(width, y);
+      grid.moveTo(inset, y); grid.lineTo(width - inset, y);
       grid.fillText(`${Number(db.toFixed(1))} dB`, 7 * d, y - 3 * d);
     }
     const logRange = Math.log(EQ.maxF / EQ.minF);
     for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) {
-      const x = Math.log(f / EQ.minF) / logRange * width;
+      const x = inset + Math.log(f / EQ.minF) / logRange * (width - inset * 2);
       grid.moveTo(x, 0); grid.lineTo(x, height);
       grid.fillText(f >= 1000 ? `${f / 1000}k` : `${f}`, Math.min(width - 28 * d, x + 3 * d), height - 5 * d);
     }
@@ -377,7 +378,7 @@ export function eqSheet(ctx) {
   // only the edited band changes, so keep the remaining 1024-point paths intact.
   const bandCurvePaths = new Array(eq.gains.length);
   const drawCurve = () => {
-    const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
+    const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; const width = Math.max(1, Math.round(r.width * d)), height = Math.max(1, Math.round(r.height * d)); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; } const c = canvas.getContext('2d'), canvasWidth = canvas.width, H = canvas.height, inset = 14 * d, W = Math.max(1, canvasWidth - inset * 2);
     const cacheKey = JSON.stringify([eq.enabled, eq.soloBand, eq.outputGain, selectedBand, eq.freqs, eq.gains, eq.q, eq.types, eq.slopes, eq.bypassed]);
     const drawSignature = JSON.stringify([cacheKey, graphRangeDb, showPhase, width, height]);
     if (drawSignature === lastDrawSignature) return;
@@ -445,7 +446,8 @@ export function eqSheet(ctx) {
       graphCacheKey = cacheKey;
     }
     const { individualDb, totalDb, conflictSpans, activeBands, interaction } = graphSnapshot;
-    c.clearRect(0, 0, W, H); c.drawImage(getGraphGrid(W, H, d), 0, 0); c.lineWidth = d;
+    c.clearRect(0, 0, canvasWidth, H); c.drawImage(getGraphGrid(canvasWidth, H, d, inset), 0, 0); c.lineWidth = d;
+    c.save(); c.beginPath(); c.rect(inset, 0, W, H); c.clip(); c.translate(inset, 0);
     const xAt = (f) => Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF) * W;
     // Янтарные зоны отмечают частоты, где активные полосы одновременно
     // усиливают и ослабляют сигнал и частично компенсируют друг друга.
@@ -535,6 +537,7 @@ export function eqSheet(ctx) {
       for (const x of [leftX, rightX]) { c.beginPath(); c.arc(x, handleY, 5 * d, 0, Math.PI * 2); c.fillStyle = 'rgba(20,20,28,.9)'; c.fill(); c.stroke(); }
       c.fillStyle = 'rgba(255,255,255,.72)'; c.font = `${9 * d}px Segoe UI, sans-serif`; c.textAlign = 'center'; c.fillText(`Q ${eq.q[selectedBand].toFixed(2)}`, centerX, Math.max(12 * d, handleY - 13 * d)); c.textAlign = 'left';
     }
+    c.restore();
     if (hoverOverlayDirty) requestAnimationFrame(drawHoverOverlay);
   };
   let selectedBand = 0, dragBand = null, copiedBand = null, graphSnapshot = null, hoverIndex = null;
@@ -542,7 +545,7 @@ export function eqSheet(ctx) {
   const graphReadout = h('div.eq-readout', 'Наведите на график, чтобы увидеть вклад выбранной полосы.');
   let issueSignature = null;
   const issuePanel = h('div.eq-issues', h('div.eq-issues-head', h('strong', 'Анализ отклика'), h('span.tiny.muted', 'Предложения не применяются автоматически')), h('div.eq-issues-empty.tiny.muted', 'Подготовка анализа отклика…'));
-  const graphValues = (event) => { const r = canvas.getBoundingClientRect(); return { x: clamp((event.clientX - r.left) / Math.max(1, r.width), 0, 1), y: clamp((event.clientY - r.top) / Math.max(1, r.height), 0, 1) }; };
+  const graphValues = (event) => { const r = canvas.getBoundingClientRect(), inset = 14; return { x: clamp((event.clientX - r.left - inset) / Math.max(1, r.width - inset * 2), 0, 1), y: clamp((event.clientY - r.top) / Math.max(1, r.height), 0, 1) }; };
   const qHandleXs = (band) => { const center = eq.freqs[band], half = qToOctaves(eq.q[band]) / 2; return [center / Math.pow(2, half), center * Math.pow(2, half)].map((f) => clamp(Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF), 0, 1)); };
   const bandLegend = h('div.eq-band-legend');
   const updateSelectedBand = () => {
@@ -560,7 +563,7 @@ export function eqSheet(ctx) {
     const nearest = eq.freqs.map((freq, i) => ({
       i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF),
       y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - clamp(eq.gains[i], -graphRangeDb, graphRangeDb) / (2 * graphRangeDb)
-    })).map((point) => ({ ...point, distance: Math.hypot((point.x - pt.x) * canvas.clientWidth, (point.y - pt.y) * canvas.clientHeight) }))
+    })).map((point) => ({ ...point, distance: Math.hypot((point.x - pt.x) * Math.max(1, canvas.clientWidth - 28), (point.y - pt.y) * canvas.clientHeight) }))
       .sort((a, b) => a.distance - b.distance)[0];
     if (!nearest || nearest.distance > 22) {
       const frequency = EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x);
@@ -579,7 +582,7 @@ export function eqSheet(ctx) {
     const nearest = eq.freqs.map((freq, i) => ({
       i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF),
       y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - clamp(eq.gains[i], -graphRangeDb, graphRangeDb) / (2 * graphRangeDb)
-    })).map((point) => ({ ...point, distance: Math.hypot((point.x - pt.x) * canvas.clientWidth, (point.y - pt.y) * canvas.clientHeight) }))
+    })).map((point) => ({ ...point, distance: Math.hypot((point.x - pt.x) * Math.max(1, canvas.clientWidth - 28), (point.y - pt.y) * canvas.clientHeight) }))
       .sort((a, b) => a.distance - b.distance)[0];
     if (!nearest || nearest.distance > 22) return;
     event.preventDefault(); selectedBand = nearest.i; eq.resetBand(nearest.i);
@@ -597,8 +600,8 @@ export function eqSheet(ctx) {
       }
     }
     const hit = eq.freqs.map((freq, i) => ({ i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF), y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - clamp(eq.gains[i], -graphRangeDb, graphRangeDb) / (2 * graphRangeDb) }))
-      .sort((a, b) => Math.hypot((a.x - pt.x) * canvas.clientWidth, (a.y - pt.y) * canvas.clientHeight) - Math.hypot((b.x - pt.x) * canvas.clientWidth, (b.y - pt.y) * canvas.clientHeight))[0];
-    if (!hit || Math.hypot((hit.x - pt.x) * canvas.clientWidth, (hit.y - pt.y) * canvas.clientHeight) > 18) return;
+      .sort((a, b) => Math.hypot((a.x - pt.x) * Math.max(1, canvas.clientWidth - 28), (a.y - pt.y) * canvas.clientHeight) - Math.hypot((b.x - pt.x) * Math.max(1, canvas.clientWidth - 28), (b.y - pt.y) * canvas.clientHeight))[0];
+    if (!hit || Math.hypot((hit.x - pt.x) * Math.max(1, canvas.clientWidth - 28), (hit.y - pt.y) * canvas.clientHeight) > 18) return;
     if (event.shiftKey) { selectedBand = hit.i; eq.setBypass(hit.i, !eq.bypassed[hit.i]); updateSelectedBand(); updateSliders(); return; }
     selectedBand = hit.i; dragBand = hit.i; updateSelectedBand(); canvas.setPointerCapture(event.pointerId); canvas.classList.add('dragging');
     const values = { freq:EQ.minF * Math.pow(EQ.maxF / EQ.minF, pt.x) };
@@ -750,8 +753,8 @@ export function eqSheet(ctx) {
     // DPR can change when the window moves between monitors; avoid layout reads
     // in the hot path and only query geometry from ResizeObserver.
     if (d !== spectrumDpr) refreshSpectrumSize();
-    const c = spectrumContext, W = spectrumWidth, H = spectrumHeight;
-    c.clearRect(0, 0, W, H);
+    const c = spectrumContext, canvasWidth = spectrumWidth, H = spectrumHeight, inset = 14 * d, W = Math.max(1, canvasWidth - inset * 2);
+    c.clearRect(0, 0, canvasWidth, H);
     const postSpectrum = ctx.player.spectrum, preSpectrum = ctx.player.preEqSpectrum;
     const postBars = postSpectrum?.bars, preBars = preSpectrum?.bars, peakBars = postSpectrum?.peaks;
     const liveBars = spectrumMode === 'pre' ? preBars : postBars;
@@ -765,6 +768,7 @@ export function eqSheet(ctx) {
       spectrumGradient.addColorStop(0, spectrumThemeA);
       spectrumGradient.addColorStop(1, spectrumThemeB);
     }
+    c.save(); c.beginPath(); c.rect(inset, 0, W, H); c.clip(); c.translate(inset, 0);
     c.beginPath(); traceSmoothCurve(c, liveBars, yAt, W);
     c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.globalAlpha = spectrumMode === 'compare' ? .09 : .13; c.fillStyle = spectrumGradient; c.fill(); c.globalAlpha = 1;
     const trace = (values, color, lineWidth, dash = []) => {
@@ -784,7 +788,7 @@ export function eqSheet(ctx) {
       const y = H * fraction;
       c.fillText(`${dbfs === 0 ? '0' : Number(dbfs.toFixed(1))} dBFS`, W - 7 * d, Math.max(10 * d, Math.min(H - 4 * d, y - 3 * d)));
     }
-    c.textAlign = 'left';
+    c.textAlign = 'left'; c.restore();
   };
   // Cursor feedback is painted separately: moving the pointer must not repaint
   // the 1024-point EQ/phase curves or rebuild their cached DSP response.
@@ -796,7 +800,7 @@ export function eqSheet(ctx) {
   const refreshHoverOverlaySize = () => {
     const rect = hoverOverlay.getBoundingClientRect(), graphRect = canvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
     if (!rect.width || !rect.height || !graphRect.width || !graphRect.height) return;
-    graphCssLeft = graphRect.left; graphCssTop = graphRect.top; graphCssWidth = graphRect.width; graphCssHeight = graphRect.height;
+    graphCssLeft = graphRect.left + 14; graphCssTop = graphRect.top; graphCssWidth = Math.max(1, graphRect.width - 28); graphCssHeight = graphRect.height;
     hoverWidth = Math.max(1, Math.round(rect.width * dpr));
     hoverHeight = Math.max(1, Math.round(rect.height * dpr));
     hoverDpr = dpr;
@@ -815,7 +819,7 @@ export function eqSheet(ctx) {
     c.clearRect(0, 0, W, H);
     if (hoverIndex == null || !graphSnapshot) return;
     const index = clamp(hoverIndex, 0, graphPoints - 1);
-    const x = index / (graphPoints - 1) * W;
+    const x = 14 * d + index / (graphPoints - 1) * Math.max(1, W - 28 * d);
     const totalDb = graphSnapshot.interaction.totalDb[index];
     const bandDb = graphSnapshot.interaction.bandDb[selectedBand][index];
     const totalY = projectResponseY(totalDb, H);

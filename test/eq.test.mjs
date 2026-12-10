@@ -69,7 +69,8 @@ assert.equal(spectrum.rangeDb, 96, 'the spectrum range should default to the pre
 assert.equal(spectrum.resolution, 8192, 'FFT resolution should preserve the existing 8192-sample default');
 assert.equal(spectrum.configure({ resolution: 2048 }).resolution, 2048, 'Low analyzer resolution should select a 2048-sample FFT');
 assert.equal(spectrum.configure({ resolution: 4096 }).resolution, 4096, 'Medium analyzer resolution should select a 4096-sample FFT');
-assert.equal(spectrum.configure({ resolution: 16384 }).resolution, 16384, 'Maximum analyzer resolution should select a 16384-sample FFT');
+assert.equal(spectrum.configure({ resolution: 16384 }).resolution, 16384, 'Very high analyzer resolution should select a 16384-sample FFT');
+assert.equal(spectrum.configure({ resolution: 32768 }).resolution, 32768, 'Maximum analyzer resolution should select the Web Audio 32768-sample FFT');
 assert.equal(spectrum.configure({ resolution: 10000 }).resolution, 8192, 'unsupported FFT sizes should snap to the nearest supported resolution');
 spectrum.configure({ resolution:8192 });
 const adaptiveAnalyzer = { fftSize:2048, get frequencyBinCount() { return this.fftSize / 2; }, getFloatFrequencyData(target) { target.fill(-12); } };
@@ -78,6 +79,9 @@ assert.equal(adaptiveAnalyzer.fftSize, 8192, 'attaching a spectrum model should 
 adaptiveSpectrum.configure({ resolution:16384 });
 assert.equal(adaptiveAnalyzer.fftSize, 16384, 'changing FFT resolution should update the live Web Audio analyser');
 assert.equal(adaptiveSpectrum.buf.length, 8192, 'changing FFT resolution should resize the reusable FFT buffer');
+adaptiveSpectrum.configure({ resolution:32768 });
+assert.equal(adaptiveAnalyzer.fftSize, 32768, 'Maximum resolution must reach the Web Audio analyser maximum');
+assert.equal(adaptiveSpectrum.buf.length, 16384, 'Maximum FFT resolution must allocate the full reusable frequency buffer');
 assert.equal(adaptiveSpectrum.edges.length, BARS + 1, 'changing FFT resolution should rebuild logarithmic bucket edges');
 assert.equal(adaptiveSpectrum.ranges.length, BARS * 2, 'FFT bucket scan bounds should be precomputed for every spectrum bar');
 assert.ok(adaptiveSpectrum.ranges.every((value, index) => index % 2 === 0 || value < adaptiveSpectrum.buf.length), 'precomputed FFT bucket bounds should stay inside the reusable FFT buffer');

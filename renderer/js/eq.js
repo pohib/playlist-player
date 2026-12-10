@@ -471,12 +471,12 @@ export const spectrumDbfsToY = (dbfs, rangeDb = 96, height = 1) => {
 };
 export class SpectrumModel {
   constructor() {
-    this.bars = new Float32Array(BARS); this.peaks = new Float32Array(BARS); this.analyser = null; this.buf = null; this.sr = 48000;
+    this.bars = new Float32Array(BARS); this.peaks = new Float32Array(BARS); this.rawBars = new Float32Array(BARS); this.analyser = null; this.buf = null; this.sr = 48000;
     this.minFrequency = 20; this.maxFrequency = 20000; this.minDb = -192; this.maxDb = 0;
     this.sensitivityDb = 0; this.smoothing = 0.72; this.peakFall = 0.0035; this.rangeDb = 96; this.resolution = 8192; this.edges = null; this.ranges = null; this.lastUpdateMs = null;
     try { const saved = JSON.parse(localStorage.getItem('spectrum.settings.v1') || 'null'); if (saved) {
       this.sensitivityDb = clamp(Number(saved.sensitivityDb) || 0, -24, 24);
-      this.resolution = [2048, 4096, 8192, 16384].includes(Number(saved.resolution)) ? Number(saved.resolution) : 8192;
+      this.resolution = [2048, 4096, 8192, 16384, 32768].includes(Number(saved.resolution)) ? Number(saved.resolution) : 8192;
       this.smoothing = clamp(Number(saved.smoothing) || 0.72, 0.1, 0.95);
       this.peakFall = clamp(Number(saved.peakFall) || 0.0035, 0.001, 0.02);
       this.rangeDb = clamp(Number(saved.rangeDb) || 96, 24, 192);
@@ -517,7 +517,7 @@ export class SpectrumModel {
     if (values.rangeDb != null) this.rangeDb = clamp(Number(values.rangeDb), 24, 192);
     if (values.resolution != null) {
       const requested = Number(values.resolution);
-      this.resolution = [2048, 4096, 8192, 16384].reduce((best, candidate) => Math.abs(candidate - requested) < Math.abs(best - requested) ? candidate : best, 8192);
+      this.resolution = [2048, 4096, 8192, 16384, 32768].reduce((best, candidate) => Math.abs(candidate - requested) < Math.abs(best - requested) ? candidate : best, 8192);
       if (this.analyser && this.analyser.fftSize !== this.resolution) {
         try {
           this.analyser.fftSize = this.resolution;
@@ -530,7 +530,7 @@ export class SpectrumModel {
     try { localStorage.setItem('spectrum.settings.v1', JSON.stringify({ sensitivityDb: this.sensitivityDb, smoothing: this.smoothing, peakFall: this.peakFall, rangeDb: this.rangeDb, resolution: this.resolution })); } catch {}
     return { sensitivityDb: this.sensitivityDb, smoothing: this.smoothing, peakFall: this.peakFall, rangeDb: this.rangeDb, resolution: this.resolution };
   }
-  reset() { this.bars.fill(0); this.peaks.fill(0); this.lastUpdateMs = null; }
+  reset() { this.bars.fill(0); this.peaks.fill(0); this.rawBars.fill(0); this.lastUpdateMs = null; }
   /** Полный логарифмический спектр 20 Гц–20 кГц в шкале dBFS без искусственного подъёма ВЧ. */
   update(nowMs = null) {
     const timestamp = Number.isFinite(nowMs) ? nowMs : (this.lastUpdateMs == null ? 0 : this.lastUpdateMs + 1000 / 60);
@@ -546,7 +546,13 @@ export class SpectrumModel {
       const hi = this.ranges[i * 2 + 1];
       let db = -Infinity;
       for (let k = lo; k <= hi; k++) if (Number.isFinite(this.buf[k]) && this.buf[k] > db) db = this.buf[k];
-      const level = clamp((db - floorDb) / (this.maxDb - floorDb), 0, 1);
+      this.rawBars[i] = clamp((db - floorDb) / (this.maxDb - floorDb), 0, 1);
+    }
+    // Smooth only neighboring logarithmic display bands; keep the full FFT resolution.
+    for (let i = 0; i < BARS; i++) {
+      const l2 = this.rawBars[Math.max(0, i - 2)], l1 = this.rawBars[Math.max(0, i - 1)];
+      const center = this.rawBars[i], r1 = this.rawBars[Math.min(BARS - 1, i + 1)], r2 = this.rawBars[Math.min(BARS - 1, i + 2)];
+      const level = (l2 + 4 * l1 + 6 * center + 4 * r1 + r2) / 16;
       const current = this.bars[i];
       this.bars[i] = level > current ? current + (level - current) * attack : current * retention + level * (1 - retention);
       if (this.bars[i] >= this.peaks[i]) this.peaks[i] = this.bars[i];
