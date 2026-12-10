@@ -118,6 +118,15 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertGreaterEqual(settings.count("TouchArea { width: 100%; height: 100%;"), 5)
         self.assertGreaterEqual(settings.count("clicked => { root.theme_choice ="), 5)
 
+    def test_theme_toggle_has_explicit_hit_area_and_press_feedback(self):
+        start = SLINT.index("component ThemeToggle")
+        end = SLINT.index("export component AppWindow", start)
+        toggle = SLINT[start:end]
+        self.assertIn("toggle_hit_area := TouchArea", toggle)
+        self.assertIn("width: 100%; height: 100%", toggle)
+        self.assertIn("toggle_hit_area.pressed", toggle)
+        self.assertIn("animate background", toggle)
+
     def test_ambient_background_remains_theme_aware(self):
         self.assertIn("theme_accent", SLINT)
         self.assertIn("ambient_phase", SLINT)

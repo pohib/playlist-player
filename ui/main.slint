@@ -95,14 +95,15 @@ component ThemeToggle inherits Rectangle {
     in property <color> accent: #ff4d8f;
     callback changed(bool);
     width: 42px; height: 24px;
-    background: checked ? accent : #332b3d;
+    background: toggle_hit_area.pressed ? #6b526d : checked ? accent : #332b3d;
     border-width: 1px; border-color: checked ? accent : #65566e; border-radius: 999px;
+    animate background { duration: 140ms; easing: ease-out; }
     Rectangle {
         x: checked ? parent.width - 21px : 3px; y: 3px;
         width: 16px; height: 16px; background: #fffaff; border-radius: 999px;
         animate x { duration: 140ms; easing: ease-out; }
     }
-    TouchArea { width: 100%; height: 100%; clicked => { root.changed(!root.checked); } }
+    toggle_hit_area := TouchArea { width: 100%; height: 100%; clicked => { root.changed(!root.checked); } }
 }
 
 export component AppWindow inherits Window {
