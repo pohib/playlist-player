@@ -65,7 +65,7 @@ export component AppWindow inherits Window {
     preferred-height: 900px;
     min-width: 900px;
     min-height: 640px;
-    background: #0a0a17;
+    background: #0b0815;
 
     in property <[PlaylistInfo]> playlists: [];
     in property <[TrackInfo]> tracks: [];
@@ -103,17 +103,28 @@ export component AppWindow inherits Window {
     callback confirm_import(string, string);
     callback cancel_import();
 
+    // Static ambient layers add depth without animation or per-frame rendering.
     Rectangle {
-        background: #0a0a17;
+        x: -220px; y: -300px; width: 760px; height: 760px;
+        background: #7d286b; opacity: 0.105; border-radius: 999px;
+    }
+    Rectangle {
+        x: parent.width - 560px; y: parent.height - 500px;
+        width: 720px; height: 720px;
+        background: #54265f; opacity: 0.085; border-radius: 999px;
+    }
+    Rectangle {
+        background: #0b0815;
+        opacity: 0.16;
         VerticalLayout {
             spacing: 0px;
 
             // Native counterpart of Electron's 62px desktop topbar.
             Rectangle {
-                height: 68px;
-                background: #151320;
+                height: 72px;
+                background: #171123;
                 border-width: 0px;
-                border-color: #35283a;
+                border-color: #51304f;
                 HorizontalLayout {
                     padding-left: 24px;
                     padding-right: 22px;
@@ -168,11 +179,11 @@ export component AppWindow inherits Window {
             }
 
             Rectangle {
-                background: #0c0b16;
+                background: #100b1b;
                 VerticalLayout {
-                    padding-left: 40px;
-                    padding-right: 40px;
-                    padding-top: 26px;
+                    padding-left: 44px;
+                    padding-right: 44px;
+                    padding-top: 30px;
                     padding-bottom: 30px;
                     spacing: 18px;
 
@@ -263,23 +274,23 @@ export component AppWindow inherits Window {
                                     alignment: start;
                                     cross-axis-alignment: start;
                                     for playlist[i] in playlists : Rectangle {
-                                        preferred-width: 218px;
-                                        min-width: 188px;
-                                        max-width: 260px;
-                                        height: 302px;
-                                        background: #191622;
+                                        preferred-width: 252px;
+                                        min-width: 224px;
+                                        max-width: 292px;
+                                        height: 344px;
+                                        background: #1b1426;
                                         border-width: 1px;
-                                        border-color: #493448;
+                                        border-color: #67405f;
                                         border-radius: 20px;
                                         VerticalLayout {
-                                            padding: 12px;
+                                            padding: 14px;
                                             spacing: 9px;
                                             Rectangle {
-                                                height: 196px;
-                                                background: #302238;
+                                                height: 222px;
+                                                background: #39223d;
                                                 border-width: 1px;
-                                                border-color: #80516e;
-                                                border-radius: 15px;
+                                                border-color: #a45b86;
+                                                border-radius: 18px;
                                                 if playlist.cover.width > 0 : Image {
                                                     source: playlist.cover;
                                                     image-fit: cover;
@@ -315,7 +326,7 @@ export component AppWindow inherits Window {
                                             Text {
                                                 text: playlist.title;
                                                 color: #fffaff;
-                                                font-size: 15px;
+                                                font-size: 16px;
                                                 font-weight: 650;
                                                 overflow: elide;
                                             }
@@ -418,7 +429,7 @@ export component AppWindow inherits Window {
 
                         if selected_track_id != "" : Rectangle {
                             height: 58px;
-                            background: #211d2b;
+                            background: #26192f;
                             border-width: 1px;
                             border-color: #71465f;
                             border-radius: 14px;
@@ -440,9 +451,9 @@ export component AppWindow inherits Window {
                                 spacing: 5px;
                                 for track[i] in tracks : Rectangle {
                                     height: 72px;
-                                    background: #191725;
+                                    background: #1c1528;
                                     border-width: 1px;
-                                    border-color: #302c3a;
+                                    border-color: #44324f;
                                     border-radius: 14px;
                                     HorizontalLayout {
                                         padding-left: 14px; padding-right: 14px; padding-top: 10px; padding-bottom: 10px;
@@ -484,7 +495,7 @@ export component AppWindow inherits Window {
                 width: 560px; height: 520px;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                background: #171622; border-width: 1px;
+                background: #1a1225; border-width: 1px;
                 border-color: #76506b; border-radius: 22px;
                 VerticalLayout {
                     padding: 22px; spacing: 12px;
