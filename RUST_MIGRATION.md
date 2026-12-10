@@ -1,0 +1,44 @@
+# Native Rust migration (Windows)
+
+This branch is the isolated Windows-native rewrite. The existing `pc-port`
+branch remains the stable Electron release and is not modified by this work.
+
+## Migration contract
+
+- Windows desktop only. iOS and Android remain on their existing branches.
+- No HTML, CSS, JavaScript renderer, Electron, Chromium, or WebView in the
+  resulting Windows application.
+- Preserve the existing product behavior, visual language, user settings,
+  playlists, covers, offline files, and supported music integrations.
+- Never overwrite or delete the existing Electron user-data directory.
+- Keep the current Windows release usable until the native build has reached
+  verified functional parity.
+
+## Architecture
+
+- **Native UI:** Slint with its Winit window backend and FemtoVG renderer.
+  UI is declared in Slint and compiled into the Rust executable; it is not a
+  web page and does not embed a browser.
+- **Application core:** Rust modules for library, playback orchestration,
+  providers, downloads, persistence, and update handling.
+- **Audio:** dedicated Rust audio pipeline; provider resolution, decoding,
+  buffering, DSP/EQ, and visualization are separated from UI state.
+- **Compatibility:** explicit, tested import of the existing Windows
+  `userData` JSON library/preferences and preservation of offline assets.
+- **Platform:** Windows media keys/session, file dialogs, drag-and-drop,
+  installer, and updater are migrated behind platform interfaces.
+
+## Current milestone
+
+1. [x] Create isolated `rust-pc-port` branch from current `pc-port`.
+2. [x] Add a Rust application entry point and compiled native UI shell.
+3. [x] Add isolated native data directory (no destructive migration).
+4. [ ] Reproduce the complete existing UI and all interactive states.
+5. [ ] Port persistence and import existing library/settings without data loss.
+6. [ ] Port VK, Yandex Music, and Spotify provider workflows.
+7. [ ] Port local playback, downloads, offline cache, and media metadata.
+8. [ ] Port EQ/DSP and spectrum visualizers with performance benchmarks.
+9. [ ] Port Windows integration and updater.
+10. [ ] Reach feature parity, run regression tests, then package for release.
+
+The initial shell is a migration foundation, not a feature-complete replacement.

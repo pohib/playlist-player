@@ -1,0 +1,52 @@
+name: Build native Rust Windows app
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - rust-pc-port
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-pc-port-windows-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout native migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: rust-pc-port
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Rust tests
+        run: cargo test --all-targets
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Build native Windows executable
+        run: cargo build --release --target x86_64-pc-windows-msvc
+
+      - name: Upload native executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlaylistPlayer-Rust-Windows-x64
+          path: target/x86_64-pc-windows-msvc/release/playlist-player-native.exe
+          if-no-files-found: error
+          retention-days: 30
