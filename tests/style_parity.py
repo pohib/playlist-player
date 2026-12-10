@@ -216,6 +216,22 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn('"changed_pixels_over_24"', capture)
         self.assertIn('"overlay"', capture)
 
+    def test_native_local_playback_is_wired_to_track_selection_and_mini_player(self):
+        cargo = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
+        library = (ROOT / "src" / "lib.rs").read_text(encoding="utf-8")
+        playback = (ROOT / "src" / "playback.rs").read_text(encoding="utf-8")
+        main = (ROOT / "src" / "main.rs").read_text(encoding="utf-8")
+        self.assertIn('rodio = "0.20.1"', cargo)
+        self.assertIn("pub mod playback;", library)
+        self.assertIn("pub struct AudioPlayer", playback)
+        self.assertIn("Decoder::new", playback)
+        self.assertIn("self.sink.pause()", playback)
+        self.assertIn('track.get("localPath")', main)
+        self.assertIn("window.on_toggle_playback", main)
+        self.assertIn("callback toggle_playback();", SLINT)
+        self.assertIn("root.toggle_playback();", SLINT)
+        self.assertIn("root.is_playing ? \"Ⅱ\" : \"▶\"", SLINT)
+
     def test_ambient_background_remains_theme_aware(self):
         self.assertIn("theme_accent", SLINT)
         self.assertIn("ambient_phase", SLINT)
