@@ -488,6 +488,13 @@ fastTransient.update(0);
 assert.ok(fastTransient.bars[centerBand] > 0.25, 'short-window analyzer should preserve fast attacks with 32768-point frequency analysis');
 assert.equal(fastTransient.buf.length, 16384, 'selected 32768-point FFT must retain full frequency resolution');
 assert.equal(fastTransient.transientBuf.length, 2048, 'transient analysis must use an independent 4096-point window');
+let lowResolutionTransientReads = 0;
+const lowResolutionAnalyzer = { fftSize:8192, frequencyBinCount:4096, getFloatFrequencyData(target){ target.fill(-100); } };
+const lowResolutionFastAnalyzer = { fftSize:4096, frequencyBinCount:2048, getFloatFrequencyData(){ lowResolutionTransientReads++; } };
+const lowResolutionSpectrum = new SpectrumModel();
+lowResolutionSpectrum.resolution = 8192; lowResolutionSpectrum.attach(lowResolutionAnalyzer, 48000, lowResolutionFastAnalyzer);
+lowResolutionSpectrum.update(0);
+assert.equal(lowResolutionTransientReads, 0, 'short-window FFT must stay idle below very-high resolution to avoid unnecessary analyzer work');
 
 const perfSnapshot = summarizeAppPerformance({
   frameIntervals:[16,16,17,33,60], longTasks:[52,81], timerDrifts:[2,8,14,30],

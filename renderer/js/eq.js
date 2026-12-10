@@ -550,7 +550,8 @@ export class SpectrumModel {
     const frameScale = elapsedMs / (1000 / 60);
     const a = this.analyser; if (!a || !this.buf) return this.decay(elapsedMs);
     a.getFloatFrequencyData(this.buf);
-    if (this.transientAnalyser && this.transientBuf) this.transientAnalyser.getFloatFrequencyData(this.transientBuf);
+    const useTransientWindow = this.resolution >= 16384 && this.transientAnalyser && this.transientBuf;
+    if (useTransientWindow) this.transientAnalyser.getFloatFrequencyData(this.transientBuf);
     const retention = Math.pow(this.smoothing, frameScale), attack = 1 - Math.pow(this.smoothing, frameScale * Math.min(4, Math.max(1, this.resolution / 8192))), peakFall = this.peakFall * frameScale;
     const floorDb = this.minDb - this.sensitivityDb, inverseSpan = 1 / (this.maxDb - floorDb);
     // Aggregate each FFT bucket and update its temporal envelope in one pass.
@@ -563,7 +564,7 @@ export class SpectrumModel {
       let level = clamp((db - floorDb) * inverseSpan, 0, 1);
       // A short-window FFT keeps transients responsive while the selected FFT
       // retains fine frequency resolution. The fast path only boosts attacks.
-      if (this.transientAnalyser && this.transientBuf && this.transientRanges) {
+      if (useTransientWindow && this.transientRanges) {
         const fastLo = this.transientRanges[i * 2], fastHi = this.transientRanges[i * 2 + 1];
         let fastDb = -Infinity;
         for (let k = fastLo; k <= fastHi; k++) { const value = this.transientBuf[k]; if (value > fastDb) fastDb = value; }
