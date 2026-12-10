@@ -684,16 +684,31 @@ export component AppWindow inherits Window {
                         TouchArea { clicked => { root.settings_open = false; } }
                     }
                     Rectangle {
-                        height: 220px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;
+                        height: 260px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 10px;
                             Text { text: "ОФОРМЛЕНИЕ"; color: #aaa2b9; font-size: 10px; font-weight: 750; }
-                            HorizontalLayout { spacing: 16px;
-                                Rectangle { width: 42px; height: 42px; background: #ff3d8c; border-radius: 99px; border-width: root.theme_choice == 0 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 0; } } }
-                                Rectangle { width: 42px; height: 42px; background: #ff4d8f; border-radius: 99px; border-width: root.theme_choice == 1 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 1; } } }
-                                Rectangle { width: 42px; height: 42px; background: #9e5cff; border-radius: 99px; border-width: root.theme_choice == 2 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 2; } } }
-                                Rectangle { width: 42px; height: 42px; background: #3894ff; border-radius: 99px; border-width: root.theme_choice == 3 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 3; } } }
-                                Rectangle { width: 42px; height: 42px; background: #33d1a8; border-radius: 99px; border-width: root.theme_choice == 4 ? 2px : 0px; border-color: white; TouchArea { clicked => { root.theme_choice = 4; } } }
+                            HorizontalLayout { spacing: 8px; alignment: center;
+                                VerticalLayout { width: 104px; alignment: center; spacing: 5px;
+                                    Rectangle { width: 42px; height: 42px; background: #ff4d8f; border-radius: 99px; border-width: root.theme_choice == 0 ? 2px : 0px; border-color: white; if root.theme_choice == 0 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { clicked => { root.theme_choice = 0; } } }
+                                    Text { text: "По умолчанию"; color: root.theme_choice == 0 ? root.theme_text : root.theme_muted; font-size: 9px; horizontal-alignment: center; }
+                                }
+                                VerticalLayout { width: 92px; alignment: center; spacing: 5px;
+                                    Rectangle { width: 42px; height: 42px; background: #ff3d8c; border-radius: 99px; border-width: root.theme_choice == 1 ? 2px : 0px; border-color: white; if root.theme_choice == 1 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { clicked => { root.theme_choice = 1; } } }
+                                    Text { text: "Розовый"; color: root.theme_choice == 1 ? root.theme_text : root.theme_muted; font-size: 9px; horizontal-alignment: center; }
+                                }
+                                VerticalLayout { width: 92px; alignment: center; spacing: 5px;
+                                    Rectangle { width: 42px; height: 42px; background: #9e5cff; border-radius: 99px; border-width: root.theme_choice == 2 ? 2px : 0px; border-color: white; if root.theme_choice == 2 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { clicked => { root.theme_choice = 2; } } }
+                                    Text { text: "Фиолетовый"; color: root.theme_choice == 2 ? root.theme_text : root.theme_muted; font-size: 9px; horizontal-alignment: center; }
+                                }
+                                VerticalLayout { width: 92px; alignment: center; spacing: 5px;
+                                    Rectangle { width: 42px; height: 42px; background: #3894ff; border-radius: 99px; border-width: root.theme_choice == 3 ? 2px : 0px; border-color: white; if root.theme_choice == 3 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { clicked => { root.theme_choice = 3; } } }
+                                    Text { text: "Синий"; color: root.theme_choice == 3 ? root.theme_text : root.theme_muted; font-size: 9px; horizontal-alignment: center; }
+                                }
+                                VerticalLayout { width: 92px; alignment: center; spacing: 5px;
+                                    Rectangle { width: 42px; height: 42px; background: #33d1a8; border-radius: 99px; border-width: root.theme_choice == 4 ? 2px : 0px; border-color: white; if root.theme_choice == 4 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { clicked => { root.theme_choice = 4; } } }
+                                    Text { text: "Мятный"; color: root.theme_choice == 4 ? root.theme_text : root.theme_muted; font-size: 9px; horizontal-alignment: center; }
+                                }
                             }
                             HorizontalLayout { Text { text: "Анимация обложки"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.cover_animation; accent: root.theme_accent; changed(value) => { root.cover_animation = value; } } }
                             HorizontalLayout { Text { text: "Спектр в списке треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_list; accent: root.theme_accent; changed(value) => { root.spectrum_list = value; } } }
