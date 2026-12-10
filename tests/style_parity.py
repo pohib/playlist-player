@@ -180,6 +180,12 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("toggle_hit_area.pressed", toggle)
         self.assertIn("animate background", toggle)
 
+    def test_visual_capture_accepts_intentional_windows_shutdown(self):
+        capture = (ROOT / "tests" / "capture_visuals.py").read_text(encoding="utf-8")
+        self.assertIn("stopped_by_capture = True", capture)
+        self.assertIn("and not stopped_by_capture", capture)
+        self.assertIn("TerminateProcess on Windows", capture)
+
     def test_ambient_background_remains_theme_aware(self):
         self.assertIn("theme_accent", SLINT)
         self.assertIn("ambient_phase", SLINT)
