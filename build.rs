@@ -2,6 +2,7 @@ use std::fs::File;
 use std::path::PathBuf;
 
 fn main() {
+    println!("cargo:rerun-if-env-changed=SLINT_EMIT_DEBUG_INFO");
     slint_build::compile("ui/main.slint").expect("failed to compile the native Slint interface");
     println!("cargo:rerun-if-changed=assets/app-icon.png");
 

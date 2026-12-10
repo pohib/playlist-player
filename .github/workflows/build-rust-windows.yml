@@ -61,6 +61,8 @@ jobs:
         run: python tests/style_parity.py
 
       - name: Run Rust tests
+        env:
+          SLINT_EMIT_DEBUG_INFO: "1"
         run: cargo test --all-targets
 
       - name: Run Clippy
