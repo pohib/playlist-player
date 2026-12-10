@@ -97,6 +97,7 @@ export component AppWindow inherits Window {
     out property <color> theme_bg: #0a0a17;
     out property <color> theme_bg_bottom: #21123d;
     out property <color> theme_accent: theme_choice == 0 ? #ff3d8c : theme_choice == 1 ? #ff4d8f : theme_choice == 2 ? #9e5cff : theme_choice == 3 ? #3894ff : #33d1a8;
+    out property <color> theme_accent_secondary: theme_choice == 0 ? #c240db : theme_choice == 1 ? #7861ff : theme_choice == 2 ? #594feb : theme_choice == 3 ? #38d1eb : #3da8f0;
     out property <color> theme_accent_soft: theme_choice == 0 ? #51243c : theme_choice == 1 ? #52243d : theme_choice == 2 ? #33224f : theme_choice == 3 ? #1d3550 : #1b4039;
     out property <color> theme_surface: #21182d;
     out property <color> theme_surface_raised: #30203a;
@@ -146,7 +147,7 @@ export component AppWindow inherits Window {
         x: root.ambient_phase ? -120px : -220px;
         y: root.ambient_phase ? -210px : -300px;
         width: 760px; height: 760px;
-        background: root.theme_accent_soft; opacity: root.ambient_phase ? 0.075 : 0.105;
+        background: root.theme_accent_secondary; opacity: root.ambient_phase ? 0.075 : 0.105;
         border-radius: 999px;
         animate x { duration: 10000ms; easing: ease-in-out; }
         animate y { duration: 10000ms; easing: ease-in-out; }
@@ -156,7 +157,7 @@ export component AppWindow inherits Window {
         x: root.ambient_phase ? parent.width - 650px : parent.width - 560px;
         y: root.ambient_phase ? parent.height - 590px : parent.height - 500px;
         width: 720px; height: 720px;
-        background: root.theme_accent_soft; opacity: root.ambient_phase ? 0.105 : 0.07;
+        background: root.theme_accent; opacity: root.ambient_phase ? 0.105 : 0.07;
         border-radius: 999px;
         animate x { duration: 10000ms; easing: ease-in-out; }
         animate y { duration: 10000ms; easing: ease-in-out; }
@@ -166,7 +167,7 @@ export component AppWindow inherits Window {
         x: root.ambient_phase ? parent.width * 0.36 : parent.width * 0.44;
         y: root.ambient_phase ? parent.height * 0.12 : parent.height * 0.2;
         width: 440px; height: 440px;
-        background: root.theme_accent_soft; opacity: root.ambient_phase ? 0.045 : 0.025;
+        background: root.theme_accent_secondary; opacity: root.ambient_phase ? 0.045 : 0.025;
         border-radius: 999px;
         animate x { duration: 10000ms; easing: ease-in-out; }
         animate y { duration: 10000ms; easing: ease-in-out; }
