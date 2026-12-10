@@ -319,12 +319,18 @@ export component AppWindow inherits Window {
                                                 border-width: 1px;
                                                 border-color: root.theme_border;
                                                 border-radius: 18px;
-                                                if playlist.cover.width > 0 && playlist.cover2.width > 0 && playlist.cover3.width > 0 && playlist.cover4.width > 0 : Rectangle {
-                                                    width: 100%; height: 100%; background: transparent;
-                                                    Rectangle { x: 0px; y: 0px; width: 50%; height: 50%; Image { source: playlist.cover; image-fit: cover; width: 100%; height: 100%; } }
-                                                    Rectangle { x: 50%; y: 0px; width: 50%; height: 50%; Image { source: playlist.cover2; image-fit: cover; width: 100%; height: 100%; } }
-                                                    Rectangle { x: 0px; y: 50%; width: 50%; height: 50%; Image { source: playlist.cover3; image-fit: cover; width: 100%; height: 100%; } }
-                                                    Rectangle { x: 50%; y: 50%; width: 50%; height: 50%; Image { source: playlist.cover4; image-fit: cover; width: 100%; height: 100%; } }
+                                                if playlist.cover.width > 0 && playlist.cover2.width > 0 && playlist.cover3.width > 0 && playlist.cover4.width > 0 : VerticalLayout {
+                                                    width: 100%; height: 100%; spacing: 0px;
+                                                    HorizontalLayout {
+                                                        spacing: 0px;
+                                                        Image { source: playlist.cover; image-fit: cover; width: 50%; height: 50%; }
+                                                        Image { source: playlist.cover2; image-fit: cover; width: 50%; height: 50%; }
+                                                    }
+                                                    HorizontalLayout {
+                                                        spacing: 0px;
+                                                        Image { source: playlist.cover3; image-fit: cover; width: 50%; height: 50%; }
+                                                        Image { source: playlist.cover4; image-fit: cover; width: 50%; height: 50%; }
+                                                    }
                                                 }
                                                 if playlist.cover.width > 0 && (playlist.cover2.width == 0 || playlist.cover3.width == 0 || playlist.cover4.width == 0) : Image {
                                                     source: playlist.cover;
