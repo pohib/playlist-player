@@ -140,18 +140,14 @@ class ElectronStyleParity(unittest.TestCase):
         )
 
     def test_scroll_view_content_width_is_not_bound_back_to_viewport(self):
-        # ScrollView's Flickable computes content_width from its child layout.
-        # Pinning that child to 100% of the viewport makes the child layout
-        # depend on Flickable.visible_width while content_width depends on the
-        # child layout, producing a binding cycle during first window show.
-        scroll_views = re.findall(r"ScrollView\s*\{([\s\S]*?)(?=\n\s{20,}\})", SLINT)
-        self.assertEqual(len(scroll_views), 6)
-        for index, block in enumerate(scroll_views):
-            self.assertNotRegex(
-                block,
-                r"VerticalLayout\s*\{\s*width:\s*100%",
-                f"ScrollView #{index + 1} must not bind content width to viewport width",
-            )
+        # Only inspect the ScrollView's immediate content layout. A nested
+        # playlist-card VerticalLayout may legitimately use width: 100%.
+        self.assertEqual(len(re.findall(r"\bScrollView\s*\{", SLINT)), 6)
+        self.assertNotRegex(
+            SLINT,
+            r"ScrollView\s*\{[^{}]*VerticalLayout\s*\{\s*width:\s*100%",
+            "A ScrollView's immediate content layout must not bind its width to the viewport",
+        )
 
     def test_settings_panel_tracks_electron_viewport_height(self):
         start = SLINT.index("settings_panel := Rectangle")
