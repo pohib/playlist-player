@@ -102,11 +102,17 @@ jobs:
           script: |
             const tag = "pc-rust-latest";
             const sha = process.env.RUST_BUILD_SHA || context.sha;
+            const ref = "tags/" + tag;
             try {
+              await github.rest.git.getRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref
+              });
               await github.rest.git.updateRef({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                ref: "tags/" + tag,
+                ref,
                 sha,
                 force: true
               });
@@ -115,7 +121,7 @@ jobs:
               await github.rest.git.createRef({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                ref: "refs/tags/" + tag,
+                ref: "refs/" + ref,
                 sha
               });
             }
