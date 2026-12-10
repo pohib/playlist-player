@@ -123,14 +123,14 @@ export component AppWindow inherits Window {
     in-out property <int> theme_choice: 1;
     // Palette tokens mirror Electron's --bg-top/--bg-bottom, --a-rgb,
     // --glass and --stroke variables. Theme changes propagate immediately.
-    out property <color> theme_bg: #0a0a17;
-    out property <color> theme_bg_bottom: #21123d;
+    out property <color> theme_bg: theme_choice == 0 ? #100916 : theme_choice == 1 ? #0a0a17 : theme_choice == 2 ? #100b1e : theme_choice == 3 ? #071321 : #071713;
+    out property <color> theme_bg_bottom: theme_choice == 0 ? #32132d : theme_choice == 1 ? #21123d : theme_choice == 2 ? #24123e : theme_choice == 3 ? #102c49 : #10372f;
     out property <color> theme_accent: theme_choice == 0 ? #ff3d8c : theme_choice == 1 ? #ff4d8f : theme_choice == 2 ? #9e5cff : theme_choice == 3 ? #3894ff : #33d1a8;
     out property <color> theme_accent_secondary: theme_choice == 0 ? #c240db : theme_choice == 1 ? #7861ff : theme_choice == 2 ? #594feb : theme_choice == 3 ? #38d1eb : #3da8f0;
     out property <color> theme_accent_soft: theme_choice == 0 ? #51243c : theme_choice == 1 ? #52243d : theme_choice == 2 ? #33224f : theme_choice == 3 ? #1d3550 : #1b4039;
-    out property <color> theme_surface: #21182d;
-    out property <color> theme_surface_raised: #30203a;
-    out property <color> theme_border: #67405f;
+    out property <color> theme_surface: theme_choice == 3 ? #14263a : theme_choice == 4 ? #142b27 : theme_choice == 2 ? #241b35 : #21182d;
+    out property <color> theme_surface_raised: theme_choice == 3 ? #1d344c : theme_choice == 4 ? #1d3b34 : theme_choice == 2 ? #302342 : #30203a;
+    out property <color> theme_border: theme_choice == 3 ? #355d7a : theme_choice == 4 ? #35695b : theme_choice == 2 ? #594078 : #67405f;
     out property <color> theme_text: #fffaff;
     out property <color> theme_muted: #aaa4b4;
     in-out property <bool> cover_animation: true;
@@ -619,10 +619,47 @@ export component AppWindow inherits Window {
                     Text { text: "Готово"; color: root.theme_accent; font-size: 12px; }
                     TouchArea { clicked => { root.eq_open = false; } }
                 }
-                Rectangle { height: 54px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px; HorizontalLayout { padding: 8px; spacing: 12px; Text { text: "Эквалайзер включён"; color: #eee8f2; font-size: 12px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.eq_enabled; accent: root.theme_accent; changed(value) => { root.eq_enabled = value; } } GlassButton { label: "+ Добавить точку"; clicked => { root.eq_point_count = root.eq_point_count + 1; } } GlassButton { label: "− Удалить выбранную"; quiet: true; clicked => { root.eq_point_count = root.eq_point_count > 1 ? root.eq_point_count - 1 : 1; } } GlassButton { label: "Сбросить"; danger: true; clicked => { root.eq_point_count = 5; root.eq_scale = 18; root.eq_enabled = true; } } } }
+                Rectangle {
+                    height: 88px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px;
+                    VerticalLayout {
+                        padding: 8px; spacing: 6px;
+                        HorizontalLayout {
+                            Text { text: "Эквалайзер"; color: #eee8f2; font-size: 12px; font-weight: 650; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; background: transparent; }
+                            Text { text: root.eq_enabled ? "Включён" : "Выключен"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
+                            ThemeToggle { checked: root.eq_enabled; accent: root.theme_accent; changed(value) => { root.eq_enabled = value; } }
+                            GlassButton { label: "+ Добавить точку"; clicked => { root.eq_point_count = root.eq_point_count + 1; } }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text { text: "Точки кривой"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; background: transparent; }
+                            GlassButton { label: "Удалить выбранную"; quiet: true; clicked => { root.eq_point_count = root.eq_point_count > 1 ? root.eq_point_count - 1 : 1; } }
+                            GlassButton { label: "Сбросить"; danger: true; clicked => { root.eq_point_count = 5; root.eq_scale = 18; root.eq_enabled = true; } }
+                        }
+                    }
+                }
                 Rectangle { height: 70px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px; VerticalLayout { padding: 10px; spacing: 8px; Text { text: "ВЫХОДНОЙ УРОВЕНЬ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Rectangle { height: 5px; background: root.theme_border; border-radius: 99px; Rectangle { x: parent.width * 0.52; width: 12px; height: 12px; y: -3px; background: #fffaff; border-radius: 99px; } } Text { text: "0.0 dB"; color: #aaa4b4; font-size: 10px; } } }
                 Rectangle { height: 70px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px; VerticalLayout { padding: 10px; spacing: 8px; Text { text: "СРАВНЕНИЕ НАСТРОЕК A/B"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { spacing: 8px; GlassButton { label: "A · пусто"; quiet: true; } GlassButton { label: "B · пусто"; quiet: true; } GlassButton { label: "Сохранить A"; } GlassButton { label: "Сохранить B"; } } } }
-                HorizontalLayout { height: 32px; Text { text: "Суммарная АЧХ и вклад полос"; color: #eee8f2; font-size: 12px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; background: transparent; } Text { text: "Масштаб"; color: #aaa4b4; font-size: 10px; vertical-alignment: center; } GlassButton { label: "±6"; quiet: root.eq_scale != 6; clicked => { root.eq_scale = 6; } } GlassButton { label: "±12"; quiet: root.eq_scale != 12; clicked => { root.eq_scale = 12; } } GlassButton { label: "±18"; quiet: root.eq_scale != 18; clicked => { root.eq_scale = 18; } } GlassButton { label: "±24"; quiet: root.eq_scale != 24; clicked => { root.eq_scale = 24; } } GlassButton { label: "Спектр: после EQ"; quiet: true; } GlassButton { label: "Фаза: выкл"; quiet: true; } }
+                VerticalLayout {
+                    height: 62px; spacing: 4px;
+                    HorizontalLayout {
+                        height: 28px;
+                        Text { text: "Суммарная АЧХ и вклад полос"; color: #eee8f2; font-size: 12px; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; background: transparent; }
+                        Text { text: "Масштаб"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
+                        GlassButton { label: "±6"; quiet: root.eq_scale != 6; clicked => { root.eq_scale = 6; } }
+                        GlassButton { label: "±12"; quiet: root.eq_scale != 12; clicked => { root.eq_scale = 12; } }
+                        GlassButton { label: "±18"; quiet: root.eq_scale != 18; clicked => { root.eq_scale = 18; } }
+                        GlassButton { label: "±24"; quiet: root.eq_scale != 24; clicked => { root.eq_scale = 24; } }
+                    }
+                    HorizontalLayout {
+                        height: 28px; spacing: 8px;
+                        Rectangle { horizontal-stretch: 1; background: transparent; }
+                        GlassButton { label: "Спектр: после EQ"; quiet: true; }
+                        GlassButton { label: "Фаза: выкл"; quiet: true; }
+                    }
+                }
                 Rectangle { vertical-stretch: 1; background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 12px; clip: true;
                     for row in [0, 1, 2, 3, 4, 5] : Rectangle { y: row * parent.height / 6; width: 100%; height: 1px; background: #28ffffff; }
                     for col in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : Rectangle { x: col * parent.width / 10; width: 1px; height: 100%; background: #18ffffff; }
@@ -643,10 +680,13 @@ export component AppWindow inherits Window {
             x: 0px; y: 0px; width: 100%; height: 100%;
             background: #d00a0612;
             Rectangle {
-                width: 650px; height: 820px;
+                width: parent.width < 700px ? parent.width - 32px : 650px;
+                height: parent.height < 860px ? parent.height - 40px : 820px;
                 x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
                 background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 24px;
-                VerticalLayout {
+                ScrollView {
+                    width: 100%; height: 100%; content-width: parent.width;
+                    VerticalLayout {
                     padding: 18px; spacing: 10px;
                     HorizontalLayout {
                         Text { text: "Настройки"; color: #fffaff; font-size: 16px; font-weight: 750; }
@@ -675,6 +715,7 @@ export component AppWindow inherits Window {
                     Rectangle { height: 160px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 10px; Text { text: "ДИАПАЗОН ШКАЛЫ DBFS"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Диапазон отображения спектра настраивается независимо."; color: #aaa4b4; font-size: 10px; } Text { text: "Список треков                                      −96…0 dBFS"; color: #eee8f2; font-size: 12px; } Text { text: "Мини-плеер                                      −120…0 dBFS"; color: #eee8f2; font-size: 12px; } Text { text: "Полный плеер                                    −144…0 dBFS"; color: #eee8f2; font-size: 12px; } } }
                     Rectangle { height: 110px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ГЛАВНЫЙ ЭКРАН"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { Text { text: "Недавно прослушанное"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.recent_section; accent: root.theme_accent; changed(value) => { root.recent_section = value; } } } HorizontalLayout { Text { text: "Время и запуски треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.play_time_section; accent: root.theme_accent; changed(value) => { root.play_time_section = value; } } } } }
                     Rectangle { height: 72px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ВОСПРОИЗВЕДЕНИЕ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Скорость воспроизведения"; color: #eee8f2; font-size: 12px; } } }
+                    }
                 }
             }
         }
