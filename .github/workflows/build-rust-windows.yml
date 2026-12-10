@@ -136,13 +136,17 @@ jobs:
           name: Playlist Player PC Rust - latest
           target_commitish: rust-pc-port
           body: |
-            Experimental native Windows x64 build of Playlist Player, migrated to Rust with a native Slint interface (no HTML/WebView).
+            # Playlist Player для Windows — нативная версия на Rust
 
-            **Status:** early migration preview; full feature and visual parity with the existing PC version is still in progress. Do not replace your current installation yet. Existing user data is not modified by the migration importer.
+            Экспериментальная нативная сборка для Windows x64. Интерфейс реализован на Slint; HTML, WebView и Chromium не используются.
 
-            **Assets**
-            - Playlist Player PC Rust Setup.exe — per-user Windows installer.
-            - Playlist Player PC Rust.exe — portable executable.
+            **Статус:** предварительная версия в активной разработке. Сейчас переносится и улучшается весь интерфейс Electron-версии; перенос логики воспроизведения, музыкальных сервисов и остальных подсистем будет выполняться после завершения интерфейсного этапа. Полное визуальное и функциональное соответствие пока не достигнуто. Не заменяйте этой сборкой стабильную версию приложения.
+
+            Импортёр не изменяет исходные пользовательские данные Electron. Нативная версия использует отдельный каталог данных.
+
+            **Файлы сборки**
+            - **Playlist Player PC Rust Setup.exe** — установщик для текущего пользователя Windows.
+            - **Playlist Player PC Rust.exe** — переносимая версия, не требующая установки.
           files: |
             dist/Playlist Player PC Rust.exe
             dist/Playlist Player PC Rust Setup.exe

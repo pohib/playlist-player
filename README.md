@@ -8,9 +8,9 @@
 
 ## Скачать
 
-Актуальная тестовая сборка публикуется в отдельном prerelease:
+Актуальная предварительная сборка публикуется в отдельном релизе для нативной версии:
 
-**[Playlist Player PC Rust - latest](https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest)**
+**[Playlist Player для Windows — нативная версия на Rust](https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest)**
 
 В Assets будут доступны два самостоятельных EXE-файла:
 
@@ -122,7 +122,7 @@ iscc /DSourceDir="target/x86_64-pc-windows-msvc/release" installer/windows.iss
 
 ## CI и публикация
 
-Workflow **Build native Rust Windows app** запускается при push в rust-pc-port и вручную через GitHub Actions. Публикация выполняется только после успешных:
+Рабочий процесс **Сборка нативного приложения Rust для Windows** запускается при отправке изменений в rust-pc-port и вручную через GitHub Actions. Публикация выполняется только после успешных проверок:
 
 1. cargo fmt --all -- --check;
 2. cargo test --all-targets;
