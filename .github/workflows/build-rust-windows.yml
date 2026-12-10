@@ -28,6 +28,13 @@ jobs:
           ref: pc-port
           path: electron-reference
 
+      - name: Checkout canonical screenshot references
+        uses: actions/checkout@v4
+        with:
+          repository: pohib/screens
+          ref: main
+          path: screens-reference
+
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -64,6 +71,22 @@ jobs:
         env:
           SLINT_EMIT_DEBUG_INFO: "1"
         run: cargo test --all-targets
+
+      - name: Capture and compare native UI screenshots
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check pillow
+          cargo build --bin ui_capture --features slint/mcp
+          python tests/capture_visuals.py --exe target/debug/ui_capture.exe --baseline-dir screens-reference/electron --output-dir target/ui-captures
+
+      - name: Upload visual parity report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rust-UI-visual-parity-report
+          path: target/ui-captures/
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Run Clippy
         run: cargo clippy --all-targets -- -D warnings
