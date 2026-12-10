@@ -444,7 +444,27 @@ fn main() -> anyhow::Result<()> {
                 tracing::warn!(errors = ?errors, "some audio files could not be imported");
             }
         });
+    }    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let covers_dir = data_dir.join("covers");
+        let weak = window.as_weak();
+        window.on_import_files_to_playlist(move |playlist_id| {
+            let Some(paths) = rfd::FileDialog::new()
+                .add_filter("Аудиофайлы", &["mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "alac", "ogg", "opus"])
+                .pick_files() else { return; };
+            let (tracks, errors) = import_audio_paths(&paths, &covers_dir);
+            let mut model = library.borrow_mut();
+            let added = model.add_local_tracks(playlist_id.as_str(), tracks);
+            if added > 0 { persist(&model, &data_dir); }
+            if let Some(window) = weak.upgrade() {
+                refresh_window(&window, &model, Some(playlist_id.as_str()));
+                window.set_library_status(format!("Добавлено в плейлист: {added} · ошибок: {}", errors.len()).into());
+            }
+            if !errors.is_empty() { tracing::warn!(errors = ?errors, "some audio files could not be imported"); }
+        });
     }
+
     {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();

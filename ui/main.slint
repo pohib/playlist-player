@@ -62,7 +62,8 @@ export component AppWindow inherits Window {
     callback update_track(string, string, string, string);
     callback toggle_favorite(string);
     callback move_track(string, int);
-    callback sort_tracks(string);\n    callback import_files();\n    callback import_folder();\n    in-out property <string> library_status: "";
+    callback sort_tracks(string);\n    callback import_files();\n    callback import_folder();
+    callback import_files_to_playlist(string);\n    in-out property <string> library_status: "";
 
     Rectangle {
         background: #090a11;
@@ -271,6 +272,7 @@ export component AppWindow inherits Window {
                         height: 34px;
                         spacing: 8px;
                         Text { text: tracks.length == 1 ? "1 трек" : tracks.length + " треков"; color: #a5a2b0; font-size: 12px; vertical-alignment: center; }
+                        AccentButton { label: "Добавить файлы"; quiet: true; clicked => { root.import_files_to_playlist(root.selected_playlist_id); } }
                         Rectangle { horizontal-stretch: 1; background: transparent; }
                         AccentButton { label: "По названию"; quiet: true; clicked => { root.sort_tracks("title"); } }
                         AccentButton { label: "По исполнителю"; quiet: true; clicked => { root.sort_tracks("artist"); } }
