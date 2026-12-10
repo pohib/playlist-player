@@ -44,18 +44,32 @@ fn cached_cover_image(path: &str) -> slint::Image {
 
 fn playlist_cover_images(playlist: &serde_json::Value) -> [slint::Image; 4] {
     let empty = slint::Image::default();
-    if let Some(custom) = playlist.get("customCover").and_then(serde_json::Value::as_str) {
-        return [cached_cover_image(custom), empty.clone(), empty.clone(), empty];
+    if let Some(custom) = playlist
+        .get("customCover")
+        .and_then(serde_json::Value::as_str)
+    {
+        return [
+            cached_cover_image(custom),
+            empty.clone(),
+            empty.clone(),
+            empty,
+        ];
     }
     let mut paths: Vec<&str> = Vec::new();
     if let Some(tracks) = playlist.get("tracks").and_then(serde_json::Value::as_array) {
         for track in tracks {
-            if let Some(path) = track.get("customCoverPath").or_else(|| track.get("coverPath")).and_then(serde_json::Value::as_str) {
+            if let Some(path) = track
+                .get("customCoverPath")
+                .or_else(|| track.get("coverPath"))
+                .and_then(serde_json::Value::as_str)
+            {
                 if !paths.contains(&path) {
                     paths.push(path);
                 }
             }
-            if paths.len() == 4 { break; }
+            if paths.len() == 4 {
+                break;
+            }
         }
     }
     let mut images = [empty.clone(), empty.clone(), empty.clone(), empty];
@@ -67,7 +81,10 @@ fn playlist_cover_images(playlist: &serde_json::Value) -> [slint::Image; 4] {
 
 fn playlist_cover_image(playlist: &serde_json::Value) -> slint::Image {
     let images = playlist_cover_images(playlist);
-    images.into_iter().find(|image| image.size().width > 0.0).unwrap_or_default()
+    images
+        .into_iter()
+        .find(|image| image.size().width > 0.0)
+        .unwrap_or_default()
 }
 
 fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&str>) {
