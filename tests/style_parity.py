@@ -10,26 +10,24 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SLINT = (ROOT / "ui" / "main.slint").read_text(encoding="utf-8")
-BASELINE_PATH = ROOT / "tests" / "electron-style-baseline.json"
-BASELINE = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
+BASELINE = json.loads((ROOT / "tests" / "electron-style-baseline.json").read_text(encoding="utf-8"))
 ELECTRON_CSS = Path(os.environ.get(
     "ELECTRON_STYLE_PATH", ROOT.parent / "electron-reference" / "renderer" / "style.css"
 ))
 
 
 def css_root_tokens(css: str) -> dict[str, str]:
-    match = re.search(r":root\\s*\\{([\\s\\S]*?)\\}", css)
+    match = re.search(r":root\s*\{([\s\S]*?)\}", css)
     if not match:
         raise AssertionError("Canonical Electron CSS has no :root token block")
     declarations = {}
-    for name, value in re.findall(r"(--[\\w-]+)\\s*:\\s*([^;]+);", match.group(1)):
-        declarations[name] = re.sub(r"\\s+", " ", value.strip())
+    for name, value in re.findall(r"(--[\w-]+)\s*:\s*([^;]+);", match.group(1)):
+        declarations[name] = re.sub(r"\s+", " ", value.strip())
     return declarations
 
 
 def css_rule(css: str, selector: str) -> str:
-    escaped = re.escape(selector)
-    match = re.search(escaped + r"\\s*\\{([^}]*)\\}", css)
+    match = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", css)
     if not match:
         raise AssertionError(f"Missing canonical Electron selector: {selector}")
     return match.group(1)
@@ -62,26 +60,24 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertEqual(self.tokens["--b-rgb"], "120,97,255")
 
     def test_rust_surface_preserves_electron_alpha_values(self):
-        glass = self.tokens["--glass"]
-        stroke = self.tokens["--stroke"]
+        self.assertRegex(self.tokens["--glass"], r"rgba\(255,255,255,\.07\)")
+        self.assertRegex(self.tokens["--stroke"], r"rgba\(255,255,255,\.10\)")
         self.assertIn("theme_surface:", SLINT)
         self.assertIn("theme_border:", SLINT)
-        self.assertRegex(glass, r"rgba\\(255,255,255,\\.07\\)")
-        self.assertRegex(stroke, r"rgba\\(255,255,255,\\.10\\)")
 
     def test_electron_geometry_contract_is_read_from_selectors(self):
         topbar = css_rule(self.css, ".topbar")
         icon_button = css_rule(self.css, ".ibtn")
         glass_button = css_rule(self.css, ".btn")
-        self.assertRegex(topbar, r"height:\\s*var\\(--top-h\\)")
-        self.assertRegex(icon_button, r"width:\\s*36px")
-        self.assertRegex(icon_button, r"height:\\s*36px")
-        self.assertRegex(glass_button, r"justify-content:\\s*center")
+        self.assertRegex(topbar, r"height:\s*var\(--top-h\)")
+        self.assertRegex(icon_button, r"width:\s*36px")
+        self.assertRegex(icon_button, r"height:\s*36px")
+        self.assertRegex(glass_button, r"justify-content:\s*center")
         self.assertEqual(self.tokens["--top-h"], "52px")
 
     def test_shared_buttons_center_content_and_animate(self):
-        button = re.search(r"component GlassButton[\\s\\S]*?\\n}\\n", SLINT)
-        icon = re.search(r"component IconButton[\\s\\S]*?\\n}\\n", SLINT)
+        button = re.search(r"component GlassButton[\s\S]*?\n}\n", SLINT)
+        icon = re.search(r"component IconButton[\s\S]*?\n}\n", SLINT)
         self.assertIsNotNone(button)
         self.assertIsNotNone(icon)
         for name, match in (("GlassButton", button), ("IconButton", icon)):
@@ -95,7 +91,7 @@ class ElectronStyleParity(unittest.TestCase):
         start = SLINT.index("if settings_open :")
         end = SLINT.index("if playlist_manager_open :", start)
         settings = SLINT[start:end]
-        header = re.search(r"HorizontalLayout\\s*\\{([\\s\\S]*?)\\n                    }", settings)
+        header = re.search(r"HorizontalLayout\s*\{([\s\S]*?)\n                    }", settings)
         self.assertIsNotNone(header)
         content = header.group(1)
         self.assertIn('text: "Настройки"', content)
