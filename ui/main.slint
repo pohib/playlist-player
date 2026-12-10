@@ -81,6 +81,7 @@ export component AppWindow inherits Window {
     in-out property <bool> ambient_phase: false;
     in-out property <string> search_query: "";
     in-out property <bool> add_menu_open: false;
+    in-out property <bool> playlist_manager_open: false;
     in-out property <bool> import_dialog_open: false;
     in-out property <string> import_dialog_title: "Импорт музыки";
     in-out property <string> import_selected_playlist_id: "__new__";
@@ -177,7 +178,7 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                    if root.selected_playlist_id == "" : IconButton { glyph: "☷"; quiet: true; clicked => { root.library_status = "Управление плейлистами"; } }
+                    if root.selected_playlist_id == "" : IconButton { glyph: "☷"; quiet: true; active: root.playlist_manager_open; clicked => { root.playlist_manager_open = !root.playlist_manager_open; } }
                     IconButton { glyph: "≋"; quiet: true; clicked => { root.library_status = "Эквалайзер будет открыт после переноса DSP-интерфейса"; } }
                     IconButton { glyph: "⚙"; quiet: true; clicked => { root.library_status = "Настройки будут доступны после переноса их нативного экрана"; } }
                     IconButton { glyph: "+"; active: root.add_menu_open; clicked => { root.add_menu_open = !root.add_menu_open; } }
@@ -510,6 +511,60 @@ export component AppWindow inherits Window {
                 HorizontalLayout {
                     LineEdit { text <=> root.new_playlist_title; placeholder-text: "Новый плейлист"; font-size: 12px; }
                     GlassButton { label: "Создать"; clicked => { root.create_playlist(root.new_playlist_title); root.add_menu_open = false; } }
+                }
+            }
+        }
+
+        if playlist_manager_open : Rectangle {
+            x: 0px; y: 0px; width: 100%; height: 100%;
+            background: #b9000000;
+            Rectangle {
+                width: 760px; height: 620px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                background: #1a1225; border-width: 1px;
+                border-color: #76506b; border-radius: 22px;
+                VerticalLayout {
+                    padding: 22px; spacing: 14px;
+                    HorizontalLayout {
+                        Text { text: "Управление плейлистами"; color: #fffaff; font-size: 22px; font-weight: 750; }
+                        Rectangle { horizontal-stretch: 1; background: transparent; }
+                        IconButton { glyph: "×"; quiet: true; clicked => { root.playlist_manager_open = false; } }
+                    }
+                    Text { text: "Закрепляйте, сортируйте и создавайте копии плейлистов."; color: #aaa4b4; font-size: 12px; }
+                    ScrollView {
+                        content-width: parent.width;
+                        VerticalLayout {
+                            spacing: 8px;
+                            for playlist[i] in playlists : Rectangle {
+                                height: 64px;
+                                background: #241a30; border-width: 1px; border-color: #49364f; border-radius: 13px;
+                                HorizontalLayout {
+                                    padding: 8px; spacing: 10px;
+                                    Rectangle {
+                                        width: 46px; height: 46px; background: #39223d; border-radius: 9px;
+                                        if playlist.cover.width > 0 : Image { source: playlist.cover; image-fit: cover; width: 100%; height: 100%; }
+                                        if playlist.cover.width == 0 : Text { text: playlist.is_favorites ? "♥" : "♫"; color: #f08fbd; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center; spacing: 3px;
+                                        Text { text: playlist.title; color: #fffaff; font-size: 13px; font-weight: 650; }
+                                        Text { text: playlist.track_count; color: #aaa4b4; font-size: 10px; }
+                                    }
+                                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                                    IconButton { glyph: playlist.is_pinned ? "⌖" : "☆"; active: playlist.is_pinned; clicked => { root.toggle_pin(playlist.id); } }
+                                    IconButton { glyph: "↑"; clicked => { root.move_playlist(playlist.id, -1); } }
+                                    IconButton { glyph: "↓"; clicked => { root.move_playlist(playlist.id, 1); } }
+                                    IconButton { glyph: "▣"; clicked => { root.duplicate_playlist(playlist.id); } }
+                                }
+                            }
+                        }
+                    }
+                    Rectangle { vertical-stretch: 1; background: transparent; }
+                    HorizontalLayout {
+                        alignment: end;
+                        GlassButton { label: "Готово"; clicked => { root.playlist_manager_open = false; } }
+                    }
                 }
             }
         }
