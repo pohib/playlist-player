@@ -156,7 +156,12 @@ export component AppWindow inherits Window {
                     padding-left: 18px;
                     padding-right: 142px;
                     spacing: 16px;
-                    Text { text: "Музыка"; color: #fffaff; font-size: 20px; font-weight: 800; vertical-alignment: center; width: 110px; }
+                    if root.selected_playlist_id == "" : Text { text: "Музыка"; color: #fffaff; font-size: 20px; font-weight: 800; vertical-alignment: center; width: 110px; }
+                    if root.selected_playlist_id != "" : HorizontalLayout {
+                        spacing: 10px;
+                        IconButton { glyph: "←"; quiet: true; clicked => { root.back_to_library(); } }
+                        Text { text: root.selected_playlist_title; color: #fffaff; font-size: 18px; font-weight: 800; vertical-alignment: center; overflow: elide; }
+                    }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
                     Rectangle {
                         width: 420px; height: 38px; background: #211a31;
@@ -166,13 +171,13 @@ export component AppWindow inherits Window {
                             Text { text: "⌕"; color: #ef3c9f; font-size: 21px; vertical-alignment: center; }
                             LineEdit {
                                 text <=> root.search_query;
-                                placeholder-text: "Поиск по библиотеке";
+                                placeholder-text: root.selected_playlist_id == "" ? "Поиск по библиотеке" : "Поиск в плейлисте";
                                 font-size: 13px;
                                 edited(text) => { root.search_changed(text); }
                             }
                         }
                     }
-                    IconButton { glyph: "☷"; quiet: true; clicked => { root.back_to_library(); } }
+                    if root.selected_playlist_id == "" : IconButton { glyph: "☷"; quiet: true; clicked => { root.library_status = "Управление плейлистами"; } }
                     IconButton { glyph: "≋"; quiet: true; clicked => { root.library_status = "Эквалайзер будет открыт после переноса DSP-интерфейса"; } }
                     IconButton { glyph: "⚙"; quiet: true; clicked => { root.library_status = "Настройки будут доступны после переноса их нативного экрана"; } }
                     IconButton { glyph: "+"; active: root.add_menu_open; clicked => { root.add_menu_open = !root.add_menu_open; } }
