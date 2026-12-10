@@ -8,9 +8,9 @@ use serde_json::json;
 use slint::{ModelRc, VecModel};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::{cell::RefCell, rc::Rc};
 use std::sync::mpsc;
 use std::time::Duration;
+use std::{cell::RefCell, rc::Rc};
 
 thread_local! {
     // Covers are immutable UUID-named files in the native cache. Reuse decoded
@@ -202,7 +202,8 @@ fn main() -> anyhow::Result<()> {
     let window = AppWindow::new()?;
     let pending_import = Rc::new(RefCell::new(None::<PendingImport>));
     let import_busy = Rc::new(RefCell::new(false));
-    let (import_tx, import_rx) = mpsc::channel::<(String, String, Vec<serde_json::Value>, Vec<String>)>();
+    let (import_tx, import_rx) =
+        mpsc::channel::<(String, String, Vec<serde_json::Value>, Vec<String>)>();
     let (folder_tx, folder_rx) = mpsc::channel::<(Vec<PathBuf>, String, Vec<String>)>();
 
     // Metadata probing and cover extraction run off the UI thread. A lightweight
@@ -215,59 +216,64 @@ fn main() -> anyhow::Result<()> {
     let pending_for_timer = Rc::clone(&pending_import);
     let folder_window = window.as_weak();
     let mut import_result_timer = slint::Timer::default();
-    import_result_timer.start(slint::TimerMode::Repeated, Duration::from_millis(100), move || {
-        if let Ok((files, title, errors)) = folder_rx.try_recv() {
+    import_result_timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_millis(100),
+        move || {
+            if let Ok((files, title, errors)) = folder_rx.try_recv() {
+                *import_busy_for_timer.borrow_mut() = false;
+                if !errors.is_empty() {
+                    tracing::warn!(errors = ?errors, "some folders could not be scanned");
+                }
+                if files.is_empty() {
+                    if let Some(window) = folder_window.upgrade() {
+                        window
+                            .set_library_status("В выбранных папках аудиофайлы не найдены".into());
+                    }
+                } else {
+                    *pending_for_timer.borrow_mut() = Some(PendingImport {
+                        files,
+                        suggested_title: title.clone(),
+                    });
+                    if let Some(window) = folder_window.upgrade() {
+                        window.set_import_dialog_title("Импорт папки с музыкой".into());
+                        window.set_import_new_playlist_title(title.into());
+                        window.set_import_selected_playlist_id("__new__".into());
+                        window.set_import_dialog_open(true);
+                    }
+                }
+                return;
+            }
+            let Ok((destination, new_title, tracks, errors)) = import_rx.try_recv() else {
+                return;
+            };
             *import_busy_for_timer.borrow_mut() = false;
+            let mut model = import_library.borrow_mut();
+            let destination_id = if destination == "__new__" {
+                model.create_playlist(if new_title.trim().is_empty() {
+                    "Импортированная музыка"
+                } else {
+                    new_title.as_str()
+                })
+            } else {
+                destination
+            };
+            let added = model.add_local_tracks(&destination_id, tracks);
+            if added > 0 {
+                persist(&model, &import_data_dir);
+            }
+            if let Some(window) = import_window.upgrade() {
+                window.set_import_dialog_open(false);
+                refresh_window(&window, &model, Some(&destination_id));
+                window.set_library_status(
+                    format!("Добавлено: {added} · ошибок: {}", errors.len()).into(),
+                );
+            }
             if !errors.is_empty() {
-                tracing::warn!(errors = ?errors, "some folders could not be scanned");
+                tracing::warn!(errors = ?errors, "some audio files could not be imported");
             }
-            if files.is_empty() {
-                if let Some(window) = folder_window.upgrade() {
-                    window.set_library_status("В выбранных папках аудиофайлы не найдены".into());
-                }
-            } else {
-                *pending_for_timer.borrow_mut() = Some(PendingImport {
-                    files,
-                    suggested_title: title.clone(),
-                });
-                if let Some(window) = folder_window.upgrade() {
-                    window.set_import_dialog_title("Импорт папки с музыкой".into());
-                    window.set_import_new_playlist_title(title.into());
-                    window.set_import_selected_playlist_id("__new__".into());
-                    window.set_import_dialog_open(true);
-                }
-            }
-            return;
-        }
-        let Ok((destination, new_title, tracks, errors)) = import_rx.try_recv() else {
-            return;
-        };
-        *import_busy_for_timer.borrow_mut() = false;
-        let mut model = import_library.borrow_mut();
-        let destination_id = if destination == "__new__" {
-            model.create_playlist(if new_title.trim().is_empty() {
-                "Импортированная музыка"
-            } else {
-                new_title.as_str()
-            })
-        } else {
-            destination
-        };
-        let added = model.add_local_tracks(&destination_id, tracks);
-        if added > 0 {
-            persist(&model, &import_data_dir);
-        }
-        if let Some(window) = import_window.upgrade() {
-            window.set_import_dialog_open(false);
-            refresh_window(&window, &model, Some(&destination_id));
-            window.set_library_status(
-                format!("Добавлено: {added} · ошибок: {}", errors.len()).into(),
-            );
-        }
-        if !errors.is_empty() {
-            tracing::warn!(errors = ?errors, "some audio files could not be imported");
-        }
-    });
+        },
+    );
     refresh_window(&window, &library.borrow(), None);
 
     {
@@ -623,7 +629,9 @@ fn main() -> anyhow::Result<()> {
                             title = name.to_owned();
                         }
                         match playlist_player_native::media::scan_folder(&root) {
-                            Ok(groups) => files.extend(groups.into_iter().flat_map(|group| group.files)),
+                            Ok(groups) => {
+                                files.extend(groups.into_iter().flat_map(|group| group.files))
+                            }
                             Err(error) => errors.push(format!("{}: {error:#}", root.display())),
                         }
                     }
@@ -654,7 +662,8 @@ fn main() -> anyhow::Result<()> {
             };
             *busy.borrow_mut() = true;
             if let Some(window) = weak.upgrade() {
-                window.set_library_status(format!("Обрабатываем {} файлов…", job.files.len()).into());
+                window
+                    .set_library_status(format!("Обрабатываем {} файлов…", job.files.len()).into());
             }
             let tx = tx.clone();
             let destination = destination.to_string();
