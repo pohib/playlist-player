@@ -341,9 +341,9 @@ export component AppWindow inherits Window {
                                         min-width: 188px;
                                         max-width: 292px;
                                         height: 316px;
-                                        background: #12ffffff;
+                                        background: @linear-gradient(145deg, #18ffffff, #0bffffff);
                                         border-width: 1px;
-                                        border-color: #1affffff;
+                                        border-color: root.theme_border;
                                         border-radius: 18px;
                                         VerticalLayout {
                                             padding: 14px;
@@ -354,6 +354,7 @@ export component AppWindow inherits Window {
                                                 border-width: 1px;
                                                 border-color: root.theme_border;
                                                 border-radius: 18px;
+                                                clip: true;
                                                 if playlist.cover.width > 0 && playlist.cover2.width > 0 && playlist.cover3.width > 0 && playlist.cover4.width > 0 : VerticalLayout {
                                                     width: 100%; height: 100%; spacing: 0px;
                                                     HorizontalLayout {
@@ -377,6 +378,7 @@ export component AppWindow inherits Window {
                                                     text: playlist.is_favorites ? "♥" : "♫";
                                                     color: root.theme_accent;
                                                     font-size: 54px;
+                                                    font-weight: 700;
                                                     horizontal-alignment: center;
                                                     vertical-alignment: center;
                                                 }
@@ -385,17 +387,12 @@ export component AppWindow inherits Window {
                                                     y: 8px;
                                                     width: 27px;
                                                     height: 27px;
-                                                    background: #20ffffff;
+                                                    background: #cc171321;
                                                     border-width: 1px;
-                                                    border-color: #65506a;
+                                                    border-color: root.theme_border;
                                                     border-radius: 99px;
-                                                    Text {
-                                                        text: playlist.is_favorites ? "♥" : playlist.is_pinned ? "⌖" : "";
-                                                        color: #f4b4d2;
-                                                        font-size: 13px;
-                                                        horizontal-alignment: center;
-                                                        vertical-alignment: center;
-                                                    }
+                                                    if playlist.is_favorites : Image { source: @image-url("icons/heart.svg"); width: 14px; height: 14px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
+                                                    if !playlist.is_favorites && playlist.is_pinned : Image { source: @image-url("icons/pin.svg"); width: 14px; height: 14px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
                                                 }
                                                 TouchArea { clicked => { root.open_playlist(playlist.id); } }
                                             }
@@ -511,9 +508,9 @@ export component AppWindow inherits Window {
                                 spacing: 5px;
                                 for track[i] in tracks : Rectangle {
                                     height: 72px;
-                                    background: #14ffffff;
+                                    background: root.selected_track_id == track.id ? root.theme_accent_soft : #14ffffff;
                                     border-width: 1px;
-                                    border-color: #44324f;
+                                    border-color: root.selected_track_id == track.id ? root.theme_accent : root.theme_border;
                                     border-radius: 14px;
                                     HorizontalLayout {
                                         padding-left: 14px; padding-right: 14px; padding-top: 10px; padding-bottom: 10px;
@@ -522,9 +519,11 @@ export component AppWindow inherits Window {
                                         Rectangle {
                                             width: 48px;
                                             height: 48px;
-                                            background: #302238;
-                                            border-radius: 9px;
-                                            Text { text: "♫"; color: #e58fbb; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; }
+                                            background: root.theme_surface_raised;
+                                            border-width: 1px;
+                                            border-color: root.theme_border;
+                                            border-radius: 10px;
+                                            Image { source: @image-url("icons/play.svg"); width: 17px; height: 17px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
                                         }
                                         VerticalLayout {
                                             alignment: center;
@@ -535,10 +534,10 @@ export component AppWindow inherits Window {
                                         }
                                         Rectangle { horizontal-stretch: 1; background: transparent; }
                                         Text { text: track.duration; color: #aaa4b4; font-size: 12px; vertical-alignment: center; }
-                                        IconButton { icon_image: @image-url("icons/up.svg"); clicked => { root.move_track(track.id, -1); } }
-                                        IconButton { icon_image: @image-url("icons/down.svg"); clicked => { root.move_track(track.id, 1); } }
-                                        IconButton { icon_image: @image-url("icons/heart.svg"); active: true; clicked => { root.toggle_favorite(track.id); } }
-                                        GlassButton { label: "Удалить"; danger: true; clicked => { root.delete_track(track.id); } }
+                                        IconButton { icon_image: @image-url("icons/up.svg"); quiet: true; clicked => { root.move_track(track.id, -1); } }
+                                        IconButton { icon_image: @image-url("icons/down.svg"); quiet: true; clicked => { root.move_track(track.id, 1); } }
+                                        IconButton { icon_image: @image-url("icons/heart.svg"); quiet: true; clicked => { root.toggle_favorite(track.id); } }
+                                        IconButton { icon_image: @image-url("icons/trash.svg"); quiet: true; clicked => { root.delete_track(track.id); } }
                                     }
                                 }
                             }
