@@ -219,14 +219,15 @@ export class EqualizerModel {
   /** Создаёт цепочку фильтров внутри AudioContext. Возвращает [вход, выход]. */
   build(ctx) {
     this.input = ctx.createGain(); let previous = this.input;
-    this.nodes = []; this.stages = []; this.filterChains = []; this.filterStageCounts = [];
+    this.nodes = []; this.stages = []; this.filterChains = []; this.filterStageCounts = []; this.bandInputs = []; this.filterInputConnected = [];
     for (let i = 0; i < EQ.maxBands; i++) {
       const chain = Array.from({ length: 4 }, () => ctx.createBiquadFilter());
       const dry = ctx.createGain(), wet = ctx.createGain(), sum = ctx.createGain();
+      this.bandInputs.push(previous);
       previous.connect(dry);
       previous.connect(chain[0]);
       chain[0].connect(wet); wet.connect(sum); dry.connect(sum);
-      this.nodes.push(chain[0]); this.filterChains.push(chain); this.filterStageCounts.push(1);
+      this.nodes.push(chain[0]); this.filterChains.push(chain); this.filterStageCounts.push(1); this.filterInputConnected.push(true);
       this.stages.push({ dry, wet, sum }); previous = sum;
     }
     this.pre = ctx.createGain(); previous.connect(this.pre); this.apply();
@@ -240,6 +241,12 @@ export class EqualizerModel {
       const chain = this.filterChains[i], active = i < this.gains.length;
       const type = active ? this.types[i] : 'peaking', isSlope = type === 'lowpass' || type === 'highpass';
       const activeStages = soloStageCount(active, type, this.slopes[i], this.soloBand === i);
+      const processSignal = active && this.enabled && !this.bypassed[i] && (this.soloBand == null || this.soloBand === i);
+      if (this.filterInputConnected[i] !== processSignal) {
+        if (processSignal) this.bandInputs[i].connect(chain[0]);
+        else this.bandInputs[i].disconnect(chain[0]);
+        this.filterInputConnected[i] = processSignal;
+      }
       if (this.filterStageCounts[i] !== activeStages) {
         chain.forEach((filter) => filter.disconnect());
         for (let stage = 0; stage < activeStages - 1; stage++) chain[stage].connect(chain[stage + 1]);

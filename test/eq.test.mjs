@@ -140,10 +140,10 @@ const makeNode = () => ({
   context: { currentTime: 0 },
   frequency: param(1000), Q: param(1), gain: param(0),
   connect(target) { this.connections ||= []; this.connections.push(target); },
-  disconnect() { this.connections = []; },
+  disconnect(target) { this.connections = target ? (this.connections || []).filter((connection) => connection !== target) : []; },
 });
 const audioContext = {
-  createGain() { return { gain: param(1), connect(target) { this.connections ||= []; this.connections.push(target); }, disconnect() { this.connections = []; } }; },
+  createGain() { return { gain: param(1), connect(target) { this.connections ||= []; this.connections.push(target); }, disconnect(target) { this.connections = target ? (this.connections || []).filter((connection) => connection !== target) : []; } }; },
   createBiquadFilter() { return makeNode(); },
 };
 const bandPassResponse = calculateEqResponseDb({ enabled: true, gains: [0], freqs: [1000], q: [2], types: ['bandpass'], slopes: [12], bypassed: [false], soloBand: null }, { sampleRate: 48000, points: 2048 });
@@ -162,6 +162,9 @@ eq.setType(0, 'bandpass'); assert.equal(eq.types[0], 'bandpass', 'band-pass must
 assert.ok(input && output, 'EQ graph should expose an input and output node');
 assert.equal(eq.stages.length, EQ.maxBands, 'EQ graph should preallocate independent dry/wet stages for up to sixteen bands');
 assert.equal(eq.filterChains.length, EQ.maxBands, 'each available EQ slot should own a four-stage filter chain');
+assert.equal(eq.filterInputConnected.slice(0, EQ.bands).every(Boolean), true, 'all configured bands should have an active input path by default');
+assert.equal(eq.filterInputConnected.slice(EQ.bands).some(Boolean), false, 'unused custom bands must be disconnected from the audio input, not merely muted at their output');
+assert.equal(eq.bandInputs[EQ.bands].connections.includes(eq.filterChains[EQ.bands][0]), false, 'unused custom band filters must not receive audio while their dry path remains connected');
 assert.equal(eq.stages[EQ.bands].wet.gain.value, 0, 'unused custom band slots must remain bypassed until a point is created');
 assert.ok(eq.slopes.every((s) => s === 12), 'legacy and new EQ states should default to a 12 dB/octave slope');
 assert.equal(eq.stages[0].wet.gain.value, 1, 'enabled bands should process the signal by default');
@@ -248,7 +251,10 @@ assert.equal(headroomEq.headroom.autoGainDb, 0, 'bypassing the only boosted band
 eq.setBypass(0, true);
 assert.equal(eq.stages[0].wet.gain.value, 0, 'band bypass should mute its processed path');
 assert.equal(eq.stages[0].dry.gain.value, 1, 'band bypass should preserve the original signal');
+assert.equal(eq.filterInputConnected[0], false, 'bypassed bands must be disconnected from their filter input to avoid unnecessary DSP');
+assert.equal(eq.bandInputs[0].connections.includes(eq.filterChains[0][0]), false, 'bypassed filters must not receive audio while the dry route remains intact');
 eq.setBypass(0, false);
+assert.equal(eq.filterInputConnected[0], true, 'reenabling a band must reconnect its filter input');
 eq.setGain(1, 7.5); eq.setFreq(1, 180); eq.setQ(1, 2.4); eq.setType(1, 'notch'); eq.setSlope(1, 24); eq.setBypass(1, true);
 const copiedBand = eq.copyBand(1);
 assert.deepEqual(copiedBand, { gain: 7.5, freq: 180, q: 2.4, type: 'notch', slope: 24, bypassed: true }, 'copy should capture every editable parameter of a band');
@@ -283,12 +289,15 @@ assert.equal(eq.gains[2], -5, 'B snapshot should remain independent of A');
 assert.equal(eq.soloBand, 5, 'B snapshot must restore its captured solo audition state independently of A');
 eq.setSolo(3);
 assert.equal(eq.nodes[3].type, 'bandpass', 'solo should audition the selected frequency range using a band-pass filter');
+assert.equal(eq.filterInputConnected[3], true, 'solo must keep the selected band connected to the audio input');
+assert.equal(eq.filterInputConnected[2], false, 'solo must disconnect every non-selected filter input while preserving their dry routes');
 assert.equal(eq.stages[3].wet.gain.value, 1, 'solo should keep the selected band active');
 assert.equal(eq.stages[3].dry.gain.value, 0, 'solo should not mix a dry signal into the selected band');
 assert.equal(eq.stages[2].wet.gain.value, 0, 'solo should mute processing in all other bands');
 assert.equal(eq.stages[2].dry.gain.value, 1, 'solo should pass other bands transparently');
 eq.setSolo(3);
 assert.equal(eq.soloBand, null, 'pressing solo again should clear solo mode');
+assert.equal(eq.filterInputConnected[2], true, 'clearing solo must reconnect the other active band filters');
 assert.equal(eq.nodes[3].type, 'peaking', 'clearing solo should restore the configured filter type');
 assert.equal(eq.stages[2].wet.gain.value, 1, 'clearing solo should restore all active bands');
 const resetEq = new EqualizerModel();
