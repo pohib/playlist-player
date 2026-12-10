@@ -500,9 +500,9 @@ export component AppWindow inherits Window {
                                         }
                                         Rectangle { horizontal-stretch: 1; background: transparent; }
                                         Text { text: track.duration; color: #aaa4b4; font-size: 12px; vertical-alignment: center; }
-                                        IconButton { glyph: "↑"; clicked => { root.move_track(track.id, -1); } }
-                                        IconButton { glyph: "↓"; clicked => { root.move_track(track.id, 1); } }
-                                        IconButton { glyph: "♥"; active: true; clicked => { root.toggle_favorite(track.id); } }
+                                        IconButton { icon_image: @image-url("icons/up.svg"); clicked => { root.move_track(track.id, -1); } }
+                                        IconButton { icon_image: @image-url("icons/down.svg"); clicked => { root.move_track(track.id, 1); } }
+                                        IconButton { icon_image: @image-url("icons/heart.svg"); active: true; clicked => { root.toggle_favorite(track.id); } }
                                         GlassButton { label: "Удалить"; danger: true; clicked => { root.delete_track(track.id); } }
                                     }
                                 }
@@ -684,7 +684,7 @@ export component AppWindow inherits Window {
                                     IconButton { glyph: playlist.is_pinned ? "⌖" : "☆"; active: playlist.is_pinned; clicked => { root.toggle_pin(playlist.id); } }
                                     IconButton { glyph: "↑"; clicked => { root.move_playlist(playlist.id, -1); } }
                                     IconButton { glyph: "↓"; clicked => { root.move_playlist(playlist.id, 1); } }
-                                    IconButton { glyph: "▢"; quiet: true; clicked => { root.delete_playlist(playlist.id); } }
+                                    IconButton { icon_image: @image-url("icons/trash.svg"); quiet: true; clicked => { root.delete_playlist(playlist.id); } }
                                 }
                             }
                         }
@@ -787,11 +787,11 @@ export component AppWindow inherits Window {
                             Rectangle { width: 70%; height: 5px; background: root.theme_border; border-radius: 99px; }
                             HorizontalLayout {
                                 alignment: center; spacing: 14px;
-                                IconButton { glyph: "⤨"; quiet: true; }
-                                IconButton { glyph: "◀"; quiet: true; }
+                                IconButton { icon_image: @image-url("icons/shuffle.svg"); quiet: true; }
+                                IconButton { icon_image: @image-url("icons/back.svg"); quiet: true; }
                                 Rectangle { width: 52px; height: 52px; background: root.theme_accent; border-radius: 99px; Text { text: "▶"; color: #ffffff; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; } }
-                                IconButton { glyph: "▶"; quiet: true; }
-                                IconButton { glyph: "⟳"; quiet: true; }
+                                IconButton { icon_image: @image-url("icons/play.svg"); quiet: true; }
+                                IconButton { icon_image: @image-url("icons/repeat.svg"); quiet: true; }
                             }
                         }
                     }
