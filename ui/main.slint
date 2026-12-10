@@ -130,7 +130,7 @@ export component AppWindow inherits Window {
     in-out property <int> eq_point_count: 5;
     in-out property <int> eq_scale: 18;
     in-out property <bool> eq_enabled: true;
-    in-out property <int> theme_choice: 1;
+    in-out property <int> theme_choice: 0;
     // Palette tokens mirror Electron's --bg-top/--bg-bottom, --a-rgb,
     // --glass and --stroke variables. Theme changes propagate immediately.
     out property <color> theme_bg: #0a0a17;
@@ -191,8 +191,8 @@ export component AppWindow inherits Window {
         height: parent.height + 24px;
         image-fit: cover;
         opacity: 0.96;
-        source: root.theme_choice == 0 ? @image-url("backgrounds/ambient-rose.svg")
-            : root.theme_choice == 1 ? @image-url("backgrounds/ambient-pink.svg")
+        source: root.theme_choice == 0 ? @image-url("backgrounds/ambient-pink.svg")
+            : root.theme_choice == 1 ? @image-url("backgrounds/ambient-rose.svg")
             : root.theme_choice == 2 ? @image-url("backgrounds/ambient-violet.svg")
             : root.theme_choice == 3 ? @image-url("backgrounds/ambient-blue.svg")
             : @image-url("backgrounds/ambient-mint.svg");
@@ -292,7 +292,7 @@ export component AppWindow inherits Window {
                             VerticalLayout {
                                 alignment: center;
                                 spacing: 12px;
-                                Text { text: "♫"; color: #e58db9; font-size: 54px; horizontal-alignment: center; }
+                                Image { source: @image-url("icons/music.svg"); width: 54px; height: 54px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
                                 Text { text: "Ваша музыка — здесь"; color: #fffaff; font-size: 24px; font-weight: 750; horizontal-alignment: center; }
                                 Text { text: "Добавьте аудиофайлы или выберите папку с музыкой"; color: #aaa4b4; font-size: 13px; horizontal-alignment: center; }
                                 HorizontalLayout {
@@ -329,7 +329,7 @@ export component AppWindow inherits Window {
                                             spacing: 9px;
                                             Rectangle {
                                                 height: parent.width;
-                                                background: root.theme_surface_raised;
+                                                background: playlist.cover.width == 0 ? @linear-gradient(135deg, root.theme_accent, root.theme_accent_secondary) : root.theme_surface_raised;
                                                 border-width: 1px;
                                                 border-color: root.theme_border;
                                                 border-radius: 18px;
@@ -353,13 +353,10 @@ export component AppWindow inherits Window {
                                                     width: 100%;
                                                     height: 100%;
                                                 }
-                                                if playlist.cover.width == 0 : Text {
-                                                    text: playlist.is_favorites ? "♥" : "♫";
-                                                    color: root.theme_accent;
-                                                    font-size: 54px;
-                                                    font-weight: 700;
-                                                    horizontal-alignment: center;
-                                                    vertical-alignment: center;
+                                                if playlist.cover.width == 0 : Image {
+                                                    source: playlist.is_favorites ? @image-url("icons/heart.svg") : @image-url("icons/music.svg");
+                                                    width: 54px; height: 54px; image-fit: contain;
+                                                    horizontal-alignment: center; vertical-alignment: center;
                                                 }
                                                 Rectangle {
                                                     x: 8px;
@@ -406,11 +403,11 @@ export component AppWindow inherits Window {
                     if selected_playlist_id != "" : VerticalLayout {
                         spacing: 16px;
                         HorizontalLayout {
-                            spacing: 28px;
+                            spacing: 44px;
                             alignment: center;
                             Rectangle {
-                                width: 230px;
-                                height: 230px;
+                                width: 300px;
+                                height: 300px;
                                 background: root.theme_surface_raised;
                                 border-width: 1px;
                                 border-color: root.theme_border;
@@ -436,8 +433,8 @@ export component AppWindow inherits Window {
                                 Text {
                                     text: selected_playlist_title;
                                     color: #fffaff;
-                                    font-size: 34px;
-                                    font-weight: 750;
+                                    font-size: 38px;
+                                    font-weight: 800;
                                     overflow: elide;
                                 }
                                 Text {
@@ -535,8 +532,8 @@ export component AppWindow inherits Window {
             }
 
             Rectangle {
-                height: 88px;
-                background: #ffffff14;
+                height: 104px;
+                background: @linear-gradient(125deg, #0c0d1caa, #19142d99, #22143a99);
                 border-width: 1px;
                 border-color: root.theme_border;
                 border-radius: 22px;
@@ -857,8 +854,8 @@ export component AppWindow inherits Window {
                         VerticalLayout {
                             alignment: center; spacing: 14px; padding: 18px;
                             Rectangle {
-                                width: 260px; height: 260px;
-                                background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 20px;
+                                width: 400px; height: 400px;
+                                background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 20px; clip: true;
                                 if root.selected_track_cover.width > 0 : Image { source: root.selected_track_cover; image-fit: cover; width: 100%; height: 100%; }
                                 if root.selected_track_cover.width == 0 : Image { source: @image-url("icons/music.svg"); width: 72px; height: 72px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
                             }
