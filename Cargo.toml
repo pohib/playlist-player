@@ -1,3 +1,7 @@
+[lib]
+name = "playlist_player_native"
+path = "src/lib.rs"
+
 [package]
 name = "playlist-player-native"
 version = "1.7.0"
