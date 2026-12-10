@@ -1408,3 +1408,9 @@ body.has-mini .editbar { bottom: clamp(150px, calc(14px + var(--mini-h, 50px) + 
 
 /* Keep the dBFS explanation inside its own settings group. */
 .group > .dbfs-range-note { padding: 0 16px; margin: 4px 0 12px; }
+
+/* EQ 1.7.0 — clip all stacked canvases to one shared rounded surface. */
+.eq-pro-sheet .eq-curve-stack { border:1px solid rgba(255,255,255,.10); border-radius:18px; overflow:hidden; background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(0,0,0,.12)); clip-path:inset(0 round 18px); }
+.eq-pro-sheet .eq-curve-stack > canvas.eqcurve { border:0; border-radius:0; background:transparent; }
+.eq-pro-sheet .eq-curve-stack > canvas.eq-spectrum-overlay,
+.eq-pro-sheet .eq-curve-stack > canvas.eq-hover-overlay { border:0; border-radius:0; }
