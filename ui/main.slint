@@ -40,12 +40,13 @@ component GlassButton inherits Rectangle {
 component IconButton inherits Rectangle {
     in property <string> glyph: "";
     in property <bool> active: false;
+    in property <bool> quiet: false;
     callback clicked();
     width: 38px;
     height: 38px;
-    background: active ? #40283d : #201f2b;
+    background: active ? #40283d : quiet ? #191824 : #201f2b;
     border-width: 1px;
-    border-color: active ? #80516e : #393744;
+    border-color: active ? #80516e : quiet ? #302c3a : #393744;
     border-radius: 12px;
     Text {
         text: root.glyph;
