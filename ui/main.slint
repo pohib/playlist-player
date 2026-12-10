@@ -65,7 +65,7 @@ export component AppWindow inherits Window {
     preferred-height: 900px;
     min-width: 900px;
     min-height: 640px;
-    background: #0b0815;
+    background: root.theme_bg;
 
     in property <[PlaylistInfo]> playlists: [];
     in property <[TrackInfo]> tracks: [];
@@ -89,6 +89,17 @@ export component AppWindow inherits Window {
     in-out property <int> eq_scale: 18;
     in-out property <bool> eq_enabled: true;
     in-out property <int> theme_choice: 1;
+    // Palette tokens mirror Electron's --bg-top/--bg-bottom, --a-rgb,
+    // --glass and --stroke variables. Theme changes propagate immediately.
+    out property <color> theme_bg: #0a0a17;
+    out property <color> theme_bg_bottom: #21123d;
+    out property <color> theme_accent: theme_choice == 0 ? #d04c9b : theme_choice == 1 ? #ff4d8f : theme_choice == 2 ? #7548e8 : theme_choice == 3 ? #279edb : #29b8a4;
+    out property <color> theme_accent_soft: theme_choice == 0 ? #512744 : theme_choice == 1 ? #52243d : theme_choice == 2 ? #33245b : theme_choice == 3 ? #203b55 : #1d4845;
+    out property <color> theme_surface: theme_choice == 0 ? #211827 : theme_choice == 1 ? #21182d : theme_choice == 2 ? #1d1930 : theme_choice == 3 ? #17202e : #172421;
+    out property <color> theme_surface_raised: theme_choice == 0 ? #302038 : theme_choice == 1 ? #30203a : theme_choice == 2 ? #29213f : theme_choice == 3 ? #202c3e : #20322f;
+    out property <color> theme_border: theme_choice == 0 ? #69445f : theme_choice == 1 ? #67405f : theme_choice == 2 ? #514477 : theme_choice == 3 ? #3d5d78 : #3c6b62;
+    out property <color> theme_text: #fffaff;
+    out property <color> theme_muted: #aaa4b4;
     in-out property <bool> cover_animation: true;
     in-out property <bool> spectrum_list: true;
     in-out property <bool> spectrum_mini: true;
@@ -132,7 +143,7 @@ export component AppWindow inherits Window {
         x: root.ambient_phase ? -120px : -220px;
         y: root.ambient_phase ? -210px : -300px;
         width: 760px; height: 760px;
-        background: #8a347a; opacity: root.ambient_phase ? 0.075 : 0.105;
+        background: root.theme_accent_soft; opacity: root.ambient_phase ? 0.075 : 0.105;
         border-radius: 999px;
         animate x { duration: 10000ms; easing: ease-in-out; }
         animate y { duration: 10000ms; easing: ease-in-out; }
@@ -142,7 +153,7 @@ export component AppWindow inherits Window {
         x: root.ambient_phase ? parent.width - 650px : parent.width - 560px;
         y: root.ambient_phase ? parent.height - 590px : parent.height - 500px;
         width: 720px; height: 720px;
-        background: #54265f; opacity: root.ambient_phase ? 0.105 : 0.07;
+        background: root.theme_accent_soft; opacity: root.ambient_phase ? 0.105 : 0.07;
         border-radius: 999px;
         animate x { duration: 10000ms; easing: ease-in-out; }
         animate y { duration: 10000ms; easing: ease-in-out; }
@@ -152,7 +163,7 @@ export component AppWindow inherits Window {
         x: root.ambient_phase ? parent.width * 0.36 : parent.width * 0.44;
         y: root.ambient_phase ? parent.height * 0.12 : parent.height * 0.2;
         width: 440px; height: 440px;
-        background: #49234f; opacity: root.ambient_phase ? 0.045 : 0.025;
+        background: root.theme_accent_soft; opacity: root.ambient_phase ? 0.045 : 0.025;
         border-radius: 999px;
         animate x { duration: 10000ms; easing: ease-in-out; }
         animate y { duration: 10000ms; easing: ease-in-out; }
@@ -165,7 +176,7 @@ export component AppWindow inherits Window {
 
             Rectangle {
                 height: 62px;
-                background: #160f24;
+                background: root.theme_surface;
                 HorizontalLayout {
                     padding-left: 18px;
                     padding-right: 142px;
@@ -178,11 +189,11 @@ export component AppWindow inherits Window {
                     }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
                     Rectangle {
-                        width: 420px; height: 38px; background: #211a31;
-                        border-width: 1px; border-color: #41334f; border-radius: 12px;
+                        width: 420px; height: 38px; background: root.theme_surface_raised;
+                        border-width: 1px; border-color: root.theme_border; border-radius: 12px;
                         HorizontalLayout {
                             padding-left: 12px; padding-right: 10px; spacing: 8px;
-                            Text { text: "⌕"; color: #ef3c9f; font-size: 21px; vertical-alignment: center; }
+                            Text { text: "⌕"; color: root.theme_accent; font-size: 21px; vertical-alignment: center; }
                             LineEdit {
                                 text <=> root.search_query;
                                 placeholder-text: root.selected_playlist_id == "" ? "Поиск по библиотеке" : "Поиск в плейлисте";
@@ -242,9 +253,9 @@ export component AppWindow inherits Window {
 
                         if playlists.length == 0 : Rectangle {
                             height: 300px;
-                            background: #171625;
+                            background: root.theme_surface;
                             border-width: 1px;
-                            border-color: #393244;
+                            border-color: root.theme_border;
                             border-radius: 22px;
                             VerticalLayout {
                                 alignment: center;
@@ -277,18 +288,18 @@ export component AppWindow inherits Window {
                                         min-width: 236px;
                                         max-width: 292px;
                                         height: 316px;
-                                        background: #1b1426;
+                                        background: root.theme_surface;
                                         border-width: 1px;
-                                        border-color: #67405f;
+                                        border-color: root.theme_border;
                                         border-radius: 20px;
                                         VerticalLayout {
                                             padding: 14px;
                                             spacing: 9px;
                                             Rectangle {
                                                 height: 224px;
-                                                background: #39223d;
+                                                background: root.theme_surface_raised;
                                                 border-width: 1px;
-                                                border-color: #a45b86;
+                                                border-color: root.theme_border;
                                                 border-radius: 18px;
                                                 if playlist.cover.width > 0 : Image {
                                                     source: playlist.cover;
@@ -298,7 +309,7 @@ export component AppWindow inherits Window {
                                                 }
                                                 if playlist.cover.width == 0 : Text {
                                                     text: playlist.is_favorites ? "♥" : "♫";
-                                                    color: #f08fbd;
+                                                    color: root.theme_accent;
                                                     font-size: 54px;
                                                     horizontal-alignment: center;
                                                     vertical-alignment: center;
@@ -350,9 +361,9 @@ export component AppWindow inherits Window {
                             Rectangle {
                                 width: 230px;
                                 height: 230px;
-                                background: #302238;
+                                background: root.theme_surface_raised;
                                 border-width: 1px;
-                                border-color: #60445f;
+                                border-color: root.theme_border;
                                 border-radius: 22px;
                                 if selected_playlist_cover.width > 0 : Image {
                                     source: selected_playlist_cover;
@@ -362,7 +373,7 @@ export component AppWindow inherits Window {
                                 }
                                 if selected_playlist_cover.width == 0 : Text {
                                     text: "♫";
-                                    color: #f08fbd;
+                                    color: root.theme_accent;
                                     font-size: 76px;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
@@ -481,7 +492,7 @@ export component AppWindow inherits Window {
                     Rectangle {
                         width: 56px; height: 56px; background: #39233f;
                         border-width: 1px; border-color: #75466c; border-radius: 10px;
-                        Text { text: "♫"; color: #f1a2ca; font-size: 25px; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { text: "♫"; color: root.theme_accent; font-size: 25px; horizontal-alignment: center; vertical-alignment: center; }
                         TouchArea { clicked => { root.full_player_open = true; } }
                     }
                     VerticalLayout {
@@ -494,7 +505,7 @@ export component AppWindow inherits Window {
                         spacing: 12px;
                         alignment: center;
                         Rectangle { width: 36px; height: 36px; background: #30243a; border-radius: 99px; opacity: 0.42; Text { text: "◀"; color: #e8dce9; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; } }
-                        Rectangle { width: 44px; height: 44px; background: #d83a9e; border-radius: 99px; opacity: 0.42; Text { text: "▶"; color: #fffaff; font-size: 17px; horizontal-alignment: center; vertical-alignment: center; } }
+                        Rectangle { width: 44px; height: 44px; background: root.theme_accent; border-radius: 99px; opacity: 0.42; Text { text: "▶"; color: #fffaff; font-size: 17px; horizontal-alignment: center; vertical-alignment: center; } }
                         Rectangle { width: 36px; height: 36px; background: #30243a; border-radius: 99px; opacity: 0.42; Text { text: "▶"; color: #e8dce9; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; } }
                     }
                     Rectangle {
@@ -540,18 +551,18 @@ export component AppWindow inherits Window {
                 HorizontalLayout {
                     Text { text: "Параметрический эквалайзер"; color: #fffaff; font-size: 19px; font-weight: 750; }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                    Text { text: "Готово"; color: #f044a6; font-size: 12px; }
+                    Text { text: "Готово"; color: root.theme_accent; font-size: 12px; }
                     TouchArea { clicked => { root.eq_open = false; } }
                 }
-                Rectangle { height: 54px; background: #29233d; border-width: 1px; border-color: #514064; border-radius: 14px; HorizontalLayout { padding: 8px; spacing: 12px; Text { text: "Эквалайзер включён"; color: #eee8f2; font-size: 12px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.eq_enabled ? "●" : "○"; active: root.eq_enabled; clicked => { root.eq_enabled = !root.eq_enabled; } } GlassButton { label: "+ Добавить точку"; clicked => { root.eq_point_count = root.eq_point_count + 1; } } GlassButton { label: "− Удалить выбранную"; quiet: true; clicked => { root.eq_point_count = root.eq_point_count > 1 ? root.eq_point_count - 1 : 1; } } GlassButton { label: "Сбросить"; danger: true; clicked => { root.eq_point_count = 5; root.eq_scale = 18; root.eq_enabled = true; } } } }
-                Rectangle { height: 70px; background: #29233d; border-width: 1px; border-color: #4a3d5d; border-radius: 14px; VerticalLayout { padding: 10px; spacing: 8px; Text { text: "ВЫХОДНОЙ УРОВЕНЬ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Rectangle { height: 5px; background: #51445f; border-radius: 99px; Rectangle { x: parent.width * 0.52; width: 12px; height: 12px; y: -3px; background: #fffaff; border-radius: 99px; } } Text { text: "0.0 dB"; color: #aaa4b4; font-size: 10px; } } }
-                Rectangle { height: 70px; background: #29233d; border-width: 1px; border-color: #4a3d5d; border-radius: 14px; VerticalLayout { padding: 10px; spacing: 8px; Text { text: "СРАВНЕНИЕ НАСТРОЕК A/B"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { spacing: 8px; GlassButton { label: "A · пусто"; quiet: true; } GlassButton { label: "B · пусто"; quiet: true; } GlassButton { label: "Сохранить A"; } GlassButton { label: "Сохранить B"; } } } }
+                Rectangle { height: 54px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px; HorizontalLayout { padding: 8px; spacing: 12px; Text { text: "Эквалайзер включён"; color: #eee8f2; font-size: 12px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.eq_enabled ? "●" : "○"; active: root.eq_enabled; clicked => { root.eq_enabled = !root.eq_enabled; } } GlassButton { label: "+ Добавить точку"; clicked => { root.eq_point_count = root.eq_point_count + 1; } } GlassButton { label: "− Удалить выбранную"; quiet: true; clicked => { root.eq_point_count = root.eq_point_count > 1 ? root.eq_point_count - 1 : 1; } } GlassButton { label: "Сбросить"; danger: true; clicked => { root.eq_point_count = 5; root.eq_scale = 18; root.eq_enabled = true; } } } }
+                Rectangle { height: 70px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px; VerticalLayout { padding: 10px; spacing: 8px; Text { text: "ВЫХОДНОЙ УРОВЕНЬ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Rectangle { height: 5px; background: #51445f; border-radius: 99px; Rectangle { x: parent.width * 0.52; width: 12px; height: 12px; y: -3px; background: #fffaff; border-radius: 99px; } } Text { text: "0.0 dB"; color: #aaa4b4; font-size: 10px; } } }
+                Rectangle { height: 70px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px; VerticalLayout { padding: 10px; spacing: 8px; Text { text: "СРАВНЕНИЕ НАСТРОЕК A/B"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { spacing: 8px; GlassButton { label: "A · пусто"; quiet: true; } GlassButton { label: "B · пусто"; quiet: true; } GlassButton { label: "Сохранить A"; } GlassButton { label: "Сохранить B"; } } } }
                 HorizontalLayout { height: 32px; Text { text: "Суммарная АЧХ и вклад полос"; color: #eee8f2; font-size: 12px; vertical-alignment: center; } Rectangle { horizontal-stretch: 1; background: transparent; } Text { text: "Масштаб"; color: #aaa4b4; font-size: 10px; vertical-alignment: center; } GlassButton { label: "±6"; quiet: root.eq_scale != 6; clicked => { root.eq_scale = 6; } } GlassButton { label: "±12"; quiet: root.eq_scale != 12; clicked => { root.eq_scale = 12; } } GlassButton { label: "±18"; quiet: root.eq_scale != 18; clicked => { root.eq_scale = 18; } } GlassButton { label: "±24"; quiet: root.eq_scale != 24; clicked => { root.eq_scale = 24; } } GlassButton { label: "Спектр: после EQ"; quiet: true; } GlassButton { label: "Фаза: выкл"; quiet: true; } }
                 Rectangle { vertical-stretch: 1; background: #1b172b; border-width: 1px; border-color: #493c5b; border-radius: 12px; clip: true;
                     for row in [0, 1, 2, 3, 4, 5] : Rectangle { y: row * parent.height / 6; width: 100%; height: 1px; background: #3a3048; }
                     for col in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : Rectangle { x: col * parent.width / 10; width: 1px; height: 100%; background: #342b41; }
-                    Rectangle { x: 0px; y: parent.height * 0.53; width: 100%; height: 2px; background: #e83da8; opacity: 0.8; }
-                    Rectangle { x: parent.width * 0.08; y: parent.height * 0.43; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
+                    Rectangle { x: 0px; y: parent.height * 0.53; width: 100%; height: 2px; background: root.theme_accent; opacity: 0.8; }
+                    Rectangle { x: parent.width * 0.08; y: parent.height * 0.43; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
                     Rectangle { x: parent.width * 0.18; y: parent.height * 0.35; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
                     Rectangle { x: parent.width * 0.34; y: parent.height * 0.48; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
                     Rectangle { x: parent.width * 0.55; y: parent.height * 0.4; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
@@ -559,7 +570,7 @@ export component AppWindow inherits Window {
                     Text { text: "20             50             100             200             500             1k             2k             5k             10k             20k"; color: #8e879b; font-size: 9px; y: parent.height - 18px; }
                 }
                 Rectangle { height: 28px; background: #211b30; border-width: 1px; border-color: #44374f; border-radius: 9px; Text { text: "▸ Настройки спектроанализатора"; color: #d7d0de; font-size: 10px; x: 12px; vertical-alignment: center; } }
-                HorizontalLayout { height: 54px; spacing: 10px; Rectangle { horizontal-stretch: 1; background: #211b30; border-width: 1px; border-color: #44374f; border-radius: 10px; VerticalLayout { padding: 8px; Text { text: "Вход · до EQ"; color: #eee8f2; font-size: 10px; } Rectangle { height: 5px; background: #4b3b58; border-radius: 99px; Rectangle { width: 68%; height: 5px; background: #e83da8; border-radius: 99px; } } } } Rectangle { horizontal-stretch: 1; background: #211b30; border-width: 1px; border-color: #44374f; border-radius: 10px; VerticalLayout { padding: 8px; Text { text: "Выход · после EQ"; color: #eee8f2; font-size: 10px; } Rectangle { height: 5px; background: #4b3b58; border-radius: 99px; Rectangle { width: 82%; height: 5px; background: #e83da8; border-radius: 99px; } } } } }
+                HorizontalLayout { height: 54px; spacing: 10px; Rectangle { horizontal-stretch: 1; background: #211b30; border-width: 1px; border-color: #44374f; border-radius: 10px; VerticalLayout { padding: 8px; Text { text: "Вход · до EQ"; color: #eee8f2; font-size: 10px; } Rectangle { height: 5px; background: #4b3b58; border-radius: 99px; Rectangle { width: 68%; height: 5px; background: root.theme_accent; border-radius: 99px; } } } } Rectangle { horizontal-stretch: 1; background: #211b30; border-width: 1px; border-color: #44374f; border-radius: 10px; VerticalLayout { padding: 8px; Text { text: "Выход · после EQ"; color: #eee8f2; font-size: 10px; } Rectangle { height: 5px; background: #4b3b58; border-radius: 99px; Rectangle { width: 82%; height: 5px; background: root.theme_accent; border-radius: 99px; } } } } }
                 Text { text: "Активных точек эквалайзера: " + root.eq_point_count; color: #c9c1d1; font-size: 11px; }
             }
         }
@@ -569,17 +580,17 @@ export component AppWindow inherits Window {
             Rectangle {
                 width: 650px; height: 820px;
                 x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
-                background: #171326; border-width: 1px; border-color: #514064; border-radius: 24px;
+                background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 24px;
                 VerticalLayout {
                     padding: 18px; spacing: 10px;
                     HorizontalLayout {
                         Text { text: "Настройки"; color: #fffaff; font-size: 16px; font-weight: 750; }
                         Rectangle { horizontal-stretch: 1; background: transparent; }
-                        Text { text: "Готово"; color: #f044a6; font-size: 12px; }
+                        Text { text: "Готово"; color: root.theme_accent; font-size: 12px; }
                         TouchArea { clicked => { root.settings_open = false; } }
                     }
                     Rectangle {
-                        height: 220px; background: #29233d; border-width: 1px; border-color: #4a3d5d; border-radius: 16px;
+                        height: 220px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 10px;
                             Text { text: "ОФОРМЛЕНИЕ"; color: #aaa2b9; font-size: 10px; font-weight: 750; }
@@ -596,9 +607,9 @@ export component AppWindow inherits Window {
                             HorizontalLayout { Text { text: "Спектр в полном плеере"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.spectrum_full ? "●" : "○"; active: root.spectrum_full; clicked => { root.spectrum_full = !root.spectrum_full; } } }
                         }
                     }
-                    Rectangle { height: 160px; background: #29233d; border-width: 1px; border-color: #4a3d5d; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 10px; Text { text: "ДИАПАЗОН ШКАЛЫ DBFS"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Диапазон отображения спектра настраивается независимо."; color: #aaa4b4; font-size: 10px; } Text { text: "Список треков                                      −96…0 dBFS"; color: #eee8f2; font-size: 12px; } Text { text: "Мини-плеер                                      −120…0 dBFS"; color: #eee8f2; font-size: 12px; } Text { text: "Полный плеер                                    −144…0 dBFS"; color: #eee8f2; font-size: 12px; } } }
-                    Rectangle { height: 110px; background: #29233d; border-width: 1px; border-color: #4a3d5d; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ГЛАВНЫЙ ЭКРАН"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { Text { text: "Недавно прослушанное"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.recent_section ? "●" : "○"; active: root.recent_section; clicked => { root.recent_section = !root.recent_section; } } } HorizontalLayout { Text { text: "Время и запуски треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.play_time_section ? "●" : "○"; active: root.play_time_section; clicked => { root.play_time_section = !root.play_time_section; } } } } }
-                    Rectangle { height: 72px; background: #29233d; border-width: 1px; border-color: #4a3d5d; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ВОСПРОИЗВЕДЕНИЕ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Скорость воспроизведения"; color: #eee8f2; font-size: 12px; } } }
+                    Rectangle { height: 160px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 10px; Text { text: "ДИАПАЗОН ШКАЛЫ DBFS"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Диапазон отображения спектра настраивается независимо."; color: #aaa4b4; font-size: 10px; } Text { text: "Список треков                                      −96…0 dBFS"; color: #eee8f2; font-size: 12px; } Text { text: "Мини-плеер                                      −120…0 dBFS"; color: #eee8f2; font-size: 12px; } Text { text: "Полный плеер                                    −144…0 dBFS"; color: #eee8f2; font-size: 12px; } } }
+                    Rectangle { height: 110px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ГЛАВНЫЙ ЭКРАН"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { Text { text: "Недавно прослушанное"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.recent_section ? "●" : "○"; active: root.recent_section; clicked => { root.recent_section = !root.recent_section; } } } HorizontalLayout { Text { text: "Время и запуски треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } IconButton { glyph: root.play_time_section ? "●" : "○"; active: root.play_time_section; clicked => { root.play_time_section = !root.play_time_section; } } } } }
+                    Rectangle { height: 72px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ВОСПРОИЗВЕДЕНИЕ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Скорость воспроизведения"; color: #eee8f2; font-size: 12px; } } }
                 }
             }
         }
@@ -609,8 +620,8 @@ export component AppWindow inherits Window {
                 width: 650px; height: 350px;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                background: #1a1225; border-width: 1px;
-                border-color: #76506b; border-radius: 22px;
+                background: root.theme_surface; border-width: 1px;
+                border-color: root.theme_border; border-radius: 22px;
                 VerticalLayout {
                     padding: 22px; spacing: 14px;
                     HorizontalLayout {
@@ -625,13 +636,13 @@ export component AppWindow inherits Window {
                             spacing: 8px;
                             for playlist[i] in playlists : Rectangle {
                                 height: 64px;
-                                background: #241a30; border-width: 1px; border-color: #49364f; border-radius: 13px;
+                                background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 13px;
                                 HorizontalLayout {
                                     padding: 8px; spacing: 10px;
                                     Rectangle {
-                                        width: 46px; height: 46px; background: #39223d; border-radius: 9px;
+                                        width: 46px; height: 46px; background: root.theme_surface_raised; border-radius: 9px;
                                         if playlist.cover.width > 0 : Image { source: playlist.cover; image-fit: cover; width: 100%; height: 100%; }
-                                        if playlist.cover.width == 0 : Text { text: playlist.is_favorites ? "♥" : "♫"; color: #f08fbd; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; }
+                                        if playlist.cover.width == 0 : Text { text: playlist.is_favorites ? "♥" : "♫"; color: root.theme_accent; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; }
                                     }
                                     VerticalLayout {
                                         alignment: center; spacing: 3px;
@@ -663,8 +674,8 @@ export component AppWindow inherits Window {
                 width: 560px; height: 520px;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                background: #1a1225; border-width: 1px;
-                border-color: #76506b; border-radius: 22px;
+                background: root.theme_surface; border-width: 1px;
+                border-color: root.theme_border; border-radius: 22px;
                 VerticalLayout {
                     padding: 22px; spacing: 12px;
                     Text { text: root.import_dialog_title; color: #fffaff; font-size: 22px; font-weight: 750; }
@@ -723,11 +734,11 @@ export component AppWindow inherits Window {
             background: #f20b0815;
             Rectangle {
                 x: 24px; y: 24px; width: parent.width - 48px; height: parent.height - 48px;
-                background: #171222; border-width: 1px; border-color: #60405f; border-radius: 26px;
+                background: root.theme_bg; border-width: 1px; border-color: root.theme_border; border-radius: 26px;
                 VerticalLayout {
                     padding: 22px; spacing: 16px;
                     HorizontalLayout {
-                        Text { text: "СЕЙЧАС ИГРАЕТ"; color: #c99ab8; font-size: 10px; font-weight: 750; letter-spacing: 1px; vertical-alignment: center; }
+                        Text { text: "СЕЙЧАС ИГРАЕТ"; color: root.theme_accent; font-size: 10px; font-weight: 750; letter-spacing: 1px; vertical-alignment: center; }
                         Rectangle { horizontal-stretch: 1; background: transparent; }
                         IconButton { glyph: "⌄"; quiet: true; clicked => { root.full_player_open = false; } }
                     }
@@ -735,7 +746,7 @@ export component AppWindow inherits Window {
                         spacing: 26px;
                         Rectangle {
                             horizontal-stretch: 3; vertical-stretch: 1; min-width: 300px;
-                            background: #21182d; border-width: 1px; border-color: #51374f; border-radius: 22px;
+                            background: root.theme_surface; border-width: 1px; border-color: #51374f; border-radius: 22px;
                             VerticalLayout {
                                 alignment: center; spacing: 18px; padding: 24px;
                                 Rectangle {
@@ -743,7 +754,7 @@ export component AppWindow inherits Window {
                                     height: min(parent.width - 64px, parent.height - 190px);
                                     min-width: 180px; min-height: 180px;
                                     background: #39233f; border-width: 1px; border-color: #8d527c; border-radius: 20px;
-                                    Text { text: "♫"; color: #efa2ca; font-size: 76px; horizontal-alignment: center; vertical-alignment: center; }
+                                    Text { text: "♫"; color: root.theme_accent; font-size: 76px; horizontal-alignment: center; vertical-alignment: center; }
                                 }
                                 Text { text: root.selected_track_title == "" ? "Ничего не воспроизводится" : root.selected_track_title; color: #fffaff; font-size: 22px; font-weight: 750; horizontal-alignment: center; }
                                 Text { text: root.selected_track_artist == "" ? "Выберите трек в библиотеке" : root.selected_track_artist; color: #aaa4b4; font-size: 14px; horizontal-alignment: center; }
@@ -752,7 +763,7 @@ export component AppWindow inherits Window {
                                     alignment: center; spacing: 18px;
                                     IconButton { glyph: "⤨"; quiet: true; }
                                     IconButton { glyph: "◀"; quiet: true; }
-                                    Rectangle { width: 54px; height: 54px; background: #d83a9e; border-width: 1px; border-color: #f28ac4; border-radius: 99px; Text { text: "▶"; color: #fffaff; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; } }
+                                    Rectangle { width: 54px; height: 54px; background: root.theme_accent; border-width: 1px; border-color: root.theme_accent; border-radius: 99px; Text { text: "▶"; color: #fffaff; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; } }
                                     IconButton { glyph: "▶"; quiet: true; }
                                     IconButton { glyph: "⟳"; quiet: true; }
                                 }
@@ -760,7 +771,7 @@ export component AppWindow inherits Window {
                         }
                         Rectangle {
                             horizontal-stretch: 2; vertical-stretch: 1; min-width: 250px;
-                            background: #211a2b; border-width: 1px; border-color: #49364f; border-radius: 20px;
+                            background: #211a2b; border-width: 1px; border-color: root.theme_border; border-radius: 20px;
                             VerticalLayout {
                                 padding: 18px; spacing: 12px;
                                 HorizontalLayout {
@@ -769,7 +780,7 @@ export component AppWindow inherits Window {
                                     Text { text: "•••"; color: #c7b9cc; font-size: 16px; }
                                 }
                                 Rectangle { height: 1px; background: #49364f; }
-                                Text { text: "Текущий трек"; color: #e8a4c9; font-size: 11px; }
+                                Text { text: "Текущий трек"; color: root.theme_accent; font-size: 11px; }
                                 Text { text: root.selected_track_title == "" ? "Очередь пока пуста" : root.selected_track_title; color: #fffaff; font-size: 13px; font-weight: 650; }
                                 Text { text: root.selected_track_artist; color: #aaa4b4; font-size: 11px; }
                                 Rectangle { vertical-stretch: 1; background: transparent; }
