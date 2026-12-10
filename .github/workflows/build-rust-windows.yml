@@ -31,25 +31,44 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
 
+      - name: Apply and commit rustfmt formatting
+        shell: pwsh
+        run: |
+          cargo fmt --all
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- '*.rs'
+          if (!(git diff --cached --quiet)) {
+            git commit -m "style(rust): apply rustfmt"
+            git push origin HEAD:refs/heads/rust-pc-port
+            "RUSTFMT_COMMIT=true" >> $env:GITHUB_ENV
+          }
+
       - name: Check formatting
+        if: env.RUSTFMT_COMMIT != 'true'
         run: cargo fmt --all -- --check
 
       - name: Run Rust tests
+        if: env.RUSTFMT_COMMIT != 'true'
         run: cargo test --all-targets
 
       - name: Run Clippy
+        if: env.RUSTFMT_COMMIT != 'true'
         run: cargo clippy --all-targets -- -D warnings
 
       - name: Build native Windows executable
+        if: env.RUSTFMT_COMMIT != 'true'
         shell: pwsh
         run: |
           $env:RUSTFLAGS = "-C target-feature=+crt-static"
           cargo build --release --target x86_64-pc-windows-msvc
 
       - name: Install Inno Setup
+        if: env.RUSTFMT_COMMIT != 'true'
         run: choco install innosetup --yes --no-progress
 
       - name: Prepare portable executable
+        if: env.RUSTFMT_COMMIT != 'true'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
@@ -61,6 +80,7 @@ jobs:
           }
 
       - name: Build Windows installer
+        if: env.RUSTFMT_COMMIT != 'true'
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -73,6 +93,7 @@ jobs:
           if ((Get-Item $installer).Length -lt 100KB) { throw "Installer executable is unexpectedly small" }
 
       - name: Upload native EXE artifacts
+        if: env.RUSTFMT_COMMIT != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: PlaylistPlayer-Rust-Windows-x64
@@ -83,6 +104,7 @@ jobs:
           retention-days: 30
 
       - name: Move latest preview tag to this build
+        if: env.RUSTFMT_COMMIT != 'true'
         uses: actions/github-script@v7
         with:
           script: |
@@ -107,6 +129,7 @@ jobs:
             }
 
       - name: Publish Playlist Player PC Rust - latest
+        if: env.RUSTFMT_COMMIT != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: pc-rust-latest

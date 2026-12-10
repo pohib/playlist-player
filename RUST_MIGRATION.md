@@ -55,3 +55,15 @@ verified on Windows hardware.
 ## Repository scope
 
 This branch is intentionally kept as a standalone native Rust Windows project. Electron main/renderer sources, Node.js manifests, legacy JavaScript tests, and the Electron packaging workflow are not part of this branch. The stable Electron implementation remains in `pc-port`; iOS and Android remain in their platform branches. Native migration work must not modify those branches.
+
+
+## Library stage — implemented in code, CI verification pending
+
+- Native JSON-backed library model retains unknown legacy fields during edits and serialization.
+- Playlist operations: create, rename, delete, duplicate, pin/unpin, stable ordering within pinned/unpinned groups.
+- Track operations: edit metadata, delete, reorder, sort by title/artist/duration, reverse order.
+- Favorites: lazy creation, provider-aware de-duplication (VK, Yandex, Spotify, metadata fallback), add/remove.
+- Slint UI callbacks persist mutations atomically through the existing storage layer and refresh the visible model immediately.
+- Regression tests cover CRUD, ordering, track mutation, unknown-field preservation and favorite de-duplication.
+
+This stage does not yet include file/folder import, cover management, online playlist synchronization, downloads or playback. Those are separate migration stages and must be implemented before claiming parity with Electron.
