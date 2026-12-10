@@ -172,7 +172,7 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
             details = log_path.read_text(encoding="utf-8", errors="replace")
             raise RuntimeError(
                 f"{error}; capture process diagnostics from {log_path.name}:\\n"
-                f"{details[-16000:]}"
+                f"{details[-100000:]}"
             ) from error
         finally:
             if process.poll() is None:
