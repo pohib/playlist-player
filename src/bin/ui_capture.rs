@@ -45,6 +45,6 @@ fn main() -> Result<(), slint::PlatformError> {
     app.set_selected_track_artist("LILDRUGHILL".into());
     app.set_selected_track_cover(image_from_env("PLAYLIST_PLAYER_VISUAL_TRACK_COVER"));
     app.set_settings_open(settings);
-    app.window().set_size(slint::LogicalSize::new(1500.0, 1000.0));
+    app.window().set_size(slint::LogicalSize::new(1360.0, 900.0));
     app.run()
 }
