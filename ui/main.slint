@@ -898,43 +898,52 @@ export component AppWindow inherits Window {
                     IconButton { icon_image: @image-url("icons/close.svg"); quiet: true; clicked => { root.full_player_open = false; } }
                 }
                 HorizontalLayout {
-                    vertical-stretch: 1; spacing: 18px;
+                    vertical-stretch: 1; spacing: 48px;
                     Rectangle {
                         horizontal-stretch: 1;
-                        background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 22px;
+                        background: transparent;
                         VerticalLayout {
-                            alignment: center; spacing: 14px; padding: 18px;
+                            alignment: center;
                             Rectangle {
-                                width: 400px; height: 400px;
-                                background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 20px; clip: true;
+                                width: 420px; height: 420px;
+                                background: root.theme_surface_raised;
+                                border-width: 1px; border-color: root.theme_border;
+                                border-radius: 22px; clip: true;
                                 if root.selected_track_cover.width > 0 : Image { source: root.selected_track_cover; image-fit: cover; width: 100%; height: 100%; }
-                                if root.selected_track_cover.width == 0 : Image { source: @image-url("icons/music.svg"); width: 72px; height: 72px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
-                            }
-                            Text { text: root.selected_track_title == "" ? "Ничего не воспроизводится" : root.selected_track_title; color: root.theme_text; font-size: 22px; font-weight: 750; horizontal-alignment: center; }
-                            Text { text: root.selected_track_artist == "" ? "Выберите трек в библиотеке" : root.selected_track_artist; color: root.theme_muted; font-size: 14px; horizontal-alignment: center; }
-                            Rectangle { width: 70%; height: 5px; background: root.theme_border; border-radius: 99px; }
-                            HorizontalLayout {
-                                alignment: center; spacing: 14px;
-                                IconButton { icon_image: @image-url("icons/shuffle.svg"); quiet: true; }
-                                IconButton { icon_image: @image-url("icons/back.svg"); quiet: true; }
-                                Rectangle { width: 52px; height: 52px; background: root.theme_accent; border-radius: 99px; Image { source: @image-url("icons/play.svg"); width: 20px; height: 20px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } }
-                                IconButton { icon_image: @image-url("icons/play.svg"); quiet: true; }
-                                IconButton { icon_image: @image-url("icons/repeat.svg"); quiet: true; }
+                                if root.selected_track_cover.width == 0 : Image { source: @image-url("icons/music.svg"); width: 92px; height: 92px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
                             }
                         }
                     }
-                    Rectangle {
-                        width: 280px;
-                        background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 20px;
-                        VerticalLayout {
-                            padding: 18px; spacing: 12px;
-                            Text { text: "Очередь воспроизведения"; color: root.theme_text; font-size: 16px; font-weight: 750; }
-                            Rectangle { height: 1px; background: root.theme_border; }
-                            Text { text: "Текущий трек"; color: root.theme_accent; font-size: 11px; }
-                            Text { text: root.selected_track_title == "" ? "Очередь пока пуста" : root.selected_track_title; color: root.theme_text; font-size: 13px; font-weight: 650; }
-                            Text { text: root.selected_track_artist; color: root.theme_muted; font-size: 11px; }
-                            Rectangle { vertical-stretch: 1; background: transparent; }
-                            Text { text: "Следующие треки появятся здесь"; color: root.theme_muted; font-size: 11px; horizontal-alignment: center; }
+                    VerticalLayout {
+                        width: 44%; alignment: center; spacing: 16px;
+                        Text { text: "ВОСПРОИЗВЕДЕНИЕ"; color: root.theme_accent; font-size: 10px; font-weight: 800; letter-spacing: 1px; }
+                        Text { text: root.selected_track_title == "" ? "Ничего не воспроизводится" : root.selected_track_title; color: root.theme_text; font-size: 30px; font-weight: 800; overflow: elide; }
+                        Text { text: root.selected_track_artist == "" ? "Выберите трек в библиотеке" : root.selected_track_artist; color: root.theme_muted; font-size: 16px; }
+                        HorizontalLayout { spacing: 10px;
+                            IconButton { icon_image: @image-url("icons/heart.svg"); quiet: true; }
+                            IconButton { icon_image: @image-url("icons/shuffle.svg"); quiet: true; }
+                            IconButton { icon_image: @image-url("icons/repeat.svg"); quiet: true; }
+                        }
+                        Rectangle { height: 5px; background: root.theme_border; border-radius: 99px; width: 100%;
+                            Rectangle { width: 0px; height: 5px; background: root.theme_accent; border-radius: 99px; }
+                        }
+                        HorizontalLayout {
+                            Text { text: "0:00"; color: root.theme_muted; font-size: 10px; }
+                            Rectangle { horizontal-stretch: 1; background: transparent; }
+                            Text { text: "—:—"; color: root.theme_muted; font-size: 10px; }
+                        }
+                        HorizontalLayout { alignment: center; spacing: 18px;
+                            IconButton { icon_image: @image-url("icons/back.svg"); quiet: true; }
+                            Rectangle { width: 58px; height: 58px; background: root.theme_accent; border-width: 1px; border-color: #ffffff55; border-radius: 99px;
+                                Image { source: @image-url("icons/play.svg"); width: 22px; height: 22px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            IconButton { icon_image: @image-url("icons/up.svg"); quiet: true; }
+                        }
+                        HorizontalLayout { spacing: 8px;
+                            GlassButton { accent: root.theme_accent; label: "Очередь"; icon_image: @image-url("icons/playlist.svg"); quiet: true; }
+                            GlassButton { accent: root.theme_accent; label: "Таймер"; icon_image: @image-url("icons/clock.svg"); quiet: true; }
+                            GlassButton { accent: root.theme_accent; label: "Скорость"; quiet: true; }
+                            GlassButton { accent: root.theme_accent; label: "EQ"; icon_image: @image-url("icons/equalizer.svg"); quiet: true; }
                         }
                     }
                 }
