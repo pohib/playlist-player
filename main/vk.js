@@ -128,7 +128,7 @@ class VKClient {
     }
     if (tracks.length > MAX_TRACKS) throw new AppError(`Плейлист больше ${MAX_TRACKS} треков.`);
     if (!tracks.length) throw new AppError('VK не вернул композиции. Проверь, что плейлист публичный.');
-    return { title: name ? name.slice(0, 120) : `Плейлист VK · ${id}`, tracks };
+    return { title: name ? name.slice(0, 120) : `Плейлист VK · ${id}`, coverURL: coverFrom(pr || {}), tracks };
   }
 
   async postWebAudio(values) {

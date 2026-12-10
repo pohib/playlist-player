@@ -23,6 +23,7 @@ export function fillCover(track, rel = 0.2) {
 }
 export function playlistCover(p) {
   if (p.customCover) { const u = fileUrl(p.customCover); if (u) return h('div.cover', { style: { width: '100%', height: '100%' } }, h('img', { src: u, draggable: 'false' })); }
+  if (p.coverURL) { const img = h('img', { src: p.coverURL, draggable: 'false', loading: 'lazy' }); img.onerror = () => img.remove(); return h('div.cover', { style: { width: '100%', height: '100%' } }, img); }
   const withArt = []; const seen = new Set();
   for (const t of p.tracks) { const s = coverSrc(t); if (s && !seen.has(s)) { seen.add(s); withArt.push(t); if (withArt.length === 4) break; } }
   if (withArt.length >= 4) return h('div.quad', withArt.map((t) => h('div', { style: { aspectRatio: '1', position: 'relative' } }, fillCover(t))));

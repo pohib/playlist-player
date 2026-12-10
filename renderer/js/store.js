@@ -251,7 +251,7 @@ export class LibraryStore {
     const ex = this.playlists.find((p) => { const x = p.sourceURL && VKURL.parsePlaylist(p.sourceURL); return x && x.owner === ref.owner && x.id === ref.id; });
     if (ex) { await this.syncPlaylist(ex.id); return ex.id; }
     const r = await unwrap(api().vk.fetchPlaylist({ ...ref, url: canonical }));
-    const p = { id: uuid(), title: r.title, sourceURL: canonical, tracks: r.tracks.map(withId), lastSyncedAt: Date.now() };
+    const p = { id: uuid(), title: r.title, sourceURL: canonical, coverURL: r.coverURL || undefined, tracks: r.tracks.map(withId), lastSyncedAt: Date.now() };
     this.playlists.unshift(p); this.save(); return p.id;
   }
   async importYandexPlaylist(url) {
