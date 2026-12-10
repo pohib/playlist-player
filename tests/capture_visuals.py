@@ -144,20 +144,23 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
                                    stderr=subprocess.STDOUT, text=True)
         try:
             session = wait_for_server(port, process)
-        windows_result, session = tool(port, "list_windows", {}, session)
-        windows = decode_text_content(windows_result)
-        handle = find_window_handle(windows)
-        if not handle:
-            raise RuntimeError(f"Slint returned no window handle: {windows!r}")
-        screenshot_result, session = tool(
-            port, "take_screenshot", {"windowHandle": handle, "imageMimeType": "image/png"}, session
-        )
-        image_items = screenshot_result.get("result", {}).get("content", [])
-        image_item = next((item for item in image_items
-                           if item.get("type") == "image" and item.get("data")), None)
-        if not image_item:
-            raise RuntimeError(f"Slint screenshot response contains no image: {screenshot_result!r}")
-        output.write_bytes(base64.b64decode(image_item["data"]))
+            windows_result, session = tool(port, "list_windows", {}, session)
+            windows = decode_text_content(windows_result)
+            handle = find_window_handle(windows)
+            if not handle:
+                raise RuntimeError(f"Slint returned no window handle: {windows!r}")
+            screenshot_result, session = tool(
+                port, "take_screenshot",
+                {"windowHandle": handle, "imageMimeType": "image/png"}, session
+            )
+            image_items = screenshot_result.get("result", {}).get("content", [])
+            image_item = next((item for item in image_items
+                               if item.get("type") == "image" and item.get("data")), None)
+            if not image_item:
+                raise RuntimeError(
+                    f"Slint screenshot response contains no image: {screenshot_result!r}"
+                )
+            output.write_bytes(base64.b64decode(image_item["data"]))
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -172,7 +175,6 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
             f"capture app exited with code {process.returncode}; "
             f"diagnostics from {log_path.name}:\\n{details[-12000:]}"
         )
-
 
 def compare(reference: Path, actual: Path, output: Path,
             regions: dict[str, tuple[int, int, int, int]]) -> dict[str, Any]:
