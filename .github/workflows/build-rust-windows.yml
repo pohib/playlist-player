@@ -7,7 +7,7 @@ on:
       - rust-pc-port
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: rust-pc-port-windows-build
@@ -43,10 +43,68 @@ jobs:
       - name: Build native Windows executable
         run: cargo build --release --target x86_64-pc-windows-msvc
 
-      - name: Upload native executable
+      - name: Prepare release package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "target/x86_64-pc-windows-msvc/release/playlist-player-native.exe" "dist/Playlist Player PC Rust.exe"
+          @"
+          Playlist Player PC Rust - latest
+
+          Experimental native Windows port. This build is an early migration preview
+          and does not yet provide full feature or visual parity with the existing PC app.
+          Keep your existing Playlist Player installation and data as a backup.
+          The native build imports legacy library and settings data without modifying
+          the original files.
+          "@ | Set-Content -Encoding utf8 "dist/README.txt"
+          Compress-Archive -Path "dist/*" -DestinationPath "Playlist-Player-PC-Rust-Windows-x64.zip" -Force
+
+      - name: Upload native build artifact
         uses: actions/upload-artifact@v4
         with:
           name: PlaylistPlayer-Rust-Windows-x64
-          path: target/x86_64-pc-windows-msvc/release/playlist-player-native.exe
+          path: Playlist-Player-PC-Rust-Windows-x64.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Move latest preview tag to this build
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const tag = "pc-rust-latest";
+            const sha = context.sha;
+            try {
+              await github.rest.git.updateRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: `tags/${tag}`,
+                sha,
+                force: true
+              });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              await github.rest.git.createRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: `refs/tags/${tag}`,
+                sha
+              });
+            }
+
+      - name: Publish Playlist Player PC Rust - latest
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pc-rust-latest
+          name: Playlist Player PC Rust - latest
+          target_commitish: rust-pc-port
+          body: |
+            Experimental native Windows build of Playlist Player, migrated to Rust with a native Slint interface (no HTML/WebView).
+
+            **Status:** early migration preview; full feature and visual parity with the existing PC version is still in progress. Do not replace your current installation yet. Existing user data is not modified by the migration importer.
+
+            The attached ZIP contains the Windows x64 executable and a README with the current limitations.
+          files: Playlist-Player-PC-Rust-Windows-x64.zip
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true

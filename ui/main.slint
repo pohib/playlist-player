@@ -155,7 +155,7 @@ export component AppWindow inherits Window {
                             spacing: 4px;
                             for track[i] in tracks: Rectangle {
                                 height: 58px;
-                                background: i % 2 == 0 ? #11111d : #0e0e19;
+                                background: Math.mod(i, 2) == 0 ? #11111d : #0e0e19;
                                 border-radius: 7px;
                                 horizontal-stretch: 1;
                                 HorizontalLayout {
