@@ -61,6 +61,7 @@ function render() {
 }
 registerAppPerformanceProbe('libraryRender', () => { const previous = contentEl.scrollTop; for (let i = 0; i < 3; i++) { render(); contentEl.scrollTop = previous; } });
 registerAppPerformanceProbe('rowRefresh', () => refreshRows());
+registerAppPerformanceProbe('miniPlayerUpdate', () => miniApi?.update());
 const debRender = debounce(render, 120);
 let pending = false; const refresh = () => { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; render(); }); };
 ctx.refresh = () => { document.body.classList.toggle('noanim', !prefs.get('app.coverAnimation.enabled')); refresh(); miniApi?.update(); ctx.full ? null : null; };
