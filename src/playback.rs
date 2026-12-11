@@ -52,7 +52,7 @@ impl PlaybackQueue {
         self.current()
     }
 
-    pub fn next(&mut self) -> Option<&QueueTrack> {
+    pub fn advance(&mut self) -> Option<&QueueTrack> {
         let index = self.current_order_index?;
         let next = index + 1;
         if next < self.order.len() {
@@ -70,7 +70,7 @@ impl PlaybackQueue {
         if self.repeat == RepeatMode::One {
             return self.current();
         }
-        self.next()
+        self.advance()
     }
 
     pub fn previous(&mut self) -> Option<&QueueTrack> {
@@ -247,8 +247,8 @@ mod tests {
         let mut queue = PlaybackQueue::default();
         queue.replace(tracks(), Some("b"));
         assert_eq!(queue.current().map(|track| track.id.as_str()), Some("b"));
-        assert_eq!(queue.next().map(|track| track.id.as_str()), Some("c"));
-        assert_eq!(queue.next(), None);
+        assert_eq!(queue.advance().map(|track| track.id.as_str()), Some("c"));
+        assert_eq!(queue.advance(), None);
         assert_eq!(queue.previous().map(|track| track.id.as_str()), Some("b"));
         assert_eq!(queue.previous().map(|track| track.id.as_str()), Some("a"));
         assert_eq!(queue.previous(), None);
@@ -262,23 +262,23 @@ mod tests {
         assert_eq!(queue.select("c").map(|track| track.id.as_str()), Some("c"));
         queue.replace(Vec::new(), None);
         assert_eq!(queue.current(), None);
-        assert_eq!(queue.next(), None);
+        assert_eq!(queue.advance(), None);
     }
     #[test]
     fn repeat_all_wraps_in_both_directions_and_repeat_one_holds_track() {
         let mut queue = PlaybackQueue::default();
         queue.replace(tracks(), Some("c"));
         queue.set_repeat(RepeatMode::All);
-        assert_eq!(queue.next().map(|track| track.id.as_str()), Some("a"));
+        assert_eq!(queue.advance().map(|track| track.id.as_str()), Some("a"));
         assert_eq!(queue.previous().map(|track| track.id.as_str()), Some("c"));
         queue.set_repeat(RepeatMode::One);
         assert_eq!(
             queue.next_on_completion().map(|track| track.id.as_str()),
             Some("c")
         );
-        assert_eq!(queue.next(), None);
+        assert_eq!(queue.advance(), None);
         assert_eq!(queue.select("b").map(|track| track.id.as_str()), Some("b"));
-        assert_eq!(queue.next().map(|track| track.id.as_str()), Some("c"));
+        assert_eq!(queue.advance().map(|track| track.id.as_str()), Some("c"));
         assert_eq!(queue.previous().map(|track| track.id.as_str()), Some("b"));
     }
 
