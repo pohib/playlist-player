@@ -2,7 +2,7 @@
 
 use playlist_player_native::{
     library::{Library, FAVORITES_ID},
-    playback::{AudioPlayer, PlaybackQueue, QueueTrack, RepeatMode},
+    playback::{AudioPlayer, PlaybackQueue, QueueTrack, RepeatMode, SleepTimer, SleepTimerMode},
     storage, AppWindow, PlaylistInfo, TrackInfo,
 };
 use serde_json::json;
@@ -507,6 +507,7 @@ fn run_app() -> anyhow::Result<()> {
     );
 
     let playback_queue = Rc::new(RefCell::new(PlaybackQueue::default()));
+    let sleep_timer = Rc::new(RefCell::new(SleepTimer::default()));
     let audio_player = match AudioPlayer::new() {
         Ok(player) => Some(Rc::new(RefCell::new(player))),
         Err(error) => {
@@ -794,6 +795,23 @@ fn run_app() -> anyhow::Result<()> {
                     }
                     refresh_window(&window, &model, Some(&selected));
                 }
+            }
+        });
+    }
+    {
+        let timer = Rc::clone(&sleep_timer);
+        let weak = window.as_weak();
+        window.on_cycle_sleep_timer(move || {
+            let mode = timer.borrow_mut().cycle(std::time::Instant::now());
+            if let Some(window) = weak.upgrade() {
+                let value = match mode {
+                    SleepTimerMode::Off => 0,
+                    SleepTimerMode::AfterTrack => 1,
+                    SleepTimerMode::FifteenMinutes => 2,
+                    SleepTimerMode::ThirtyMinutes => 3,
+                    SleepTimerMode::SixtyMinutes => 4,
+                };
+                window.set_sleep_timer_mode(value);
             }
         });
     }
@@ -1215,6 +1233,7 @@ fn run_app() -> anyhow::Result<()> {
     // The player latches completion, so a finished queue cannot repeatedly skip.
     let completion_timer = slint::Timer::default();
     if let Some(player) = audio_player.clone() {
+        let sleep_timer_for_tick = Rc::clone(&sleep_timer);
         let library_for_completion = Rc::clone(&library);
         let queue_for_completion = Rc::clone(&playback_queue);
         let weak = window.as_weak();
@@ -1230,6 +1249,17 @@ fn run_app() -> anyhow::Result<()> {
                     let completed = player.take_completion();
                     (position, duration, completed, playing)
                 };
+                let expired = sleep_timer_for_tick
+                    .borrow_mut()
+                    .take_expired(std::time::Instant::now());
+                if expired {
+                    player.borrow_mut().stop();
+                    if let Some(window) = weak.upgrade() {
+                        window.set_sleep_timer_mode(0);
+                        window.set_is_playing(false);
+                        window.set_playback_progress(0.0);
+                    }
+                }
                 if let Some(window) = weak.upgrade() {
                     let progress = duration
                         .filter(|value| !value.is_zero())
@@ -1238,7 +1268,14 @@ fn run_app() -> anyhow::Result<()> {
                     window.set_playback_progress(progress);
                     window.set_is_playing(playing);
                 }
-                if completed {
+                if completed && sleep_timer_for_tick.borrow_mut().take_track_completion() {
+                    player.borrow_mut().stop();
+                    if let Some(window) = weak.upgrade() {
+                        window.set_sleep_timer_mode(0);
+                        window.set_is_playing(false);
+                        window.set_playback_progress(0.0);
+                    }
+                } else if completed {
                     navigate_local_track(
                         &library_for_completion,
                         &queue_for_completion,
