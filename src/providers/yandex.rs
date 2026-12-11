@@ -244,9 +244,20 @@ impl YandexClient {
             bail!("Для получения своих плейлистов необходимо подключить аккаунт Яндекса");
         }
         let status = self.request("/account/status")?;
-        let uid = status.pointer("/account/uid").or_else(|| status.pointer("/user/uid"))
-            .and_then(|v| v.as_u64().map(|n| n.to_string()).or_else(|| v.as_str().map(str::to_owned)))
-            .filter(|v| !v.is_empty() && v.len() <= 128 && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'))
+        let uid = status
+            .pointer("/account/uid")
+            .or_else(|| status.pointer("/user/uid"))
+            .and_then(|v| {
+                v.as_u64()
+                    .map(|n| n.to_string())
+                    .or_else(|| v.as_str().map(str::to_owned))
+            })
+            .filter(|v| {
+                !v.is_empty()
+                    && v.len() <= 128
+                    && v.bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+            })
             .context("Яндекс не вернул UID авторизованного аккаунта")?;
         let result = self.request(&format!("/users/{uid}/playlists/list"))?;
         normalize_account_playlists(&result, &uid)
@@ -322,24 +333,66 @@ impl YandexClient {
 }
 
 fn normalize_account_playlists(result: &Value, fallback_uid: &str) -> Result<Vec<Value>> {
-    let entries = result.as_array().context("Яндекс вернул список плейлистов в неизвестном формате")?;
+    let entries = result
+        .as_array()
+        .context("Яндекс вернул список плейлистов в неизвестном формате")?;
     let mut playlists = Vec::with_capacity(entries.len());
     for entry in entries {
-        let Some(kind) = entry.get("kind").and_then(|v| v.as_u64().map(|n| n.to_string()).or_else(|| v.as_str().map(str::to_owned))) else { continue };
-        if kind.is_empty() || !kind.bytes().all(|b| b.is_ascii_digit()) { continue; }
-        let owner = entry.get("uid").and_then(|v| v.as_u64().map(|n| n.to_string()).or_else(|| v.as_str().map(str::to_owned)))
-            .filter(|v| !v.is_empty()).unwrap_or_else(|| fallback_uid.to_owned());
-        if owner.len() > 128 || !owner.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') { continue; }
-        let title = entry.get("title").and_then(Value::as_str).filter(|v| !v.trim().is_empty()).unwrap_or("Плейлист Яндекс Музыки");
+        let Some(kind) = entry.get("kind").and_then(|v| {
+            v.as_u64()
+                .map(|n| n.to_string())
+                .or_else(|| v.as_str().map(str::to_owned))
+        }) else {
+            continue;
+        };
+        if kind.is_empty() || !kind.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        let owner = entry
+            .get("uid")
+            .and_then(|v| {
+                v.as_u64()
+                    .map(|n| n.to_string())
+                    .or_else(|| v.as_str().map(str::to_owned))
+            })
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| fallback_uid.to_owned());
+        if owner.len() > 128
+            || !owner
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        {
+            continue;
+        }
+        let title = entry
+            .get("title")
+            .and_then(Value::as_str)
+            .filter(|v| !v.trim().is_empty())
+            .unwrap_or("Плейлист Яндекс Музыки");
         let mut item = json!({"owner": owner, "kind": kind, "title": title.chars().take(120).collect::<String>(),
             "trackCount": entry.get("trackCount").and_then(Value::as_u64).unwrap_or(0),
             "url": format!("https://music.yandex.ru/users/{owner}/playlists/{kind}")});
-        if let Some(cover) = entry.pointer("/cover/uri").and_then(Value::as_str).or_else(|| entry.get("coverUri").and_then(Value::as_str)) {
-            item["coverURL"] = json!(format!("https://{}", cover.replace("%%", "400x400").trim_start_matches("https://")));
+        if let Some(cover) = entry
+            .pointer("/cover/uri")
+            .and_then(Value::as_str)
+            .or_else(|| entry.get("coverUri").and_then(Value::as_str))
+        {
+            item["coverURL"] = json!(format!(
+                "https://{}",
+                cover
+                    .replace("%%", "400x400")
+                    .trim_start_matches("https://")
+            ));
         }
         playlists.push(item);
     }
-    playlists.sort_by(|a,b| a["title"].as_str().unwrap_or_default().to_lowercase().cmp(&b["title"].as_str().unwrap_or_default().to_lowercase()));
+    playlists.sort_by(|a, b| {
+        a["title"]
+            .as_str()
+            .unwrap_or_default()
+            .to_lowercase()
+            .cmp(&b["title"].as_str().unwrap_or_default().to_lowercase())
+    });
     Ok(playlists)
 }
 
@@ -448,9 +501,15 @@ mod tests {
         assert_eq!(items.len(), 2);
         assert_eq!(items[0]["owner"], "42");
         assert_eq!(items[0]["kind"], "3");
-        assert_eq!(items[1]["url"], "https://music.yandex.ru/users/42/playlists/7");
+        assert_eq!(
+            items[1]["url"],
+            "https://music.yandex.ru/users/42/playlists/7"
+        );
         assert_eq!(items[1]["trackCount"], 18);
-        assert_eq!(items[1]["coverURL"], "https://avatars.yandex.net/cover/400x400");
+        assert_eq!(
+            items[1]["coverURL"],
+            "https://avatars.yandex.net/cover/400x400"
+        );
     }
 
     #[test]
