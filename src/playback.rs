@@ -75,9 +75,6 @@ impl PlaybackQueue {
 
     pub fn previous(&mut self) -> Option<&QueueTrack> {
         let index = self.current_order_index?;
-        if self.repeat == RepeatMode::One {
-            return self.current();
-        }
         if index > 0 {
             self.current_order_index = Some(index - 1);
         } else if self.repeat == RepeatMode::All && !self.order.is_empty() {
@@ -279,6 +276,7 @@ mod tests {
         assert_eq!(queue.next(), None);
         assert_eq!(queue.select("b").map(|track| track.id.as_str()), Some("b"));
         assert_eq!(queue.next().map(|track| track.id.as_str()), Some("c"));
+        assert_eq!(queue.previous().map(|track| track.id.as_str()), Some("b"));
     }
 
     #[test]
