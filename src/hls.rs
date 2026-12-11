@@ -123,7 +123,8 @@ fn parse_iv(value: &str) -> Result<[u8; 16]> {
     }
     let padded = format!("{:0>32}", hex);
     let mut iv = [0_u8; 16];
-    for (i, chunk) in padded.as_bytes().chunks_exact(2).enumerate() {
+    let (pairs, _) = padded.as_bytes().as_chunks::<2>();
+    for (i, chunk) in pairs.iter().enumerate() {
         iv[i] = u8::from_str_radix(std::str::from_utf8(chunk)?, 16)?;
     }
     Ok(iv)
@@ -183,7 +184,7 @@ fn load_media(
 }
 
 fn decrypt_segment(data: Vec<u8>, key: &[u8], iv: [u8; 16]) -> Result<Vec<u8>> {
-    if key.len() != 16 || data.is_empty() || data.len() % 16 != 0 {
+    if key.len() != 16 || data.is_empty() || !data.len().is_multiple_of(16) {
         bail!("Invalid AES-128 HLS key or encrypted segment length");
     }
     let decryptor = Aes128CbcDec::new_from_slices(key, &iv)
