@@ -679,7 +679,7 @@ fn run_app() -> anyhow::Result<()> {
                                     // A slow provider request must not steal playback after the
                                     // user has selected another track or opened another playlist.
                                     let still_selected = window.get_selected_playlist_id().to_string() == playlist_id
-                                        && window.get_selected_track_id().to_string() == track_id;
+                                        && window.get_selected_track_id().to_string() == track_id.to_string();
                                     if still_selected {
                                         let next_queue = build_playback_queue(&model, &playlist_id, Some(&track_id));
                                         let queue_for_view = next_queue.clone();
@@ -707,7 +707,7 @@ fn run_app() -> anyhow::Result<()> {
                             }
                             Err(error) => {
                                 if window.get_selected_playlist_id().to_string() == playlist_id
-                                    && window.get_selected_track_id().to_string() == track_id
+                                    && window.get_selected_track_id().to_string() == track_id.to_string()
                                 {
                                     window.set_is_playing(false);
                                     window.set_library_status(format!("Не удалось получить аудио: {error}").into());
@@ -1046,7 +1046,7 @@ fn run_app() -> anyhow::Result<()> {
             if model.delete_track(&selected, track_id.as_str()) {
                 persist(&model, &data_dir);
                 if let Some(window) = weak.upgrade() {
-                    if window.get_selected_track_id().to_string() == track_id {
+                    if window.get_selected_track_id().to_string() == track_id.to_string() {
                         window.set_selected_track_id("".into());
                         window.set_selected_track_title("".into());
                         window.set_selected_track_artist("".into());
