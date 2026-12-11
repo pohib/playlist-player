@@ -232,6 +232,29 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("root.toggle_playback();", SLINT)
         self.assertIn("root.is_playing ? \"Ⅱ\" : \"▶\"", SLINT)
 
+    def test_native_playback_queue_supports_repeat_and_shuffle(self):
+        playback = (ROOT / "src" / "playback.rs").read_text(encoding="utf-8")
+        main = (ROOT / "src" / "main.rs").read_text(encoding="utf-8")
+        self.assertIn("pub enum RepeatMode", playback)
+        self.assertIn("RepeatMode::All", playback)
+        self.assertIn("RepeatMode::One", playback)
+        self.assertIn("set_shuffle", playback)
+        self.assertIn("window.on_toggle_shuffle", main)
+        self.assertIn("window.on_cycle_repeat", main)
+        self.assertIn("build_playback_queue(&model, id.as_str(), None)", main)
+
+    def test_native_playback_seek_volume_and_progress_are_connected(self):
+        playback = (ROOT / "src" / "playback.rs").read_text(encoding="utf-8")
+        main = (ROOT / "src" / "main.rs").read_text(encoding="utf-8")
+        self.assertIn("pub fn seek", playback)
+        self.assertIn("pub fn set_volume", playback)
+        self.assertIn("window.on_seek_to", main)
+        self.assertIn("window.on_volume_changed", main)
+        self.assertIn("window.set_playback_progress(progress)", main)
+        self.assertIn("callback seek_to(float);", SLINT)
+        self.assertIn("callback volume_changed(float);", SLINT)
+        self.assertIn("Slider { minimum: 0; maximum: 100;", SLINT)
+
     def test_ambient_background_remains_theme_aware(self):
         self.assertIn("theme_accent", SLINT)
         self.assertIn("ambient_phase", SLINT)
