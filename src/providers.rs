@@ -7,11 +7,27 @@ use url::Url;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProviderLink {
-    VkTrack { owner_id: i64, track_id: u64, access_key: Option<String> },
-    VkPlaylist { owner_id: i64, playlist_id: u64, access_key: Option<String> },
-    YandexTrack { track_id: u64, album_id: Option<u64> },
-    YandexPlaylist { owner: String, kind: u64 },
-    YandexUuidPlaylist { uuid: String },
+    VkTrack {
+        owner_id: i64,
+        track_id: u64,
+        access_key: Option<String>,
+    },
+    VkPlaylist {
+        owner_id: i64,
+        playlist_id: u64,
+        access_key: Option<String>,
+    },
+    YandexTrack {
+        track_id: u64,
+        album_id: Option<u64>,
+    },
+    YandexPlaylist {
+        owner: String,
+        kind: u64,
+    },
+    YandexUuidPlaylist {
+        uuid: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,7 +40,9 @@ impl ProviderLink {
     pub fn provider(&self) -> Provider {
         match self {
             Self::VkTrack { .. } | Self::VkPlaylist { .. } => Provider::Vk,
-            Self::YandexTrack { .. } | Self::YandexPlaylist { .. } | Self::YandexUuidPlaylist { .. } => Provider::Yandex,
+            Self::YandexTrack { .. }
+            | Self::YandexPlaylist { .. }
+            | Self::YandexUuidPlaylist { .. } => Provider::Yandex,
         }
     }
 
@@ -39,14 +57,28 @@ impl ProviderLink {
             format!("https://{input}")
         };
         let url = Url::parse(&normalized).map_err(|_| "Некорректная ссылка".to_owned())?;
-        if !matches!(url.scheme(), "http" | "https") || !url.username().is_empty() || url.password().is_some() {
+        if !matches!(url.scheme(), "http" | "https")
+            || !url.username().is_empty()
+            || url.password().is_some()
+        {
             return Err("Поддерживаются только обычные HTTP(S)-ссылки".into());
         }
-        let host = url.host_str().unwrap_or_default().trim_start_matches("www.").to_ascii_lowercase();
-        let segments = url.path_segments().map(|s| s.collect::<Vec<_>>()).unwrap_or_default();
+        let host = url
+            .host_str()
+            .unwrap_or_default()
+            .trim_start_matches("www.")
+            .to_ascii_lowercase();
+        let segments = url
+            .path_segments()
+            .map(|s| s.collect::<Vec<_>>())
+            .unwrap_or_default();
 
         if matches!(host.as_str(), "vk.com" | "vk.ru" | "m.vk.com" | "m.vk.ru") {
-            if let Some(z) = url.query_pairs().find(|(k, _)| k == "z").map(|(_, v)| v.into_owned()) {
+            if let Some(z) = url
+                .query_pairs()
+                .find(|(k, _)| k == "z")
+                .map(|(_, v)| v.into_owned())
+            {
                 if let Some(value) = z.strip_prefix("audio_playlist") {
                     return parse_vk_playlist(value);
                 }
@@ -57,35 +89,61 @@ impl ProviderLink {
             if let Some(audio) = segments.iter().find(|s| s.starts_with("audio")) {
                 return parse_vk_track(audio.trim_start_matches("audio"));
             }
-            return Err("VK: поддерживаются только ссылки на отдельный трек или публичный плейлист".into());
+            return Err(
+                "VK: поддерживаются только ссылки на отдельный трек или публичный плейлист".into(),
+            );
         }
 
-        if matches!(host.as_str(), "music.yandex.ru" | "music.yandex.com" | "yandex.ru") {
+        if matches!(
+            host.as_str(),
+            "music.yandex.ru" | "music.yandex.com" | "yandex.ru"
+        ) {
             if let Some(i) = segments.iter().position(|s| *s == "album") {
                 if let Some(album) = segments.get(i + 1).and_then(|v| v.parse::<u64>().ok()) {
                     if segments.get(i + 2) == Some(&"track") {
-                        if let Some(track) = segments.get(i + 3).and_then(|v| v.parse::<u64>().ok()) {
-                            return Ok(Self::YandexTrack { track_id: track, album_id: Some(album) });
+                        if let Some(track) = segments.get(i + 3).and_then(|v| v.parse::<u64>().ok())
+                        {
+                            return Ok(Self::YandexTrack {
+                                track_id: track,
+                                album_id: Some(album),
+                            });
                         }
                     }
                 }
             }
             if let Some(i) = segments.iter().position(|s| *s == "track") {
                 if let Some(track) = segments.get(i + 1).and_then(|v| v.parse::<u64>().ok()) {
-                    return Ok(Self::YandexTrack { track_id: track, album_id: None });
+                    return Ok(Self::YandexTrack {
+                        track_id: track,
+                        album_id: None,
+                    });
                 }
             }
             if let Some(i) = segments.iter().position(|s| *s == "users") {
-                if let (Some(owner), Some(kind)) = (segments.get(i + 1), segments.get(i + 3).and_then(|v| v.parse::<u64>().ok())) {
+                if let (Some(owner), Some(kind)) = (
+                    segments.get(i + 1),
+                    segments.get(i + 3).and_then(|v| v.parse::<u64>().ok()),
+                ) {
                     if segments.get(i + 2) == Some(&"playlists") && !owner.is_empty() {
-                        return Ok(Self::YandexPlaylist { owner: (*owner).to_owned(), kind });
+                        return Ok(Self::YandexPlaylist {
+                            owner: (*owner).to_owned(),
+                            kind,
+                        });
                     }
                 }
             }
-            if let Some(i) = segments.iter().position(|s| *s == "playlists" || *s == "playlist") {
-                if let Some(uuid) = segments.get(i + 1).filter(|v| !v.is_empty() && v.len() <= 128) {
+            if let Some(i) = segments
+                .iter()
+                .position(|s| *s == "playlists" || *s == "playlist")
+            {
+                if let Some(uuid) = segments
+                    .get(i + 1)
+                    .filter(|v| !v.is_empty() && v.len() <= 128)
+                {
                     if uuid.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
-                        return Ok(Self::YandexUuidPlaylist { uuid: (*uuid).to_owned() });
+                        return Ok(Self::YandexUuidPlaylist {
+                            uuid: (*uuid).to_owned(),
+                        });
                     }
                 }
             }
@@ -97,21 +155,46 @@ impl ProviderLink {
 }
 
 fn parse_vk_track(value: &str) -> Result<ProviderLink, String> {
-    let (id, key) = value.trim_start_matches('=').split_once('_').ok_or("Некорректная ссылка на трек VK")?;
-    let owner_id = id.parse::<i64>().map_err(|_| "Некорректный владелец трека VK")?;
+    let (id, key) = value
+        .trim_start_matches('=')
+        .split_once('_')
+        .ok_or("Некорректная ссылка на трек VK")?;
+    let owner_id = id
+        .parse::<i64>()
+        .map_err(|_| "Некорректный владелец трека VK")?;
     let mut parts = key.splitn(2, '_');
-    let track_id = parts.next().unwrap_or_default().parse::<u64>().map_err(|_| "Некорректный ID трека VK")?;
+    let track_id = parts
+        .next()
+        .unwrap_or_default()
+        .parse::<u64>()
+        .map_err(|_| "Некорректный ID трека VK")?;
     let access_key = parts.next().filter(|s| !s.is_empty()).map(str::to_owned);
-    Ok(ProviderLink::VkTrack { owner_id, track_id, access_key })
+    Ok(ProviderLink::VkTrack {
+        owner_id,
+        track_id,
+        access_key,
+    })
 }
 
 fn parse_vk_playlist(value: &str) -> Result<ProviderLink, String> {
     let value = value.trim_start_matches('=');
     let mut parts = value.splitn(3, '_');
-    let owner_id = parts.next().unwrap_or_default().parse::<i64>().map_err(|_| "Некорректный владелец плейлиста VK")?;
-    let playlist_id = parts.next().unwrap_or_default().parse::<u64>().map_err(|_| "Некорректный ID плейлиста VK")?;
+    let owner_id = parts
+        .next()
+        .unwrap_or_default()
+        .parse::<i64>()
+        .map_err(|_| "Некорректный владелец плейлиста VK")?;
+    let playlist_id = parts
+        .next()
+        .unwrap_or_default()
+        .parse::<u64>()
+        .map_err(|_| "Некорректный ID плейлиста VK")?;
     let access_key = parts.next().filter(|s| !s.is_empty()).map(str::to_owned);
-    Ok(ProviderLink::VkPlaylist { owner_id, playlist_id, access_key })
+    Ok(ProviderLink::VkPlaylist {
+        owner_id,
+        playlist_id,
+        access_key,
+    })
 }
 
 #[cfg(test)]
@@ -122,11 +205,19 @@ mod tests {
     fn parses_vk_track_and_public_playlist_links() {
         assert_eq!(
             ProviderLink::parse("https://vk.com/audio-123_456_abcd").unwrap(),
-            ProviderLink::VkTrack { owner_id: -123, track_id: 456, access_key: Some("abcd".into()) }
+            ProviderLink::VkTrack {
+                owner_id: -123,
+                track_id: 456,
+                access_key: Some("abcd".into())
+            }
         );
         assert_eq!(
             ProviderLink::parse("https://vk.com/audio?z=audio_playlist-123_77_hash").unwrap(),
-            ProviderLink::VkPlaylist { owner_id: -123, playlist_id: 77, access_key: Some("hash".into()) }
+            ProviderLink::VkPlaylist {
+                owner_id: -123,
+                playlist_id: 77,
+                access_key: Some("hash".into())
+            }
         );
     }
 
@@ -134,15 +225,23 @@ mod tests {
     fn parses_yandex_track_and_playlist_links() {
         assert_eq!(
             ProviderLink::parse("https://music.yandex.ru/album/42/track/77").unwrap(),
-            ProviderLink::YandexTrack { track_id: 77, album_id: Some(42) }
+            ProviderLink::YandexTrack {
+                track_id: 77,
+                album_id: Some(42)
+            }
         );
         assert_eq!(
             ProviderLink::parse("music.yandex.ru/users/demo/playlists/3").unwrap(),
-            ProviderLink::YandexPlaylist { owner: "demo".into(), kind: 3 }
+            ProviderLink::YandexPlaylist {
+                owner: "demo".into(),
+                kind: 3
+            }
         );
         assert_eq!(
             ProviderLink::parse("https://music.yandex.ru/playlists/abc-123").unwrap(),
-            ProviderLink::YandexUuidPlaylist { uuid: "abc-123".into() }
+            ProviderLink::YandexUuidPlaylist {
+                uuid: "abc-123".into()
+            }
         );
     }
 

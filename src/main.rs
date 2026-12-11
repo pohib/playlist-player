@@ -1060,9 +1060,10 @@ fn run_app() -> anyhow::Result<()> {
         window.on_queue_move(move |index, offset| {
             let mut queue_state = queue.borrow_mut();
             let from = index as usize;
-            let to = (from as isize + offset as isize)
-                .clamp(0, queue_state.ordered_tracks().count().saturating_sub(1) as isize)
-                as usize;
+            let to = (from as isize + offset as isize).clamp(
+                0,
+                queue_state.ordered_tracks().count().saturating_sub(1) as isize,
+            ) as usize;
             if !queue_state.move_item(from, to) {
                 return;
             }
