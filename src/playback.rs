@@ -67,6 +67,7 @@ pub struct AudioPlayer {
     current_path: Option<PathBuf>,
     duration: Option<Duration>,
     volume: f32,
+    completion_reported: bool,
 }
 
 impl AudioPlayer {
@@ -81,6 +82,7 @@ impl AudioPlayer {
             current_path: None,
             duration: None,
             volume: 1.0,
+            completion_reported: false,
         })
     }
 
@@ -100,6 +102,7 @@ impl AudioPlayer {
         self.sink.append(decoder);
         self.sink.play();
         self.current_path = Some(path.to_path_buf());
+        self.completion_reported = false;
         Ok(())
     }
 
@@ -139,6 +142,19 @@ impl AudioPlayer {
     }
     pub fn is_playing(&self) -> bool {
         !self.sink.is_paused() && !self.sink.empty()
+    }
+
+    /// Returns true exactly once when an actively playing track reaches EOF.
+    /// Paused sinks and players that have never started a track are ignored.
+    pub fn take_completion(&mut self) -> bool {
+        if self.current_path.is_none() || self.sink.is_paused() || !self.sink.empty() {
+            return false;
+        }
+        if self.completion_reported {
+            return false;
+        }
+        self.completion_reported = true;
+        true
     }
 }
 
