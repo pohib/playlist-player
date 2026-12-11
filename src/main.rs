@@ -1259,8 +1259,7 @@ fn run_app() -> anyhow::Result<()> {
                         window.set_is_playing(false);
                         window.set_playback_progress(0.0);
                     }
-                }
-                if let Some(window) = weak.upgrade() {
+                } else if let Some(window) = weak.upgrade() {
                     let progress = duration
                         .filter(|value| !value.is_zero())
                         .map(|value| (position.as_secs_f32() / value.as_secs_f32()).clamp(0.0, 1.0))
