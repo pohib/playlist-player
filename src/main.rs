@@ -717,6 +717,9 @@ fn run_app() -> anyhow::Result<()> {
                     }
                     ProviderMediaEvent::PlaylistProgress { playlist_id, completed, total, track_id, downloaded_bytes } => {
                         if window.get_selected_playlist_id() == playlist_id {
+                            window.set_playlist_download_progress(
+                                if total == 0 { 0.0 } else { completed as f32 / total as f32 }
+                            );
                             let mib = downloaded_bytes as f64 / (1024.0 * 1024.0);
                             window.set_library_status(format!(
                                 "Загрузка плейлиста: {completed}/{total} · {} · {mib:.1} МБ",
@@ -740,12 +743,13 @@ fn run_app() -> anyhow::Result<()> {
                             refresh_window(&window, &model, Some(&playlist_id));
                         }
                         let failed = report.failed.len();
+                        let first_error = report.failed.first().map(|failure| failure.message.as_str()).unwrap_or("");
                         let status = if report.cancelled {
                             format!("Загрузка остановлена: сохранено {saved}, ошибок {failed}")
                         } else if failed == 0 {
                             format!("Плейлист загружен офлайн: {saved} треков")
                         } else {
-                            format!("Загрузка завершена: сохранено {saved}, ошибок {failed}")
+                            format!("Загрузка завершена: сохранено {saved}, ошибок {failed}. {first_error}")
                         };
                         window.set_library_status(status.into());
                         window.set_playlist_download_in_progress(false);
@@ -1338,7 +1342,7 @@ fn run_app() -> anyhow::Result<()> {
                     build_playback_queue(&model, &playlist_id, Some(track_id.as_str()));
                 *queue_for_selection.borrow_mut() = queue_tracks;
                 refresh_queue_view(&window, &model, &queue_for_selection.borrow());
-                if let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str) {
+                if let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str).filter(|path| Path::new(path).is_file()) {
                     if let Some(player) = &audio_player_for_selection {
                         match player.borrow_mut().play(path) {
                             Ok(()) => window.set_is_playing(true),
@@ -1357,6 +1361,9 @@ fn run_app() -> anyhow::Result<()> {
                     track.get("source").and_then(serde_json::Value::as_str),
                     Some("vk" | "yandex")
                 ) {
+                    if track.get("localPath").and_then(serde_json::Value::as_str).is_some() {
+                        window.set_library_status("Локальная копия не найдена; загружаем трек заново…".into());
+                    }
                     let track_snapshot = track.clone();
                     let playlist_snapshot = playlist_id.clone();
                     let track_snapshot_id = track_id.to_string();
