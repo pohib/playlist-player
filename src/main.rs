@@ -320,10 +320,12 @@ fn refresh_queue_view(window: &AppWindow, library: &Library, queue: &PlaybackQue
                 playlist
                     .get("tracks")
                     .and_then(serde_json::Value::as_array)
-                    .and_then(|tracks| tracks.iter().find(|track| {
-                        track.get("id").and_then(serde_json::Value::as_str)
-                            == Some(queued.id.as_str())
-                    }))
+                    .and_then(|tracks| {
+                        tracks.iter().find(|track| {
+                            track.get("id").and_then(serde_json::Value::as_str)
+                                == Some(queued.id.as_str())
+                        })
+                    })
             });
             let duration = metadata
                 .and_then(|track| track.get("duration"))
@@ -335,7 +337,13 @@ fn refresh_queue_view(window: &AppWindow, library: &Library, queue: &PlaybackQue
                 title: metadata
                     .and_then(|track| track.get("title"))
                     .and_then(serde_json::Value::as_str)
-                    .unwrap_or_else(|| queued.path.file_stem().and_then(|v| v.to_str()).unwrap_or("Без названия"))
+                    .unwrap_or_else(|| {
+                        queued
+                            .path
+                            .file_stem()
+                            .and_then(|v| v.to_str())
+                            .unwrap_or("Без названия")
+                    })
                     .into(),
                 artist: metadata
                     .and_then(|track| track.get("artist"))
@@ -931,18 +939,33 @@ fn run_app() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let weak = window.as_weak();
         window.on_queue_add_selected(move |play_next| {
-            let Some(window) = weak.upgrade() else { return; };
-            let playlist_id = window.get_selected_playlist_id().to_string();
-            let track_id = window.get_selected_track_id().to_string();
-            if track_id.is_empty() { return; }
-            let model = library.borrow();
-            let Some(track) = queue_track_metadata(&model, &playlist_id, &track_id) else { return; };
-            let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str) else {
-                window.set_library_status("В очередь пока можно добавлять только локальные аудиофайлы".into());
+            let Some(window) = weak.upgrade() else {
                 return;
             };
-            let item = QueueTrack { id: track_id, path: PathBuf::from(path) };
-            if play_next { queue.borrow_mut().play_next(item); } else { queue.borrow_mut().enqueue(item); }
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let track_id = window.get_selected_track_id().to_string();
+            if track_id.is_empty() {
+                return;
+            }
+            let model = library.borrow();
+            let Some(track) = queue_track_metadata(&model, &playlist_id, &track_id) else {
+                return;
+            };
+            let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str) else {
+                window.set_library_status(
+                    "В очередь пока можно добавлять только локальные аудиофайлы".into(),
+                );
+                return;
+            };
+            let item = QueueTrack {
+                id: track_id,
+                path: PathBuf::from(path),
+            };
+            if play_next {
+                queue.borrow_mut().play_next(item);
+            } else {
+                queue.borrow_mut().enqueue(item);
+            }
             refresh_queue_view(&window, &model, &queue.borrow());
             window.set_queue_open(true);
         });
@@ -953,9 +976,13 @@ fn run_app() -> anyhow::Result<()> {
         let player = audio_player.clone();
         let weak = window.as_weak();
         window.on_queue_select(move |index| {
-            let Some(window) = weak.upgrade() else { return; };
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
             let selected = queue.borrow_mut().select_index(index as usize).cloned();
-            let Some(track) = selected else { return; };
+            let Some(track) = selected else {
+                return;
+            };
             let model = library.borrow();
             if let Some(audio) = &player {
                 match audio.borrow_mut().play(&track.path) {
@@ -965,7 +992,9 @@ fn run_app() -> anyhow::Result<()> {
                     }
                     Err(error) => {
                         window.set_is_playing(false);
-                        window.set_library_status(format!("Не удалось воспроизвести трек: {error}").into());
+                        window.set_library_status(
+                            format!("Не удалось воспроизвести трек: {error}").into(),
+                        );
                         return;
                     }
                 }
@@ -974,13 +1003,39 @@ fn run_app() -> anyhow::Result<()> {
                 return;
             }
             if let Some(metadata) = model.all().iter().find_map(|playlist| {
-                playlist.get("tracks").and_then(serde_json::Value::as_array)
-                    .and_then(|tracks| tracks.iter().find(|item| item.get("id").and_then(serde_json::Value::as_str) == Some(track.id.as_str())))
+                playlist
+                    .get("tracks")
+                    .and_then(serde_json::Value::as_array)
+                    .and_then(|tracks| {
+                        tracks.iter().find(|item| {
+                            item.get("id").and_then(serde_json::Value::as_str)
+                                == Some(track.id.as_str())
+                        })
+                    })
             }) {
                 window.set_selected_track_id(track.id.into());
-                window.set_selected_track_title(metadata.get("title").and_then(serde_json::Value::as_str).unwrap_or("").into());
-                window.set_selected_track_artist(metadata.get("artist").and_then(serde_json::Value::as_str).unwrap_or("").into());
-                window.set_selected_track_cover(metadata.get("customCoverPath").or_else(|| metadata.get("coverPath")).and_then(serde_json::Value::as_str).map(cached_cover_image).unwrap_or_default());
+                window.set_selected_track_title(
+                    metadata
+                        .get("title")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("")
+                        .into(),
+                );
+                window.set_selected_track_artist(
+                    metadata
+                        .get("artist")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("")
+                        .into(),
+                );
+                window.set_selected_track_cover(
+                    metadata
+                        .get("customCoverPath")
+                        .or_else(|| metadata.get("coverPath"))
+                        .and_then(serde_json::Value::as_str)
+                        .map(cached_cover_image)
+                        .unwrap_or_default(),
+                );
             }
             refresh_queue_view(&window, &model, &queue.borrow());
         });
@@ -990,7 +1045,9 @@ fn run_app() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let weak = window.as_weak();
         window.on_queue_remove(move |index| {
-            if !queue.borrow_mut().remove_item(index as usize) { return; }
+            if !queue.borrow_mut().remove_item(index as usize) {
+                return;
+            }
             if let Some(window) = weak.upgrade() {
                 refresh_queue_view(&window, &library.borrow(), &queue.borrow());
             }
@@ -1003,8 +1060,12 @@ fn run_app() -> anyhow::Result<()> {
         window.on_queue_move(move |index, offset| {
             let mut queue = queue.borrow_mut();
             let from = index as usize;
-            let to = (from as isize + offset as isize).clamp(0, queue.ordered_tracks().count().saturating_sub(1) as isize) as usize;
-            if !queue.move_item(from, to) { return; }
+            let to = (from as isize + offset as isize)
+                .clamp(0, queue.ordered_tracks().count().saturating_sub(1) as isize)
+                as usize;
+            if !queue.move_item(from, to) {
+                return;
+            }
             drop(queue);
             if let Some(window) = weak.upgrade() {
                 refresh_queue_view(&window, &library.borrow(), &queue.borrow());

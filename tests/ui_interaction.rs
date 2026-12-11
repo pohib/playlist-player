@@ -116,7 +116,10 @@ fn playback_queue_panel_opens_and_clear_action_is_wired() {
         .next()
         .expect("playlist queue button is present");
     queue_button.mock_single_click(PointerEventButton::Left);
-    assert!(app.get_queue_open(), "queue button must open the queue panel");
+    assert!(
+        app.get_queue_open(),
+        "queue button must open the queue panel"
+    );
 
     let clear_events = Rc::new(Cell::new(0));
     let events = Rc::clone(&clear_events);
@@ -125,5 +128,9 @@ fn playback_queue_panel_opens_and_clear_action_is_wired() {
         .next()
         .expect("queue clear button is present");
     clear_button.mock_single_click(PointerEventButton::Left);
-    assert_eq!(clear_events.get(), 1, "clear action must reach the playback controller");
+    assert_eq!(
+        clear_events.get(),
+        1,
+        "clear action must reach the playback controller"
+    );
 }

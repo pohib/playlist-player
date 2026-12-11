@@ -275,7 +275,9 @@ impl PlaybackQueue {
     }
 
     pub fn ordered_tracks(&self) -> impl Iterator<Item = &QueueTrack> {
-        self.order.iter().filter_map(|&index| self.tracks.get(index))
+        self.order
+            .iter()
+            .filter_map(|&index| self.tracks.get(index))
     }
 
     pub fn set_repeat(&mut self, mode: RepeatMode) {
@@ -605,15 +607,36 @@ mod tests {
     fn shuffle_toggle_restores_play_next_and_enqueue_order_even_with_duplicate_ids() {
         let mut queue = PlaybackQueue::default();
         queue.replace(tracks(), Some("b"));
-        queue.play_next(QueueTrack { id: "x".into(), path: PathBuf::from("x1.mp3") });
-        queue.enqueue(QueueTrack { id: "x".into(), path: PathBuf::from("x2.mp3") });
+        queue.play_next(QueueTrack {
+            id: "x".into(),
+            path: PathBuf::from("x1.mp3"),
+        });
+        queue.enqueue(QueueTrack {
+            id: "x".into(),
+            path: PathBuf::from("x2.mp3"),
+        });
         let expected = vec!["a.mp3", "b.mp3", "x1.mp3", "c.mp3", "x2.mp3"];
-        let visible = |queue: &PlaybackQueue| queue.ordered_tracks().map(|track| {
-            track.path.file_name().and_then(|name| name.to_str()).unwrap_or_default()
-        }).collect::<Vec<_>>();
-        assert_eq!(visible(&queue), vec!["a.mp3", "b.mp3", "x1.mp3", "c.mp3", "x2.mp3"]);
+        let visible = |queue: &PlaybackQueue| {
+            queue
+                .ordered_tracks()
+                .map(|track| {
+                    track
+                        .path
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .unwrap_or_default()
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            visible(&queue),
+            vec!["a.mp3", "b.mp3", "x1.mp3", "c.mp3", "x2.mp3"]
+        );
         queue.set_shuffle(true, 77);
-        assert_eq!(queue.current().map(|track| track.path.as_path()), Some(PathBuf::from("b.mp3").as_path()));
+        assert_eq!(
+            queue.current().map(|track| track.path.as_path()),
+            Some(PathBuf::from("b.mp3").as_path())
+        );
         queue.set_shuffle(false, 77);
         assert_eq!(visible(&queue), expected);
     }
