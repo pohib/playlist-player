@@ -901,6 +901,7 @@ fn run_app() -> anyhow::Result<()> {
             queue.borrow_mut().set_shuffle(enabled, seed);
             if let Some(window) = weak.upgrade() {
                 window.set_queue_shuffle(enabled);
+                refresh_queue_view(&window, &library.borrow(), &queue.borrow());
             }
         });
     }
@@ -990,8 +991,8 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         window.on_queue_remove(move |index| {
             if !queue.borrow_mut().remove_item(index as usize) { return; }
-            if let (Some(window), Ok(model)) = (weak.upgrade(), Ok(library.borrow())) {
-                refresh_queue_view(&window, &model, &queue.borrow());
+            if let Some(window) = weak.upgrade() {
+                refresh_queue_view(&window, &library.borrow(), &queue.borrow());
             }
         });
     }
