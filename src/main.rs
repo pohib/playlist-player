@@ -1,9 +1,11 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 use playlist_player_native::{
+    credential_store::{self, YandexTokens},
     library::{Library, FAVORITES_ID},
     playback::{AudioPlayer, PlaybackQueue, QueueTrack, RepeatMode, SleepTimer, SleepTimerMode},
-    providers, storage, AppWindow, PlaylistInfo, QueueItemInfo, TrackInfo,
+    providers::{self, yandex_oauth::{DeviceAuthorization, DevicePoll, YandexOAuth}},
+    storage, AppWindow, PlaylistInfo, QueueItemInfo, TrackInfo,
 };
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -234,6 +236,16 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
     window.set_selected_track_artist("".into());
     window.set_rename_playlist_title("".into());
     window.set_tracks(ModelRc::new(VecModel::from(Vec::<TrackInfo>::new())));
+}
+
+enum YandexAuthEvent {
+    Device {
+        user_code: String,
+        verification_url: String,
+        expires_in: u64,
+    },
+    Connected,
+    Failed(String),
 }
 
 #[derive(Clone, Debug)]
@@ -605,6 +617,8 @@ fn run_app() -> anyhow::Result<()> {
     let (folder_tx, folder_rx) = mpsc::channel::<(Vec<PathBuf>, String, Vec<String>)>();
     let (provider_tx, provider_rx) =
         mpsc::channel::<Result<(String, Vec<serde_json::Value>), String>>();
+    let (yandex_auth_tx, yandex_auth_rx) = mpsc::channel::<YandexAuthEvent>();
+    let yandex_auth_busy = Rc::new(RefCell::new(false));
 
     // Metadata probing and cover extraction run off the UI thread. A lightweight
     // Slint timer only polls the result channel; all model and widget mutations
@@ -620,6 +634,34 @@ fn run_app() -> anyhow::Result<()> {
         slint::TimerMode::Repeated,
         Duration::from_millis(100),
         move || {
+            while let Ok(event) = yandex_auth_rx.try_recv() {
+                match event {
+                    YandexAuthEvent::Device { user_code, verification_url, expires_in } => {
+                        if let Some(window) = import_window.upgrade() {
+                            window.set_yandex_auth_code(user_code.into());
+                            window.set_yandex_auth_url(verification_url.into());
+                            window.set_yandex_account_status(
+                                format!("Подтвердите вход в течение {expires_in} сек.").into()
+                            );
+                        }
+                    }
+                    YandexAuthEvent::Connected => {
+                        *yandex_auth_busy.borrow_mut() = false;
+                        if let Some(window) = import_window.upgrade() {
+                            window.set_yandex_auth_code("".into());
+                            window.set_yandex_auth_url("".into());
+                            window.set_yandex_account_status("Аккаунт Яндекса подключён".into());
+                            window.set_library_status("Авторизация Яндекс Музыки сохранена в Windows Credential Manager".into());
+                        }
+                    }
+                    YandexAuthEvent::Failed(error) => {
+                        *yandex_auth_busy.borrow_mut() = false;
+                        if let Some(window) = import_window.upgrade() {
+                            window.set_yandex_account_status(format!("Ошибка авторизации: {error}").into());
+                        }
+                    }
+                }
+            }
             if let Ok(result) = provider_rx.try_recv() {
                 *import_busy_for_timer.borrow_mut() = false;
                 match result {
@@ -1445,6 +1487,113 @@ fn run_app() -> anyhow::Result<()> {
                 if let Some(window) = weak.upgrade() {
                     window
                         .set_library_status(format!("Не удалось запустить импорт: {error}").into());
+                }
+            }
+        });
+    }
+    {
+        let tx = yandex_auth_tx.clone();
+        let busy = Rc::clone(&yandex_auth_busy);
+        let weak = window.as_weak();
+        window.on_yandex_connect(move || {
+            if *busy.borrow() {
+                return;
+            }
+            *busy.borrow_mut() = true;
+            if let Some(window) = weak.upgrade() {
+                window.set_yandex_auth_code("Подготовка…".into());
+                window.set_yandex_auth_url("".into());
+                window.set_yandex_account_status("Ожидаем подтверждения в Яндекс ID".into());
+            }
+            let tx = tx.clone();
+            let spawn_result = std::thread::Builder::new()
+                .name("yandex-device-auth".to_owned())
+                .spawn(move || {
+                    let result = (|| -> anyhow::Result<()> {
+                        let oauth = YandexOAuth::new()?;
+                        let authorization = oauth.begin_device_authorization("Playlist Player для Windows")?;
+                        if tx.send(YandexAuthEvent::Device {
+                            user_code: authorization.user_code.clone(),
+                            verification_url: authorization.verification_url.clone(),
+                            expires_in: authorization.expires_in,
+                        }).is_err() {
+                            return Ok(());
+                        }
+                        let deadline = std::time::Instant::now()
+                            + Duration::from_secs(authorization.expires_in);
+                        let mut interval = authorization.interval.max(2);
+                        loop {
+                            if std::time::Instant::now() >= deadline {
+                                anyhow::bail!("время подтверждения истекло");
+                            }
+                            match oauth.poll_device_authorization(&authorization)? {
+                                DevicePoll::Pending { interval: next } => {
+                                    interval = next.max(interval).max(2);
+                                    std::thread::sleep(Duration::from_secs(interval));
+                                }
+                                DevicePoll::Authorized { access_token, refresh_token, .. } => {
+                                    credential_store::store_yandex_tokens(&YandexTokens {
+                                        access_token,
+                                        refresh_token,
+                                    })?;
+                                    let _ = tx.send(YandexAuthEvent::Connected);
+                                    return Ok(());
+                                }
+                                DevicePoll::Denied => anyhow::bail!("вход отклонён пользователем"),
+                                DevicePoll::Expired => anyhow::bail!("код подтверждения истёк"),
+                            }
+                        }
+                    })();
+                    if let Err(error) = result {
+                        let _ = tx.send(YandexAuthEvent::Failed(format!("{error:#}")));
+                    }
+                });
+            if let Err(error) = spawn_result {
+                *busy.borrow_mut() = false;
+                if let Some(window) = weak.upgrade() {
+                    window.set_yandex_account_status(format!("Не удалось запустить авторизацию: {error}").into());
+                }
+            }
+        });
+    }
+    {
+        let tx = provider_tx.clone();
+        let busy = Rc::clone(&import_busy);
+        let weak = window.as_weak();
+        window.on_yandex_import_likes(move || {
+            if *busy.borrow() {
+                return;
+            }
+            *busy.borrow_mut() = true;
+            if let Some(window) = weak.upgrade() {
+                window.set_library_status("Загружаем «Мне нравится» из Яндекс Музыки…".into());
+            }
+            let tx = tx.clone();
+            let spawn_result = std::thread::Builder::new()
+                .name("yandex-liked-tracks".to_owned())
+                .spawn(move || {
+                    let result = (|| -> anyhow::Result<(String, Vec<serde_json::Value>)> {
+                        let mut tokens = credential_store::load_yandex_tokens()?
+                            .context("Сначала подключите аккаунт Яндекс ID в настройках")?;
+                        if let Some(refresh_token) = tokens.refresh_token.as_deref() {
+                            let (access, refresh, _) = YandexOAuth::new()?.refresh(refresh_token)?;
+                            tokens.access_token = access;
+                            if refresh.is_some() {
+                                tokens.refresh_token = refresh;
+                            }
+                            credential_store::store_yandex_tokens(&tokens)?;
+                        }
+                        providers::yandex::YandexClient::new(tokens.access_token)?
+                            .fetch_liked_tracks()
+                    })().map_err(|error| format!("{error:#}"));
+                    if tx.send(result).is_err() {
+                        tracing::debug!("Yandex liked-tracks result receiver was dropped");
+                    }
+                });
+            if let Err(error) = spawn_result {
+                *busy.borrow_mut() = false;
+                if let Some(window) = weak.upgrade() {
+                    window.set_library_status(format!("Не удалось запустить импорт: {error}").into());
                 }
             }
         });
