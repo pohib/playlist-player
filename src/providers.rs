@@ -5,6 +5,8 @@
 
 use url::Url;
 
+pub mod yandex;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProviderLink {
     VkTrack {
