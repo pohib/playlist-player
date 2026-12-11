@@ -5,6 +5,7 @@
 
 use url::Url;
 
+pub mod vk;
 pub mod yandex;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
