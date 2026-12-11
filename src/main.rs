@@ -1,10 +1,11 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
+use anyhow::Context;
 use playlist_player_native::{
     credential_store::{self, YandexTokens},
     library::{Library, FAVORITES_ID},
     playback::{AudioPlayer, PlaybackQueue, QueueTrack, RepeatMode, SleepTimer, SleepTimerMode},
-    providers::{self, yandex_oauth::{DeviceAuthorization, DevicePoll, YandexOAuth}},
+    providers::{self, yandex_oauth::{DevicePoll, YandexOAuth}},
     storage, AppWindow, PlaylistInfo, QueueItemInfo, TrackInfo,
 };
 use serde_json::json;
@@ -577,6 +578,9 @@ fn run_app() -> anyhow::Result<()> {
         }
     };
     let window = AppWindow::new()?;
+    if credential_store::load_yandex_tokens()?.is_some() {
+        window.set_yandex_account_status("Аккаунт Яндекса подключён".into());
+    }
     if let Some(preferences) = storage::load_state(&data_dir, "prefs.json")? {
         window
             .set_theme_choice(preferences["themeChoice"].as_i64().unwrap_or(0).clamp(0, 4) as i32);
