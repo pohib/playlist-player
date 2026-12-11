@@ -1109,6 +1109,36 @@ fn run_app() -> anyhow::Result<()> {
         });
     }
 
+    // Poll audio completion on Slint's event loop. Rodio's audio thread remains
+    // independent; this timer only performs a cheap EOF check every 200 ms.
+    // The player latches completion, so a finished queue cannot repeatedly skip.
+    let completion_timer = slint::Timer::default();
+    if let Some(player) = audio_player.clone() {
+        let library_for_completion = Rc::clone(&library);
+        let weak = window.as_weak();
+        completion_timer.start(
+            slint::TimerMode::Repeated,
+            Duration::from_millis(200),
+            move || {
+                let completed = player.borrow_mut().take_completion();
+                if !completed {
+                    return;
+                }
+                navigate_local_track(
+                    &library_for_completion,
+                    &Some(Rc::clone(&player)),
+                    &weak,
+                    1,
+                );
+                if let Some(window) = weak.upgrade() {
+                    if !player.borrow().is_playing() {
+                        window.set_is_playing(false);
+                    }
+                }
+            },
+        );
+    }
+
     window.run()?;
     Ok(())
 }
