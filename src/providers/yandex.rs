@@ -229,7 +229,17 @@ impl YandexClient {
             })
             .context("Яндекс не вернул UID авторизованного аккаунта")?;
         let result = self.request(&format!("/users/{uid}/likes/tracks"))?;
-        let playlist = result.get("playlist").cloned().unwrap_or(result);
+        // The account endpoint wraps liked items under library.tracks rather
+        // than the playlist.tracks field used by public playlists.
+        let items = result
+            .pointer("/library/tracks")
+            .or_else(|| result.get("tracks"))
+            .and_then(Value::as_array)
+            .context("Яндекс не вернул список треков «Мне нравится»")?;
+        let playlist = json!({
+            "title": "Мне нравится",
+            "tracks": items,
+        });
         let (_, tracks) = self.normalize_playlist(playlist)?;
         Ok(("Мне нравится".to_owned(), tracks))
     }
@@ -329,6 +339,7 @@ fn normalize_track(raw: &Value) -> Result<Value> {
         .get("coverUri")
         .and_then(Value::as_str)
         .or_else(|| raw.pointer("/albums/0/coverUri").and_then(Value::as_str))
+        .or_else(|| raw.get("ogImage").and_then(Value::as_str))
         .map(|uri| {
             format!(
                 "https://{}",
@@ -352,6 +363,14 @@ fn normalize_track(raw: &Value) -> Result<Value> {
     {
         normalized["title"] = json!(format!("{title} ({version})"));
     }
+    let album_id = raw
+        .pointer("/albums/0/id")
+        .and_then(|value| {
+            value.as_u64().map(|id| id.to_string()).or_else(|| value.as_str().map(str::to_owned))
+        });
+    normalized["ymURL"] = json!(album_id
+        .map(|album| format!("https://music.yandex.ru/album/{album}/track/{id}"))
+        .unwrap_or_else(|| format!("https://music.yandex.ru/track/{id}")));
     Ok(normalized)
 }
 
