@@ -513,7 +513,7 @@ export component AppWindow inherits Window {
                                 if root.playlist_download_in_progress : Rectangle {
                                     width: 240px; height: 5px; background: #ffffff20; border-radius: 999px;
                                     Rectangle {
-                                        width: parent.width * min(1.0, max(0.0, root.playlist_download_progress));
+                                        width: parent.width * root.playlist_download_progress;
                                         height: parent.height; background: root.theme_accent; border-radius: 999px;
                                     }
                                 }
