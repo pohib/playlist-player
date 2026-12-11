@@ -3,7 +3,7 @@
 use playlist_player_native::{
     library::{Library, FAVORITES_ID},
     playback::{AudioPlayer, PlaybackQueue, QueueTrack, RepeatMode, SleepTimer, SleepTimerMode},
-    storage, AppWindow, PlaylistInfo, QueueItemInfo, TrackInfo,
+    storage, providers, AppWindow, PlaylistInfo, QueueItemInfo, TrackInfo,
 };
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -239,6 +239,7 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
 #[derive(Clone, Debug)]
 struct PendingImport {
     files: Vec<PathBuf>,
+    tracks: Vec<serde_json::Value>,
     suggested_title: String,
 }
 
@@ -602,6 +603,7 @@ fn run_app() -> anyhow::Result<()> {
     let (import_tx, import_rx) =
         mpsc::channel::<(String, String, Vec<serde_json::Value>, Vec<String>)>();
     let (folder_tx, folder_rx) = mpsc::channel::<(Vec<PathBuf>, String, Vec<String>)>();
+    let (provider_tx, provider_rx) = mpsc::channel::<Result<(String, Vec<serde_json::Value>), String>>();
 
     // Metadata probing and cover extraction run off the UI thread. A lightweight
     // Slint timer only polls the result channel; all model and widget mutations
@@ -617,6 +619,23 @@ fn run_app() -> anyhow::Result<()> {
         slint::TimerMode::Repeated,
         Duration::from_millis(100),
         move || {
+            if let Ok(result) = provider_rx.try_recv() {
+                *import_busy_for_timer.borrow_mut() = false;
+                match result {
+                    Ok((title, tracks)) if !tracks.is_empty() => {
+                        *pending_for_timer.borrow_mut() = Some(PendingImport { files: Vec::new(), tracks, suggested_title: title.clone() });
+                        if let Some(window) = import_window.upgrade() {
+                            window.set_import_dialog_title("Импорт из VK / Яндекс Музыки".into());
+                            window.set_import_new_playlist_title(title.into());
+                            window.set_import_selected_playlist_id("__new__".into());
+                            window.set_import_dialog_open(true);
+                        }
+                    }
+                    Ok(_) => if let Some(window) = import_window.upgrade() { window.set_library_status("Источник не вернул композиций".into()); },
+                    Err(error) => if let Some(window) = import_window.upgrade() { window.set_library_status(format!("Ошибка импорта: {error}").into()); },
+                }
+                return;
+            }
             if let Ok((files, title, errors)) = folder_rx.try_recv() {
                 *import_busy_for_timer.borrow_mut() = false;
                 if !errors.is_empty() {
@@ -630,6 +649,7 @@ fn run_app() -> anyhow::Result<()> {
                 } else {
                     *pending_for_timer.borrow_mut() = Some(PendingImport {
                         files,
+                        tracks: Vec::new(),
                         suggested_title: title.clone(),
                     });
                     if let Some(window) = folder_window.upgrade() {
@@ -655,7 +675,9 @@ fn run_app() -> anyhow::Result<()> {
             } else {
                 destination
             };
-            let added = model.add_local_tracks(&destination_id, tracks);
+            let added_local = model.add_local_tracks(&destination_id, tracks.clone());
+            let added_provider = model.add_provider_tracks(&destination_id, tracks);
+            let added = added_local + added_provider;
             if added > 0 {
                 persist(&model, &import_data_dir);
             }
@@ -1286,6 +1308,7 @@ fn run_app() -> anyhow::Result<()> {
             }
             *pending.borrow_mut() = Some(PendingImport {
                 files: paths,
+                tracks: Vec::new(),
                 suggested_title: "Импортированная музыка".to_owned(),
             });
             if let Some(window) = weak.upgrade() {
@@ -1321,6 +1344,7 @@ fn run_app() -> anyhow::Result<()> {
             }
             *pending.borrow_mut() = Some(PendingImport {
                 files: paths,
+                tracks: Vec::new(),
                 suggested_title: "Новая музыка".to_owned(),
             });
             if let Some(window) = weak.upgrade() {
@@ -1380,6 +1404,35 @@ fn run_app() -> anyhow::Result<()> {
         });
     }
     {
+        let busy = Rc::clone(&import_busy);
+        let tx = provider_tx.clone();
+        let weak = window.as_weak();
+        window.on_import_provider_link(move |link| {
+            let link = link.trim().to_owned();
+            if link.is_empty() || *busy.borrow() { return; }
+            *busy.borrow_mut() = true;
+            if let Some(window) = weak.upgrade() {
+                window.set_library_status("Получаем метаданные из VK / Яндекс Музыки…".into());
+            }
+            let tx = tx.clone();
+            let spawn_result = std::thread::Builder::new()
+                .name("playlist-provider-import".to_owned())
+                .spawn(move || {
+                    let result = providers::import_link(&link).map_err(|error| format!("{error:#}"));
+                    if tx.send(result).is_err() {
+                        tracing::debug!("provider import result receiver was dropped");
+                    }
+                });
+            if let Err(error) = spawn_result {
+                *busy.borrow_mut() = false;
+                tracing::error!(%error, "could not start provider import");
+                if let Some(window) = weak.upgrade() {
+                    window.set_library_status(format!("Не удалось запустить импорт: {error}").into());
+                }
+            }
+        });
+    }
+    {
         let pending = Rc::clone(&pending_import);
         let covers_dir = data_dir.join("covers");
         let tx = import_tx.clone();
@@ -1399,6 +1452,8 @@ fn run_app() -> anyhow::Result<()> {
             }
             let tx = tx.clone();
             let destination = destination.to_string();
+            let provider_tracks = job.tracks;
+            let files = job.files;
             let new_title = if new_title.trim().is_empty() {
                 job.suggested_title
             } else {
@@ -1409,7 +1464,8 @@ fn run_app() -> anyhow::Result<()> {
             let spawn_result = std::thread::Builder::new()
                 .name("playlist-import".to_owned())
                 .spawn(move || {
-                    let (tracks, errors) = import_audio_paths(&job.files, &covers_dir);
+                    let (mut tracks, errors) = import_audio_paths(&files, &covers_dir);
+                    tracks.extend(provider_tracks);
                     if tx.send((destination, new_title, tracks, errors)).is_err() {
                         tracing::debug!("import result receiver was dropped");
                     }
