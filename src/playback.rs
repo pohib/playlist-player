@@ -157,6 +157,92 @@ impl PlaybackQueue {
         self.current()
     }
 
+    /// Insert a track immediately after the current item (or at the front
+    /// when nothing is selected). The current item never changes.
+    pub fn play_next(&mut self, track: QueueTrack) {
+        self.insert_track(track, true);
+    }
+
+    /// Append a track to the end of the playback order.
+    pub fn enqueue(&mut self, track: QueueTrack) {
+        self.insert_track(track, false);
+    }
+
+    fn insert_track(&mut self, track: QueueTrack, next: bool) {
+        // Queue entries have independent identity: enqueueing the same library
+        // track twice must still create two independently movable items.
+        let current_track_index = self.current_order_index.and_then(|i| self.order.get(i).copied());
+        let insert_at = if next {
+            self.current_order_index.map_or(0, |i| i + 1)
+        } else {
+            self.order.len()
+        };
+        let track_index = self.tracks.len();
+        self.tracks.push(track);
+        self.order.insert(insert_at.min(self.order.len()), track_index);
+        if let Some(current) = current_track_index {
+            self.current_order_index = self.order.iter().position(|&i| i == current);
+        } else if self.current_order_index.is_none() {
+            self.current_order_index = Some(insert_at.min(self.order.len() - 1));
+        }
+    }
+
+    /// Move a queued item using visible playback-order indices.
+    pub fn move_item(&mut self, from: usize, to: usize) -> bool {
+        if from >= self.order.len() || to >= self.order.len() || from == to {
+            return false;
+        }
+        let current_track_index = self.current_order_index.and_then(|i| self.order.get(i).copied());
+        let item = self.order.remove(from);
+        self.order.insert(to, item);
+        self.current_order_index = current_track_index
+            .and_then(|current| self.order.iter().position(|&i| i == current));
+        true
+    }
+
+    /// Remove an upcoming item. The currently playing item is protected.
+    pub fn remove_item(&mut self, index: usize) -> bool {
+        let Some(&track_index) = self.order.get(index) else {
+            return false;
+        };
+        if self.current_order_index == Some(index) {
+            return false;
+        }
+        self.order.remove(index);
+        if let Some(current) = self.current_order_index {
+            if index < current {
+                self.current_order_index = Some(current - 1);
+            }
+        }
+        // Keep the backing track vector compact and repair order references.
+        self.tracks.remove(track_index);
+        for queued in &mut self.order {
+            if *queued > track_index {
+                *queued -= 1;
+            }
+        }
+        true
+    }
+
+    /// Drop every upcoming item while retaining the current track.
+    pub fn clear_upcoming(&mut self) {
+        let Some(current) = self.current() .cloned() else {
+            self.tracks.clear();
+            self.order.clear();
+            self.current_order_index = None;
+            self.shuffle = false;
+            return;
+        };
+        self.tracks = vec![current];
+        self.order = vec![0];
+        self.current_order_index = Some(0);
+        self.shuffle = false;
+    }
+
+    pub fn current_index(&self) -> Option<usize> {
+        self.current_order_index
+    }
+
     pub fn set_repeat(&mut self, mode: RepeatMode) {
         self.repeat = mode;
     }
@@ -376,6 +462,36 @@ mod tests {
         assert_eq!(queue.current(), None);
         assert_eq!(queue.advance(), None);
     }
+    #[test]
+    fn queue_supports_play_next_enqueue_move_remove_and_clear_upcoming() {
+        let mut queue = PlaybackQueue::default();
+        queue.replace(tracks(), Some("a"));
+        queue.enqueue(QueueTrack { id: "d".into(), path: PathBuf::from("d.mp3") });
+        queue.play_next(QueueTrack { id: "e".into(), path: PathBuf::from("e.mp3") });
+        let ids = || queue.order.iter().map(|&i| queue.tracks[i].id.as_str()).collect::<Vec<_>>();
+        assert_eq!(ids(), vec!["a", "e", "b", "c", "d"]);
+        assert_eq!(queue.current().map(|t| t.id.as_str()), Some("a"));
+        assert!(queue.move_item(4, 2));
+        assert_eq!(ids(), vec!["a", "e", "d", "b", "c"]);
+        assert!(queue.remove_item(1));
+        assert_eq!(ids(), vec!["a", "d", "b", "c"]);
+        assert!(!queue.remove_item(0), "current item must be protected");
+        assert_eq!(queue.current().map(|t| t.id.as_str()), Some("a"));
+        queue.clear_upcoming();
+        assert_eq!(ids(), vec!["a"]);
+        assert_eq!(queue.current_index(), Some(0));
+    }
+
+    #[test]
+    fn queue_insertions_keep_current_selection_and_work_when_empty() {
+        let mut queue = PlaybackQueue::default();
+        queue.enqueue(QueueTrack { id: "a".into(), path: PathBuf::from("a.mp3") });
+        assert_eq!(queue.current().map(|t| t.id.as_str()), Some("a"));
+        queue.play_next(QueueTrack { id: "b".into(), path: PathBuf::from("b.mp3") });
+        assert_eq!(queue.current().map(|t| t.id.as_str()), Some("a"));
+        assert_eq!(queue.advance().map(|t| t.id.as_str()), Some("b"));
+    }
+
     #[test]
     fn repeat_all_wraps_in_both_directions_and_repeat_one_holds_track() {
         let mut queue = PlaybackQueue::default();
