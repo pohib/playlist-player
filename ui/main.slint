@@ -174,6 +174,9 @@ export component AppWindow inherits Window {
     in-out property <bool> import_dialog_open: false;
     in-out property <bool> provider_link_dialog_open: false;
     in-out property <string> provider_link_url: "";
+    in-out property <string> yandex_account_status: "Аккаунт не подключён";
+    in-out property <string> yandex_auth_code: "";
+    in-out property <string> yandex_auth_url: "";
     in-out property <string> import_dialog_title: "Импорт музыки";
     in-out property <string> import_selected_playlist_id: "__new__";
     in-out property <string> import_new_playlist_title: "Новая музыка";
@@ -195,6 +198,8 @@ export component AppWindow inherits Window {
     callback import_files();
     callback import_folder();
     callback import_provider_link(string);
+    callback yandex_connect();
+    callback yandex_import_likes();
     callback import_files_to_playlist(string);
     callback confirm_import(string, string);
     callback cancel_import();
@@ -833,6 +838,34 @@ VerticalLayout {
                     Rectangle { height: 160px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 10px; Text { text: "ДИАПАЗОН ШКАЛЫ DBFS"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Диапазон отображения спектра настраивается независимо."; color: #aaa4b4; font-size: 10px; } Text { text: "Список треков                                      −96…0 dBFS"; color: #eee8f2; font-size: 12px; } Text { text: "Мини-плеер                                      −120…0 dBFS"; color: #eee8f2; font-size: 12px; } Text { text: "Полный плеер                                    −144…0 dBFS"; color: #eee8f2; font-size: 12px; } } }
                     Rectangle { height: 110px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ГЛАВНЫЙ ЭКРАН"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { Text { text: "Недавно прослушанное"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.recent_section; accent: root.theme_accent; changed(value) => { root.recent_section = value; root.preferences_changed(); } } } HorizontalLayout { Text { text: "Время и запуски треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.play_time_section; accent: root.theme_accent; changed(value) => { root.play_time_section = value; root.preferences_changed(); } } } } }
                     Rectangle { height: 72px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ВОСПРОИЗВЕДЕНИЕ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Скорость воспроизведения"; color: #eee8f2; font-size: 12px; } } }
+                    Rectangle {
+                        height: 190px; background: root.theme_surface_raised;
+                        border-width: 1px; border-color: root.theme_border; border-radius: 16px;
+                        VerticalLayout {
+                            padding: 14px; spacing: 8px;
+                            Text { text: "АККАУНТ ЯНДЕКС МУЗЫКИ"; color: #aaa2b9; font-size: 10px; font-weight: 750; }
+                            Text { text: root.yandex_account_status; color: root.theme_text; font-size: 11px; }
+                            if root.yandex_auth_code != "" : Text {
+                                text: "Код подтверждения: " + root.yandex_auth_code;
+                                color: root.theme_accent; font-size: 16px; font-weight: 800;
+                            }
+                            if root.yandex_auth_url != "" : Text {
+                                text: "Откройте " + root.yandex_auth_url + " и введите код выше.";
+                                color: root.theme_muted; font-size: 10px; wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                GlassButton {
+                                    accent: root.theme_accent; label: "Подключить Яндекс ID";
+                                    clicked => { root.yandex_connect(); }
+                                }
+                                GlassButton {
+                                    accent: root.theme_accent; label: "Импортировать «Мне нравится»";
+                                    quiet: true; clicked => { root.yandex_import_likes(); }
+                                }
+                            }
+                        }
+                    }
                     }
                 }
             }
