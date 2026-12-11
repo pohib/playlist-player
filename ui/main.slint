@@ -525,7 +525,7 @@ export component AppWindow inherits Window {
                                         clicked => { root.cancel_playlist_download(); }
                                     }
                                     if !root.playlist_download_in_progress : GlassButton {
-                                        accent: root.theme_accent; label: "Скачать офлайн"; icon_image: @image-url("icons/download.svg"); quiet: true;
+                                        accent: root.theme_accent; label: "Скачать офлайн"; icon_image: @image-url("icons/down.svg"); quiet: true;
                                         clicked => { root.download_playlist(); }
                                     }
                                     GlassButton { accent: root.theme_accent; label: "Сохранить"; icon_image: @image-url("icons/check.svg"); quiet: true; clicked => { root.rename_playlist(root.selected_playlist_id, root.rename_playlist_title); } }
