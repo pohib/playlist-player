@@ -517,7 +517,7 @@ export component AppWindow inherits Window {
                             spacing: 8px;
                             Text { text: "Треки"; color: #fffaff; font-size: 19px; font-weight: 700; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
-                            GlassButton { accent: root.theme_accent; label: "Очередь"; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.queue_open = true; } }
+                            queue_open_button := GlassButton { accent: root.theme_accent; label: "Очередь"; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.queue_open = true; } }
                             GlassButton { accent: root.theme_accent; label: "Название"; quiet: true; clicked => { root.sort_tracks("title"); } }
                             GlassButton { accent: root.theme_accent; label: "Исполнитель"; quiet: true; clicked => { root.sort_tracks("artist"); } }
                             GlassButton { accent: root.theme_accent; label: "Длительность"; quiet: true; clicked => { root.sort_tracks("duration"); } }
@@ -902,7 +902,7 @@ VerticalLayout {
                     HorizontalLayout {
                         Text { text: "Очередь воспроизведения"; color: root.theme_text; font-size: 20px; font-weight: 750; }
                         Rectangle { horizontal-stretch: 1; background: transparent; }
-                        GlassButton { accent: root.theme_accent; label: "Очистить будущие"; quiet: true; clicked => { root.queue_clear(); } }
+                        queue_clear_button := GlassButton { accent: root.theme_accent; label: "Очистить будущие"; quiet: true; clicked => { root.queue_clear(); } }
                         IconButton { icon_image: @image-url("icons/close.svg"); quiet: true; clicked => { root.queue_open = false; } }
                     }
                     Text { text: queue_items.length == 0 ? "Очередь пуста" : queue_items.length + " треков · текущий трек отмечен"; color: root.theme_muted; font-size: 11px; }
