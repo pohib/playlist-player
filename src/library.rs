@@ -271,6 +271,39 @@ impl Library {
         true
     }
 
+    /// Attach a completed provider download to the original library entry.
+    /// Provider identity and all unknown metadata remain untouched.
+    pub fn set_downloaded_path(
+        &mut self,
+        playlist_id: &str,
+        track_id: &str,
+        local_path: &str,
+        cover_path: Option<&str>,
+    ) -> bool {
+        if local_path.trim().is_empty() {
+            return false;
+        }
+        let Some(index) = self.index(playlist_id) else {
+            return false;
+        };
+        let Some(track) = self.playlists[index]
+            .get_mut("tracks")
+            .and_then(Value::as_array_mut)
+            .and_then(|tracks| {
+                tracks
+                    .iter_mut()
+                    .find(|track| track.get("id").and_then(Value::as_str) == Some(track_id))
+            })
+        else {
+            return false;
+        };
+        track["localPath"] = json!(local_path);
+        if let Some(cover) = cover_path.filter(|value| !value.trim().is_empty()) {
+            track["coverPath"] = json!(cover);
+        }
+        true
+    }
+
     pub fn move_track(&mut self, playlist_id: &str, track_id: &str, offset: i32) -> bool {
         let Some(index) = self.index(playlist_id) else {
             return false;
@@ -514,6 +547,23 @@ mod tests {
         assert_eq!(lib.all().last().unwrap()["title"], "Renamed");
         assert!(lib.delete_playlist(&id));
         assert!(!lib.delete_playlist(FAVORITES_ID));
+    }
+
+    #[test]
+    fn downloaded_path_attaches_to_original_provider_track_without_losing_metadata() {
+        let mut lib = Library::new(vec![json!({
+            "id":"p1","title":"VK","tracks":[{
+                "id":"t1","title":"Song","artist":"Artist","source":"vk",
+                "vkAudioId":"-10_20_secret","futureField":{"keep":true}
+            }]
+        })]);
+        assert!(lib.set_downloaded_path("p1", "t1", "Playlists/p1/t1.mp3", Some("covers/t1.jpg")));
+        let track = &lib.all()[0]["tracks"][0];
+        assert_eq!(track["localPath"], "Playlists/p1/t1.mp3");
+        assert_eq!(track["coverPath"], "covers/t1.jpg");
+        assert_eq!(track["vkAudioId"], "-10_20_secret");
+        assert_eq!(track["futureField"]["keep"], true);
+        assert!(!lib.set_downloaded_path("missing", "t1", "x.mp3", None));
     }
 
     #[test]
