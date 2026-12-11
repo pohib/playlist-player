@@ -180,6 +180,8 @@ export component AppWindow inherits Window {
     in-out property <string> import_dialog_title: "Импорт музыки";
     in-out property <string> import_selected_playlist_id: "__new__";
     in-out property <string> import_new_playlist_title: "Новая музыка";
+    in-out property <bool> playlist_download_in_progress: false;
+    in-out property <float> playlist_download_progress: 0.0;
 
     callback open_playlist(string);
     callback back_to_library();
@@ -201,6 +203,8 @@ export component AppWindow inherits Window {
     callback yandex_connect();
     callback yandex_import_likes();
     callback yandex_disconnect();
+    callback download_playlist();
+    callback cancel_playlist_download();
     callback import_files_to_playlist(string);
     callback confirm_import(string, string);
     callback cancel_import();
@@ -506,9 +510,24 @@ export component AppWindow inherits Window {
                                     color: #aaa4b4;
                                     font-size: 14px;
                                 }
+                                if root.playlist_download_in_progress : Rectangle {
+                                    width: 240px; height: 5px; background: #ffffff20; border-radius: 999px;
+                                    Rectangle {
+                                        width: parent.width * min(1.0, max(0.0, root.playlist_download_progress));
+                                        height: parent.height; background: root.theme_accent; border-radius: 999px;
+                                    }
+                                }
                                 HorizontalLayout {
                                     spacing: 8px;
                                     GlassButton { accent: root.theme_accent; label: "Добавить файлы"; icon_image: @image-url("icons/file-audio.svg"); clicked => { root.import_files_to_playlist(root.selected_playlist_id); } }
+                                    if root.playlist_download_in_progress : GlassButton {
+                                        accent: root.theme_accent; label: "Отменить загрузку"; danger: true; quiet: true;
+                                        clicked => { root.cancel_playlist_download(); }
+                                    }
+                                    if !root.playlist_download_in_progress : GlassButton {
+                                        accent: root.theme_accent; label: "Скачать офлайн"; icon_image: @image-url("icons/download.svg"); quiet: true;
+                                        clicked => { root.download_playlist(); }
+                                    }
                                     GlassButton { accent: root.theme_accent; label: "Сохранить"; icon_image: @image-url("icons/check.svg"); quiet: true; clicked => { root.rename_playlist(root.selected_playlist_id, root.rename_playlist_title); } }
                                     GlassButton { accent: root.theme_accent; label: "Удалить"; icon_image: @image-url("icons/trash.svg"); danger: true; clicked => { root.delete_playlist(root.selected_playlist_id); } }
                                 }
