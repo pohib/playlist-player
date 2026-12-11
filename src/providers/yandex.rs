@@ -499,17 +499,21 @@ mod tests {
         ]);
         let items = normalize_account_playlists(&payload, "42").unwrap();
         assert_eq!(items.len(), 2);
+        // Results are sorted alphabetically by title: the ASCII "Road mix"
+        // precedes the Cyrillic "Мне нравится" in Rust's string ordering.
         assert_eq!(items[0]["owner"], "42");
-        assert_eq!(items[0]["kind"], "3");
+        assert_eq!(items[0]["kind"], "7");
         assert_eq!(
-            items[1]["url"],
+            items[0]["url"],
             "https://music.yandex.ru/users/42/playlists/7"
         );
-        assert_eq!(items[1]["trackCount"], 18);
+        assert_eq!(items[0]["trackCount"], 18);
         assert_eq!(
-            items[1]["coverURL"],
+            items[0]["coverURL"],
             "https://avatars.yandex.net/cover/400x400"
         );
+        assert_eq!(items[1]["owner"], "42");
+        assert_eq!(items[1]["kind"], "3");
     }
 
     #[test]
