@@ -32,13 +32,19 @@ impl YandexClient {
 
     fn request(&self, path: &str) -> Result<Value> {
         let url = format!("{API_BASE}{path}");
-        let mut request = self.http.get(&url)
+        let mut request = self
+            .http
+            .get(&url)
             .header(reqwest::header::ACCEPT, "application/json")
             .header("X-Yandex-Music-Client", "YandexMusicAndroid/24023231");
         if !self.access_token.trim().is_empty() {
-            request = request.header(reqwest::header::AUTHORIZATION, format!("OAuth {}", self.access_token));
+            request = request.header(
+                reqwest::header::AUTHORIZATION,
+                format!("OAuth {}", self.access_token),
+            );
         }
-        let response = request.send()
+        let response = request
+            .send()
             .with_context(|| format!("Не удалось связаться с Яндекс Музыкой: {path}"))?;
         match response.status().as_u16() {
             401 | 403 => {
@@ -62,13 +68,19 @@ impl YandexClient {
             Some(album) => format!("{track_id}:{album}"),
             None => track_id.to_string(),
         };
-        let mut request = self.http.post(format!("{API_BASE}/tracks"))
+        let mut request = self
+            .http
+            .post(format!("{API_BASE}/tracks"))
             .header(reqwest::header::USER_AGENT, "Yandex-Music-API")
             .form(&[("track-ids", id.as_str())]);
         if !self.access_token.trim().is_empty() {
-            request = request.header(reqwest::header::AUTHORIZATION, format!("OAuth {}", self.access_token));
+            request = request.header(
+                reqwest::header::AUTHORIZATION,
+                format!("OAuth {}", self.access_token),
+            );
         }
-        let response = request.send()
+        let response = request
+            .send()
             .context("Не удалось получить метаданные трека Яндекс Музыки")?;
         if response.status() == reqwest::StatusCode::UNAUTHORIZED
             || response.status() == reqwest::StatusCode::FORBIDDEN
@@ -112,10 +124,15 @@ impl YandexClient {
     }
 
     fn normalize_playlist(&self, result: Value) -> Result<(String, Vec<Value>)> {
-        let title = result.get("title").and_then(Value::as_str)
+        let title = result
+            .get("title")
+            .and_then(Value::as_str)
             .filter(|value| !value.trim().is_empty())
-            .unwrap_or("Плейлист Яндекс Музыки").to_owned();
-        let items = result.get("tracks").and_then(Value::as_array)
+            .unwrap_or("Плейлист Яндекс Музыки")
+            .to_owned();
+        let items = result
+            .get("tracks")
+            .and_then(Value::as_array)
             .context("В плейлисте Яндекса отсутствует tracks")?;
         let mut ordered: Vec<Option<Value>> = vec![None; items.len()];
         let mut missing = Vec::new();
@@ -126,31 +143,63 @@ impl YandexClient {
                 continue;
             }
             let id = item.get("id").or_else(|| raw.get("id")).and_then(|v| {
-                v.as_u64().map(|n| n.to_string()).or_else(|| v.as_str().map(str::to_owned))
+                v.as_u64()
+                    .map(|n| n.to_string())
+                    .or_else(|| v.as_str().map(str::to_owned))
             });
             if let Some(id) = id.filter(|value| value.bytes().all(|b| b.is_ascii_digit())) {
                 let album = item.get("albumId").and_then(Value::as_u64);
-                missing.push((index, if let Some(album) = album { format!("{id}:{album}") } else { id }));
+                missing.push((
+                    index,
+                    if let Some(album) = album {
+                        format!("{id}:{album}")
+                    } else {
+                        id
+                    },
+                ));
             }
         }
         for batch in missing.chunks(100) {
-            let ids = batch.iter().map(|(_, id)| id.as_str()).collect::<Vec<_>>().join(",");
-            let mut request = self.http.post(format!("{API_BASE}/tracks"))
+            let ids = batch
+                .iter()
+                .map(|(_, id)| id.as_str())
+                .collect::<Vec<_>>()
+                .join(",");
+            let mut request = self
+                .http
+                .post(format!("{API_BASE}/tracks"))
                 .header(reqwest::header::USER_AGENT, "Yandex-Music-API")
                 .form(&[("track-ids", ids.as_str())]);
             if !self.access_token.trim().is_empty() {
-                request = request.header(reqwest::header::AUTHORIZATION, format!("OAuth {}", self.access_token));
+                request = request.header(
+                    reqwest::header::AUTHORIZATION,
+                    format!("OAuth {}", self.access_token),
+                );
             }
-            let response = request.send().context("Не удалось получить метаданные треков плейлиста Яндекс Музыки")?;
+            let response = request
+                .send()
+                .context("Не удалось получить метаданные треков плейлиста Яндекс Музыки")?;
             if !response.status().is_success() {
                 continue;
             }
-            let body: Value = response.json().context("Яндекс вернул некорректные метаданные треков")?;
-            let tracks = body.get("result").and_then(Value::as_array).cloned().unwrap_or_default();
-            let by_id = tracks.iter().filter_map(|raw| {
-                let id = raw.get("id").and_then(|v| v.as_u64()).map(|v| v.to_string())?;
-                Some((id, normalize_track(raw).ok()?))
-            }).collect::<HashMap<_, _>>();
+            let body: Value = response
+                .json()
+                .context("Яндекс вернул некорректные метаданные треков")?;
+            let tracks = body
+                .get("result")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            let by_id = tracks
+                .iter()
+                .filter_map(|raw| {
+                    let id = raw
+                        .get("id")
+                        .and_then(|v| v.as_u64())
+                        .map(|v| v.to_string())?;
+                    Some((id, normalize_track(raw).ok()?))
+                })
+                .collect::<HashMap<_, _>>();
             for (index, requested) in batch {
                 let id = requested.split(':').next().unwrap_or(requested);
                 if let Some(track) = by_id.get(id) {

@@ -39,22 +39,41 @@ pub fn import_link(input: &str) -> anyhow::Result<(String, Vec<serde_json::Value
     use anyhow::Context;
     let link = ProviderLink::parse(input).map_err(anyhow::Error::msg)?;
     match link {
-        ProviderLink::VkTrack { owner_id, track_id, access_key } => {
+        ProviderLink::VkTrack {
+            owner_id,
+            track_id,
+            access_key,
+        } => {
             let mut client = vk::VkClient::new()?;
-            let track = client.fetch_track(owner_id, track_id, access_key.as_deref(), Some(input))
+            let track = client
+                .fetch_track(owner_id, track_id, access_key.as_deref(), Some(input))
                 .context("Не удалось импортировать трек VK")?;
-            let title = track.get("title").and_then(serde_json::Value::as_str)
-                .unwrap_or("Трек VK").to_owned();
+            let title = track
+                .get("title")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("Трек VK")
+                .to_owned();
             Ok((title, vec![track]))
         }
-        ProviderLink::VkPlaylist { owner_id, playlist_id, access_key } => {
-            vk::VkClient::new()?.fetch_playlist(owner_id, playlist_id, access_key.as_deref(), Some(input))
-        }
+        ProviderLink::VkPlaylist {
+            owner_id,
+            playlist_id,
+            access_key,
+        } => vk::VkClient::new()?.fetch_playlist(
+            owner_id,
+            playlist_id,
+            access_key.as_deref(),
+            Some(input),
+        ),
         ProviderLink::YandexTrack { track_id, album_id } => {
-            let track = yandex::YandexClient::new("")?.fetch_track(track_id, album_id)
+            let track = yandex::YandexClient::new("")?
+                .fetch_track(track_id, album_id)
                 .context("Не удалось импортировать трек Яндекс Музыки")?;
-            let title = track.get("title").and_then(serde_json::Value::as_str)
-                .unwrap_or("Трек Яндекс Музыки").to_owned();
+            let title = track
+                .get("title")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("Трек Яндекс Музыки")
+                .to_owned();
             Ok((title, vec![track]))
         }
         ProviderLink::YandexPlaylist { owner, kind } => {

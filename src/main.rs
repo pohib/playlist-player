@@ -3,7 +3,7 @@
 use playlist_player_native::{
     library::{Library, FAVORITES_ID},
     playback::{AudioPlayer, PlaybackQueue, QueueTrack, RepeatMode, SleepTimer, SleepTimerMode},
-    storage, providers, AppWindow, PlaylistInfo, QueueItemInfo, TrackInfo,
+    providers, storage, AppWindow, PlaylistInfo, QueueItemInfo, TrackInfo,
 };
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -603,7 +603,8 @@ fn run_app() -> anyhow::Result<()> {
     let (import_tx, import_rx) =
         mpsc::channel::<(String, String, Vec<serde_json::Value>, Vec<String>)>();
     let (folder_tx, folder_rx) = mpsc::channel::<(Vec<PathBuf>, String, Vec<String>)>();
-    let (provider_tx, provider_rx) = mpsc::channel::<Result<(String, Vec<serde_json::Value>), String>>();
+    let (provider_tx, provider_rx) =
+        mpsc::channel::<Result<(String, Vec<serde_json::Value>), String>>();
 
     // Metadata probing and cover extraction run off the UI thread. A lightweight
     // Slint timer only polls the result channel; all model and widget mutations
@@ -623,7 +624,11 @@ fn run_app() -> anyhow::Result<()> {
                 *import_busy_for_timer.borrow_mut() = false;
                 match result {
                     Ok((title, tracks)) if !tracks.is_empty() => {
-                        *pending_for_timer.borrow_mut() = Some(PendingImport { files: Vec::new(), tracks, suggested_title: title.clone() });
+                        *pending_for_timer.borrow_mut() = Some(PendingImport {
+                            files: Vec::new(),
+                            tracks,
+                            suggested_title: title.clone(),
+                        });
                         if let Some(window) = import_window.upgrade() {
                             window.set_import_dialog_title("Импорт из VK / Яндекс Музыки".into());
                             window.set_import_new_playlist_title(title.into());
@@ -631,8 +636,16 @@ fn run_app() -> anyhow::Result<()> {
                             window.set_import_dialog_open(true);
                         }
                     }
-                    Ok(_) => if let Some(window) = import_window.upgrade() { window.set_library_status("Источник не вернул композиций".into()); },
-                    Err(error) => if let Some(window) = import_window.upgrade() { window.set_library_status(format!("Ошибка импорта: {error}").into()); },
+                    Ok(_) => {
+                        if let Some(window) = import_window.upgrade() {
+                            window.set_library_status("Источник не вернул композиций".into());
+                        }
+                    }
+                    Err(error) => {
+                        if let Some(window) = import_window.upgrade() {
+                            window.set_library_status(format!("Ошибка импорта: {error}").into());
+                        }
+                    }
                 }
                 return;
             }
@@ -1409,7 +1422,9 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         window.on_import_provider_link(move |link| {
             let link = link.trim().to_owned();
-            if link.is_empty() || *busy.borrow() { return; }
+            if link.is_empty() || *busy.borrow() {
+                return;
+            }
             *busy.borrow_mut() = true;
             if let Some(window) = weak.upgrade() {
                 window.set_library_status("Получаем метаданные из VK / Яндекс Музыки…".into());
@@ -1418,7 +1433,8 @@ fn run_app() -> anyhow::Result<()> {
             let spawn_result = std::thread::Builder::new()
                 .name("playlist-provider-import".to_owned())
                 .spawn(move || {
-                    let result = providers::import_link(&link).map_err(|error| format!("{error:#}"));
+                    let result =
+                        providers::import_link(&link).map_err(|error| format!("{error:#}"));
                     if tx.send(result).is_err() {
                         tracing::debug!("provider import result receiver was dropped");
                     }
@@ -1427,7 +1443,8 @@ fn run_app() -> anyhow::Result<()> {
                 *busy.borrow_mut() = false;
                 tracing::error!(%error, "could not start provider import");
                 if let Some(window) = weak.upgrade() {
-                    window.set_library_status(format!("Не удалось запустить импорт: {error}").into());
+                    window
+                        .set_library_status(format!("Не удалось запустить импорт: {error}").into());
                 }
             }
         });

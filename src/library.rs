@@ -418,31 +418,54 @@ impl Library {
     /// Add VK/Yandex entries while preserving provider IDs and metadata.
     /// Re-importing the same provider item into a playlist is idempotent.
     pub fn add_provider_tracks(&mut self, playlist_id: &str, tracks: Vec<Value>) -> usize {
-        let Some(index) = self.index(playlist_id) else { return 0; };
-        let existing = self.playlists[index].get("tracks").and_then(Value::as_array)
-            .map(|items| items.iter().map(provider_key).collect::<std::collections::HashSet<_>>())
+        let Some(index) = self.index(playlist_id) else {
+            return 0;
+        };
+        let existing = self.playlists[index]
+            .get("tracks")
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .map(provider_key)
+                    .collect::<std::collections::HashSet<_>>()
+            })
             .unwrap_or_default();
         let mut seen = existing;
         let mut added = Vec::new();
         for mut track in tracks {
-            if !track.is_object() { continue; }
+            if !track.is_object() {
+                continue;
+            }
             let key = provider_key(&track);
-            if key == "unknown" || !seen.insert(key) { continue; }
+            if key == "unknown" || !seen.insert(key) {
+                continue;
+            }
             if track.get("id").and_then(Value::as_str).is_none() {
                 track["id"] = json!(Uuid::new_v4().to_string());
             }
-            if track.get("title").and_then(Value::as_str).is_none_or(|s| s.trim().is_empty()) {
+            if track
+                .get("title")
+                .and_then(Value::as_str)
+                .is_none_or(|s| s.trim().is_empty())
+            {
                 track["title"] = json!("Без названия");
             }
-            if track.get("artist").and_then(Value::as_str).is_none_or(|s| s.trim().is_empty()) {
+            if track
+                .get("artist")
+                .and_then(Value::as_str)
+                .is_none_or(|s| s.trim().is_empty())
+            {
                 track["artist"] = json!("Неизвестный исполнитель");
             }
             added.push(track);
         }
         let count = added.len();
         if count > 0 {
-            self.playlists[index]["tracks"].as_array_mut()
-                .expect("normalized track array").extend(added);
+            self.playlists[index]["tracks"]
+                .as_array_mut()
+                .expect("normalized track array")
+                .extend(added);
         }
         count
     }
