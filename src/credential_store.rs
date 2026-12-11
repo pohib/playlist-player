@@ -14,6 +14,8 @@ pub struct YandexTokens {
     pub access_token: String,
     #[serde(default)]
     pub refresh_token: Option<String>,
+    #[serde(default)]
+    pub expires_at: Option<u64>,
 }
 
 impl YandexTokens {
@@ -108,6 +110,7 @@ mod tests {
         let tokens = YandexTokens {
             access_token: "access".into(),
             refresh_token: Some("refresh".into()),
+            expires_at: Some(1_900_000_000),
         };
         let encoded = serde_json::to_string(&tokens).unwrap();
         let decoded: YandexTokens = serde_json::from_str(&encoded).unwrap();
