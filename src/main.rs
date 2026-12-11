@@ -660,6 +660,7 @@ fn run_app() -> anyhow::Result<()> {
     let import_busy_for_timer = Rc::clone(&import_busy);
     let pending_for_timer = Rc::clone(&pending_import);
     let folder_window = window.as_weak();
+    let playlist_download_cancellation_for_timer = Rc::clone(&playlist_download_cancellation);
     let import_result_timer = slint::Timer::default();
     import_result_timer.start(
         slint::TimerMode::Repeated,
@@ -748,7 +749,8 @@ fn run_app() -> anyhow::Result<()> {
                         };
                         window.set_library_status(status.into());
                         window.set_playlist_download_in_progress(false);
-                        window.set_playlist_download_progress(0.0);
+                        window.set_playlist_download_progress(if report.cancelled { 0.0 } else { 1.0 });
+                        playlist_download_cancellation_for_timer.borrow_mut().take();
                     }
                 }
             }
@@ -1514,6 +1516,108 @@ fn run_app() -> anyhow::Result<()> {
             refresh_window(&window, &model, None);
         }
     });
+
+    // Download every imported VK/Yandex item in the selected playlist. Work is
+    // sequential to avoid provider throttling; completed files are committed even
+    // when the user cancels the remaining queue.
+    {
+        let library = Rc::clone(&library);
+        let cancellation_slot = Rc::clone(&playlist_download_cancellation);
+        let tx = provider_media_tx.clone();
+        let root = data_dir.join("downloads");
+        let weak = window.as_weak();
+        window.on_download_playlist(move || {
+            if cancellation_slot.borrow().is_some() {
+                return;
+            }
+            let Some(window) = weak.upgrade() else { return };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            if playlist_id.is_empty() {
+                window.set_library_status("Сначала откройте плейлист".into());
+                return;
+            }
+            let tracks = {
+                let model = library.borrow();
+                model.all().iter()
+                    .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id.as_str()))
+                    .and_then(|playlist| playlist.get("tracks"))
+                    .and_then(serde_json::Value::as_array)
+                    .map(|tracks| tracks.iter()
+                        .filter(|track| matches!(track.get("source").and_then(serde_json::Value::as_str), Some("vk" | "yandex")))
+                        .filter(|track| {
+                            let path = track.get("localPath").and_then(serde_json::Value::as_str);
+                            !path.is_some_and(|path| Path::new(path).is_file())
+                        })
+                        .cloned()
+                        .collect::<Vec<_>>())
+                    .unwrap_or_default()
+            };
+            if tracks.is_empty() {
+                window.set_library_status("В плейлисте нет онлайн-треков, требующих загрузки".into());
+                return;
+            }
+            let cancellation = playlist_player_native::download::DownloadCancellation::default();
+            *cancellation_slot.borrow_mut() = Some(cancellation.clone());
+            window.set_playlist_download_in_progress(true);
+            window.set_playlist_download_progress(0.0);
+            window.set_library_status(format!("Подготовка загрузки {} треков…", tracks.len()).into());
+            let tx = tx.clone();
+            let root = root.clone();
+            let playlist_snapshot = playlist_id.clone();
+            let spawn_result = std::thread::Builder::new()
+                .name("provider-playlist-download".into())
+                .spawn(move || {
+                    let report = match playlist_player_native::download::http_client() {
+                        Ok(client) => playlist_player_native::download::download_playlist(
+                            &client,
+                            &root,
+                            &playlist_snapshot,
+                            &tracks,
+                            &cancellation,
+                            playlist_player_native::provider_media::resolve_track,
+                            |progress| {
+                                let _ = tx.send(ProviderMediaEvent::PlaylistProgress {
+                                    playlist_id: playlist_snapshot.clone(),
+                                    completed: progress.completed,
+                                    total: progress.total,
+                                    track_id: progress.track_id,
+                                    downloaded_bytes: progress.downloaded_bytes,
+                                });
+                            },
+                        ),
+                        Err(error) => {
+                            let mut report = playlist_player_native::download::PlaylistDownloadReport::default();
+                            report.failed.push(playlist_player_native::download::DownloadFailure {
+                                track_id: String::new(),
+                                message: format!("{error:#}"),
+                            });
+                            report
+                        }
+                    };
+                    let _ = tx.send(ProviderMediaEvent::PlaylistFinished {
+                        playlist_id: playlist_snapshot,
+                        report,
+                    });
+                });
+            if let Err(error) = spawn_result {
+                cancellation_slot.borrow_mut().take();
+                window.set_playlist_download_in_progress(false);
+                window.set_library_status(format!("Не удалось запустить загрузку: {error}").into());
+            }
+        });
+    }
+    {
+        let cancellation_slot = Rc::clone(&playlist_download_cancellation);
+        let weak = window.as_weak();
+        window.on_cancel_playlist_download(move || {
+            if let Some(cancellation) = cancellation_slot.borrow().as_ref() {
+                cancellation.cancel();
+                if let Some(window) = weak.upgrade() {
+                    window.set_library_status("Останавливаем загрузку после текущего сетевого шага…".into());
+                }
+            }
+        });
+    }
 
     // Stage import files until the user confirms a destination.
     {
