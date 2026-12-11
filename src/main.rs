@@ -419,7 +419,7 @@ fn navigate_local_track(
             if automatic {
                 queue.next_on_completion()
             } else {
-                queue.next()
+                queue.advance()
             }
         } else {
             queue.previous()
