@@ -171,7 +171,9 @@ impl PlaybackQueue {
     fn insert_track(&mut self, track: QueueTrack, next: bool) {
         // Queue entries have independent identity: enqueueing the same library
         // track twice must still create two independently movable items.
-        let current_track_index = self.current_order_index.and_then(|i| self.order.get(i).copied());
+        let current_track_index = self
+            .current_order_index
+            .and_then(|i| self.order.get(i).copied());
         let insert_at = if next {
             self.current_order_index.map_or(0, |i| i + 1)
         } else {
@@ -179,7 +181,8 @@ impl PlaybackQueue {
         };
         let track_index = self.tracks.len();
         self.tracks.push(track);
-        self.order.insert(insert_at.min(self.order.len()), track_index);
+        self.order
+            .insert(insert_at.min(self.order.len()), track_index);
         if let Some(current) = current_track_index {
             self.current_order_index = self.order.iter().position(|&i| i == current);
         } else if self.current_order_index.is_none() {
@@ -192,11 +195,13 @@ impl PlaybackQueue {
         if from >= self.order.len() || to >= self.order.len() || from == to {
             return false;
         }
-        let current_track_index = self.current_order_index.and_then(|i| self.order.get(i).copied());
+        let current_track_index = self
+            .current_order_index
+            .and_then(|i| self.order.get(i).copied());
         let item = self.order.remove(from);
         self.order.insert(to, item);
-        self.current_order_index = current_track_index
-            .and_then(|current| self.order.iter().position(|&i| i == current));
+        self.current_order_index =
+            current_track_index.and_then(|current| self.order.iter().position(|&i| i == current));
         true
     }
 
@@ -226,7 +231,7 @@ impl PlaybackQueue {
 
     /// Drop every upcoming item while retaining the current track.
     pub fn clear_upcoming(&mut self) {
-        let Some(current) = self.current() .cloned() else {
+        let Some(current) = self.current().cloned() else {
             self.tracks.clear();
             self.order.clear();
             self.current_order_index = None;
@@ -466,27 +471,67 @@ mod tests {
     fn queue_supports_play_next_enqueue_move_remove_and_clear_upcoming() {
         let mut queue = PlaybackQueue::default();
         queue.replace(tracks(), Some("a"));
-        queue.enqueue(QueueTrack { id: "d".into(), path: PathBuf::from("d.mp3") });
-        queue.play_next(QueueTrack { id: "e".into(), path: PathBuf::from("e.mp3") });
-        assert_eq!(queue.order.iter().map(|&i| queue.tracks[i].id.as_str()).collect::<Vec<_>>(), vec!["a", "e", "b", "c", "d"]);
+        queue.enqueue(QueueTrack {
+            id: "d".into(),
+            path: PathBuf::from("d.mp3"),
+        });
+        queue.play_next(QueueTrack {
+            id: "e".into(),
+            path: PathBuf::from("e.mp3"),
+        });
+        assert_eq!(
+            queue
+                .order
+                .iter()
+                .map(|&i| queue.tracks[i].id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["a", "e", "b", "c", "d"]
+        );
         assert_eq!(queue.current().map(|t| t.id.as_str()), Some("a"));
         assert!(queue.move_item(4, 2));
-        assert_eq!(queue.order.iter().map(|&i| queue.tracks[i].id.as_str()).collect::<Vec<_>>(), vec!["a", "e", "d", "b", "c"]);
+        assert_eq!(
+            queue
+                .order
+                .iter()
+                .map(|&i| queue.tracks[i].id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["a", "e", "d", "b", "c"]
+        );
         assert!(queue.remove_item(1));
-        assert_eq!(queue.order.iter().map(|&i| queue.tracks[i].id.as_str()).collect::<Vec<_>>(), vec!["a", "d", "b", "c"]);
+        assert_eq!(
+            queue
+                .order
+                .iter()
+                .map(|&i| queue.tracks[i].id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["a", "d", "b", "c"]
+        );
         assert!(!queue.remove_item(0), "current item must be protected");
         assert_eq!(queue.current().map(|t| t.id.as_str()), Some("a"));
         queue.clear_upcoming();
-        assert_eq!(queue.order.iter().map(|&i| queue.tracks[i].id.as_str()).collect::<Vec<_>>(), vec!["a"]);
+        assert_eq!(
+            queue
+                .order
+                .iter()
+                .map(|&i| queue.tracks[i].id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["a"]
+        );
         assert_eq!(queue.current_index(), Some(0));
     }
 
     #[test]
     fn queue_insertions_keep_current_selection_and_work_when_empty() {
         let mut queue = PlaybackQueue::default();
-        queue.enqueue(QueueTrack { id: "a".into(), path: PathBuf::from("a.mp3") });
+        queue.enqueue(QueueTrack {
+            id: "a".into(),
+            path: PathBuf::from("a.mp3"),
+        });
         assert_eq!(queue.current().map(|t| t.id.as_str()), Some("a"));
-        queue.play_next(QueueTrack { id: "b".into(), path: PathBuf::from("b.mp3") });
+        queue.play_next(QueueTrack {
+            id: "b".into(),
+            path: PathBuf::from("b.mp3"),
+        });
         assert_eq!(queue.current().map(|t| t.id.as_str()), Some("a"));
         assert_eq!(queue.advance().map(|t| t.id.as_str()), Some("b"));
     }
