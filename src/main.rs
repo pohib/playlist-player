@@ -1058,15 +1058,15 @@ fn run_app() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let weak = window.as_weak();
         window.on_queue_move(move |index, offset| {
-            let mut queue = queue.borrow_mut();
+            let mut queue_state = queue.borrow_mut();
             let from = index as usize;
             let to = (from as isize + offset as isize)
-                .clamp(0, queue.ordered_tracks().count().saturating_sub(1) as isize)
+                .clamp(0, queue_state.ordered_tracks().count().saturating_sub(1) as isize)
                 as usize;
-            if !queue.move_item(from, to) {
+            if !queue_state.move_item(from, to) {
                 return;
             }
-            drop(queue);
+            drop(queue_state);
             if let Some(window) = weak.upgrade() {
                 refresh_queue_view(&window, &library.borrow(), &queue.borrow());
             }
