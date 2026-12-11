@@ -129,7 +129,8 @@ export component AppWindow inherits Window {
     background: @linear-gradient(180deg, root.theme_bg, root.theme_bg_bottom);
 
     in property <[PlaylistInfo]> playlists: [];
-    in property <[TrackInfo]> tracks: [];\n    in-out property <[YandexPlaylistInfo]> yandex_playlists: [];
+    in property <[TrackInfo]> tracks: [];
+    in-out property <[YandexPlaylistInfo]> yandex_playlists: [];
     in-out property <string> selected_playlist_title: "";
     in-out property <string> selected_playlist_id: "";
     in-out property <string> new_playlist_title: "";
@@ -207,7 +208,9 @@ export component AppWindow inherits Window {
     callback import_folder();
     callback import_provider_link(string);
     callback yandex_connect();
-    callback yandex_import_likes();\n    callback yandex_fetch_playlists();\n    callback yandex_import_playlist(string);
+    callback yandex_import_likes();
+    callback yandex_fetch_playlists();
+    callback yandex_import_playlist(string);
     callback yandex_disconnect();
     callback download_playlist();
     callback cancel_playlist_download();
