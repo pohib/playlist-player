@@ -415,6 +415,38 @@ impl Library {
 
     /// Add imported local tracks without copying or taking ownership of source audio.
     /// Re-importing the same canonical path into one playlist is idempotent.
+    /// Add VK/Yandex entries while preserving provider IDs and metadata.
+    /// Re-importing the same provider item into a playlist is idempotent.
+    pub fn add_provider_tracks(&mut self, playlist_id: &str, tracks: Vec<Value>) -> usize {
+        let Some(index) = self.index(playlist_id) else { return 0; };
+        let existing = self.playlists[index].get("tracks").and_then(Value::as_array)
+            .map(|items| items.iter().map(provider_key).collect::<std::collections::HashSet<_>>())
+            .unwrap_or_default();
+        let mut seen = existing;
+        let mut added = Vec::new();
+        for mut track in tracks {
+            if !track.is_object() { continue; }
+            let key = provider_key(&track);
+            if key == "unknown" || !seen.insert(key) { continue; }
+            if track.get("id").and_then(Value::as_str).is_none() {
+                track["id"] = json!(Uuid::new_v4().to_string());
+            }
+            if track.get("title").and_then(Value::as_str).is_none_or(|s| s.trim().is_empty()) {
+                track["title"] = json!("Без названия");
+            }
+            if track.get("artist").and_then(Value::as_str).is_none_or(|s| s.trim().is_empty()) {
+                track["artist"] = json!("Неизвестный исполнитель");
+            }
+            added.push(track);
+        }
+        let count = added.len();
+        if count > 0 {
+            self.playlists[index]["tracks"].as_array_mut()
+                .expect("normalized track array").extend(added);
+        }
+        count
+    }
+
     pub fn add_local_tracks(&mut self, playlist_id: &str, tracks: Vec<Value>) -> usize {
         let Some(index) = self.index(playlist_id) else {
             return 0;
@@ -509,6 +541,16 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
+fn provider_key(track: &Value) -> String {
+    if let Some(id) = track.get("vkAudioId").and_then(Value::as_str) {
+        return format!("vk:{id}");
+    }
+    if let Some(id) = track.get("ymId").and_then(Value::as_str) {
+        return format!("yandex:{id}");
+    }
+    "unknown".to_owned()
+}
+
 fn favorite_key(track: &Value) -> String {
     if let Some(id) = track.get("vkAudioId").and_then(Value::as_str) {
         return format!("vk:{}", id.split('_').take(2).collect::<Vec<_>>().join("_"));
@@ -547,6 +589,18 @@ mod tests {
         assert_eq!(lib.all().last().unwrap()["title"], "Renamed");
         assert!(lib.delete_playlist(&id));
         assert!(!lib.delete_playlist(FAVORITES_ID));
+    }
+
+    #[test]
+    fn provider_import_preserves_source_metadata_and_deduplicates_by_provider_id() {
+        let mut lib = sample();
+        let track = json!({"source":"yandex","ymId":"77","title":"Song","artist":"Artist","coverURL":"https://img.example/cover"});
+        assert_eq!(lib.add_provider_tracks("p1", vec![track.clone(), track]), 1);
+        let imported = &lib.all()[0]["tracks"][2];
+        assert_eq!(imported["source"], "yandex");
+        assert_eq!(imported["ymId"], "77");
+        assert_eq!(imported["coverURL"], "https://img.example/cover");
+        assert!(imported["id"].as_str().is_some());
     }
 
     #[test]
