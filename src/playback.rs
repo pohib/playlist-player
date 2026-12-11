@@ -625,6 +625,7 @@ mod tests {
                         .file_name()
                         .and_then(|name| name.to_str())
                         .unwrap_or_default()
+                        .to_owned()
                 })
                 .collect::<Vec<_>>()
         };
