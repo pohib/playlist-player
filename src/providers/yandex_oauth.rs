@@ -49,7 +49,7 @@ impl YandexOAuth {
     }
 
     pub fn begin_device_authorization(&self, device_name: &str) -> Result<DeviceAuthorization> {
-        let device_id = uuid::Uuid::new_v4().simple().to_string();
+        let device_id = uuid::Uuid::new_v4().simple().to_string()[..10].to_owned();
         let response = self
             .http
             .post(format!("{OAUTH_BASE}/device/code"))
