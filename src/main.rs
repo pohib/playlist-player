@@ -634,14 +634,18 @@ fn run_app() -> anyhow::Result<()> {
     }
     {
         let library = Rc::clone(&library);
+        let queue = Rc::clone(&playback_queue);
         let weak = window.as_weak();
         window.on_open_playlist(move |id| {
             let model = library.borrow();
+            *queue.borrow_mut() = build_playback_queue(&model, id.as_str(), None);
             if let Some(window) = weak.upgrade() {
                 window.set_selected_track_id("".into());
                 window.set_selected_track_title("".into());
                 window.set_selected_track_artist("".into());
                 window.set_selected_track_cover(slint::Image::default());
+                window.set_is_playing(false);
+                window.set_playback_progress(0.0);
                 refresh_window(&window, &model, Some(id.as_str()));
             }
         });
