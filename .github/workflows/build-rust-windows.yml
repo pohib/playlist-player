@@ -22,12 +22,6 @@ jobs:
         with:
           ref: rust-pc-port
 
-      - name: Checkout canonical Electron UI reference
-        uses: actions/checkout@v4
-        with:
-          ref: pc-port
-          path: electron-reference
-
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -54,40 +48,10 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
-      - name: Check source-level style contracts (not pixel parity)
-        shell: pwsh
-        env:
-          ELECTRON_STYLE_PATH: electron-reference/renderer/style.css
-        run: python tests/style_parity.py
-
       - name: Run Rust tests
         env:
           SLINT_EMIT_DEBUG_INFO: "1"
         run: cargo test --all-targets
-
-      - name: Capture and compare native UI screenshots
-        shell: pwsh
-        env:
-          SLINT_EMIT_DEBUG_INFO: "1"
-        run: |
-          python -m pip install --disable-pip-version-check pillow
-          cargo build --bin ui_capture --features slint/mcp,slint/renderer-software
-          python tests/capture_visuals.py --exe target/debug/ui_capture.exe --baseline-dir tests/visual-baseline --output-dir target/ui-captures
-
-      - name: Generate Slint panic diagnostics
-        if: always()
-        shell: pwsh
-        run: |
-          python tests/slint_panic_diagnostics.py --capture-dir target/ui-captures --build-root target/debug/build --slint-source ui/main.slint
-
-      - name: Upload visual parity report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Rust-UI-visual-parity-report
-          path: target/ui-captures/
-          if-no-files-found: warn
-          retention-days: 30
 
       - name: Run Clippy
         run: cargo clippy --all-targets -- -D warnings
@@ -178,7 +142,7 @@ jobs:
 
             Экспериментальная нативная сборка для Windows x64. Интерфейс реализован на Slint; HTML, WebView и Chromium не используются.
 
-            **Статус:** предварительная версия в активной разработке. Сейчас переносится и улучшается весь интерфейс Electron-версии; перенос логики воспроизведения, музыкальных сервисов и остальных подсистем будет выполняться после завершения интерфейсного этапа. Полное визуальное и функциональное соответствие пока не достигнуто. Не заменяйте этой сборкой стабильную версию приложения.
+            **Статус:** предварительная версия в активной разработке. Сейчас переносится функциональность Electron-версии на нативную архитектуру Rust + Slint. Визуальная стилизация и сравнение с Electron отложены до завершения функционального переноса. Полное функциональное соответствие пока не достигнуто. Не заменяйте этой сборкой стабильную версию приложения.
 
             Импортёр не изменяет исходные пользовательские данные Electron. Нативная версия использует отдельный каталог данных.
 
