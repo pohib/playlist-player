@@ -468,17 +468,16 @@ mod tests {
         queue.replace(tracks(), Some("a"));
         queue.enqueue(QueueTrack { id: "d".into(), path: PathBuf::from("d.mp3") });
         queue.play_next(QueueTrack { id: "e".into(), path: PathBuf::from("e.mp3") });
-        let ids = || queue.order.iter().map(|&i| queue.tracks[i].id.as_str()).collect::<Vec<_>>();
-        assert_eq!(ids(), vec!["a", "e", "b", "c", "d"]);
+        assert_eq!(queue.order.iter().map(|&i| queue.tracks[i].id.as_str()).collect::<Vec<_>>(), vec!["a", "e", "b", "c", "d"]);
         assert_eq!(queue.current().map(|t| t.id.as_str()), Some("a"));
         assert!(queue.move_item(4, 2));
-        assert_eq!(ids(), vec!["a", "e", "d", "b", "c"]);
+        assert_eq!(queue.order.iter().map(|&i| queue.tracks[i].id.as_str()).collect::<Vec<_>>(), vec!["a", "e", "d", "b", "c"]);
         assert!(queue.remove_item(1));
-        assert_eq!(ids(), vec!["a", "d", "b", "c"]);
+        assert_eq!(queue.order.iter().map(|&i| queue.tracks[i].id.as_str()).collect::<Vec<_>>(), vec!["a", "d", "b", "c"]);
         assert!(!queue.remove_item(0), "current item must be protected");
         assert_eq!(queue.current().map(|t| t.id.as_str()), Some("a"));
         queue.clear_upcoming();
-        assert_eq!(ids(), vec!["a"]);
+        assert_eq!(queue.order.iter().map(|&i| queue.tracks[i].id.as_str()).collect::<Vec<_>>(), vec!["a"]);
         assert_eq!(queue.current_index(), Some(0));
     }
 
