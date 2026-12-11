@@ -1932,7 +1932,10 @@ fn run_app() -> anyhow::Result<()> {
                     window.set_yandex_account_status("Аккаунт не подключён".into());
                     window.set_yandex_auth_code("".into());
                     window.set_yandex_auth_url("".into());
-                    window.set_yandex_playlists(ModelRc::new(VecModel::from(Vec::<YandexPlaylistInfo>::new())));
+                    window.set_yandex_playlists(ModelRc::new(VecModel::from(Vec::<
+                        YandexPlaylistInfo,
+                    >::new(
+                    ))));
                     window.set_library_status(
                         "Учётные данные Яндекс ID удалены из Windows Credential Manager".into(),
                     );
@@ -2025,20 +2028,29 @@ fn run_app() -> anyhow::Result<()> {
                     let result = (|| -> anyhow::Result<Vec<serde_json::Value>> {
                         let mut tokens = credential_store::load_yandex_tokens()?
                             .context("Сначала подключите аккаунт Яндекс ID в настройках")?;
-                        let now = SystemTime::now().duration_since(UNIX_EPOCH)
-                            .unwrap_or_default().as_secs();
+                        let now = SystemTime::now()
+                            .duration_since(UNIX_EPOCH)
+                            .unwrap_or_default()
+                            .as_secs();
                         if tokens.expires_at.is_none_or(|expires| expires <= now + 90) {
                             if let Some(refresh_token) = tokens.refresh_token.clone() {
-                                let (access, refresh, expires_in) = YandexOAuth::new()?.refresh(&refresh_token)?;
+                                let (access, refresh, expires_in) =
+                                    YandexOAuth::new()?.refresh(&refresh_token)?;
                                 tokens.access_token = access;
-                                if refresh.is_some() { tokens.refresh_token = refresh; }
-                                tokens.expires_at = (expires_in > 0).then(|| now.saturating_add(expires_in));
+                                if refresh.is_some() {
+                                    tokens.refresh_token = refresh;
+                                }
+                                tokens.expires_at =
+                                    (expires_in > 0).then(|| now.saturating_add(expires_in));
                                 credential_store::store_yandex_tokens(&tokens)?;
                             } else if tokens.expires_at.is_some_and(|expires| expires <= now) {
-                                anyhow::bail!("Срок действия токена истёк. Переподключите Яндекс ID.");
+                                anyhow::bail!(
+                                    "Срок действия токена истёк. Переподключите Яндекс ID."
+                                );
                             }
                         }
-                        providers::yandex::YandexClient::new(tokens.access_token)?.fetch_account_playlists()
+                        providers::yandex::YandexClient::new(tokens.access_token)?
+                            .fetch_account_playlists()
                     })();
                     let event = match result {
                         Ok(entries) => YandexPlaylistEvent::Loaded(entries),
@@ -2051,7 +2063,9 @@ fn run_app() -> anyhow::Result<()> {
             if let Err(error) = spawn_result {
                 *busy.borrow_mut() = false;
                 if let Some(window) = weak.upgrade() {
-                    window.set_library_status(format!("Не удалось запустить загрузку плейлистов: {error}").into());
+                    window.set_library_status(
+                        format!("Не удалось запустить загрузку плейлистов: {error}").into(),
+                    );
                 }
             }
         });
@@ -2066,11 +2080,14 @@ fn run_app() -> anyhow::Result<()> {
             }
             let Some((owner, kind)) = playlist_id.split_once(':') else {
                 if let Some(window) = weak.upgrade() {
-                    window.set_library_status("Некорректный идентификатор плейлиста Яндекса".into());
+                    window
+                        .set_library_status("Некорректный идентификатор плейлиста Яндекса".into());
                 }
                 return;
             };
-            let Ok(kind) = kind.parse::<u64>() else { return };
+            let Ok(kind) = kind.parse::<u64>() else {
+                return;
+            };
             *busy.borrow_mut() = true;
             if let Some(window) = weak.upgrade() {
                 window.set_library_status("Загружаем выбранный плейлист Яндекс Музыки…".into());
@@ -2083,21 +2100,31 @@ fn run_app() -> anyhow::Result<()> {
                     let result = (|| -> anyhow::Result<(String, Vec<serde_json::Value>)> {
                         let mut tokens = credential_store::load_yandex_tokens()?
                             .context("Сначала подключите аккаунт Яндекс ID в настройках")?;
-                        let now = SystemTime::now().duration_since(UNIX_EPOCH)
-                            .unwrap_or_default().as_secs();
+                        let now = SystemTime::now()
+                            .duration_since(UNIX_EPOCH)
+                            .unwrap_or_default()
+                            .as_secs();
                         if tokens.expires_at.is_none_or(|expires| expires <= now + 90) {
                             if let Some(refresh_token) = tokens.refresh_token.clone() {
-                                let (access, refresh, expires_in) = YandexOAuth::new()?.refresh(&refresh_token)?;
+                                let (access, refresh, expires_in) =
+                                    YandexOAuth::new()?.refresh(&refresh_token)?;
                                 tokens.access_token = access;
-                                if refresh.is_some() { tokens.refresh_token = refresh; }
-                                tokens.expires_at = (expires_in > 0).then(|| now.saturating_add(expires_in));
+                                if refresh.is_some() {
+                                    tokens.refresh_token = refresh;
+                                }
+                                tokens.expires_at =
+                                    (expires_in > 0).then(|| now.saturating_add(expires_in));
                                 credential_store::store_yandex_tokens(&tokens)?;
                             } else if tokens.expires_at.is_some_and(|expires| expires <= now) {
-                                anyhow::bail!("Срок действия токена истёк. Переподключите Яндекс ID.");
+                                anyhow::bail!(
+                                    "Срок действия токена истёк. Переподключите Яндекс ID."
+                                );
                             }
                         }
-                        providers::yandex::YandexClient::new(tokens.access_token)?.fetch_playlist(&owner, kind)
-                    })().map_err(|error| format!("{error:#}"));
+                        providers::yandex::YandexClient::new(tokens.access_token)?
+                            .fetch_playlist(&owner, kind)
+                    })()
+                    .map_err(|error| format!("{error:#}"));
                     if tx.send(result).is_err() {
                         tracing::debug!("Yandex account playlist import receiver was dropped");
                     }
@@ -2105,7 +2132,9 @@ fn run_app() -> anyhow::Result<()> {
             if let Err(error) = spawn_result {
                 *busy.borrow_mut() = false;
                 if let Some(window) = weak.upgrade() {
-                    window.set_library_status(format!("Не удалось запустить импорт плейлиста: {error}").into());
+                    window.set_library_status(
+                        format!("Не удалось запустить импорт плейлиста: {error}").into(),
+                    );
                 }
             }
         });
