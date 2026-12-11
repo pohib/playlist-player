@@ -238,6 +238,20 @@ impl YandexClient {
         Ok(("Мне нравится".to_owned(), tracks))
     }
 
+    /// Lists authenticated account playlists; profile audio is never imported.
+    pub fn fetch_account_playlists(&self) -> Result<Vec<Value>> {
+        if self.access_token.trim().is_empty() {
+            bail!("Для получения своих плейлистов необходимо подключить аккаунт Яндекса");
+        }
+        let status = self.request("/account/status")?;
+        let uid = status.pointer("/account/uid").or_else(|| status.pointer("/user/uid"))
+            .and_then(|v| v.as_u64().map(|n| n.to_string()).or_else(|| v.as_str().map(str::to_owned)))
+            .filter(|v| !v.is_empty() && v.len() <= 128 && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'))
+            .context("Яндекс не вернул UID авторизованного аккаунта")?;
+        let result = self.request(&format!("/users/{uid}/playlists/list"))?;
+        normalize_account_playlists(&result, &uid)
+    }
+
     pub fn resolve_audio(&self, track_id: u64) -> Result<ResolvedAudio> {
         let info = self.request(&format!("/tracks/{track_id}/download-info"))?;
         let entries = info
@@ -305,6 +319,28 @@ impl YandexClient {
             hls: false,
         })
     }
+}
+
+fn normalize_account_playlists(result: &Value, fallback_uid: &str) -> Result<Vec<Value>> {
+    let entries = result.as_array().context("Яндекс вернул список плейлистов в неизвестном формате")?;
+    let mut playlists = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let Some(kind) = entry.get("kind").and_then(|v| v.as_u64().map(|n| n.to_string()).or_else(|| v.as_str().map(str::to_owned))) else { continue };
+        if kind.is_empty() || !kind.bytes().all(|b| b.is_ascii_digit()) { continue; }
+        let owner = entry.get("uid").and_then(|v| v.as_u64().map(|n| n.to_string()).or_else(|| v.as_str().map(str::to_owned)))
+            .filter(|v| !v.is_empty()).unwrap_or_else(|| fallback_uid.to_owned());
+        if owner.len() > 128 || !owner.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') { continue; }
+        let title = entry.get("title").and_then(Value::as_str).filter(|v| !v.trim().is_empty()).unwrap_or("Плейлист Яндекс Музыки");
+        let mut item = json!({"owner": owner, "kind": kind, "title": title.chars().take(120).collect::<String>(),
+            "trackCount": entry.get("trackCount").and_then(Value::as_u64).unwrap_or(0),
+            "url": format!("https://music.yandex.ru/users/{owner}/playlists/{kind}")});
+        if let Some(cover) = entry.pointer("/cover/uri").and_then(Value::as_str).or_else(|| entry.get("coverUri").and_then(Value::as_str)) {
+            item["coverURL"] = json!(format!("https://{}", cover.replace("%%", "400x400").trim_start_matches("https://")));
+        }
+        playlists.push(item);
+    }
+    playlists.sort_by(|a,b| a["title"].as_str().unwrap_or_default().to_lowercase().cmp(&b["title"].as_str().unwrap_or_default().to_lowercase()));
+    Ok(playlists)
 }
 
 fn liked_tracks_playlist(result: &Value) -> Result<Value> {
@@ -400,6 +436,27 @@ fn validate_https_url(value: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn normalizes_account_playlist_links_and_keeps_owner_and_kind() {
+        let payload = json!([
+            {"uid":42,"kind":7,"title":"Road mix","trackCount":18,"cover":{"uri":"avatars.yandex.net/cover/%%"}},
+            {"kind":"3","title":"Мне нравится","trackCount":2},
+            {"title":"Malformed"}
+        ]);
+        let items = normalize_account_playlists(&payload, "42").unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0]["owner"], "42");
+        assert_eq!(items[0]["kind"], "3");
+        assert_eq!(items[1]["url"], "https://music.yandex.ru/users/42/playlists/7");
+        assert_eq!(items[1]["trackCount"], 18);
+        assert_eq!(items[1]["coverURL"], "https://avatars.yandex.net/cover/400x400");
+    }
+
+    #[test]
+    fn rejects_non_array_account_playlist_payload() {
+        assert!(normalize_account_playlists(&json!({"items": []}), "42").is_err());
+    }
 
     #[test]
     fn parses_yandex_download_info_signature() {

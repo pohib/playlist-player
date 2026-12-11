@@ -21,6 +21,7 @@ pub struct VkClient {
     token: Option<String>,
     token_expires: i64,
     referer: String,
+    web_audio_ready: bool,
 }
 
 impl VkClient {
@@ -38,6 +39,7 @@ impl VkClient {
             token: None,
             token_expires: 0,
             referer: "https://vk.ru/".into(),
+            web_audio_ready: false,
         })
     }
 
@@ -263,6 +265,24 @@ impl VkClient {
         Ok((title, tracks))
     }
 
+    fn post_web_audio(&mut self, params: &[(&str, String)]) -> Result<Value> {
+        if !self.web_audio_ready {
+            let response = self.http.get("https://m.vk.ru/").header(reqwest::header::ACCEPT, "text/html")
+                .send().context("Не удалось инициализировать веб-сессию VK")?;
+            if !response.status().is_success() { bail!("VK не разрешил инициализировать анонимную аудиосессию"); }
+            self.web_audio_ready = true;
+        }
+        let response = self.http.post("https://m.vk.ru/audio")
+            .header(reqwest::header::ORIGIN, "https://vk.ru")
+            .header(reqwest::header::REFERER, "https://m.vk.ru/")
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header(reqwest::header::ACCEPT, "application/json, text/javascript, */*; q=0.01")
+            .form(params).send().context("Не удалось запросить аудиопоток VK")?;
+        if response.status().is_redirection() { bail!("VK перенаправил аудиозапрос на авторизацию"); }
+        if !response.status().is_success() { bail!("VK вернул HTTP {} при запросе аудиопотока", response.status()); }
+        response.json().context("VK вернул некорректный ответ аудиопотока")
+    }
+
     pub fn resolve_audio(&mut self, audio_id: &str) -> Result<ResolvedAudio> {
         if audio_id.len() > 200
             || !audio_id.split('_').all(|part| {
@@ -270,6 +290,17 @@ impl VkClient {
             })
         {
             bail!("Некорректный идентификатор аудио VK");
+        }
+        let parts = audio_id.split('_').collect::<Vec<_>>();
+        if parts.len() == 4 {
+            if let Ok(payload) = self.post_web_audio(&[("act", "reload_audio".into()), ("ids", audio_id.to_owned())]) {
+                if let Some(url) = payload.pointer("/data/0/0/2").and_then(Value::as_str)
+                    .filter(|url| url.starts_with("https://") && !url.contains("audio_api_unavailable")) {
+                    return Ok(ResolvedAudio { url: url.to_owned(),
+                        headers: HashMap::from([("User-Agent".into(), USER_AGENT.into()), ("Referer".into(), "https://vk.ru/".into())]),
+                        hls: url.to_ascii_lowercase().contains(".m3u8") });
+                }
+            }
         }
         let response = self.call("audio.getById", &[("audios", audio_id.to_owned())])?;
         let item = response_items(&response)
