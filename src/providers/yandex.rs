@@ -231,15 +231,7 @@ impl YandexClient {
         let result = self.request(&format!("/users/{uid}/likes/tracks"))?;
         // The account endpoint wraps liked items under library.tracks rather
         // than the playlist.tracks field used by public playlists.
-        let items = result
-            .pointer("/library/tracks")
-            .or_else(|| result.get("tracks"))
-            .and_then(Value::as_array)
-            .context("Яндекс не вернул список треков «Мне нравится»")?;
-        let playlist = json!({
-            "title": "Мне нравится",
-            "tracks": items,
-        });
+        let playlist = liked_tracks_playlist(&result)?;
         let (_, tracks) = self.normalize_playlist(playlist)?;
         Ok(("Мне нравится".to_owned(), tracks))
     }
@@ -311,6 +303,18 @@ impl YandexClient {
             hls: false,
         })
     }
+}
+
+fn liked_tracks_playlist(result: &Value) -> Result<Value> {
+    let items = result
+        .pointer("/library/tracks")
+        .or_else(|| result.get("tracks"))
+        .and_then(Value::as_array)
+        .context("Яндекс не вернул список треков «Мне нравится»")?;
+    Ok(json!({
+        "title": "Мне нравится",
+        "tracks": items,
+    }))
 }
 
 fn normalize_track(raw: &Value) -> Result<Value> {
@@ -443,6 +447,23 @@ mod tests {
         assert_eq!(tracks[0]["ymId"], "701");
         assert_eq!(tracks[1]["ymId"], "702");
         assert_eq!(tracks[1]["artist"], "Artist B");
+    }
+
+    #[test]
+    fn reads_liked_tracks_from_the_account_library_response() {
+        let response = json!({
+            "library": {
+                "tracks": [
+                    {"id": 701, "title": "Track A", "durationMs": 91000, "artists": [{"name": "Artist A"}]}
+                ]
+            }
+        });
+        let playlist = liked_tracks_playlist(&response).unwrap();
+        let client = YandexClient::new("").unwrap();
+        let (title, tracks) = client.normalize_playlist(playlist).unwrap();
+        assert_eq!(title, "Мне нравится");
+        assert_eq!(tracks.len(), 1);
+        assert_eq!(tracks[0]["ymId"], "701");
     }
 
     #[test]
