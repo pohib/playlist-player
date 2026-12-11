@@ -748,6 +748,28 @@ fn run_app() -> anyhow::Result<()> {
         });
     }
     {
+        let player = audio_player.clone();
+        let weak = window.as_weak();
+        window.on_volume_changed(move |volume| {
+            if let Some(player) = &player { player.borrow_mut().set_volume(volume); }
+            if let Some(window) = weak.upgrade() { window.set_volume(volume.clamp(0.0, 1.0)); }
+        });
+    }
+    {
+        let player = audio_player.clone();
+        let weak = window.as_weak();
+        window.on_seek_to(move |fraction| {
+            let Some(player) = &player else { return; };
+            let player = player.borrow();
+            let Some(duration) = player.duration() else { return; };
+            let target = duration.mul_f32(fraction.clamp(0.0, 1.0));
+            if let Err(error) = player.seek(target) {
+                tracing::warn!(%error, "audio seek failed");
+                if let Some(window) = weak.upgrade() { window.set_library_status(format!("Не удалось перемотать трек: {error}").into()); }
+            }
+        });
+    }
+    {
         let queue = Rc::clone(&playback_queue);
         let weak = window.as_weak();
         window.on_toggle_shuffle(move || {
@@ -1138,20 +1160,28 @@ fn run_app() -> anyhow::Result<()> {
             slint::TimerMode::Repeated,
             Duration::from_millis(200),
             move || {
-                let completed = player.borrow_mut().take_completion();
-                if !completed {
-                    return;
-                }
-                navigate_local_track(
-                    &library_for_completion,
-                    &queue_for_completion,
-                    &Some(Rc::clone(&player)),
-                    &weak,
-                    1,
-                );
+                let (position, duration, completed, playing) = {
+                    let mut player = player.borrow_mut();
+                    let duration = player.duration();
+                    let position = player.position();
+                    let playing = player.is_playing();
+                    let completed = player.take_completion();
+                    (position, duration, completed, playing)
+                };
                 if let Some(window) = weak.upgrade() {
-                    if !player.borrow().is_playing() {
-                        window.set_is_playing(false);
+                    let progress = duration.filter(|value| !value.is_zero())
+                        .map(|value| (position.as_secs_f32() / value.as_secs_f32()).clamp(0.0, 1.0))
+                        .unwrap_or(0.0);
+                    window.set_playback_progress(progress);
+                    window.set_is_playing(playing);
+                }
+                if completed {
+                    navigate_local_track(&library_for_completion, &queue_for_completion, &Some(Rc::clone(&player)), &weak, 1);
+                    if let Some(window) = weak.upgrade() {
+                        if !player.borrow().is_playing() {
+                            window.set_is_playing(false);
+                            window.set_playback_progress(0.0);
+                        }
                     }
                 }
             },
