@@ -987,7 +987,7 @@ VerticalLayout {
                         }
                         HorizontalLayout { spacing: 8px;
                             GlassButton { accent: root.theme_accent; label: "Очередь"; icon_image: @image-url("icons/playlist.svg"); quiet: true; }
-                            GlassButton { accent: root.theme_accent; id: "full_player_sleep_timer"; label: root.sleep_timer_mode == 0 ? "Таймер" : root.sleep_timer_mode == 1 ? "До конца трека" : root.sleep_timer_mode == 2 ? "15 минут" : root.sleep_timer_mode == 3 ? "30 минут" : "60 минут"; icon_image: @image-url("icons/clock.svg"); quiet: true; clicked => { root.cycle_sleep_timer(); } }
+                            full_player_sleep_timer := GlassButton { accent: root.theme_accent; label: root.sleep_timer_mode == 0 ? "Таймер" : root.sleep_timer_mode == 1 ? "До конца трека" : root.sleep_timer_mode == 2 ? "15 минут" : root.sleep_timer_mode == 3 ? "30 минут" : "60 минут"; icon_image: @image-url("icons/clock.svg"); quiet: true; clicked => { root.cycle_sleep_timer(); } }
                             GlassButton { accent: root.theme_accent; label: "Скорость"; quiet: true; }
                             GlassButton { accent: root.theme_accent; label: "EQ"; icon_image: @image-url("icons/equalizer.svg"); quiet: true; }
                         }
