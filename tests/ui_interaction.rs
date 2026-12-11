@@ -82,3 +82,27 @@ fn settings_controls_receive_real_pointer_clicks() {
     done.mock_single_click(PointerEventButton::Left);
     assert!(!app.get_settings_open(), "Done must close settings");
 }
+
+#[test]
+fn full_player_sleep_timer_control_emits_cycle_callback() {
+    i_slint_backend_testing::init_no_event_loop();
+
+    let app = AppWindow::new().expect("create AppWindow");
+    app.set_full_player_open(true);
+    let weak = app.as_weak();
+    app.on_cycle_sleep_timer(move || {
+        let app = weak.upgrade().expect("AppWindow remains alive");
+        let next = (app.get_sleep_timer_mode() + 1) % 5;
+        app.set_sleep_timer_mode(next);
+    });
+
+    let timer = ElementHandle::find_by_element_id(&app, "AppWindow::full_player_sleep_timer")
+        .next()
+        .expect("sleep timer button is present");
+    for expected in 1..=4 {
+        timer.mock_single_click(PointerEventButton::Left);
+        assert_eq!(app.get_sleep_timer_mode(), expected);
+    }
+    timer.mock_single_click(PointerEventButton::Left);
+    assert_eq!(app.get_sleep_timer_mode(), 0);
+}
