@@ -660,7 +660,7 @@ fn run_app() -> anyhow::Result<()> {
                         }
                     }
                     YandexAuthEvent::Failed(error) => {
-                        *yandex_auth_busy.borrow_mut() = false;
+                        *yandex_auth_busy_for_timer.borrow_mut() = false;
                         if let Some(window) = import_window.upgrade() {
                             window.set_yandex_account_status(format!("Ошибка авторизации: {error}").into());
                         }
