@@ -1562,6 +1562,26 @@ fn run_app() -> anyhow::Result<()> {
         });
     }
     {
+        let weak = window.as_weak();
+        window.on_yandex_disconnect(move || {
+            match credential_store::clear_yandex_tokens() {
+                Ok(()) => {
+                    if let Some(window) = weak.upgrade() {
+                        window.set_yandex_account_status("Аккаунт не подключён".into());
+                        window.set_yandex_auth_code("".into());
+                        window.set_yandex_auth_url("".into());
+                        window.set_library_status("Учётные данные Яндекс ID удалены из Windows Credential Manager".into());
+                    }
+                }
+                Err(error) => {
+                    if let Some(window) = weak.upgrade() {
+                        window.set_yandex_account_status(format!("Не удалось отключить аккаунт: {error:#}").into());
+                    }
+                }
+            }
+        });
+    }
+    {
         let tx = provider_tx.clone();
         let busy = Rc::clone(&import_busy);
         let weak = window.as_weak();
