@@ -172,6 +172,8 @@ export component AppWindow inherits Window {
     in-out property <bool> recent_section: false;
     in-out property <bool> play_time_section: false;
     in-out property <bool> import_dialog_open: false;
+    in-out property <bool> provider_link_dialog_open: false;
+    in-out property <string> provider_link_url: "";
     in-out property <string> import_dialog_title: "Импорт музыки";
     in-out property <string> import_selected_playlist_id: "__new__";
     in-out property <string> import_new_playlist_title: "Новая музыка";
@@ -192,6 +194,7 @@ export component AppWindow inherits Window {
     callback sort_tracks(string);
     callback import_files();
     callback import_folder();
+    callback import_provider_link(string);
     callback import_files_to_playlist(string);
     callback confirm_import(string, string);
     callback cancel_import();
@@ -641,10 +644,10 @@ VerticalLayout {
             VerticalLayout {
                 padding: 12px; spacing: 8px;
                 Text { text: "Добавить в библиотеку"; color: #fff5fb; font-size: 13px; font-weight: 700; }
-                GlassButton { accent: root.theme_accent; label: "Добавить по ссылке..."; icon_image: @image-url("icons/link.svg"); quiet: true; clicked => { root.add_menu_open = false; root.library_status = "Импорт по ссылке появится после переноса провайдеров"; } }
+                GlassButton { accent: root.theme_accent; label: "Добавить по ссылке..."; icon_image: @image-url("icons/link.svg"); quiet: true; clicked => { root.add_menu_open = false; root.provider_link_url = ""; root.provider_link_dialog_open = true; } }
                 GlassButton { accent: root.theme_accent; label: "Добавить аудиофайлы"; icon_image: @image-url("icons/file-audio.svg"); clicked => { root.add_menu_open = false; root.import_files(); } }
                 GlassButton { accent: root.theme_accent; label: "Добавить папку с музыкой..."; icon_image: @image-url("icons/folder.svg"); quiet: true; clicked => { root.add_menu_open = false; root.import_folder(); } }
-                GlassButton { accent: root.theme_accent; label: "Плейлисты из Яндекс Музыки..."; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.add_menu_open = false; root.library_status = "Импорт Яндекс Музыки будет перенесён на следующем этапе"; } }
+                GlassButton { accent: root.theme_accent; label: "Импорт Яндекс Музыки по ссылке"; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.add_menu_open = false; root.provider_link_url = ""; root.provider_link_dialog_open = true; } }
                 GlassButton { accent: root.theme_accent; label: "Плейлисты из Spotify..."; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.add_menu_open = false; root.library_status = "Импорт Spotify будет перенесён на следующем этапе"; } }
                 HorizontalLayout {
                     LineEdit { text <=> root.new_playlist_title; placeholder-text: "Новый плейлист"; font-size: 12px; }
@@ -997,6 +1000,33 @@ VerticalLayout {
                         alignment: end; spacing: 8px;
                         GlassButton { accent: root.theme_accent; label: "Отмена"; quiet: true; clicked => { root.cancel_import(); } }
                         GlassButton { accent: root.theme_accent; label: "Импортировать"; clicked => { root.confirm_import(root.import_selected_playlist_id, root.import_new_playlist_title); } }
+                    }
+                }
+            }
+        }
+        if provider_link_dialog_open : Rectangle {
+            x: 0px; y: 0px; width: 100%; height: 100%;
+            background: #000000b9;
+            Rectangle {
+                width: 560px; height: 260px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                background: root.theme_surface; border-width: 1px;
+                border-color: root.theme_border; border-radius: 22px;
+                VerticalLayout {
+                    padding: 22px; spacing: 14px;
+                    Text { text: "Импорт из VK или Яндекс Музыки"; color: #fffaff; font-size: 21px; font-weight: 750; }
+                    Text { text: "Вставьте ссылку на отдельный трек или публичный плейлист. Ссылки на профили VK не импортируются."; color: #aaa4b4; font-size: 12px; wrap: word-wrap; }
+                    LineEdit {
+                        text <=> root.provider_link_url;
+                        placeholder-text: "https://vk.com/... или https://music.yandex.ru/...";
+                        font-size: 13px;
+                    }
+                    Rectangle { vertical-stretch: 1; background: transparent; }
+                    HorizontalLayout {
+                        alignment: end; spacing: 8px;
+                        GlassButton { accent: root.theme_accent; label: "Отмена"; quiet: true; clicked => { root.provider_link_dialog_open = false; } }
+                        GlassButton { accent: root.theme_accent; label: "Продолжить"; clicked => { root.provider_link_dialog_open = false; root.import_provider_link(root.provider_link_url); } }
                     }
                 }
             }
