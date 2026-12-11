@@ -36,7 +36,9 @@ fn parse_attributes(input: &str) -> HashMap<String, String> {
         let Some(eq) = rest.find('=') else { continue };
         let key = rest[..eq].trim().trim_matches(',');
         let value_start = start + eq + 1;
-        if key.is_empty() { continue; }
+        if key.is_empty() {
+            continue;
+        }
         let value = if input[value_start..].starts_with('"') {
             let begin = value_start + 1;
             match input[begin..].find('"') {
@@ -44,11 +46,21 @@ fn parse_attributes(input: &str) -> HashMap<String, String> {
                 None => input[begin..].to_owned(),
             }
         } else {
-            input[value_start..].split(',').next().unwrap_or("").trim().to_owned()
+            input[value_start..]
+                .split(',')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_owned()
         };
         result.insert(key.to_owned(), value);
         while let Some((idx, ch)) = chars.peek().copied() {
-            if idx < value_start || ch != ',' { chars.next(); } else { chars.next(); break; }
+            if idx < value_start || ch != ',' {
+                chars.next();
+            } else {
+                chars.next();
+                break;
+            }
         }
     }
     result
@@ -75,7 +87,10 @@ pub fn parse_media_playlist(text: &str, base_url: &str) -> Result<MediaPlaylist>
             } else if method == "AES-128" {
                 let uri = attrs.get("URI").context("HLS AES-128 key URI is missing")?;
                 let iv = attrs.get("IV").map(|value| parse_iv(value)).transpose()?;
-                current_key = Some(EncryptionKey { url: resolve(base_url, uri)?, iv });
+                current_key = Some(EncryptionKey {
+                    url: resolve(base_url, uri)?,
+                    iv,
+                });
             } else {
                 bail!("Unsupported HLS encryption method: {method}");
             }
@@ -91,13 +106,21 @@ pub fn parse_media_playlist(text: &str, base_url: &str) -> Result<MediaPlaylist>
             sequence = sequence.saturating_add(1);
         }
     }
-    Ok(MediaPlaylist { segments, duration_seconds })
+    Ok(MediaPlaylist {
+        segments,
+        duration_seconds,
+    })
 }
 
 fn parse_iv(value: &str) -> Result<[u8; 16]> {
-    let hex = value.trim().strip_prefix("0x").or_else(|| value.trim().strip_prefix("0X"))
+    let hex = value
+        .trim()
+        .strip_prefix("0x")
+        .or_else(|| value.trim().strip_prefix("0X"))
         .unwrap_or(value.trim());
-    if hex.len() > 32 || hex.is_empty() { bail!("Invalid HLS AES IV"); }
+    if hex.len() > 32 || hex.is_empty() {
+        bail!("Invalid HLS AES IV");
+    }
     let padded = format!("{:0>32}", hex);
     let mut iv = [0_u8; 16];
     for (i, chunk) in padded.as_bytes().chunks_exact(2).enumerate() {
@@ -108,29 +131,50 @@ fn parse_iv(value: &str) -> Result<[u8; 16]> {
 
 fn get_bytes(client: &Client, url: &str, headers: &HashMap<String, String>) -> Result<Vec<u8>> {
     let mut request = client.get(url);
-    for (name, value) in headers { request = request.header(name, value); }
-    let response = request.send().with_context(|| format!("HLS request failed: {url}"))?;
-    if !response.status().is_success() { bail!("HLS HTTP {}", response.status()); }
+    for (name, value) in headers {
+        request = request.header(name, value);
+    }
+    let response = request
+        .send()
+        .with_context(|| format!("HLS request failed: {url}"))?;
+    if !response.status().is_success() {
+        bail!("HLS HTTP {}", response.status());
+    }
     Ok(response.bytes()?.to_vec())
 }
 
-fn load_media(client: &Client, mut url: String, headers: &HashMap<String, String>) -> Result<MediaPlaylist> {
+fn load_media(
+    client: &Client,
+    mut url: String,
+    headers: &HashMap<String, String>,
+) -> Result<MediaPlaylist> {
     let text = String::from_utf8(get_bytes(client, &url, headers)?)?;
     if text.contains("#EXT-X-STREAM-INF") {
         let lines = text.lines().map(str::trim).collect::<Vec<_>>();
         let mut best: Option<(u64, String)> = None;
         for (index, line) in lines.iter().enumerate() {
             if let Some(attrs) = line.strip_prefix("#EXT-X-STREAM-INF:") {
-                let bandwidth = parse_attributes(attrs).get("BANDWIDTH")
-                    .and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
-                if let Some(next) = lines.iter().skip(index + 1).find(|v| !v.is_empty() && !v.starts_with('#')) {
-                    if best.as_ref().is_none_or(|(current, _)| bandwidth > *current) {
+                let bandwidth = parse_attributes(attrs)
+                    .get("BANDWIDTH")
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .unwrap_or(0);
+                if let Some(next) = lines
+                    .iter()
+                    .skip(index + 1)
+                    .find(|v| !v.is_empty() && !v.starts_with('#'))
+                {
+                    if best
+                        .as_ref()
+                        .is_none_or(|(current, _)| bandwidth > *current)
+                    {
                         best = Some((bandwidth, resolve(&url, next)?));
                     }
                 }
             }
         }
-        url = best.context("HLS master playlist contains no media variants")?.1;
+        url = best
+            .context("HLS master playlist contains no media variants")?
+            .1;
         let media = String::from_utf8(get_bytes(client, &url, headers)?)?;
         parse_media_playlist(&media, &url)
     } else {
@@ -144,7 +188,8 @@ fn decrypt_segment(data: Vec<u8>, key: &[u8], iv: [u8; 16]) -> Result<Vec<u8>> {
     }
     let decryptor = Aes128CbcDec::new_from_slices(key, &iv)
         .map_err(|_| anyhow::anyhow!("Invalid AES-128 key"))?;
-    decryptor.decrypt_padded_vec_mut::<Pkcs7>(&data)
+    decryptor
+        .decrypt_padded_vec_mut::<Pkcs7>(&data)
         .map_err(|_| anyhow::anyhow!("Unable to decrypt HLS segment (AES-128 padding error)"))
 }
 
@@ -180,33 +225,51 @@ impl TsAudioDemuxer {
             let pid = (((packet[1] & 0x1f) as u16) << 8) | packet[2] as u16;
             let payload_start_indicator = packet[1] & 0x40 != 0;
             let adaptation = (packet[3] >> 4) & 0x03;
-            if adaptation & 1 == 0 { continue; }
+            if adaptation & 1 == 0 {
+                continue;
+            }
             let mut payload_offset = 4;
             if adaptation & 2 != 0 {
                 payload_offset += 1 + packet[4] as usize;
             }
-            if payload_offset >= 188 { continue; }
+            if payload_offset >= 188 {
+                continue;
+            }
             let payload = &packet[payload_offset..];
 
             if pid == 0 && payload_start_indicator && self.pmt_pid.is_none() {
-                if payload.is_empty() { continue; }
+                if payload.is_empty() {
+                    continue;
+                }
                 let start = 1 + payload[0] as usize;
                 if payload.len() >= start + 12 {
-                    self.pmt_pid = Some((((payload[start + 10] & 0x1f) as u16) << 8) | payload[start + 11] as u16);
+                    self.pmt_pid = Some(
+                        (((payload[start + 10] & 0x1f) as u16) << 8) | payload[start + 11] as u16,
+                    );
                 }
-            } else if Some(pid) == self.pmt_pid && payload_start_indicator && self.audio_pid.is_none() {
-                if payload.is_empty() { continue; }
+            } else if Some(pid) == self.pmt_pid
+                && payload_start_indicator
+                && self.audio_pid.is_none()
+            {
+                if payload.is_empty() {
+                    continue;
+                }
                 let start = 1 + payload[0] as usize;
-                if payload.len() < start + 12 { continue; }
+                if payload.len() < start + 12 {
+                    continue;
+                }
                 let section = &payload[start..];
                 let section_length = (((section[1] & 0x0f) as usize) << 8) | section[2] as usize;
-                let program_info_length = (((section[10] & 0x0f) as usize) << 8) | section[11] as usize;
+                let program_info_length =
+                    (((section[10] & 0x0f) as usize) << 8) | section[11] as usize;
                 let mut pos = 12 + program_info_length;
                 let end = (3 + section_length).saturating_sub(4).min(section.len());
                 while pos + 5 <= end {
                     let stream_type = section[pos];
-                    let elementary_pid = (((section[pos + 1] & 0x1f) as u16) << 8) | section[pos + 2] as u16;
-                    let info_length = (((section[pos + 3] & 0x0f) as usize) << 8) | section[pos + 4] as usize;
+                    let elementary_pid =
+                        (((section[pos + 1] & 0x1f) as u16) << 8) | section[pos + 2] as u16;
+                    let info_length =
+                        (((section[pos + 3] & 0x0f) as usize) << 8) | section[pos + 4] as usize;
                     if matches!(stream_type, 0x0f | 0x03 | 0x04) {
                         self.audio_pid = Some(elementary_pid);
                         self.audio_stream_type = stream_type;
@@ -220,7 +283,9 @@ impl TsAudioDemuxer {
                         let header_len = payload[8] as usize;
                         let start = 9 + header_len;
                         self.started = start <= payload.len();
-                        if self.started { self.output.extend_from_slice(&payload[start..]); }
+                        if self.started {
+                            self.output.extend_from_slice(&payload[start..]);
+                        }
                     } else {
                         self.started = false;
                     }
@@ -232,8 +297,17 @@ impl TsAudioDemuxer {
     }
 
     pub fn finish(self) -> Result<(Vec<u8>, &'static str)> {
-        if self.output.len() < 1024 { bail!("HLS stream did not contain extractable audio"); }
-        Ok((self.output, if self.audio_stream_type == 0x0f { "aac" } else { "mp3" }))
+        if self.output.len() < 1024 {
+            bail!("HLS stream did not contain extractable audio");
+        }
+        Ok((
+            self.output,
+            if self.audio_stream_type == 0x0f {
+                "aac"
+            } else {
+                "mp3"
+            },
+        ))
     }
 }
 
@@ -246,7 +320,9 @@ pub fn download_hls(
     cancelled: &AtomicBool,
 ) -> Result<std::path::PathBuf> {
     let playlist = load_media(client, url.to_owned(), headers)?;
-    if playlist.segments.is_empty() { bail!("HLS playlist contains no media segments"); }
+    if playlist.segments.is_empty() {
+        bail!("HLS playlist contains no media segments");
+    }
     let mut key_cache: HashMap<String, Vec<u8>> = HashMap::new();
     let mut demuxer = TsAudioDemuxer::default();
 
@@ -257,24 +333,35 @@ pub fn download_hls(
         let mut bytes = get_bytes(client, &segment.url, headers)?;
         if let Some(key_ref) = &segment.key {
             if !key_cache.contains_key(&key_ref.url) {
-                key_cache.insert(key_ref.url.clone(), get_bytes(client, &key_ref.url, headers)?);
+                key_cache.insert(
+                    key_ref.url.clone(),
+                    get_bytes(client, &key_ref.url, headers)?,
+                );
             }
             let key = key_cache.get(&key_ref.url).expect("key inserted above");
-            bytes = decrypt_segment(bytes, key, key_ref.iv.unwrap_or_else(|| sequence_iv(segment.sequence)))?;
+            bytes = decrypt_segment(
+                bytes,
+                key,
+                key_ref.iv.unwrap_or_else(|| sequence_iv(segment.sequence)),
+            )?;
         }
         demuxer.push(&bytes);
     }
 
     let (audio, extension) = demuxer.finish()?;
     let destination = destination_without_extension.with_extension(extension);
-    if let Some(parent) = destination.parent() { fs::create_dir_all(parent)?; }
+    if let Some(parent) = destination.parent() {
+        fs::create_dir_all(parent)?;
+    }
     let temporary = destination.with_extension(format!("{extension}.part"));
     fs::write(&temporary, audio)?;
     if cancelled.load(std::sync::atomic::Ordering::Acquire) {
         let _ = fs::remove_file(&temporary);
         bail!("Загрузка отменена");
     }
-    if destination.exists() { fs::remove_file(&destination)?; }
+    if destination.exists() {
+        fs::remove_file(&destination)?;
+    }
     fs::rename(&temporary, &destination)?;
     Ok(destination)
 }
@@ -311,8 +398,16 @@ mod tests {
 
     #[test]
     fn rejects_unsupported_encryption_and_bad_iv() {
-        assert!(parse_media_playlist("#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"k\"\na.ts", "https://x/a").is_err());
-        assert!(parse_media_playlist("#EXT-X-KEY:METHOD=AES-128,URI=\"k\",IV=0xGG\na.ts", "https://x/a").is_err());
+        assert!(parse_media_playlist(
+            "#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"k\"\na.ts",
+            "https://x/a"
+        )
+        .is_err());
+        assert!(parse_media_playlist(
+            "#EXT-X-KEY:METHOD=AES-128,URI=\"k\",IV=0xGG\na.ts",
+            "https://x/a"
+        )
+        .is_err());
     }
 
     #[test]

@@ -19,8 +19,14 @@ pub struct DeviceAuthorization {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DevicePoll {
-    Pending { interval: u64 },
-    Authorized { access_token: String, refresh_token: Option<String>, expires_in: u64 },
+    Pending {
+        interval: u64,
+    },
+    Authorized {
+        access_token: String,
+        refresh_token: Option<String>,
+        expires_in: u64,
+    },
     Denied,
     Expired,
 }
@@ -44,7 +50,9 @@ impl YandexOAuth {
 
     pub fn begin_device_authorization(&self, device_name: &str) -> Result<DeviceAuthorization> {
         let device_id = uuid::Uuid::new_v4().simple().to_string();
-        let response = self.http.post(format!("{OAUTH_BASE}/device/code"))
+        let response = self
+            .http
+            .post(format!("{OAUTH_BASE}/device/code"))
             .form(&[
                 ("client_id", CLIENT_ID),
                 ("device_id", device_id.as_str()),
@@ -56,23 +64,42 @@ impl YandexOAuth {
             bail!("Яндекс OAuth вернул HTTP {}", response.status());
         }
         let value: serde_json::Value = response.json()?;
-        let verification_url = value.get("verification_url_complete")
+        let verification_url = value
+            .get("verification_url_complete")
             .or_else(|| value.get("verification_url"))
             .and_then(serde_json::Value::as_str)
             .context("Яндекс OAuth не вернул ссылку подтверждения")?;
         Ok(DeviceAuthorization {
-            device_code: value.get("device_code").and_then(serde_json::Value::as_str)
-                .context("Яндекс OAuth не вернул device_code")?.to_owned(),
-            user_code: value.get("user_code").and_then(serde_json::Value::as_str)
-                .context("Яндекс OAuth не вернул user_code")?.to_owned(),
+            device_code: value
+                .get("device_code")
+                .and_then(serde_json::Value::as_str)
+                .context("Яндекс OAuth не вернул device_code")?
+                .to_owned(),
+            user_code: value
+                .get("user_code")
+                .and_then(serde_json::Value::as_str)
+                .context("Яндекс OAuth не вернул user_code")?
+                .to_owned(),
             verification_url: verification_url.to_owned(),
-            expires_in: value.get("expires_in").and_then(serde_json::Value::as_u64).unwrap_or(600),
-            interval: value.get("interval").and_then(serde_json::Value::as_u64).unwrap_or(5).max(2),
+            expires_in: value
+                .get("expires_in")
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or(600),
+            interval: value
+                .get("interval")
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or(5)
+                .max(2),
         })
     }
 
-    pub fn poll_device_authorization(&self, authorization: &DeviceAuthorization) -> Result<DevicePoll> {
-        let response = self.http.post(format!("{OAUTH_BASE}/token"))
+    pub fn poll_device_authorization(
+        &self,
+        authorization: &DeviceAuthorization,
+    ) -> Result<DevicePoll> {
+        let response = self
+            .http
+            .post(format!("{OAUTH_BASE}/token"))
             .form(&[
                 ("grant_type", "device_code"),
                 ("code", authorization.device_code.as_str()),
@@ -84,26 +111,54 @@ impl YandexOAuth {
         let status = response.status();
         let value: serde_json::Value = response.json().unwrap_or_default();
         if status.is_success() {
-            let access_token = value.get("access_token").and_then(serde_json::Value::as_str)
-                .context("Яндекс OAuth не вернул access_token")?.to_owned();
+            let access_token = value
+                .get("access_token")
+                .and_then(serde_json::Value::as_str)
+                .context("Яндекс OAuth не вернул access_token")?
+                .to_owned();
             return Ok(DevicePoll::Authorized {
                 access_token,
-                refresh_token: value.get("refresh_token").and_then(serde_json::Value::as_str).map(str::to_owned),
-                expires_in: value.get("expires_in").and_then(serde_json::Value::as_u64).unwrap_or(0),
+                refresh_token: value
+                    .get("refresh_token")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned),
+                expires_in: value
+                    .get("expires_in")
+                    .and_then(serde_json::Value::as_u64)
+                    .unwrap_or(0),
             });
         }
-        match value.get("error").and_then(serde_json::Value::as_str).unwrap_or("") {
-            "authorization_pending" => Ok(DevicePoll::Pending { interval: authorization.interval }),
-            "slow_down" => Ok(DevicePoll::Pending { interval: authorization.interval.saturating_add(5) }),
+        match value
+            .get("error")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("")
+        {
+            "authorization_pending" => Ok(DevicePoll::Pending {
+                interval: authorization.interval,
+            }),
+            "slow_down" => Ok(DevicePoll::Pending {
+                interval: authorization.interval.saturating_add(5),
+            }),
             "access_denied" => Ok(DevicePoll::Denied),
             "expired_token" => Ok(DevicePoll::Expired),
-            error => bail!("Яндекс OAuth отклонил запрос: {}", if error.is_empty() { status.as_str() } else { error }),
+            error => bail!(
+                "Яндекс OAuth отклонил запрос: {}",
+                if error.is_empty() {
+                    status.as_str()
+                } else {
+                    error
+                }
+            ),
         }
     }
 
     pub fn refresh(&self, refresh_token: &str) -> Result<(String, Option<String>, u64)> {
-        if refresh_token.trim().is_empty() { bail!("Отсутствует refresh token Яндекс ID"); }
-        let response = self.http.post(format!("{OAUTH_BASE}/token"))
+        if refresh_token.trim().is_empty() {
+            bail!("Отсутствует refresh token Яндекс ID");
+        }
+        let response = self
+            .http
+            .post(format!("{OAUTH_BASE}/token"))
             .form(&[
                 ("grant_type", "refresh_token"),
                 ("refresh_token", refresh_token),
@@ -116,10 +171,19 @@ impl YandexOAuth {
             bail!("Яндекс OAuth не обновил токен (HTTP {})", response.status());
         }
         let value: serde_json::Value = response.json()?;
-        let access = value.get("access_token").and_then(serde_json::Value::as_str)
-            .context("Яндекс OAuth не вернул новый access_token")?.to_owned();
-        let refresh = value.get("refresh_token").and_then(serde_json::Value::as_str).map(str::to_owned);
-        let expires = value.get("expires_in").and_then(serde_json::Value::as_u64).unwrap_or(0);
+        let access = value
+            .get("access_token")
+            .and_then(serde_json::Value::as_str)
+            .context("Яндекс OAuth не вернул новый access_token")?
+            .to_owned();
+        let refresh = value
+            .get("refresh_token")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned);
+        let expires = value
+            .get("expires_in")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0);
         Ok((access, refresh, expires))
     }
 }
@@ -144,6 +208,9 @@ mod tests {
     #[test]
     fn polling_states_are_distinct() {
         assert_ne!(DevicePoll::Denied, DevicePoll::Expired);
-        assert_eq!(DevicePoll::Pending { interval: 10 }, DevicePoll::Pending { interval: 10 });
+        assert_eq!(
+            DevicePoll::Pending { interval: 10 },
+            DevicePoll::Pending { interval: 10 }
+        );
     }
 }
