@@ -120,7 +120,7 @@ impl YandexClient {
             bail!("Некорректный UUID плейлиста Яндекс Музыки");
         }
         let result = self.request(&format!("/playlist/{uuid}"))?;
-        normalize_playlist(result)
+        self.normalize_playlist(result)
     }
 
     fn normalize_playlist(&self, result: Value) -> Result<(String, Vec<Value>)> {
