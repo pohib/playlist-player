@@ -13,7 +13,7 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{cell::RefCell, rc::Rc};
 
 thread_local! {
@@ -1536,10 +1536,18 @@ fn run_app() -> anyhow::Result<()> {
                                     interval = next.max(interval).max(2);
                                     std::thread::sleep(Duration::from_secs(interval));
                                 }
-                                DevicePoll::Authorized { access_token, refresh_token, .. } => {
+                                DevicePoll::Authorized { access_token, refresh_token, expires_in } => {
+                                    let expires_at = (expires_in > 0).then(|| {
+                                        SystemTime::now()
+                                            .duration_since(UNIX_EPOCH)
+                                            .unwrap_or_default()
+                                            .as_secs()
+                                            .saturating_add(expires_in)
+                                    });
                                     credential_store::store_yandex_tokens(&YandexTokens {
                                         access_token,
                                         refresh_token,
+                                        expires_at,
                                     })?;
                                     let _ = tx.send(YandexAuthEvent::Connected);
                                     return Ok(());
@@ -1600,13 +1608,25 @@ fn run_app() -> anyhow::Result<()> {
                     let result = (|| -> anyhow::Result<(String, Vec<serde_json::Value>)> {
                         let mut tokens = credential_store::load_yandex_tokens()?
                             .context("Сначала подключите аккаунт Яндекс ID в настройках")?;
-                        if let Some(refresh_token) = tokens.refresh_token.as_deref() {
-                            let (access, refresh, _) = YandexOAuth::new()?.refresh(refresh_token)?;
-                            tokens.access_token = access;
-                            if refresh.is_some() {
-                                tokens.refresh_token = refresh;
+                        let now = SystemTime::now()
+                            .duration_since(UNIX_EPOCH)
+                            .unwrap_or_default()
+                            .as_secs();
+                        let needs_refresh = tokens.expires_at.map_or(true, |expires| expires <= now + 90);
+                        if needs_refresh {
+                            if let Some(refresh_token) = tokens.refresh_token.clone() {
+                                let (access, refresh, expires_in) =
+                                    YandexOAuth::new()?.refresh(&refresh_token)?;
+                                tokens.access_token = access;
+                                if refresh.is_some() {
+                                    tokens.refresh_token = refresh;
+                                }
+                                tokens.expires_at = (expires_in > 0)
+                                    .then(|| now.saturating_add(expires_in));
+                                credential_store::store_yandex_tokens(&tokens)?;
+                            } else if tokens.expires_at.is_some_and(|expires| expires <= now) {
+                                anyhow::bail!("Срок действия токена истёк. Переподключите Яндекс ID.");
                             }
-                            credential_store::store_yandex_tokens(&tokens)?;
                         }
                         providers::yandex::YandexClient::new(tokens.access_token)?
                             .fetch_liked_tracks()
