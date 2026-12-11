@@ -20,7 +20,7 @@ export struct TrackInfo {
     cover: image,
 }
 
-export struct QueueItemInfo {
+export struct YandexPlaylistInfo {\n    id: string,\n    title: string,\n    track_count: string,\n}\n\nexport struct QueueItemInfo {
     id: string,
     title: string,
     artist: string,
@@ -123,7 +123,7 @@ export component AppWindow inherits Window {
     background: @linear-gradient(180deg, root.theme_bg, root.theme_bg_bottom);
 
     in property <[PlaylistInfo]> playlists: [];
-    in property <[TrackInfo]> tracks: [];
+    in property <[TrackInfo]> tracks: [];\n    in-out property <[YandexPlaylistInfo]> yandex_playlists: [];
     in-out property <string> selected_playlist_title: "";
     in-out property <string> selected_playlist_id: "";
     in-out property <string> new_playlist_title: "";
@@ -201,7 +201,7 @@ export component AppWindow inherits Window {
     callback import_folder();
     callback import_provider_link(string);
     callback yandex_connect();
-    callback yandex_import_likes();
+    callback yandex_import_likes();\n    callback yandex_fetch_playlists();\n    callback yandex_import_playlist(string);
     callback yandex_disconnect();
     callback download_playlist();
     callback cancel_playlist_download();
@@ -859,7 +859,7 @@ VerticalLayout {
                     Rectangle { height: 110px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ГЛАВНЫЙ ЭКРАН"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { Text { text: "Недавно прослушанное"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.recent_section; accent: root.theme_accent; changed(value) => { root.recent_section = value; root.preferences_changed(); } } } HorizontalLayout { Text { text: "Время и запуски треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.play_time_section; accent: root.theme_accent; changed(value) => { root.play_time_section = value; root.preferences_changed(); } } } } }
                     Rectangle { height: 72px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ВОСПРОИЗВЕДЕНИЕ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Скорость воспроизведения"; color: #eee8f2; font-size: 12px; } } }
                     Rectangle {
-                        height: 190px; background: root.theme_surface_raised;
+                        height: 340px; background: root.theme_surface_raised;
                         border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 8px;
@@ -886,6 +886,33 @@ VerticalLayout {
                                 GlassButton {
                                     accent: root.theme_accent; label: "Отключить";
                                     danger: true; quiet: true; clicked => { root.yandex_disconnect(); }
+                                }
+                                GlassButton {
+                                    accent: root.theme_accent; label: "Мои плейлисты";
+                                    quiet: true; clicked => { root.yandex_fetch_playlists(); }
+                                }
+                            }
+                            if root.yandex_playlists.length > 0 : Rectangle {
+                                height: 132px; background: #ffffff08;
+                                border-width: 1px; border-color: root.theme_border; border-radius: 10px;
+                                ScrollView {
+                                    width: 100%; height: 100%;
+                                    VerticalLayout {
+                                        padding: 6px; spacing: 5px;
+                                        for playlist[i] in root.yandex_playlists : HorizontalLayout {
+                                            height: 30px; spacing: 8px;
+                                            Text {
+                                                text: playlist.title + " · " + playlist.track_count;
+                                                color: root.theme_text; font-size: 10px;
+                                                vertical-alignment: center; overflow: elide;
+                                                horizontal-stretch: 1;
+                                            }
+                                            GlassButton {
+                                                accent: root.theme_accent; label: "Импорт";
+                                                quiet: true; clicked => { root.yandex_import_playlist(playlist.id); }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
