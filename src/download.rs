@@ -1,0 +1,339 @@
+//! Safe, cancellable downloads for provider-backed library entries.
+//!
+//! Provider modules resolve VK/Yandex metadata and signed audio URLs. This
+//! module owns the common filesystem/network pipeline and deliberately writes
+//! to a temporary file until the response has been validated completely.
+
+use anyhow::{bail, Context, Result};
+use reqwest::blocking::Client;
+use std::{
+    collections::HashMap,
+    fs::{self, File},
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    time::Duration,
+};
+use uuid::Uuid;
+
+const MAX_AUDIO_BYTES: u64 = 512 * 1024 * 1024;
+const MIN_AUDIO_BYTES: u64 = 4 * 1024;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResolvedAudio {
+    pub url: String,
+    pub headers: HashMap<String, String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DownloadedTrack {
+    pub track_id: String,
+    pub path: PathBuf,
+    pub bytes: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DownloadProgress {
+    pub completed: usize,
+    pub total: usize,
+    pub track_id: String,
+    pub downloaded_bytes: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DownloadFailure {
+    pub track_id: String,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PlaylistDownloadReport {
+    pub downloaded: Vec<DownloadedTrack>,
+    pub failed: Vec<DownloadFailure>,
+    pub cancelled: bool,
+}
+
+#[derive(Clone, Default)]
+pub struct DownloadCancellation(Arc<AtomicBool>);
+
+impl DownloadCancellation {
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::Release);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
+}
+
+pub fn http_client() -> Result<Client> {
+    Ok(Client::builder()
+        .connect_timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(180))
+        .user_agent("PlaylistPlayer/1.7")
+        .redirect(reqwest::redirect::Policy::limited(8))
+        .build()?)
+}
+
+/// Download a single resolved stream into <root>/<playlist>/<track>.<ext>.
+/// The final path is only published after a complete, validated response.
+pub fn download_track(
+    client: &Client,
+    root: &Path,
+    playlist_id: &str,
+    track_id: &str,
+    source: &ResolvedAudio,
+    cancellation: &DownloadCancellation,
+) -> Result<DownloadedTrack> {
+    validate_component(playlist_id, "playlist")?;
+    validate_component(track_id, "track")?;
+    validate_https_url(&source.url)?;
+
+    if cancellation.is_cancelled() {
+        bail!("Загрузка отменена");
+    }
+
+    let mut request = client.get(&source.url);
+    for (name, value) in &source.headers {
+        request = request.header(name, value);
+    }
+    let mut response = request.send().context("Не удалось получить аудиопоток")?;
+    if !response.status().is_success() {
+        bail!("Источник вернул HTTP {}", response.status());
+    }
+
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+
+    let extension = audio_extension(&content_type)
+        .ok_or_else(|| anyhow::anyhow!("Источник вернул неподдерживаемый тип содержимого: {content_type}"))?;
+
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_AUDIO_BYTES)
+    {
+        bail!("Аудиофайл превышает ограничение 512 МБ");
+    }
+
+    let directory = root.join(playlist_id);
+    fs::create_dir_all(&directory)
+        .with_context(|| format!("Не удалось создать каталог {}", directory.display()))?;
+    let destination = directory.join(format!("{track_id}.{extension}"));
+    let temporary = directory.join(format!(".{track_id}.{}.part", Uuid::new_v4()));
+    let result = write_response(&mut response, &temporary, cancellation);
+
+    let bytes = match result {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            let _ = fs::remove_file(&temporary);
+            return Err(error);
+        }
+    };
+
+    if bytes < MIN_AUDIO_BYTES {
+        let _ = fs::remove_file(&temporary);
+        bail!("Источник вернул слишком маленький или пустой аудиофайл");
+    }
+
+    if cancellation.is_cancelled() {
+        let _ = fs::remove_file(&temporary);
+        bail!("Загрузка отменена");
+    }
+
+    if destination.exists() {
+        fs::remove_file(&destination)
+            .with_context(|| format!("Не удалось заменить {}", destination.display()))?;
+    }
+    fs::rename(&temporary, &destination)
+        .with_context(|| format!("Не удалось сохранить {}", destination.display()))?;
+
+    Ok(DownloadedTrack {
+        track_id: track_id.to_owned(),
+        path: destination,
+        bytes,
+    })
+}
+
+fn write_response(
+    response: &mut reqwest::blocking::Response,
+    temporary: &Path,
+    cancellation: &DownloadCancellation,
+) -> Result<u64> {
+    let mut file = File::create(temporary)?;
+    let mut buffer = [0_u8; 64 * 1024];
+    let mut total = 0_u64;
+
+    loop {
+        if cancellation.is_cancelled() {
+            bail!("Загрузка отменена");
+        }
+        let read = response.read(&mut buffer).context("Ошибка чтения аудиопотока")?;
+        if read == 0 {
+            break;
+        }
+        total = total.saturating_add(read as u64);
+        if total > MAX_AUDIO_BYTES {
+            bail!("Аудиофайл превышает ограничение 512 МБ");
+        }
+        file.write_all(&buffer[..read])?;
+    }
+    file.flush()?;
+    file.sync_all()?;
+    Ok(total)
+}
+
+/// Sequential playlist download: one provider request at a time, preserving
+/// playlist order and allowing cancellation between tracks.
+pub fn download_playlist<T, Resolve, Progress>(
+    client: &Client,
+    root: &Path,
+    playlist_id: &str,
+    tracks: &[T],
+    cancellation: &DownloadCancellation,
+    mut resolve: Resolve,
+    mut progress: Progress,
+) -> PlaylistDownloadReport
+where
+    T: TrackDownloadRef,
+    Resolve: FnMut(&T) -> Result<ResolvedAudio>,
+    Progress: FnMut(DownloadProgress),
+{
+    let mut report = PlaylistDownloadReport::default();
+    for (index, track) in tracks.iter().enumerate() {
+        if cancellation.is_cancelled() {
+            report.cancelled = true;
+            break;
+        }
+        let track_id = track.download_id();
+        let result = resolve(track).and_then(|source| {
+            download_track(client, root, playlist_id, track_id, &source, cancellation)
+        });
+        match result {
+            Ok(downloaded) => {
+                progress(DownloadProgress {
+                    completed: index + 1,
+                    total: tracks.len(),
+                    track_id: track_id.to_owned(),
+                    downloaded_bytes: downloaded.bytes,
+                });
+                report.downloaded.push(downloaded);
+            }
+            Err(error) => {
+                if cancellation.is_cancelled() {
+                    report.cancelled = true;
+                    break;
+                }
+                report.failed.push(DownloadFailure {
+                    track_id: track_id.to_owned(),
+                    message: format!("{error:#}"),
+                });
+            }
+        }
+    }
+    report
+}
+
+pub trait TrackDownloadRef {
+    fn download_id(&self) -> &str;
+}
+
+fn validate_component(value: &str, label: &str) -> Result<()> {
+    if value.is_empty()
+        || value.len() > 128
+        || !value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        bail!("Некорректный идентификатор {label}");
+    }
+    Ok(())
+}
+
+fn validate_https_url(value: &str) -> Result<()> {
+    let url = url::Url::parse(value).context("Некорректная ссылка на аудиопоток")?;
+    if url.scheme() != "https" || url.host_str().is_none() || !url.username().is_empty() {
+        bail!("Аудиопоток должен использовать безопасную HTTPS-ссылку");
+    }
+    Ok(())
+}
+
+fn audio_extension(content_type: &str) -> Option<&'static str> {
+    match content_type {
+        "audio/mpeg" | "audio/mp3" => Some("mp3"),
+        "audio/aac" | "audio/aacp" => Some("aac"),
+        "audio/mp4" | "audio/x-m4a" => Some("m4a"),
+        "audio/ogg" | "application/ogg" => Some("ogg"),
+        "audio/flac" | "audio/x-flac" => Some("flac"),
+        "audio/wav" | "audio/x-wav" | "audio/wave" => Some("wav"),
+        "audio/opus" => Some("opus"),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Track(&'static str);
+    impl TrackDownloadRef for Track {
+        fn download_id(&self) -> &str {
+            self.0
+        }
+    }
+
+    #[test]
+    fn rejects_path_traversal_and_unsafe_provider_urls() {
+        assert!(validate_component("../outside", "track").is_err());
+        assert!(validate_component("track/child", "track").is_err());
+        assert!(validate_component("track-01_a", "track").is_ok());
+        assert!(validate_https_url("http://example.com/audio.mp3").is_err());
+        assert!(validate_https_url("https://user:pass@example.com/audio.mp3").is_err());
+        assert!(validate_https_url("https://example.com/audio.mp3").is_ok());
+    }
+
+    #[test]
+    fn maps_provider_audio_content_types_to_file_extensions() {
+        assert_eq!(audio_extension("audio/mpeg"), Some("mp3"));
+        assert_eq!(audio_extension("audio/aac"), Some("aac"));
+        assert_eq!(audio_extension("audio/mp4"), Some("m4a"));
+        assert_eq!(audio_extension("audio/ogg"), Some("ogg"));
+        assert_eq!(audio_extension("text/html"), None);
+    }
+
+    #[test]
+    fn cancellation_is_shared_between_worker_and_ui_handles() {
+        let cancellation = DownloadCancellation::default();
+        let worker = cancellation.clone();
+        cancellation.cancel();
+        assert!(worker.is_cancelled());
+    }
+
+    #[test]
+    fn playlist_download_stops_before_resolving_when_cancelled() {
+        let cancellation = DownloadCancellation::default();
+        cancellation.cancel();
+        let tracks = [Track("a"), Track("b")];
+        let report = download_playlist(
+            &Client::new(),
+            Path::new("unused"),
+            "playlist",
+            &tracks,
+            &cancellation,
+            |_| panic!("resolver must not run after cancellation"),
+            |_| {},
+        );
+        assert!(report.cancelled);
+        assert!(report.downloaded.is_empty());
+    }
+}
