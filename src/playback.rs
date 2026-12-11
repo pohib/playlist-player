@@ -1,6 +1,11 @@
 use anyhow::{Context, Result};
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink, Source};
-use std::{fs::File, io::BufReader, path::{Path, PathBuf}, time::Duration};
+use std::{
+    fs::File,
+    io::BufReader,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QueueTrack {
@@ -33,19 +38,25 @@ impl PlaybackQueue {
 
     pub fn next(&mut self) -> Option<&QueueTrack> {
         let index = self.current?;
-        if index + 1 >= self.tracks.len() { return None; }
+        if index + 1 >= self.tracks.len() {
+            return None;
+        }
         self.current = Some(index + 1);
         self.current()
     }
 
     pub fn previous(&mut self) -> Option<&QueueTrack> {
         let index = self.current?;
-        if index == 0 { return None; }
+        if index == 0 {
+            return None;
+        }
         self.current = Some(index - 1);
         self.current()
     }
 
-    pub fn tracks(&self) -> &[QueueTrack] { &self.tracks }
+    pub fn tracks(&self) -> &[QueueTrack] {
+        &self.tracks
+    }
 }
 
 /// Keeps the device stream alive for the lifetime of the player.
@@ -60,15 +71,24 @@ pub struct AudioPlayer {
 
 impl AudioPlayer {
     pub fn new() -> Result<Self> {
-        let (stream, output) = OutputStream::try_default()
-            .context("no default audio output device is available")?;
+        let (stream, output) =
+            OutputStream::try_default().context("no default audio output device is available")?;
         let sink = Sink::try_new(&output).context("could not create audio output sink")?;
-        Ok(Self { _stream: stream, output, sink, current_path: None, duration: None, volume: 1.0 })
+        Ok(Self {
+            _stream: stream,
+            output,
+            sink,
+            current_path: None,
+            duration: None,
+            volume: 1.0,
+        })
     }
 
     pub fn play(&mut self, path: impl AsRef<Path>) -> Result<()> {
         let path = path.as_ref();
-        if !path.is_file() { anyhow::bail!("audio file does not exist: {}", path.display()); }
+        if !path.is_file() {
+            anyhow::bail!("audio file does not exist: {}", path.display());
+        }
         let file = File::open(path)
             .with_context(|| format!("could not open audio file {}", path.display()))?;
         let decoder = Decoder::new(BufReader::new(file))
@@ -85,11 +105,19 @@ impl AudioPlayer {
 
     pub fn toggle(&mut self) -> Result<bool> {
         if self.sink.empty() {
-            if let Some(path) = self.current_path.clone() { self.play(path)?; return Ok(true); }
+            if let Some(path) = self.current_path.clone() {
+                self.play(path)?;
+                return Ok(true);
+            }
             return Ok(false);
         }
-        if self.sink.is_paused() { self.sink.play(); Ok(true) }
-        else { self.sink.pause(); Ok(false) }
+        if self.sink.is_paused() {
+            self.sink.play();
+            Ok(true)
+        } else {
+            self.sink.pause();
+            Ok(false)
+        }
     }
 
     pub fn set_volume(&mut self, volume: f32) {
@@ -98,12 +126,20 @@ impl AudioPlayer {
     }
 
     pub fn seek(&self, position: Duration) -> Result<()> {
-        self.sink.try_seek(position).context("audio source does not support seeking")
+        self.sink
+            .try_seek(position)
+            .context("audio source does not support seeking")
     }
 
-    pub fn position(&self) -> Duration { self.sink.get_pos() }
-    pub fn duration(&self) -> Option<Duration> { self.duration }
-    pub fn is_playing(&self) -> bool { !self.sink.is_paused() && !self.sink.empty() }
+    pub fn position(&self) -> Duration {
+        self.sink.get_pos()
+    }
+    pub fn duration(&self) -> Option<Duration> {
+        self.duration
+    }
+    pub fn is_playing(&self) -> bool {
+        !self.sink.is_paused() && !self.sink.empty()
+    }
 }
 
 #[cfg(test)]
@@ -112,9 +148,13 @@ mod tests {
     use std::path::PathBuf;
 
     fn tracks() -> Vec<QueueTrack> {
-        ["a", "b", "c"].into_iter().map(|id| QueueTrack {
-            id: id.into(), path: PathBuf::from(format!("{id}.mp3"))
-        }).collect()
+        ["a", "b", "c"]
+            .into_iter()
+            .map(|id| QueueTrack {
+                id: id.into(),
+                path: PathBuf::from(format!("{id}.mp3")),
+            })
+            .collect()
     }
 
     #[test]

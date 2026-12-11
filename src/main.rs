@@ -271,16 +271,25 @@ fn adjacent_local_track(
     current_track_id: &str,
     direction: isize,
 ) -> Option<serde_json::Value> {
-    let tracks = library.all().iter()
-        .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id))?
-        .get("tracks")?.as_array()?;
-    let current = tracks.iter().position(|track|
+    let tracks = library
+        .all()
+        .iter()
+        .find(|playlist| {
+            playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id)
+        })?
+        .get("tracks")?
+        .as_array()?;
+    let current = tracks.iter().position(|track| {
         track.get("id").and_then(serde_json::Value::as_str) == Some(current_track_id)
-    )? as isize;
+    })? as isize;
     let mut index = current + direction;
     while index >= 0 && (index as usize) < tracks.len() {
         let track = &tracks[index as usize];
-        if track.get("localPath").and_then(serde_json::Value::as_str).is_some() {
+        if track
+            .get("localPath")
+            .and_then(serde_json::Value::as_str)
+            .is_some()
+        {
             return Some(track.clone());
         }
         index += direction;
@@ -385,14 +394,18 @@ fn navigate_local_track(
     weak: &slint::Weak<AppWindow>,
     direction: isize,
 ) {
-    let Some(window) = weak.upgrade() else { return; };
+    let Some(window) = weak.upgrade() else {
+        return;
+    };
     let playlist_id = window.get_selected_playlist_id().to_string();
     let current_id = window.get_selected_track_id().to_string();
     let model = library.borrow();
     let Some(track) = adjacent_local_track(&model, &playlist_id, &current_id, direction) else {
         return;
     };
-    let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str) else { return; };
+    let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str) else {
+        return;
+    };
     let Some(player) = audio_player else {
         window.set_library_status("Аудиоустройство вывода недоступно".into());
         return;
@@ -400,12 +413,34 @@ fn navigate_local_track(
     match player.borrow_mut().play(path) {
         Ok(()) => {
             window.set_is_playing(true);
-            window.set_selected_track_id(track.get("id").and_then(serde_json::Value::as_str).unwrap_or_default().into());
-            window.set_selected_track_title(track.get("title").and_then(serde_json::Value::as_str).unwrap_or("").into());
-            window.set_selected_track_artist(track.get("artist").and_then(serde_json::Value::as_str).unwrap_or("").into());
+            window.set_selected_track_id(
+                track
+                    .get("id")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .into(),
+            );
+            window.set_selected_track_title(
+                track
+                    .get("title")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("")
+                    .into(),
+            );
+            window.set_selected_track_artist(
+                track
+                    .get("artist")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("")
+                    .into(),
+            );
             window.set_selected_track_cover(
-                track.get("customCoverPath").or_else(|| track.get("coverPath"))
-                    .and_then(serde_json::Value::as_str).map(cached_cover_image).unwrap_or_default()
+                track
+                    .get("customCoverPath")
+                    .or_else(|| track.get("coverPath"))
+                    .and_then(serde_json::Value::as_str)
+                    .map(cached_cover_image)
+                    .unwrap_or_default(),
             );
         }
         Err(error) => {
