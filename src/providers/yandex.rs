@@ -386,13 +386,7 @@ fn normalize_account_playlists(result: &Value, fallback_uid: &str) -> Result<Vec
         }
         playlists.push(item);
     }
-    playlists.sort_by(|a, b| {
-        a["title"]
-            .as_str()
-            .unwrap_or_default()
-            .to_lowercase()
-            .cmp(&b["title"].as_str().unwrap_or_default().to_lowercase())
-    });
+    // Preserve the order returned by the account API; it reflects the user's playlist ordering.
     Ok(playlists)
 }
 
@@ -499,8 +493,8 @@ mod tests {
         ]);
         let items = normalize_account_playlists(&payload, "42").unwrap();
         assert_eq!(items.len(), 2);
-        // Results are sorted alphabetically by title: the ASCII "Road mix"
-        // precedes the Cyrillic "Мне нравится" in Rust's string ordering.
+        // Account playlist order is preserved instead of being alphabetically rewritten.
+        assert_eq!(items[0]["title"], "Road mix");
         assert_eq!(items[0]["owner"], "42");
         assert_eq!(items[0]["kind"], "7");
         assert_eq!(
@@ -512,6 +506,7 @@ mod tests {
             items[0]["coverURL"],
             "https://avatars.yandex.net/cover/400x400"
         );
+        assert_eq!(items[1]["title"], "Мне нравится");
         assert_eq!(items[1]["owner"], "42");
         assert_eq!(items[1]["kind"], "3");
     }
