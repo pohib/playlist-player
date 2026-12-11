@@ -1048,7 +1048,7 @@ fn run_app() -> anyhow::Result<()> {
             if model.delete_track(&selected, track_id.as_str()) {
                 persist(&model, &data_dir);
                 if let Some(window) = weak.upgrade() {
-                    if window.get_selected_track_id().as_str() == track_id {
+                    if track_id == window.get_selected_track_id().as_str() {
                         window.set_selected_track_id("".into());
                         window.set_selected_track_title("".into());
                         window.set_selected_track_artist("".into());
