@@ -7,7 +7,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SleepTimerMode {
     #[default]
@@ -320,7 +319,6 @@ mod tests {
             })
             .collect()
     }
-
 
     #[test]
     fn sleep_timer_cycles_through_deadline_and_after_track_modes() {
