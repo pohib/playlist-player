@@ -106,3 +106,24 @@ fn full_player_sleep_timer_control_emits_cycle_callback() {
     timer.mock_single_click(PointerEventButton::Left);
     assert_eq!(app.get_sleep_timer_mode(), 0);
 }
+
+#[test]
+fn playback_queue_panel_opens_and_clear_action_is_wired() {
+    i_slint_backend_testing::init_no_event_loop();
+
+    let app = AppWindow::new().expect("create AppWindow");
+    let queue_button = ElementHandle::find_by_element_id(&app, "AppWindow::queue_open_button")
+        .next()
+        .expect("playlist queue button is present");
+    queue_button.mock_single_click(PointerEventButton::Left);
+    assert!(app.get_queue_open(), "queue button must open the queue panel");
+
+    let clear_events = Rc::new(Cell::new(0));
+    let events = Rc::clone(&clear_events);
+    app.on_queue_clear(move || events.set(events.get() + 1));
+    let clear_button = ElementHandle::find_by_element_id(&app, "AppWindow::queue_clear_button")
+        .next()
+        .expect("queue clear button is present");
+    clear_button.mock_single_click(PointerEventButton::Left);
+    assert_eq!(clear_events.get(), 1, "clear action must reach the playback controller");
+}
