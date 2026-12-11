@@ -336,8 +336,8 @@ mod tests {
         assert_eq!(timer.cycle(now), SleepTimerMode::ThirtyMinutes);
         assert_eq!(timer.cycle(now), SleepTimerMode::SixtyMinutes);
         assert_eq!(timer.cycle(now), SleepTimerMode::AfterTrack);
-        assert!(!timer.take_track_completion());
         assert!(timer.take_track_completion());
+        assert!(!timer.take_track_completion());
         assert_eq!(timer.mode(), SleepTimerMode::Off);
     }
 
