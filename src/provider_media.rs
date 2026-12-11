@@ -89,3 +89,28 @@ pub fn download_track(
         cancellation,
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn rejects_provider_tracks_without_original_identifiers() {
+        assert!(resolve_track(&json!({"source":"vk","id":"generated-library-uuid"})).is_err());
+        assert!(resolve_track(&json!({"source":"yandex","ymId":"not-a-number"})).is_err());
+    }
+
+    #[test]
+    fn rejects_unknown_and_local_sources_without_network_access() {
+        assert!(resolve_track(&json!({"source":"spotify","id":"123"})).is_err());
+        assert!(resolve_track(&json!({"source":"local","localPath":"song.mp3"})).is_err());
+    }
+
+    #[test]
+    fn provider_identifiers_reject_path_traversal_and_oversized_values() {
+        assert!(!valid_identifier("../outside"));
+        assert!(!valid_identifier(&"x".repeat(201)));
+        assert!(valid_identifier("playlist-123_abc"));
+    }
+}
