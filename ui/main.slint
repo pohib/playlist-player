@@ -1,4 +1,4 @@
-import { ScrollView, LineEdit } from "std-widgets.slint";
+import { ScrollView, LineEdit, Slider } from "std-widgets.slint";
 
 export struct PlaylistInfo {
     id: string,
@@ -136,6 +136,8 @@ export component AppWindow inherits Window {
     in-out property <bool> is_playing: false;
     in-out property <bool> queue_shuffle: false;
     in-out property <int> repeat_mode: 0;
+    in-out property <float> playback_progress: 0;
+    in-out property <float> volume: 0.8;
     in-out property <int> eq_point_count: 5;
     in-out property <int> eq_scale: 18;
     in-out property <bool> eq_enabled: true;
@@ -189,6 +191,8 @@ export component AppWindow inherits Window {
     callback next_track();
     callback toggle_shuffle();
     callback cycle_repeat();
+    callback seek_to(float);
+    callback volume_changed(float);
 
     // Low-frequency ambient motion is isolated to three translucent layers.
     // The timer changes targets only once per cycle; the UI is not polled per frame.
@@ -596,7 +600,7 @@ VerticalLayout {
                     }
                     Rectangle {
                         width: 220px; height: 4px; background: root.theme_border; border-radius: 99px; opacity: 0.65;
-                        Rectangle { width: 0px; height: 4px; background: root.theme_accent; border-radius: 99px; }
+                        Rectangle { width: 220px * root.playback_progress; height: 4px; background: root.theme_accent; border-radius: 99px; }
                     }
                     HorizontalLayout {
                         spacing: 10px;
@@ -965,13 +969,13 @@ VerticalLayout {
                             IconButton { glyph: root.repeat_mode == 1 ? "↻" : root.repeat_mode == 2 ? "1" : "↻"; active: root.repeat_mode != 0; quiet: true; clicked => { root.cycle_repeat(); } }
                         }
                         Rectangle { height: 5px; background: root.theme_border; border-radius: 99px; width: 100%;
-                            Rectangle { width: 0px; height: 5px; background: root.theme_accent; border-radius: 99px; }
+                            Rectangle { width: parent.width * root.playback_progress; height: 5px; background: root.theme_accent; border-radius: 99px; }
+                            TouchArea { width: 100%; height: 100%; clicked => { root.seek_to(root.playback_progress); } }
                         }
-                        HorizontalLayout {
-                            Text { text: "0:00"; color: root.theme_muted; font-size: 10px; }
-                            Rectangle { horizontal-stretch: 1; background: transparent; }
-                            Text { text: "—:—"; color: root.theme_muted; font-size: 10px; }
-                        }
+                        Text { text: "Перемотка"; color: root.theme_muted; font-size: 10px; }
+                        Slider { minimum: 0; maximum: 100; value: root.playback_progress * 100; changed(value) => { root.seek_to(value / 100); } }
+                        Text { text: "Громкость"; color: root.theme_muted; font-size: 10px; }
+                        Slider { minimum: 0; maximum: 100; value: root.volume * 100; changed(value) => { root.volume_changed(value / 100); } }
                         HorizontalLayout { alignment: center; spacing: 18px;
                             IconButton { icon_image: @image-url("icons/back.svg"); quiet: true; }
                             Rectangle { width: 58px; height: 58px; background: root.theme_accent; border-width: 1px; border-color: #ffffff55; border-radius: 99px;
