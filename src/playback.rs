@@ -266,8 +266,9 @@ impl AudioPlayer {
     }
 
     pub fn stop(&mut self) {
-        self.sink.pause();
-        let _ = self.sink.try_seek(Duration::ZERO);
+        // Emptying the sink makes the existing toggle path restart the current
+        // file from the beginning instead of resuming after the timer expires.
+        self.sink.stop();
     }
 
     pub fn set_volume(&mut self, volume: f32) {
