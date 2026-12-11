@@ -9,7 +9,7 @@ use playlist_player_native::{
         self,
         yandex_oauth::{DevicePoll, YandexOAuth},
     },
-    storage, AppWindow, PlaylistInfo, QueueItemInfo, TrackInfo,
+    storage, AppWindow, PlaylistInfo, QueueItemInfo, TrackInfo, YandexPlaylistInfo,
 };
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -814,7 +814,7 @@ fn run_app() -> anyhow::Result<()> {
                                 let title = entry.get("title").and_then(serde_json::Value::as_str)
                                     .unwrap_or("Плейлист Яндекс Музыки");
                                 let count = entry.get("trackCount").and_then(serde_json::Value::as_u64).unwrap_or(0);
-                                Some(crate::YandexPlaylistInfo {
+                                Some(YandexPlaylistInfo {
                                     id: format!("{owner}:{kind}").into(),
                                     title: title.into(),
                                     track_count: format!("{count} треков").into(),
