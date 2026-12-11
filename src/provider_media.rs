@@ -6,9 +6,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::{
     credential_store::{self, YandexTokens},
-    download::{self, DownloadCancellation, DownloadedTrack},
+    download::{self, DownloadCancellation, DownloadedTrack, TrackDownloadRef},
     providers::{vk::VkClient, yandex::YandexClient, yandex_oauth::YandexOAuth},
 };
+
+impl TrackDownloadRef for Value {
+    fn download_id(&self) -> &str {
+        self.get("id").and_then(Value::as_str).unwrap_or("")
+    }
+}
 
 fn valid_identifier(value: &str) -> bool {
     !value.is_empty()
