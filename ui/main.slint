@@ -134,6 +134,8 @@ export component AppWindow inherits Window {
     in-out property <bool> eq_open: false;
     in-out property <bool> full_player_open: false;
     in-out property <bool> is_playing: false;
+    in-out property <bool> queue_shuffle: false;
+    in-out property <int> repeat_mode: 0;
     in-out property <int> eq_point_count: 5;
     in-out property <int> eq_scale: 18;
     in-out property <bool> eq_enabled: true;
@@ -185,6 +187,8 @@ export component AppWindow inherits Window {
     callback toggle_playback();
     callback previous_track();
     callback next_track();
+    callback toggle_shuffle();
+    callback cycle_repeat();
 
     // Low-frequency ambient motion is isolated to three translucent layers.
     // The timer changes targets only once per cycle; the UI is not polled per frame.
@@ -957,8 +961,8 @@ VerticalLayout {
                         Text { text: root.selected_track_artist == "" ? "Выберите трек в библиотеке" : root.selected_track_artist; color: root.theme_muted; font-size: 16px; }
                         HorizontalLayout { spacing: 10px;
                             IconButton { icon_image: @image-url("icons/heart.svg"); quiet: true; }
-                            IconButton { icon_image: @image-url("icons/shuffle.svg"); quiet: true; }
-                            IconButton { icon_image: @image-url("icons/repeat.svg"); quiet: true; }
+                            IconButton { icon_image: @image-url("icons/shuffle.svg"); active: root.queue_shuffle; quiet: true; clicked => { root.toggle_shuffle(); } }
+                            IconButton { glyph: root.repeat_mode == 1 ? "↻" : root.repeat_mode == 2 ? "1" : "↻"; active: root.repeat_mode != 0; quiet: true; clicked => { root.cycle_repeat(); } }
                         }
                         Rectangle { height: 5px; background: root.theme_border; border-radius: 99px; width: 100%;
                             Rectangle { width: 0px; height: 5px; background: root.theme_accent; border-radius: 99px; }
