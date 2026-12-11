@@ -112,6 +112,8 @@ fn playback_queue_panel_opens_and_clear_action_is_wired() {
     i_slint_backend_testing::init_no_event_loop();
 
     let app = AppWindow::new().expect("create AppWindow");
+    app.set_selected_playlist_id("test-playlist".into());
+    app.set_selected_playlist_title("Тестовый плейлист".into());
     let queue_button = ElementHandle::find_by_element_id(&app, "AppWindow::queue_open_button")
         .next()
         .expect("playlist queue button is present");
