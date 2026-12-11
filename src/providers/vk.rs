@@ -327,7 +327,7 @@ impl VkClient {
                 {
                     return Ok(ResolvedAudio {
                         url: url.to_owned(),
-                        headers: HashMap::from([
+                        headers: std::collections::HashMap::from([
                             ("User-Agent".into(), USER_AGENT.into()),
                             ("Referer".into(), "https://vk.ru/".into()),
                         ]),
