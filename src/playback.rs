@@ -248,6 +248,18 @@ impl PlaybackQueue {
         self.current_order_index
     }
 
+    pub fn select_index(&mut self, index: usize) -> Option<&QueueTrack> {
+        if index >= self.order.len() {
+            return None;
+        }
+        self.current_order_index = Some(index);
+        self.current()
+    }
+
+    pub fn ordered_tracks(&self) -> impl Iterator<Item = &QueueTrack> {
+        self.order.iter().filter_map(|&index| self.tracks.get(index))
+    }
+
     pub fn set_repeat(&mut self, mode: RepeatMode) {
         self.repeat = mode;
     }
