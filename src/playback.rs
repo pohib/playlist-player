@@ -128,7 +128,7 @@ impl AudioPlayer {
     pub fn seek(&self, position: Duration) -> Result<()> {
         self.sink
             .try_seek(position)
-            .context("audio source does not support seeking")
+            .map_err(|error| anyhow::anyhow!("audio source does not support seeking: {error:?}"))
     }
 
     pub fn position(&self) -> Duration {
