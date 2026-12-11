@@ -252,6 +252,12 @@ enum YandexAuthEvent {
     Failed(String),
 }
 
+struct ProviderMediaEvent {
+    playlist_id: String,
+    track_id: String,
+    result: Result<PathBuf, String>,
+}
+
 #[derive(Clone, Debug)]
 struct PendingImport {
     files: Vec<PathBuf>,
@@ -625,6 +631,7 @@ fn run_app() -> anyhow::Result<()> {
     let (provider_tx, provider_rx) =
         mpsc::channel::<Result<(String, Vec<serde_json::Value>), String>>();
     let (yandex_auth_tx, yandex_auth_rx) = mpsc::channel::<YandexAuthEvent>();
+    let (provider_media_tx, provider_media_rx) = mpsc::channel::<ProviderMediaEvent>();
     let yandex_auth_busy = Rc::new(RefCell::new(false));
     let yandex_auth_busy_for_timer = Rc::clone(&yandex_auth_busy);
 
@@ -634,6 +641,8 @@ fn run_app() -> anyhow::Result<()> {
     let import_library = Rc::clone(&library);
     let import_data_dir = data_dir.clone();
     let import_window = window.as_weak();
+    let provider_playback_queue = Rc::clone(&playback_queue);
+    let provider_audio_player = audio_player.clone();
     let import_busy_for_timer = Rc::clone(&import_busy);
     let pending_for_timer = Rc::clone(&pending_import);
     let folder_window = window.as_weak();
@@ -642,6 +651,56 @@ fn run_app() -> anyhow::Result<()> {
         slint::TimerMode::Repeated,
         Duration::from_millis(100),
         move || {
+            while let Ok(event) = provider_media_rx.try_recv() {
+                let Some(window) = import_window.upgrade() else { continue };
+                match event.result {
+                    Ok(path) => {
+                        let mut model = import_library.borrow_mut();
+                        let path_text = path.to_string_lossy().to_string();
+                        if model.set_downloaded_path(
+                            &event.playlist_id,
+                            &event.track_id,
+                            &path_text,
+                            None,
+                        ) {
+                            persist(&model, &import_data_dir);
+                            let next_queue = build_playback_queue(
+                                &model,
+                                &event.playlist_id,
+                                Some(&event.track_id),
+                            );
+                            let queue_for_view = next_queue.clone();
+                            *provider_playback_queue.borrow_mut() = next_queue;
+                            refresh_queue_view(&window, &model, &queue_for_view);
+                            if let Some(player) = &provider_audio_player {
+                                match player.borrow_mut().play(&path) {
+                                    Ok(()) => {
+                                        window.set_is_playing(true);
+                                        window.set_playback_progress(0.0);
+                                        window.set_library_status(
+                                            "Трек загружен и воспроизводится; доступен офлайн".into(),
+                                        );
+                                    }
+                                    Err(error) => {
+                                        window.set_is_playing(false);
+                                        window.set_library_status(
+                                            format!("Трек загружен, но воспроизведение не удалось: {error}").into(),
+                                        );
+                                    }
+                                }
+                            } else {
+                                window.set_library_status("Трек загружен, но аудиоустройство недоступно".into());
+                            }
+                        } else {
+                            window.set_library_status("Трек загружен, но запись в библиотеку не найдена".into());
+                        }
+                    }
+                    Err(error) => {
+                        window.set_is_playing(false);
+                        window.set_library_status(format!("Не удалось получить аудио: {error}").into());
+                    }
+                }
+            }
             while let Ok(event) = yandex_auth_rx.try_recv() {
                 match event {
                     YandexAuthEvent::Device {
@@ -1199,6 +1258,8 @@ fn run_app() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let queue_for_selection = Rc::clone(&playback_queue);
         let audio_player_for_selection = audio_player.clone();
+        let media_tx = provider_media_tx.clone();
+        let download_root = data_dir.join("downloads");
         let weak = window.as_weak();
         window.on_select_track(move |track_id| {
             let Some(window) = weak.upgrade() else {
@@ -1239,9 +1300,46 @@ fn run_app() -> anyhow::Result<()> {
                     } else {
                         window.set_library_status("Аудиоустройство вывода недоступно".into());
                     }
+                } else if matches!(
+                    track.get("source").and_then(serde_json::Value::as_str),
+                    Some("vk" | "yandex")
+                ) {
+                    let track_snapshot = track.clone();
+                    let playlist_snapshot = playlist_id.clone();
+                    let track_snapshot_id = track_id.to_string();
+                    let tx = media_tx.clone();
+                    let root = download_root.clone();
+                    window.set_is_playing(false);
+                    window.set_library_status(
+                        "Получаем поток провайдера и сохраняем трек для офлайн-воспроизведения…".into(),
+                    );
+                    let spawn_result = std::thread::Builder::new()
+                        .name("provider-track-playback".into())
+                        .spawn(move || {
+                            let cancellation = playlist_player_native::download::DownloadCancellation::default();
+                            let result = playlist_player_native::provider_media::download_track(
+                                &track_snapshot,
+                                &root,
+                                &playlist_snapshot,
+                                &track_snapshot_id,
+                                &cancellation,
+                            )
+                            .map(|downloaded| downloaded.path)
+                            .map_err(|error| format!("{error:#}"));
+                            if tx.send(ProviderMediaEvent {
+                                playlist_id: playlist_snapshot,
+                                track_id: track_snapshot_id,
+                                result,
+                            }).is_err() {
+                                tracing::debug!("provider playback result receiver was dropped");
+                            }
+                        });
+                    if let Err(error) = spawn_result {
+                        window.set_library_status(format!("Не удалось запустить загрузку: {error}").into());
+                    }
                 } else {
                     window.set_library_status(
-                        "Этот источник пока нельзя воспроизвести в нативной версии".into(),
+                        "Для воспроизведения этого трека сначала импортируйте аудиофайл".into(),
                     );
                 }
                 window.set_selected_track_id(track_id.clone());
