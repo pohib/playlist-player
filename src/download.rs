@@ -245,15 +245,11 @@ where
         let result = resolve(track).and_then(|source| {
             download_track(client, root, playlist_id, track_id, &source, cancellation)
         });
-        match result {
+        let downloaded_bytes = match result {
             Ok(downloaded) => {
-                progress(DownloadProgress {
-                    completed: index + 1,
-                    total: tracks.len(),
-                    track_id: track_id.to_owned(),
-                    downloaded_bytes: downloaded.bytes,
-                });
+                let bytes = downloaded.bytes;
                 report.downloaded.push(downloaded);
+                bytes
             }
             Err(error) => {
                 if cancellation.is_cancelled() {
@@ -264,8 +260,17 @@ where
                     track_id: track_id.to_owned(),
                     message: format!("{error:#}"),
                 });
+                0
             }
-        }
+        };
+        // Count failed attempts too, otherwise the UI progress bar stalls below
+        // 100% even though the sequential worker has finished its entire list.
+        progress(DownloadProgress {
+            completed: index + 1,
+            total: tracks.len(),
+            track_id: track_id.to_owned(),
+            downloaded_bytes,
+        });
     }
     report
 }
@@ -343,6 +348,27 @@ mod tests {
         let worker = cancellation.clone();
         cancellation.cancel();
         assert!(worker.is_cancelled());
+    }
+
+    #[test]
+    fn playlist_download_reports_progress_for_failed_tracks() {
+        let cancellation = DownloadCancellation::default();
+        let tracks = [Track("a"), Track("b")];
+        let mut updates = Vec::new();
+        let report = download_playlist(
+            &Client::new(),
+            Path::new("unused"),
+            "playlist",
+            &tracks,
+            &cancellation,
+            |_| anyhow::bail!("provider unavailable"),
+            |update| updates.push(update),
+        );
+        assert_eq!(report.failed.len(), 2);
+        assert_eq!(updates.len(), 2);
+        assert_eq!(updates[0].completed, 1);
+        assert_eq!(updates[1].completed, 2);
+        assert_eq!(updates[1].total, 2);
     }
 
     #[test]
