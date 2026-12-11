@@ -54,9 +54,6 @@ impl PlaybackQueue {
 
     pub fn next(&mut self) -> Option<&QueueTrack> {
         let index = self.current_order_index?;
-        if self.repeat == RepeatMode::One {
-            return self.current();
-        }
         let next = index + 1;
         if next < self.order.len() {
             self.current_order_index = Some(next);
@@ -66,6 +63,14 @@ impl PlaybackQueue {
             return None;
         }
         self.current()
+    }
+
+    /// Advances after EOF, honoring repeat-one without changing manual Next.
+    pub fn next_on_completion(&mut self) -> Option<&QueueTrack> {
+        if self.repeat == RepeatMode::One {
+            return self.current();
+        }
+        self.next()
     }
 
     pub fn previous(&mut self) -> Option<&QueueTrack> {
@@ -270,8 +275,8 @@ mod tests {
         assert_eq!(queue.next().map(|track| track.id.as_str()), Some("a"));
         assert_eq!(queue.previous().map(|track| track.id.as_str()), Some("c"));
         queue.set_repeat(RepeatMode::One);
-        assert_eq!(queue.next().map(|track| track.id.as_str()), Some("c"));
-        assert_eq!(queue.previous().map(|track| track.id.as_str()), Some("c"));
+        assert_eq!(queue.next_on_completion().map(|track| track.id.as_str()), Some("c"));
+        assert_eq!(queue.next().map(|track| track.id.as_str()), Some("a"));
     }
 
     #[test]
