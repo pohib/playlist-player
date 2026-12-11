@@ -645,7 +645,9 @@ fn run_app() -> anyhow::Result<()> {
         mpsc::channel::<Result<(String, Vec<serde_json::Value>), String>>();
     let (yandex_auth_tx, yandex_auth_rx) = mpsc::channel::<YandexAuthEvent>();
     let (provider_media_tx, provider_media_rx) = mpsc::channel::<ProviderMediaEvent>();
-    let playlist_download_cancellation = Rc::new(RefCell::new(None::<playlist_player_native::download::DownloadCancellation>));
+    let playlist_download_cancellation = Rc::new(RefCell::new(
+        None::<playlist_player_native::download::DownloadCancellation>,
+    ));
     let yandex_auth_busy = Rc::new(RefCell::new(false));
     let yandex_auth_busy_for_timer = Rc::clone(&yandex_auth_busy);
 
@@ -1342,7 +1344,11 @@ fn run_app() -> anyhow::Result<()> {
                     build_playback_queue(&model, &playlist_id, Some(track_id.as_str()));
                 *queue_for_selection.borrow_mut() = queue_tracks;
                 refresh_queue_view(&window, &model, &queue_for_selection.borrow());
-                if let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str).filter(|path| Path::new(path).is_file()) {
+                if let Some(path) = track
+                    .get("localPath")
+                    .and_then(serde_json::Value::as_str)
+                    .filter(|path| Path::new(path).is_file())
+                {
                     if let Some(player) = &audio_player_for_selection {
                         match player.borrow_mut().play(path) {
                             Ok(()) => window.set_is_playing(true),
@@ -1361,8 +1367,14 @@ fn run_app() -> anyhow::Result<()> {
                     track.get("source").and_then(serde_json::Value::as_str),
                     Some("vk" | "yandex")
                 ) {
-                    if track.get("localPath").and_then(serde_json::Value::as_str).is_some() {
-                        window.set_library_status("Локальная копия не найдена; загружаем трек заново…".into());
+                    if track
+                        .get("localPath")
+                        .and_then(serde_json::Value::as_str)
+                        .is_some()
+                    {
+                        window.set_library_status(
+                            "Локальная копия не найдена; загружаем трек заново…".into(),
+                        );
                     }
                     let track_snapshot = track.clone();
                     let playlist_snapshot = playlist_id.clone();
@@ -1545,29 +1557,45 @@ fn run_app() -> anyhow::Result<()> {
             }
             let tracks = {
                 let model = library.borrow();
-                model.all().iter()
-                    .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id.as_str()))
+                model
+                    .all()
+                    .iter()
+                    .find(|playlist| {
+                        playlist.get("id").and_then(serde_json::Value::as_str)
+                            == Some(playlist_id.as_str())
+                    })
                     .and_then(|playlist| playlist.get("tracks"))
                     .and_then(serde_json::Value::as_array)
-                    .map(|tracks| tracks.iter()
-                        .filter(|track| matches!(track.get("source").and_then(serde_json::Value::as_str), Some("vk" | "yandex")))
-                        .filter(|track| {
-                            let path = track.get("localPath").and_then(serde_json::Value::as_str);
-                            !path.is_some_and(|path| Path::new(path).is_file())
-                        })
-                        .cloned()
-                        .collect::<Vec<_>>())
+                    .map(|tracks| {
+                        tracks
+                            .iter()
+                            .filter(|track| {
+                                matches!(
+                                    track.get("source").and_then(serde_json::Value::as_str),
+                                    Some("vk" | "yandex")
+                                )
+                            })
+                            .filter(|track| {
+                                let path =
+                                    track.get("localPath").and_then(serde_json::Value::as_str);
+                                !path.is_some_and(|path| Path::new(path).is_file())
+                            })
+                            .cloned()
+                            .collect::<Vec<_>>()
+                    })
                     .unwrap_or_default()
             };
             if tracks.is_empty() {
-                window.set_library_status("В плейлисте нет онлайн-треков, требующих загрузки".into());
+                window
+                    .set_library_status("В плейлисте нет онлайн-треков, требующих загрузки".into());
                 return;
             }
             let cancellation = playlist_player_native::download::DownloadCancellation::default();
             *cancellation_slot.borrow_mut() = Some(cancellation.clone());
             window.set_playlist_download_in_progress(true);
             window.set_playlist_download_progress(0.0);
-            window.set_library_status(format!("Подготовка загрузки {} треков…", tracks.len()).into());
+            window
+                .set_library_status(format!("Подготовка загрузки {} треков…", tracks.len()).into());
             let tx = tx.clone();
             let root = root.clone();
             let playlist_snapshot = playlist_id.clone();
@@ -1593,11 +1621,14 @@ fn run_app() -> anyhow::Result<()> {
                             },
                         ),
                         Err(error) => {
-                            let mut report = playlist_player_native::download::PlaylistDownloadReport::default();
-                            report.failed.push(playlist_player_native::download::DownloadFailure {
-                                track_id: String::new(),
-                                message: format!("{error:#}"),
-                            });
+                            let mut report =
+                                playlist_player_native::download::PlaylistDownloadReport::default();
+                            report
+                                .failed
+                                .push(playlist_player_native::download::DownloadFailure {
+                                    track_id: String::new(),
+                                    message: format!("{error:#}"),
+                                });
                             report
                         }
                     };
@@ -1620,7 +1651,9 @@ fn run_app() -> anyhow::Result<()> {
             if let Some(cancellation) = cancellation_slot.borrow().as_ref() {
                 cancellation.cancel();
                 if let Some(window) = weak.upgrade() {
-                    window.set_library_status("Останавливаем загрузку после текущего сетевого шага…".into());
+                    window.set_library_status(
+                        "Останавливаем загрузку после текущего сетевого шага…".into(),
+                    );
                 }
             }
         });
