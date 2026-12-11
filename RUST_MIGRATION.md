@@ -43,7 +43,7 @@ branch remains the stable Electron release and is not modified by this work.
 7. [ ] Завершить аудит аудиодвижка и перенести оставшиеся состояния очереди и системные интеграции.
 8. [~] Базовые CRUD-операции библиотеки и плейлистов, сортировка, избранное и импорт локальных файлов реализованы; остаются полный набор действий и синхронизация.
 9. [~] Перенести provider metadata/import: VK public track/playlist links и Yandex public track/playlist/UUID links работают через общий importer; Yandex Device Flow, Credential Manager, token refresh и liked-tracks import реализованы. Yandex account-playlist discovery добавлен на уровне API; UI workflow ещё не подключён.
-10. [~] Provider stream resolvers и общий cancellable download/HLS engine реализованы как отдельные модули; UI, audio-engine integration, library localPath updates и офлайн playback ещё не связаны в единый пользовательский сценарий.
+10. [~] Provider resolver подключён к download-before-play: выбранный VK/Yandex-трек скачивается в native cache, localPath сохраняется в исходной записи библиотеки, после чего файл воспроизводится через AudioPlayer и доступен офлайн. Для плейлиста подключены последовательная фоновая загрузка, progress events, отмена и фиксация всех завершённых файлов; повторная загрузка пропускает существующие локальные копии. Не реализованы true streaming/buffering, менеджер повторных попыток и перенос старого Electron offline cache.
 11. [ ] Перенести DSP/EQ, FFT и визуализаторы с проверкой производительности.
 12. [ ] Перенести остальные функции, настройки и интеграцию с Windows; затем выполнить полный функциональный аудит.
 
@@ -98,9 +98,11 @@ Local file/folder import and embedded cover management have a first native imple
 | Авторизация | Анонимная web/API-сессия | OAuth Device Flow + Windows Credential Manager |
 | Обновление токена | Анонимный токен обновляется клиентом по сроку | Refresh token поддержан |
 | Получение URL потока | API audio streams + web reload fallback | Authenticated download-info + signed MP3 URL |
-| Воспроизведение потока в native audio engine | Не подключено | Не подключено |
-| Загрузка | Resolver совместим с общим download engine | Resolver совместим с общим download engine |
+| Воспроизведение потока в native audio engine | Download-before-play через native AudioPlayer | Download-before-play через native AudioPlayer |
+| Загрузка | Одиночная и пакетная загрузка с прогрессом/отменой | Одиночная и пакетная загрузка с прогрессом/отменой |
 | HLS | Общий AES-128/MPEG-TS download path | Общий AES-128/MPEG-TS download path |
-| Прогресс/отмена в UI и запись в библиотеку | Не подключено | Не подключено |
+| Прогресс/отмена в UI и запись в библиотеку | Подключено для плейлистов; single-track download сохраняет localPath | Подключено для плейлистов; single-track download сохраняет localPath |
 
 VK profile/audio-wall import intentionally remains unsupported to match the product's link-only scope: individual tracks and public playlists only.
+
+Provider playback currently downloads the selected item before starting the native audio player; it is not direct streaming. Playlist downloads run sequentially in a background worker, expose progress and cancellation, skip existing local files, and persist every completed item even if the remaining queue is cancelled.
