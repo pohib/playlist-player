@@ -1311,12 +1311,14 @@ fn run_app() -> anyhow::Result<()> {
                     let root = download_root.clone();
                     window.set_is_playing(false);
                     window.set_library_status(
-                        "Получаем поток провайдера и сохраняем трек для офлайн-воспроизведения…".into(),
+                        "Получаем поток провайдера и сохраняем трек для офлайн-воспроизведения…"
+                            .into(),
                     );
                     let spawn_result = std::thread::Builder::new()
                         .name("provider-track-playback".into())
                         .spawn(move || {
-                            let cancellation = playlist_player_native::download::DownloadCancellation::default();
+                            let cancellation =
+                                playlist_player_native::download::DownloadCancellation::default();
                             let result = playlist_player_native::provider_media::download_track(
                                 &track_snapshot,
                                 &root,
@@ -1326,16 +1328,21 @@ fn run_app() -> anyhow::Result<()> {
                             )
                             .map(|downloaded| downloaded.path)
                             .map_err(|error| format!("{error:#}"));
-                            if tx.send(ProviderMediaEvent {
-                                playlist_id: playlist_snapshot,
-                                track_id: track_snapshot_id,
-                                result,
-                            }).is_err() {
+                            if tx
+                                .send(ProviderMediaEvent {
+                                    playlist_id: playlist_snapshot,
+                                    track_id: track_snapshot_id,
+                                    result,
+                                })
+                                .is_err()
+                            {
                                 tracing::debug!("provider playback result receiver was dropped");
                             }
                         });
                     if let Err(error) = spawn_result {
-                        window.set_library_status(format!("Не удалось запустить загрузку: {error}").into());
+                        window.set_library_status(
+                            format!("Не удалось запустить загрузку: {error}").into(),
+                        );
                     }
                 } else {
                     window.set_library_status(

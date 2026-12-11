@@ -13,7 +13,9 @@ use crate::{
 fn valid_identifier(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 200
-        && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
 }
 
 fn yandex_access_token() -> Result<String> {
@@ -44,7 +46,9 @@ fn yandex_access_token() -> Result<String> {
 pub fn resolve_track(track: &Value) -> Result<download::ResolvedAudio> {
     match track.get("source").and_then(Value::as_str) {
         Some("vk") => {
-            let audio_id = track.get("vkAudioId").and_then(Value::as_str)
+            let audio_id = track
+                .get("vkAudioId")
+                .and_then(Value::as_str)
                 .context("У трека VK отсутствует исходный audio ID")?;
             if !valid_identifier(audio_id) {
                 bail!("Некорректный исходный audio ID VK");
@@ -52,13 +56,16 @@ pub fn resolve_track(track: &Value) -> Result<download::ResolvedAudio> {
             VkClient::new()?.resolve_audio(audio_id)
         }
         Some("yandex") => {
-            let id = track.get("ymId").and_then(Value::as_str)
+            let id = track
+                .get("ymId")
+                .and_then(Value::as_str)
                 .context("У трека Яндекс Музыки отсутствует исходный track ID")?;
             if !id.bytes().all(|b| b.is_ascii_digit()) || id.is_empty() {
                 bail!("Некорректный исходный track ID Яндекс Музыки");
             }
             YandexClient::new(yandex_access_token()?)?.resolve_audio(
-                id.parse().context("Некорректный числовой ID Яндекс Музыки")?
+                id.parse()
+                    .context("Некорректный числовой ID Яндекс Музыки")?,
             )
         }
         Some(source) => bail!("Источник {source} не поддерживает потоковое разрешение"),
