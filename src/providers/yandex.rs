@@ -214,6 +214,24 @@ impl YandexClient {
         Ok((title, tracks))
     }
 
+    /// Fetch the authenticated account's "Liked tracks" playlist.
+    /// The account UID is resolved from the API instead of being cached in preferences.
+    pub fn fetch_liked_tracks(&self) -> Result<(String, Vec<Value>)> {
+        if self.access_token.trim().is_empty() {
+            bail!("Для импорта «Мне нравится» необходимо подключить аккаунт Яндекса");
+        }
+        let status = self.request("/account/status")?;
+        let uid = status
+            .pointer("/account/uid")
+            .or_else(|| status.pointer("/user/uid"))
+            .and_then(Value::as_u64)
+            .context("Яндекс не вернул UID авторизованного аккаунта")?;
+        let result = self.request(&format!("/users/{uid}/likes/tracks"))?;
+        let playlist = result.get("playlist").cloned().unwrap_or(result);
+        let (title, tracks) = self.normalize_playlist(playlist)?;
+        Ok(("Мне нравится".to_owned(), tracks))
+    }
+
     pub fn resolve_audio(&self, track_id: u64) -> Result<ResolvedAudio> {
         let info = self.request(&format!("/tracks/{track_id}/download-info"))?;
         let entries = info
