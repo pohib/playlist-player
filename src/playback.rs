@@ -13,45 +13,112 @@ pub struct QueueTrack {
     pub path: PathBuf,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RepeatMode {
+    #[default]
+    Off,
+    All,
+    One,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PlaybackQueue {
     tracks: Vec<QueueTrack>,
-    current: Option<usize>,
+    order: Vec<usize>,
+    current_order_index: Option<usize>,
+    repeat: RepeatMode,
+    shuffle: bool,
 }
 
 impl PlaybackQueue {
     pub fn replace(&mut self, tracks: Vec<QueueTrack>, selected_id: Option<&str>) {
         self.tracks = tracks;
-        self.current = selected_id
+        self.order = (0..self.tracks.len()).collect();
+        self.shuffle = false;
+        self.current_order_index = selected_id
             .and_then(|id| self.tracks.iter().position(|track| track.id == id))
-            .or_else(|| (!self.tracks.is_empty()).then_some(0));
+            .and_then(|track_index| self.order.iter().position(|&index| index == track_index))
+            .or_else(|| (!self.order.is_empty()).then_some(0));
     }
 
     pub fn current(&self) -> Option<&QueueTrack> {
-        self.current.and_then(|index| self.tracks.get(index))
+        let track_index = *self.order.get(self.current_order_index?)?;
+        self.tracks.get(track_index)
     }
 
     pub fn select(&mut self, id: &str) -> Option<&QueueTrack> {
-        self.current = self.tracks.iter().position(|track| track.id == id);
+        let track_index = self.tracks.iter().position(|track| track.id == id)?;
+        self.current_order_index = self.order.iter().position(|&index| index == track_index);
         self.current()
     }
 
     pub fn next(&mut self) -> Option<&QueueTrack> {
-        let index = self.current?;
-        if index + 1 >= self.tracks.len() {
+        let index = self.current_order_index?;
+        if self.repeat == RepeatMode::One {
+            return self.current();
+        }
+        let next = index + 1;
+        if next < self.order.len() {
+            self.current_order_index = Some(next);
+        } else if self.repeat == RepeatMode::All && !self.order.is_empty() {
+            self.current_order_index = Some(0);
+        } else {
             return None;
         }
-        self.current = Some(index + 1);
         self.current()
     }
 
     pub fn previous(&mut self) -> Option<&QueueTrack> {
-        let index = self.current?;
-        if index == 0 {
+        let index = self.current_order_index?;
+        if self.repeat == RepeatMode::One {
+            return self.current();
+        }
+        if index > 0 {
+            self.current_order_index = Some(index - 1);
+        } else if self.repeat == RepeatMode::All && !self.order.is_empty() {
+            self.current_order_index = Some(self.order.len() - 1);
+        } else {
             return None;
         }
-        self.current = Some(index - 1);
         self.current()
+    }
+
+    pub fn set_repeat(&mut self, mode: RepeatMode) {
+        self.repeat = mode;
+    }
+
+    pub fn repeat(&self) -> RepeatMode {
+        self.repeat
+    }
+
+    pub fn set_shuffle(&mut self, enabled: bool, seed: u64) {
+        if enabled == self.shuffle || self.order.len() < 2 {
+            self.shuffle = enabled;
+            return;
+        }
+        let current_track = self.current().map(|track| track.id.clone());
+        self.order = (0..self.tracks.len()).collect();
+        if enabled {
+            // Fisher-Yates with a local xorshift PRNG keeps the queue deterministic
+            // in tests and avoids pulling randomness into the audio hot path.
+            let mut state = seed.max(1);
+            for index in (1..self.order.len()).rev() {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                let swap = (state as usize) % (index + 1);
+                self.order.swap(index, swap);
+            }
+        }
+        self.shuffle = enabled;
+        self.current_order_index = current_track
+            .as_deref()
+            .and_then(|id| self.tracks.iter().position(|track| track.id == id))
+            .and_then(|track_index| self.order.iter().position(|&index| index == track_index));
+    }
+
+    pub fn is_shuffled(&self) -> bool {
+        self.shuffle
     }
 
     pub fn tracks(&self) -> &[QueueTrack] {
@@ -160,7 +227,7 @@ impl AudioPlayer {
 
 #[cfg(test)]
 mod tests {
-    use super::{PlaybackQueue, QueueTrack};
+    use super::{PlaybackQueue, QueueTrack, RepeatMode};
     use std::path::PathBuf;
 
     fn tracks() -> Vec<QueueTrack> {
@@ -195,4 +262,42 @@ mod tests {
         assert_eq!(queue.current(), None);
         assert_eq!(queue.next(), None);
     }
+    #[test]
+    fn repeat_all_wraps_in_both_directions_and_repeat_one_holds_track() {
+        let mut queue = PlaybackQueue::default();
+        queue.replace(tracks(), Some("c"));
+        queue.set_repeat(RepeatMode::All);
+        assert_eq!(queue.next().map(|track| track.id.as_str()), Some("a"));
+        assert_eq!(queue.previous().map(|track| track.id.as_str()), Some("c"));
+        queue.set_repeat(RepeatMode::One);
+        assert_eq!(queue.next().map(|track| track.id.as_str()), Some("c"));
+        assert_eq!(queue.previous().map(|track| track.id.as_str()), Some("c"));
+    }
+
+    #[test]
+    fn shuffle_preserves_current_track_and_can_be_disabled() {
+        let mut queue = PlaybackQueue::default();
+        queue.replace(tracks(), Some("b"));
+        queue.set_shuffle(true, 42);
+        assert!(queue.is_shuffled());
+        assert_eq!(queue.current().map(|track| track.id.as_str()), Some("b"));
+        let shuffled_order = queue.order.clone();
+        queue.set_shuffle(false, 42);
+        assert!(!queue.is_shuffled());
+        assert_eq!(queue.current().map(|track| track.id.as_str()), Some("b"));
+        assert_eq!(queue.order, vec![0, 1, 2]);
+        assert_eq!(shuffled_order.len(), 3);
+    }
+
+    #[test]
+    fn shuffle_is_repeatable_for_same_seed() {
+        let mut first = PlaybackQueue::default();
+        let mut second = PlaybackQueue::default();
+        first.replace(tracks(), Some("a"));
+        second.replace(tracks(), Some("a"));
+        first.set_shuffle(true, 1234);
+        second.set_shuffle(true, 1234);
+        assert_eq!(first.order, second.order);
+    }
+
 }
