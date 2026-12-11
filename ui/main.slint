@@ -200,6 +200,7 @@ export component AppWindow inherits Window {
     callback import_provider_link(string);
     callback yandex_connect();
     callback yandex_import_likes();
+    callback yandex_disconnect();
     callback import_files_to_playlist(string);
     callback confirm_import(string, string);
     callback cancel_import();
@@ -862,6 +863,10 @@ VerticalLayout {
                                 GlassButton {
                                     accent: root.theme_accent; label: "Импортировать «Мне нравится»";
                                     quiet: true; clicked => { root.yandex_import_likes(); }
+                                }
+                                GlassButton {
+                                    accent: root.theme_accent; label: "Отключить";
+                                    danger: true; quiet: true; clicked => { root.yandex_disconnect(); }
                                 }
                             }
                         }
