@@ -26,6 +26,8 @@ const MIN_AUDIO_BYTES: u64 = 4 * 1024;
 pub struct ResolvedAudio {
     pub url: String,
     pub headers: HashMap<String, String>,
+    /// Provider marked the URL as an HLS playlist (or it ends in .m3u8).
+    pub hls: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -96,6 +98,30 @@ pub fn download_track(
         bail!("Загрузка отменена");
     }
 
+    let directory = root.join(playlist_id);
+    fs::create_dir_all(&directory)
+        .with_context(|| format!("Не удалось создать каталог {}", directory.display()))?;
+
+    if source.hls || source.url.to_ascii_lowercase().contains(".m3u8") {
+        let destination = crate::hls::download_hls(
+            client,
+            &source.url,
+            &source.headers,
+            &directory.join(track_id),
+            &cancellation.0,
+        )?;
+        let bytes = fs::metadata(&destination)?.len();
+        if bytes < MIN_AUDIO_BYTES {
+            let _ = fs::remove_file(&destination);
+            bail!("HLS вернул слишком маленький или пустой аудиофайл");
+        }
+        return Ok(DownloadedTrack {
+            track_id: track_id.to_owned(),
+            path: destination,
+            bytes,
+        });
+    }
+
     let mut request = client.get(&source.url);
     for (name, value) in &source.headers {
         request = request.header(name, value);
@@ -127,9 +153,6 @@ pub fn download_track(
         bail!("Аудиофайл превышает ограничение 512 МБ");
     }
 
-    let directory = root.join(playlist_id);
-    fs::create_dir_all(&directory)
-        .with_context(|| format!("Не удалось создать каталог {}", directory.display()))?;
     let destination = directory.join(format!("{track_id}.{extension}"));
     let temporary = directory.join(format!(".{track_id}.{}.part", Uuid::new_v4()));
     let result = write_response(&mut response, &temporary, cancellation);
