@@ -623,6 +623,7 @@ fn run_app() -> anyhow::Result<()> {
         mpsc::channel::<Result<(String, Vec<serde_json::Value>), String>>();
     let (yandex_auth_tx, yandex_auth_rx) = mpsc::channel::<YandexAuthEvent>();
     let yandex_auth_busy = Rc::new(RefCell::new(false));
+    let yandex_auth_busy_for_timer = Rc::clone(&yandex_auth_busy);
 
     // Metadata probing and cover extraction run off the UI thread. A lightweight
     // Slint timer only polls the result channel; all model and widget mutations
@@ -650,7 +651,7 @@ fn run_app() -> anyhow::Result<()> {
                         }
                     }
                     YandexAuthEvent::Connected => {
-                        *yandex_auth_busy.borrow_mut() = false;
+                        *yandex_auth_busy_for_timer.borrow_mut() = false;
                         if let Some(window) = import_window.upgrade() {
                             window.set_yandex_auth_code("".into());
                             window.set_yandex_auth_url("".into());
