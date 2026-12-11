@@ -252,10 +252,23 @@ enum YandexAuthEvent {
     Failed(String),
 }
 
-struct ProviderMediaEvent {
-    playlist_id: String,
-    track_id: String,
-    result: Result<PathBuf, String>,
+enum ProviderMediaEvent {
+    Single {
+        playlist_id: String,
+        track_id: String,
+        result: Result<PathBuf, String>,
+    },
+    PlaylistProgress {
+        playlist_id: String,
+        completed: usize,
+        total: usize,
+        track_id: String,
+        downloaded_bytes: u64,
+    },
+    PlaylistFinished {
+        playlist_id: String,
+        report: playlist_player_native::download::PlaylistDownloadReport,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -632,6 +645,7 @@ fn run_app() -> anyhow::Result<()> {
         mpsc::channel::<Result<(String, Vec<serde_json::Value>), String>>();
     let (yandex_auth_tx, yandex_auth_rx) = mpsc::channel::<YandexAuthEvent>();
     let (provider_media_tx, provider_media_rx) = mpsc::channel::<ProviderMediaEvent>();
+    let playlist_download_cancellation = Rc::new(RefCell::new(None::<playlist_player_native::download::DownloadCancellation>));
     let yandex_auth_busy = Rc::new(RefCell::new(false));
     let yandex_auth_busy_for_timer = Rc::clone(&yandex_auth_busy);
 
@@ -653,51 +667,88 @@ fn run_app() -> anyhow::Result<()> {
         move || {
             while let Ok(event) = provider_media_rx.try_recv() {
                 let Some(window) = import_window.upgrade() else { continue };
-                match event.result {
-                    Ok(path) => {
-                        let mut model = import_library.borrow_mut();
-                        let path_text = path.to_string_lossy().to_string();
-                        if model.set_downloaded_path(
-                            &event.playlist_id,
-                            &event.track_id,
-                            &path_text,
-                            None,
-                        ) {
-                            persist(&model, &import_data_dir);
-                            let next_queue = build_playback_queue(
-                                &model,
-                                &event.playlist_id,
-                                Some(&event.track_id),
-                            );
-                            let queue_for_view = next_queue.clone();
-                            *provider_playback_queue.borrow_mut() = next_queue;
-                            refresh_queue_view(&window, &model, &queue_for_view);
-                            if let Some(player) = &provider_audio_player {
-                                match player.borrow_mut().play(&path) {
-                                    Ok(()) => {
-                                        window.set_is_playing(true);
-                                        window.set_playback_progress(0.0);
-                                        window.set_library_status(
-                                            "Трек загружен и воспроизводится; доступен офлайн".into(),
-                                        );
+                match event {
+                    ProviderMediaEvent::Single { playlist_id, track_id, result } => {
+                        match result {
+                            Ok(path) => {
+                                let mut model = import_library.borrow_mut();
+                                let path_text = path.to_string_lossy().to_string();
+                                if model.set_downloaded_path(&playlist_id, &track_id, &path_text, None) {
+                                    persist(&model, &import_data_dir);
+                                    // A slow provider request must not steal playback after the
+                                    // user has selected another track or opened another playlist.
+                                    let still_selected = window.get_selected_playlist_id() == playlist_id
+                                        && window.get_selected_track_id() == track_id;
+                                    if still_selected {
+                                        let next_queue = build_playback_queue(&model, &playlist_id, Some(&track_id));
+                                        let queue_for_view = next_queue.clone();
+                                        *provider_playback_queue.borrow_mut() = next_queue;
+                                        refresh_queue_view(&window, &model, &queue_for_view);
+                                        if let Some(player) = &provider_audio_player {
+                                            match player.borrow_mut().play(&path) {
+                                                Ok(()) => {
+                                                    window.set_is_playing(true);
+                                                    window.set_playback_progress(0.0);
+                                                    window.set_library_status("Трек загружен и воспроизводится; доступен офлайн".into());
+                                                }
+                                                Err(error) => {
+                                                    window.set_is_playing(false);
+                                                    window.set_library_status(format!("Трек загружен, но воспроизведение не удалось: {error}").into());
+                                                }
+                                            }
+                                        } else {
+                                            window.set_library_status("Трек загружен, но аудиоустройство недоступно".into());
+                                        }
                                     }
-                                    Err(error) => {
-                                        window.set_is_playing(false);
-                                        window.set_library_status(
-                                            format!("Трек загружен, но воспроизведение не удалось: {error}").into(),
-                                        );
-                                    }
+                                } else {
+                                    window.set_library_status("Трек загружен, но запись в библиотеку не найдена".into());
                                 }
-                            } else {
-                                window.set_library_status("Трек загружен, но аудиоустройство недоступно".into());
                             }
-                        } else {
-                            window.set_library_status("Трек загружен, но запись в библиотеку не найдена".into());
+                            Err(error) => {
+                                if window.get_selected_playlist_id() == playlist_id
+                                    && window.get_selected_track_id() == track_id
+                                {
+                                    window.set_is_playing(false);
+                                    window.set_library_status(format!("Не удалось получить аудио: {error}").into());
+                                }
+                            }
                         }
                     }
-                    Err(error) => {
-                        window.set_is_playing(false);
-                        window.set_library_status(format!("Не удалось получить аудио: {error}").into());
+                    ProviderMediaEvent::PlaylistProgress { playlist_id, completed, total, track_id, downloaded_bytes } => {
+                        if window.get_selected_playlist_id() == playlist_id {
+                            let mib = downloaded_bytes as f64 / (1024.0 * 1024.0);
+                            window.set_library_status(format!(
+                                "Загрузка плейлиста: {completed}/{total} · {} · {mib:.1} МБ",
+                                track_id
+                            ).into());
+                        }
+                    }
+                    ProviderMediaEvent::PlaylistFinished { playlist_id, report } => {
+                        let mut model = import_library.borrow_mut();
+                        let mut saved = 0usize;
+                        for downloaded in &report.downloaded {
+                            let path = downloaded.path.to_string_lossy().to_string();
+                            if model.set_downloaded_path(&playlist_id, &downloaded.track_id, &path, None) {
+                                saved += 1;
+                            }
+                        }
+                        if saved > 0 {
+                            persist(&model, &import_data_dir);
+                        }
+                        if window.get_selected_playlist_id() == playlist_id {
+                            refresh_window(&window, &model, Some(&playlist_id));
+                        }
+                        let failed = report.failed.len();
+                        let status = if report.cancelled {
+                            format!("Загрузка остановлена: сохранено {saved}, ошибок {failed}")
+                        } else if failed == 0 {
+                            format!("Плейлист загружен офлайн: {saved} треков")
+                        } else {
+                            format!("Загрузка завершена: сохранено {saved}, ошибок {failed}")
+                        };
+                        window.set_library_status(status.into());
+                        window.set_playlist_download_in_progress(false);
+                        window.set_playlist_download_progress(0.0);
                     }
                 }
             }
@@ -1329,7 +1380,7 @@ fn run_app() -> anyhow::Result<()> {
                             .map(|downloaded| downloaded.path)
                             .map_err(|error| format!("{error:#}"));
                             if tx
-                                .send(ProviderMediaEvent {
+                                .send(ProviderMediaEvent::Single {
                                     playlist_id: playlist_snapshot,
                                     track_id: track_snapshot_id,
                                     result,
