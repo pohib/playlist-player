@@ -2,7 +2,7 @@
 
 use playlist_player_native::{
     library::{Library, FAVORITES_ID},
-    playback::AudioPlayer,
+    playback::{AudioPlayer, PlaybackQueue, QueueTrack, RepeatMode},
     storage, AppWindow, PlaylistInfo, TrackInfo,
 };
 use serde_json::json;
@@ -265,36 +265,34 @@ fn import_audio_paths(
     (tracks, errors)
 }
 
-fn adjacent_local_track(
-    library: &Library,
-    playlist_id: &str,
-    current_track_id: &str,
-    direction: isize,
-) -> Option<serde_json::Value> {
+fn build_playback_queue(library: &Library, playlist_id: &str, selected_id: Option<&str>) -> PlaybackQueue {
     let tracks = library
         .all()
         .iter()
-        .find(|playlist| {
-            playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id)
-        })?
-        .get("tracks")?
-        .as_array()?;
-    let current = tracks.iter().position(|track| {
-        track.get("id").and_then(serde_json::Value::as_str) == Some(current_track_id)
-    })? as isize;
-    let mut index = current + direction;
-    while index >= 0 && (index as usize) < tracks.len() {
-        let track = &tracks[index as usize];
-        if track
-            .get("localPath")
-            .and_then(serde_json::Value::as_str)
-            .is_some()
-        {
-            return Some(track.clone());
-        }
-        index += direction;
-    }
-    None
+        .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id))
+        .and_then(|playlist| playlist.get("tracks"))
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|track| {
+            Some(QueueTrack {
+                id: track.get("id")?.as_str()?.to_owned(),
+                path: PathBuf::from(track.get("localPath")?.as_str()?),
+            })
+        })
+        .collect();
+    let mut queue = PlaybackQueue::default();
+    queue.replace(tracks, selected_id);
+    queue
+}
+
+fn queue_track_metadata(library: &Library, playlist_id: &str, track_id: &str) -> Option<serde_json::Value> {
+    library.all().iter()
+        .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id))?
+        .get("tracks")?.as_array()?
+        .iter()
+        .find(|track| track.get("id").and_then(serde_json::Value::as_str) == Some(track_id))
+        .cloned()
 }
 
 fn persist(library: &Library, data_dir: &std::path::Path) {
@@ -390,58 +388,36 @@ fn main() {
 
 fn navigate_local_track(
     library: &Rc<RefCell<Library>>,
+    queue: &Rc<RefCell<PlaybackQueue>>,
     audio_player: &Option<Rc<RefCell<AudioPlayer>>>,
     weak: &slint::Weak<AppWindow>,
     direction: isize,
 ) {
-    let Some(window) = weak.upgrade() else {
-        return;
-    };
+    let Some(window) = weak.upgrade() else { return; };
     let playlist_id = window.get_selected_playlist_id().to_string();
-    let current_id = window.get_selected_track_id().to_string();
+    let track = {
+        let mut queue = queue.borrow_mut();
+        let selected = if direction > 0 { queue.next() } else { queue.previous() };
+        selected.map(|entry| (entry.id.clone(), entry.path.clone()))
+    };
+    let Some((track_id, path)) = track else {
+        window.set_is_playing(false);
+        return;
+    };
     let model = library.borrow();
-    let Some(track) = adjacent_local_track(&model, &playlist_id, &current_id, direction) else {
-        return;
-    };
-    let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str) else {
-        return;
-    };
+    let Some(metadata) = queue_track_metadata(&model, &playlist_id, &track_id) else { return; };
     let Some(player) = audio_player else {
         window.set_library_status("Аудиоустройство вывода недоступно".into());
         return;
     };
-    match player.borrow_mut().play(path) {
+    match player.borrow_mut().play(&path) {
         Ok(()) => {
             window.set_is_playing(true);
-            window.set_selected_track_id(
-                track
-                    .get("id")
-                    .and_then(serde_json::Value::as_str)
-                    .unwrap_or_default()
-                    .into(),
-            );
-            window.set_selected_track_title(
-                track
-                    .get("title")
-                    .and_then(serde_json::Value::as_str)
-                    .unwrap_or("")
-                    .into(),
-            );
-            window.set_selected_track_artist(
-                track
-                    .get("artist")
-                    .and_then(serde_json::Value::as_str)
-                    .unwrap_or("")
-                    .into(),
-            );
-            window.set_selected_track_cover(
-                track
-                    .get("customCoverPath")
-                    .or_else(|| track.get("coverPath"))
-                    .and_then(serde_json::Value::as_str)
-                    .map(cached_cover_image)
-                    .unwrap_or_default(),
-            );
+            window.set_selected_track_id(track_id);
+            window.set_selected_track_title(metadata.get("title").and_then(serde_json::Value::as_str).unwrap_or("").into());
+            window.set_selected_track_artist(metadata.get("artist").and_then(serde_json::Value::as_str).unwrap_or("").into());
+            window.set_selected_track_cover(metadata.get("customCoverPath").or_else(|| metadata.get("coverPath"))
+                .and_then(serde_json::Value::as_str).map(cached_cover_image).unwrap_or_default());
         }
         Err(error) => {
             window.set_is_playing(false);
@@ -484,6 +460,7 @@ fn run_app() -> anyhow::Result<()> {
         "native library loaded"
     );
 
+    let playback_queue = Rc::new(RefCell::new(PlaybackQueue::default()));
     let audio_player = match AudioPlayer::new() {
         Ok(player) => Some(Rc::new(RefCell::new(player))),
         Err(error) => {
@@ -772,20 +749,22 @@ fn run_app() -> anyhow::Result<()> {
     }
     for (direction, is_previous) in [(-1isize, true), (1isize, false)] {
         let library = Rc::clone(&library);
+        let queue = Rc::clone(&playback_queue);
         let audio_player = audio_player.clone();
         let weak = window.as_weak();
         if is_previous {
             window.on_previous_track(move || {
-                navigate_local_track(&library, &audio_player, &weak, direction);
+                navigate_local_track(&library, &queue, &audio_player, &weak, direction);
             });
         } else {
             window.on_next_track(move || {
-                navigate_local_track(&library, &audio_player, &weak, direction);
+                navigate_local_track(&library, &queue, &audio_player, &weak, direction);
             });
         }
     }
     {
         let library = Rc::clone(&library);
+        let queue_for_selection = Rc::clone(&playback_queue);
         let audio_player_for_selection = audio_player.clone();
         let weak = window.as_weak();
         window.on_select_track(move |track_id| {
@@ -808,6 +787,8 @@ fn run_app() -> anyhow::Result<()> {
                     })
                 });
             if let Some(track) = track {
+                let queue_tracks = build_playback_queue(&model, &playlist_id, Some(track_id.as_str()));
+                *queue_for_selection.borrow_mut() = queue_tracks;
                 if let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str) {
                     if let Some(player) = &audio_player_for_selection {
                         match player.borrow_mut().play(path) {
@@ -1115,6 +1096,7 @@ fn run_app() -> anyhow::Result<()> {
     let completion_timer = slint::Timer::default();
     if let Some(player) = audio_player.clone() {
         let library_for_completion = Rc::clone(&library);
+        let queue_for_completion = Rc::clone(&playback_queue);
         let weak = window.as_weak();
         completion_timer.start(
             slint::TimerMode::Repeated,
@@ -1126,6 +1108,7 @@ fn run_app() -> anyhow::Result<()> {
                 }
                 navigate_local_track(
                     &library_for_completion,
+                    &queue_for_completion,
                     &Some(Rc::clone(&player)),
                     &weak,
                     1,
