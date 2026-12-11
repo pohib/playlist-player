@@ -116,8 +116,9 @@ pub fn download_track(
         .trim()
         .to_ascii_lowercase();
 
-    let extension = audio_extension(&content_type)
-        .ok_or_else(|| anyhow::anyhow!("Источник вернул неподдерживаемый тип содержимого: {content_type}"))?;
+    let extension = audio_extension(&content_type).ok_or_else(|| {
+        anyhow::anyhow!("Источник вернул неподдерживаемый тип содержимого: {content_type}")
+    })?;
 
     if response
         .content_length()
@@ -178,7 +179,9 @@ fn write_response(
         if cancellation.is_cancelled() {
             bail!("Загрузка отменена");
         }
-        let read = response.read(&mut buffer).context("Ошибка чтения аудиопотока")?;
+        let read = response
+            .read(&mut buffer)
+            .context("Ошибка чтения аудиопотока")?;
         if read == 0 {
             break;
         }
