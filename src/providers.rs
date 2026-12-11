@@ -7,6 +7,7 @@ use url::Url;
 
 pub mod vk;
 pub mod yandex;
+pub mod yandex_oauth;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProviderLink {
