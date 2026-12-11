@@ -825,7 +825,7 @@ fn run_app() -> anyhow::Result<()> {
             });
         } else {
             window.on_next_track(move || {
-                navigate_local_track(&library, &queue, &audio_player, &weak, direction);
+                navigate_local_track(&library, &queue, &audio_player, &weak, direction, false);
             });
         }
     }
