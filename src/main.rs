@@ -3,7 +3,7 @@
 use playlist_player_native::{
     library::{Library, FAVORITES_ID},
     playback::{AudioPlayer, PlaybackQueue, QueueTrack, RepeatMode, SleepTimer, SleepTimerMode},
-    storage, AppWindow, PlaylistInfo, TrackInfo,
+    storage, AppWindow, PlaylistInfo, QueueItemInfo, TrackInfo,
 };
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -308,6 +308,46 @@ fn queue_track_metadata(
         .iter()
         .find(|track| track.get("id").and_then(serde_json::Value::as_str) == Some(track_id))
         .cloned()
+}
+
+fn refresh_queue_view(window: &AppWindow, library: &Library, queue: &PlaybackQueue) {
+    let current_index = queue.current_index();
+    let items = queue
+        .ordered_tracks()
+        .enumerate()
+        .map(|(index, queued)| {
+            let metadata = library.all().iter().find_map(|playlist| {
+                playlist
+                    .get("tracks")
+                    .and_then(serde_json::Value::as_array)
+                    .and_then(|tracks| tracks.iter().find(|track| {
+                        track.get("id").and_then(serde_json::Value::as_str)
+                            == Some(queued.id.as_str())
+                    }))
+            });
+            let duration = metadata
+                .and_then(|track| track.get("duration"))
+                .and_then(serde_json::Value::as_u64)
+                .map(format_duration)
+                .unwrap_or_else(|| "--:--".to_owned());
+            QueueItemInfo {
+                id: queued.id.clone().into(),
+                title: metadata
+                    .and_then(|track| track.get("title"))
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_else(|| queued.path.file_stem().and_then(|v| v.to_str()).unwrap_or("Без названия"))
+                    .into(),
+                artist: metadata
+                    .and_then(|track| track.get("artist"))
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("Неизвестный исполнитель")
+                    .into(),
+                duration: duration.into(),
+                is_current: current_index == Some(index),
+            }
+        })
+        .collect::<Vec<_>>();
+    window.set_queue_items(ModelRc::new(VecModel::from(items)));
 }
 
 fn persist(library: &Library, data_dir: &std::path::Path) {
@@ -687,6 +727,7 @@ fn run_app() -> anyhow::Result<()> {
             let model = library.borrow();
             *queue.borrow_mut() = build_playback_queue(&model, id.as_str(), None);
             if let Some(window) = weak.upgrade() {
+                refresh_queue_view(&window, &model, &queue.borrow());
                 window.set_selected_track_id("".into());
                 window.set_selected_track_title("".into());
                 window.set_selected_track_artist("".into());
@@ -884,6 +925,103 @@ fn run_app() -> anyhow::Result<()> {
         });
     }
 
+    {
+        let queue = Rc::clone(&playback_queue);
+        let library = Rc::clone(&library);
+        let weak = window.as_weak();
+        window.on_queue_add_selected(move |play_next| {
+            let Some(window) = weak.upgrade() else { return; };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let track_id = window.get_selected_track_id().to_string();
+            if track_id.is_empty() { return; }
+            let model = library.borrow();
+            let Some(track) = queue_track_metadata(&model, &playlist_id, &track_id) else { return; };
+            let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str) else {
+                window.set_library_status("В очередь пока можно добавлять только локальные аудиофайлы".into());
+                return;
+            };
+            let item = QueueTrack { id: track_id, path: PathBuf::from(path) };
+            if play_next { queue.borrow_mut().play_next(item); } else { queue.borrow_mut().enqueue(item); }
+            refresh_queue_view(&window, &model, &queue.borrow());
+            window.set_queue_open(true);
+        });
+    }
+    {
+        let queue = Rc::clone(&playback_queue);
+        let library = Rc::clone(&library);
+        let player = audio_player.clone();
+        let weak = window.as_weak();
+        window.on_queue_select(move |index| {
+            let Some(window) = weak.upgrade() else { return; };
+            let selected = queue.borrow_mut().select_index(index as usize).cloned();
+            let Some(track) = selected else { return; };
+            let model = library.borrow();
+            if let Some(audio) = &player {
+                match audio.borrow_mut().play(&track.path) {
+                    Ok(()) => {
+                        window.set_is_playing(true);
+                        window.set_playback_progress(0.0);
+                    }
+                    Err(error) => {
+                        window.set_is_playing(false);
+                        window.set_library_status(format!("Не удалось воспроизвести трек: {error}").into());
+                        return;
+                    }
+                }
+            } else {
+                window.set_library_status("Аудиоустройство вывода недоступно".into());
+                return;
+            }
+            if let Some(metadata) = model.all().iter().find_map(|playlist| {
+                playlist.get("tracks").and_then(serde_json::Value::as_array)
+                    .and_then(|tracks| tracks.iter().find(|item| item.get("id").and_then(serde_json::Value::as_str) == Some(track.id.as_str())))
+            }) {
+                window.set_selected_track_id(track.id.into());
+                window.set_selected_track_title(metadata.get("title").and_then(serde_json::Value::as_str).unwrap_or("").into());
+                window.set_selected_track_artist(metadata.get("artist").and_then(serde_json::Value::as_str).unwrap_or("").into());
+                window.set_selected_track_cover(metadata.get("customCoverPath").or_else(|| metadata.get("coverPath")).and_then(serde_json::Value::as_str).map(cached_cover_image).unwrap_or_default());
+            }
+            refresh_queue_view(&window, &model, &queue.borrow());
+        });
+    }
+    {
+        let queue = Rc::clone(&playback_queue);
+        let library = Rc::clone(&library);
+        let weak = window.as_weak();
+        window.on_queue_remove(move |index| {
+            if !queue.borrow_mut().remove_item(index as usize) { return; }
+            if let (Some(window), Ok(model)) = (weak.upgrade(), Ok(library.borrow())) {
+                refresh_queue_view(&window, &model, &queue.borrow());
+            }
+        });
+    }
+    {
+        let queue = Rc::clone(&playback_queue);
+        let library = Rc::clone(&library);
+        let weak = window.as_weak();
+        window.on_queue_move(move |index, offset| {
+            let mut queue = queue.borrow_mut();
+            let from = index as usize;
+            let to = (from as isize + offset as isize).clamp(0, queue.ordered_tracks().count().saturating_sub(1) as isize) as usize;
+            if !queue.move_item(from, to) { return; }
+            drop(queue);
+            if let Some(window) = weak.upgrade() {
+                refresh_queue_view(&window, &library.borrow(), &queue.borrow());
+            }
+        });
+    }
+    {
+        let queue = Rc::clone(&playback_queue);
+        let library = Rc::clone(&library);
+        let weak = window.as_weak();
+        window.on_queue_clear(move || {
+            queue.borrow_mut().clear_upcoming();
+            if let Some(window) = weak.upgrade() {
+                refresh_queue_view(&window, &library.borrow(), &queue.borrow());
+            }
+        });
+    }
+
     for (direction, is_previous) in [(-1isize, true), (1isize, false)] {
         let library = Rc::clone(&library);
         let queue = Rc::clone(&playback_queue);
@@ -927,6 +1065,7 @@ fn run_app() -> anyhow::Result<()> {
                 let queue_tracks =
                     build_playback_queue(&model, &playlist_id, Some(track_id.as_str()));
                 *queue_for_selection.borrow_mut() = queue_tracks;
+                refresh_queue_view(&window, &model, &queue_for_selection.borrow());
                 if let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str) {
                     if let Some(player) = &audio_player_for_selection {
                         match player.borrow_mut().play(path) {
