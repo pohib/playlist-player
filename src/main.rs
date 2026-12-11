@@ -1638,7 +1638,7 @@ fn run_app() -> anyhow::Result<()> {
                             .as_secs();
                         let needs_refresh = tokens
                             .expires_at
-                            .map_or(true, |expires| expires <= now + 90);
+                            .is_none_or(|expires| expires <= now + 90);
                         if needs_refresh {
                             if let Some(refresh_token) = tokens.refresh_token.clone() {
                                 let (access, refresh, expires_in) =
