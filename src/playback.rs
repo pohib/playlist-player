@@ -97,6 +97,7 @@ pub enum RepeatMode {
 pub struct PlaybackQueue {
     tracks: Vec<QueueTrack>,
     order: Vec<usize>,
+    normal_order: Vec<usize>,
     current_order_index: Option<usize>,
     repeat: RepeatMode,
     shuffle: bool,
@@ -106,6 +107,7 @@ impl PlaybackQueue {
     pub fn replace(&mut self, tracks: Vec<QueueTrack>, selected_id: Option<&str>) {
         self.tracks = tracks;
         self.order = (0..self.tracks.len()).collect();
+        self.normal_order = self.order.clone();
         self.shuffle = false;
         self.current_order_index = selected_id
             .and_then(|id| self.tracks.iter().position(|track| track.id == id))
@@ -179,10 +181,19 @@ impl PlaybackQueue {
         } else {
             self.order.len()
         };
+        let normal_insert_at = if next {
+            current_track_index
+                .and_then(|current| self.normal_order.iter().position(|&i| i == current))
+                .map_or(0, |i| i + 1)
+        } else {
+            self.normal_order.len()
+        };
         let track_index = self.tracks.len();
         self.tracks.push(track);
         self.order
             .insert(insert_at.min(self.order.len()), track_index);
+        self.normal_order
+            .insert(normal_insert_at.min(self.normal_order.len()), track_index);
         if let Some(current) = current_track_index {
             self.current_order_index = self.order.iter().position(|&i| i == current);
         } else if self.current_order_index.is_none() {
@@ -226,6 +237,11 @@ impl PlaybackQueue {
                 *queued -= 1;
             }
         }
+        for queued in &mut self.normal_order {
+            if *queued > track_index {
+                *queued -= 1;
+            }
+        }
         true
     }
 
@@ -234,12 +250,14 @@ impl PlaybackQueue {
         let Some(current) = self.current().cloned() else {
             self.tracks.clear();
             self.order.clear();
+            self.normal_order.clear();
             self.current_order_index = None;
             self.shuffle = false;
             return;
         };
         self.tracks = vec![current];
         self.order = vec![0];
+        self.normal_order = vec![0];
         self.current_order_index = Some(0);
         self.shuffle = false;
     }
@@ -273,9 +291,11 @@ impl PlaybackQueue {
             self.shuffle = enabled;
             return;
         }
-        let current_track = self.current().map(|track| track.id.clone());
-        self.order = (0..self.tracks.len()).collect();
+        let current_track_index = self
+            .current_order_index
+            .and_then(|index| self.order.get(index).copied());
         if enabled {
+            self.order = self.normal_order.clone();
             // Fisher-Yates with a local xorshift PRNG keeps the queue deterministic
             // in tests and avoids pulling randomness into the audio hot path.
             let mut state = seed.max(1);
@@ -286,11 +306,11 @@ impl PlaybackQueue {
                 let swap = (state as usize) % (index + 1);
                 self.order.swap(index, swap);
             }
+        } else {
+            self.order = self.normal_order.clone();
         }
         self.shuffle = enabled;
-        self.current_order_index = current_track
-            .as_deref()
-            .and_then(|id| self.tracks.iter().position(|track| track.id == id))
+        self.current_order_index = current_track_index
             .and_then(|track_index| self.order.iter().position(|&index| index == track_index));
     }
 
@@ -579,6 +599,23 @@ mod tests {
         assert_eq!(queue.current().map(|track| track.id.as_str()), Some("b"));
         assert_eq!(queue.order, vec![0, 1, 2]);
         assert_eq!(shuffled_order.len(), 3);
+    }
+
+    #[test]
+    fn shuffle_toggle_restores_play_next_and_enqueue_order_even_with_duplicate_ids() {
+        let mut queue = PlaybackQueue::default();
+        queue.replace(tracks(), Some("b"));
+        queue.play_next(QueueTrack { id: "x".into(), path: PathBuf::from("x1.mp3") });
+        queue.enqueue(QueueTrack { id: "x".into(), path: PathBuf::from("x2.mp3") });
+        let expected = vec!["a", "b", "x1.mp3", "c", "x2.mp3"];
+        let visible = |queue: &PlaybackQueue| queue.ordered_tracks().map(|track| {
+            track.path.file_name().and_then(|name| name.to_str()).unwrap_or_default()
+        }).collect::<Vec<_>>();
+        assert_eq!(visible(&queue), vec!["a.mp3", "b.mp3", "x1.mp3", "c.mp3", "x2.mp3"]);
+        queue.set_shuffle(true, 77);
+        assert_eq!(queue.current().map(|track| track.path.as_path()), Some(PathBuf::from("b.mp3").as_path()));
+        queue.set_shuffle(false, 77);
+        assert_eq!(visible(&queue), expected);
     }
 
     #[test]
