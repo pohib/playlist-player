@@ -265,11 +265,17 @@ fn import_audio_paths(
     (tracks, errors)
 }
 
-fn build_playback_queue(library: &Library, playlist_id: &str, selected_id: Option<&str>) -> PlaybackQueue {
+fn build_playback_queue(
+    library: &Library,
+    playlist_id: &str,
+    selected_id: Option<&str>,
+) -> PlaybackQueue {
     let tracks = library
         .all()
         .iter()
-        .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id))
+        .find(|playlist| {
+            playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id)
+        })
         .and_then(|playlist| playlist.get("tracks"))
         .and_then(serde_json::Value::as_array)
         .into_iter()
@@ -286,10 +292,19 @@ fn build_playback_queue(library: &Library, playlist_id: &str, selected_id: Optio
     queue
 }
 
-fn queue_track_metadata(library: &Library, playlist_id: &str, track_id: &str) -> Option<serde_json::Value> {
-    library.all().iter()
-        .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id))?
-        .get("tracks")?.as_array()?
+fn queue_track_metadata(
+    library: &Library,
+    playlist_id: &str,
+    track_id: &str,
+) -> Option<serde_json::Value> {
+    library
+        .all()
+        .iter()
+        .find(|playlist| {
+            playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id)
+        })?
+        .get("tracks")?
+        .as_array()?
         .iter()
         .find(|track| track.get("id").and_then(serde_json::Value::as_str) == Some(track_id))
         .cloned()
@@ -394,12 +409,18 @@ fn navigate_local_track(
     direction: isize,
     automatic: bool,
 ) {
-    let Some(window) = weak.upgrade() else { return; };
+    let Some(window) = weak.upgrade() else {
+        return;
+    };
     let playlist_id = window.get_selected_playlist_id().to_string();
     let track = {
         let mut queue = queue.borrow_mut();
         let selected = if direction > 0 {
-            if automatic { queue.next_on_completion() } else { queue.next() }
+            if automatic {
+                queue.next_on_completion()
+            } else {
+                queue.next()
+            }
         } else {
             queue.previous()
         };
@@ -410,7 +431,9 @@ fn navigate_local_track(
         return;
     };
     let model = library.borrow();
-    let Some(metadata) = queue_track_metadata(&model, &playlist_id, &track_id) else { return; };
+    let Some(metadata) = queue_track_metadata(&model, &playlist_id, &track_id) else {
+        return;
+    };
     let Some(player) = audio_player else {
         window.set_library_status("Аудиоустройство вывода недоступно".into());
         return;
@@ -419,10 +442,28 @@ fn navigate_local_track(
         Ok(()) => {
             window.set_is_playing(true);
             window.set_selected_track_id(track_id);
-            window.set_selected_track_title(metadata.get("title").and_then(serde_json::Value::as_str).unwrap_or("").into());
-            window.set_selected_track_artist(metadata.get("artist").and_then(serde_json::Value::as_str).unwrap_or("").into());
-            window.set_selected_track_cover(metadata.get("customCoverPath").or_else(|| metadata.get("coverPath"))
-                .and_then(serde_json::Value::as_str).map(cached_cover_image).unwrap_or_default());
+            window.set_selected_track_title(
+                metadata
+                    .get("title")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("")
+                    .into(),
+            );
+            window.set_selected_track_artist(
+                metadata
+                    .get("artist")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("")
+                    .into(),
+            );
+            window.set_selected_track_cover(
+                metadata
+                    .get("customCoverPath")
+                    .or_else(|| metadata.get("coverPath"))
+                    .and_then(serde_json::Value::as_str)
+                    .map(cached_cover_image)
+                    .unwrap_or_default(),
+            );
         }
         Err(error) => {
             window.set_is_playing(false);
@@ -760,21 +801,32 @@ fn run_app() -> anyhow::Result<()> {
         let player = audio_player.clone();
         let weak = window.as_weak();
         window.on_volume_changed(move |volume| {
-            if let Some(player) = &player { player.borrow_mut().set_volume(volume); }
-            if let Some(window) = weak.upgrade() { window.set_volume(volume.clamp(0.0, 1.0)); }
+            if let Some(player) = &player {
+                player.borrow_mut().set_volume(volume);
+            }
+            if let Some(window) = weak.upgrade() {
+                window.set_volume(volume.clamp(0.0, 1.0));
+            }
         });
     }
     {
         let player = audio_player.clone();
         let weak = window.as_weak();
         window.on_seek_to(move |fraction| {
-            let Some(player) = &player else { return; };
+            let Some(player) = &player else {
+                return;
+            };
             let player = player.borrow();
-            let Some(duration) = player.duration() else { return; };
+            let Some(duration) = player.duration() else {
+                return;
+            };
             let target = duration.mul_f32(fraction.clamp(0.0, 1.0));
             if let Err(error) = player.seek(target) {
                 tracing::warn!(%error, "audio seek failed");
-                if let Some(window) = weak.upgrade() { window.set_library_status(format!("Не удалось перемотать трек: {error}").into()); }
+                if let Some(window) = weak.upgrade() {
+                    window
+                        .set_library_status(format!("Не удалось перемотать трек: {error}").into());
+                }
             }
         });
     }
@@ -854,7 +906,8 @@ fn run_app() -> anyhow::Result<()> {
                     })
                 });
             if let Some(track) = track {
-                let queue_tracks = build_playback_queue(&model, &playlist_id, Some(track_id.as_str()));
+                let queue_tracks =
+                    build_playback_queue(&model, &playlist_id, Some(track_id.as_str()));
                 *queue_for_selection.borrow_mut() = queue_tracks;
                 if let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str) {
                     if let Some(player) = &audio_player_for_selection {
@@ -1178,14 +1231,22 @@ fn run_app() -> anyhow::Result<()> {
                     (position, duration, completed, playing)
                 };
                 if let Some(window) = weak.upgrade() {
-                    let progress = duration.filter(|value| !value.is_zero())
+                    let progress = duration
+                        .filter(|value| !value.is_zero())
                         .map(|value| (position.as_secs_f32() / value.as_secs_f32()).clamp(0.0, 1.0))
                         .unwrap_or(0.0);
                     window.set_playback_progress(progress);
                     window.set_is_playing(playing);
                 }
                 if completed {
-                    navigate_local_track(&library_for_completion, &queue_for_completion, &Some(Rc::clone(&player)), &weak, 1, true);
+                    navigate_local_track(
+                        &library_for_completion,
+                        &queue_for_completion,
+                        &Some(Rc::clone(&player)),
+                        &weak,
+                        1,
+                        true,
+                    );
                     if let Some(window) = weak.upgrade() {
                         if !player.borrow().is_playing() {
                             window.set_is_playing(false);

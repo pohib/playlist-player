@@ -272,7 +272,10 @@ mod tests {
         assert_eq!(queue.next().map(|track| track.id.as_str()), Some("a"));
         assert_eq!(queue.previous().map(|track| track.id.as_str()), Some("c"));
         queue.set_repeat(RepeatMode::One);
-        assert_eq!(queue.next_on_completion().map(|track| track.id.as_str()), Some("c"));
+        assert_eq!(
+            queue.next_on_completion().map(|track| track.id.as_str()),
+            Some("c")
+        );
         assert_eq!(queue.next(), None);
         assert_eq!(queue.select("b").map(|track| track.id.as_str()), Some("b"));
         assert_eq!(queue.next().map(|track| track.id.as_str()), Some("c"));
@@ -304,5 +307,4 @@ mod tests {
         second.set_shuffle(true, 1234);
         assert_eq!(first.order, second.order);
     }
-
 }
