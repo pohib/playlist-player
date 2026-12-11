@@ -1,6 +1,6 @@
 use i_slint_backend_testing::ElementHandle;
 use playlist_player_native::AppWindow;
-use slint::platform::PointerEventButton;
+use slint::{platform::PointerEventButton, ComponentHandle};
 use std::{cell::Cell, rc::Rc};
 
 #[test]
