@@ -225,7 +225,9 @@ impl YandexClient {
             .pointer("/account/uid")
             .or_else(|| status.pointer("/user/uid"))
             .and_then(|value| {
-                value.as_u64().or_else(|| value.as_str().and_then(|raw| raw.parse().ok()))
+                value
+                    .as_u64()
+                    .or_else(|| value.as_str().and_then(|raw| raw.parse().ok()))
             })
             .context("Яндекс не вернул UID авторизованного аккаунта")?;
         let result = self.request(&format!("/users/{uid}/likes/tracks"))?;
@@ -367,11 +369,12 @@ fn normalize_track(raw: &Value) -> Result<Value> {
     {
         normalized["title"] = json!(format!("{title} ({version})"));
     }
-    let album_id = raw
-        .pointer("/albums/0/id")
-        .and_then(|value| {
-            value.as_u64().map(|id| id.to_string()).or_else(|| value.as_str().map(str::to_owned))
-        });
+    let album_id = raw.pointer("/albums/0/id").and_then(|value| {
+        value
+            .as_u64()
+            .map(|id| id.to_string())
+            .or_else(|| value.as_str().map(str::to_owned))
+    });
     normalized["ymURL"] = json!(album_id
         .map(|album| format!("https://music.yandex.ru/album/{album}/track/{id}"))
         .unwrap_or_else(|| format!("https://music.yandex.ru/track/{id}")));
@@ -472,7 +475,9 @@ mod tests {
         let string = json!({"account":{"uid":"12345"}});
         for status in [numeric, string] {
             let uid = status.pointer("/account/uid").and_then(|value| {
-                value.as_u64().or_else(|| value.as_str().and_then(|raw| raw.parse().ok()))
+                value
+                    .as_u64()
+                    .or_else(|| value.as_str().and_then(|raw| raw.parse().ok()))
             });
             assert_eq!(uid, Some(12345));
         }

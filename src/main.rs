@@ -5,7 +5,10 @@ use playlist_player_native::{
     credential_store::{self, YandexTokens},
     library::{Library, FAVORITES_ID},
     playback::{AudioPlayer, PlaybackQueue, QueueTrack, RepeatMode, SleepTimer, SleepTimerMode},
-    providers::{self, yandex_oauth::{DevicePoll, YandexOAuth}},
+    providers::{
+        self,
+        yandex_oauth::{DevicePoll, YandexOAuth},
+    },
     storage, AppWindow, PlaylistInfo, QueueItemInfo, TrackInfo,
 };
 use serde_json::json;
@@ -641,12 +644,16 @@ fn run_app() -> anyhow::Result<()> {
         move || {
             while let Ok(event) = yandex_auth_rx.try_recv() {
                 match event {
-                    YandexAuthEvent::Device { user_code, verification_url, expires_in } => {
+                    YandexAuthEvent::Device {
+                        user_code,
+                        verification_url,
+                        expires_in,
+                    } => {
                         if let Some(window) = import_window.upgrade() {
                             window.set_yandex_auth_code(user_code.into());
                             window.set_yandex_auth_url(verification_url.into());
                             window.set_yandex_account_status(
-                                format!("Подтвердите вход в течение {expires_in} сек.").into()
+                                format!("Подтвердите вход в течение {expires_in} сек.").into(),
                             );
                         }
                     }
@@ -656,13 +663,18 @@ fn run_app() -> anyhow::Result<()> {
                             window.set_yandex_auth_code("".into());
                             window.set_yandex_auth_url("".into());
                             window.set_yandex_account_status("Аккаунт Яндекса подключён".into());
-                            window.set_library_status("Авторизация Яндекс Музыки сохранена в Windows Credential Manager".into());
+                            window.set_library_status(
+                                "Авторизация Яндекс Музыки сохранена в Windows Credential Manager"
+                                    .into(),
+                            );
                         }
                     }
                     YandexAuthEvent::Failed(error) => {
                         *yandex_auth_busy_for_timer.borrow_mut() = false;
                         if let Some(window) = import_window.upgrade() {
-                            window.set_yandex_account_status(format!("Ошибка авторизации: {error}").into());
+                            window.set_yandex_account_status(
+                                format!("Ошибка авторизации: {error}").into(),
+                            );
                         }
                     }
                 }
@@ -1516,12 +1528,16 @@ fn run_app() -> anyhow::Result<()> {
                 .spawn(move || {
                     let result = (|| -> anyhow::Result<()> {
                         let oauth = YandexOAuth::new()?;
-                        let authorization = oauth.begin_device_authorization("Playlist Player для Windows")?;
-                        if tx.send(YandexAuthEvent::Device {
-                            user_code: authorization.user_code.clone(),
-                            verification_url: authorization.verification_url.clone(),
-                            expires_in: authorization.expires_in,
-                        }).is_err() {
+                        let authorization =
+                            oauth.begin_device_authorization("Playlist Player для Windows")?;
+                        if tx
+                            .send(YandexAuthEvent::Device {
+                                user_code: authorization.user_code.clone(),
+                                verification_url: authorization.verification_url.clone(),
+                                expires_in: authorization.expires_in,
+                            })
+                            .is_err()
+                        {
                             return Ok(());
                         }
                         let deadline = std::time::Instant::now()
@@ -1536,7 +1552,11 @@ fn run_app() -> anyhow::Result<()> {
                                     interval = next.max(interval).max(2);
                                     std::thread::sleep(Duration::from_secs(interval));
                                 }
-                                DevicePoll::Authorized { access_token, refresh_token, expires_in } => {
+                                DevicePoll::Authorized {
+                                    access_token,
+                                    refresh_token,
+                                    expires_in,
+                                } => {
                                     let expires_at = (expires_in > 0).then(|| {
                                         SystemTime::now()
                                             .duration_since(UNIX_EPOCH)
@@ -1564,27 +1584,31 @@ fn run_app() -> anyhow::Result<()> {
             if let Err(error) = spawn_result {
                 *busy.borrow_mut() = false;
                 if let Some(window) = weak.upgrade() {
-                    window.set_yandex_account_status(format!("Не удалось запустить авторизацию: {error}").into());
+                    window.set_yandex_account_status(
+                        format!("Не удалось запустить авторизацию: {error}").into(),
+                    );
                 }
             }
         });
     }
     {
         let weak = window.as_weak();
-        window.on_yandex_disconnect(move || {
-            match credential_store::clear_yandex_tokens() {
-                Ok(()) => {
-                    if let Some(window) = weak.upgrade() {
-                        window.set_yandex_account_status("Аккаунт не подключён".into());
-                        window.set_yandex_auth_code("".into());
-                        window.set_yandex_auth_url("".into());
-                        window.set_library_status("Учётные данные Яндекс ID удалены из Windows Credential Manager".into());
-                    }
+        window.on_yandex_disconnect(move || match credential_store::clear_yandex_tokens() {
+            Ok(()) => {
+                if let Some(window) = weak.upgrade() {
+                    window.set_yandex_account_status("Аккаунт не подключён".into());
+                    window.set_yandex_auth_code("".into());
+                    window.set_yandex_auth_url("".into());
+                    window.set_library_status(
+                        "Учётные данные Яндекс ID удалены из Windows Credential Manager".into(),
+                    );
                 }
-                Err(error) => {
-                    if let Some(window) = weak.upgrade() {
-                        window.set_yandex_account_status(format!("Не удалось отключить аккаунт: {error:#}").into());
-                    }
+            }
+            Err(error) => {
+                if let Some(window) = weak.upgrade() {
+                    window.set_yandex_account_status(
+                        format!("Не удалось отключить аккаунт: {error:#}").into(),
+                    );
                 }
             }
         });
@@ -1612,7 +1636,9 @@ fn run_app() -> anyhow::Result<()> {
                             .duration_since(UNIX_EPOCH)
                             .unwrap_or_default()
                             .as_secs();
-                        let needs_refresh = tokens.expires_at.map_or(true, |expires| expires <= now + 90);
+                        let needs_refresh = tokens
+                            .expires_at
+                            .map_or(true, |expires| expires <= now + 90);
                         if needs_refresh {
                             if let Some(refresh_token) = tokens.refresh_token.clone() {
                                 let (access, refresh, expires_in) =
@@ -1621,16 +1647,19 @@ fn run_app() -> anyhow::Result<()> {
                                 if refresh.is_some() {
                                     tokens.refresh_token = refresh;
                                 }
-                                tokens.expires_at = (expires_in > 0)
-                                    .then(|| now.saturating_add(expires_in));
+                                tokens.expires_at =
+                                    (expires_in > 0).then(|| now.saturating_add(expires_in));
                                 credential_store::store_yandex_tokens(&tokens)?;
                             } else if tokens.expires_at.is_some_and(|expires| expires <= now) {
-                                anyhow::bail!("Срок действия токена истёк. Переподключите Яндекс ID.");
+                                anyhow::bail!(
+                                    "Срок действия токена истёк. Переподключите Яндекс ID."
+                                );
                             }
                         }
                         providers::yandex::YandexClient::new(tokens.access_token)?
                             .fetch_liked_tracks()
-                    })().map_err(|error| format!("{error:#}"));
+                    })()
+                    .map_err(|error| format!("{error:#}"));
                     if tx.send(result).is_err() {
                         tracing::debug!("Yandex liked-tracks result receiver was dropped");
                     }
@@ -1638,7 +1667,8 @@ fn run_app() -> anyhow::Result<()> {
             if let Err(error) = spawn_result {
                 *busy.borrow_mut() = false;
                 if let Some(window) = weak.upgrade() {
-                    window.set_library_status(format!("Не удалось запустить импорт: {error}").into());
+                    window
+                        .set_library_status(format!("Не удалось запустить импорт: {error}").into());
                 }
             }
         });
