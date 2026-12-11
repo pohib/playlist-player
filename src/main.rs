@@ -1267,14 +1267,14 @@ fn run_app() -> anyhow::Result<()> {
                     window.set_playback_progress(progress);
                     window.set_is_playing(playing);
                 }
-                if completed && sleep_timer_for_tick.borrow_mut().take_track_completion() {
+                if completed && (expired || sleep_timer_for_tick.borrow_mut().take_track_completion()) {
                     player.borrow_mut().stop();
                     if let Some(window) = weak.upgrade() {
                         window.set_sleep_timer_mode(0);
                         window.set_is_playing(false);
                         window.set_playback_progress(0.0);
                     }
-                } else if completed {
+                } else if completed && !expired {
                     navigate_local_track(
                         &library_for_completion,
                         &queue_for_completion,
