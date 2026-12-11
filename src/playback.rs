@@ -607,7 +607,7 @@ mod tests {
         queue.replace(tracks(), Some("b"));
         queue.play_next(QueueTrack { id: "x".into(), path: PathBuf::from("x1.mp3") });
         queue.enqueue(QueueTrack { id: "x".into(), path: PathBuf::from("x2.mp3") });
-        let expected = vec!["a", "b", "x1.mp3", "c", "x2.mp3"];
+        let expected = vec!["a.mp3", "b.mp3", "x1.mp3", "c.mp3", "x2.mp3"];
         let visible = |queue: &PlaybackQueue| queue.ordered_tracks().map(|track| {
             track.path.file_name().and_then(|name| name.to_str()).unwrap_or_default()
         }).collect::<Vec<_>>();
