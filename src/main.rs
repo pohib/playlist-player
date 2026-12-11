@@ -747,6 +747,42 @@ fn run_app() -> anyhow::Result<()> {
             }
         });
     }
+    {
+        let queue = Rc::clone(&playback_queue);
+        let weak = window.as_weak();
+        window.on_toggle_shuffle(move || {
+            let enabled = !queue.borrow().is_shuffled();
+            let seed = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos() as u64;
+            queue.borrow_mut().set_shuffle(enabled, seed);
+            if let Some(window) = weak.upgrade() {
+                window.set_queue_shuffle(enabled);
+            }
+        });
+    }
+    {
+        let queue = Rc::clone(&playback_queue);
+        let weak = window.as_weak();
+        window.on_cycle_repeat(move || {
+            let mut queue = queue.borrow_mut();
+            let next = match queue.repeat() {
+                RepeatMode::Off => RepeatMode::All,
+                RepeatMode::All => RepeatMode::One,
+                RepeatMode::One => RepeatMode::Off,
+            };
+            queue.set_repeat(next);
+            if let Some(window) = weak.upgrade() {
+                window.set_repeat_mode(match next {
+                    RepeatMode::Off => 0,
+                    RepeatMode::All => 1,
+                    RepeatMode::One => 2,
+                });
+            }
+        });
+    }
+
     for (direction, is_previous) in [(-1isize, true), (1isize, false)] {
         let library = Rc::clone(&library);
         let queue = Rc::clone(&playback_queue);
