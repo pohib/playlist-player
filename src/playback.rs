@@ -4,8 +4,81 @@ use std::{
     fs::File,
     io::BufReader,
     path::{Path, PathBuf},
-    time::Duration,
+    time::{Duration, Instant},
 };
+
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SleepTimerMode {
+    #[default]
+    Off,
+    FifteenMinutes,
+    ThirtyMinutes,
+    SixtyMinutes,
+    AfterTrack,
+}
+
+/// Wall-clock sleep timer. The deadline continues to elapse while playback is paused.
+#[derive(Clone, Debug, Default)]
+pub struct SleepTimer {
+    mode: SleepTimerMode,
+    deadline: Option<Instant>,
+}
+
+impl SleepTimer {
+    pub fn mode(&self) -> SleepTimerMode {
+        self.mode
+    }
+
+    pub fn cycle(&mut self, now: Instant) -> SleepTimerMode {
+        self.mode = match self.mode {
+            SleepTimerMode::Off => {
+                self.deadline = Some(now + Duration::from_secs(15 * 60));
+                SleepTimerMode::FifteenMinutes
+            }
+            SleepTimerMode::FifteenMinutes => {
+                self.deadline = Some(now + Duration::from_secs(30 * 60));
+                SleepTimerMode::ThirtyMinutes
+            }
+            SleepTimerMode::ThirtyMinutes => {
+                self.deadline = Some(now + Duration::from_secs(60 * 60));
+                SleepTimerMode::SixtyMinutes
+            }
+            SleepTimerMode::SixtyMinutes => {
+                self.deadline = None;
+                SleepTimerMode::AfterTrack
+            }
+            SleepTimerMode::AfterTrack => {
+                self.deadline = None;
+                SleepTimerMode::Off
+            }
+        };
+        self.mode
+    }
+
+    /// Returns true once when a wall-clock deadline expires.
+    pub fn take_expired(&mut self, now: Instant) -> bool {
+        if self.deadline.is_some_and(|deadline| now >= deadline) {
+            self.cancel();
+            return true;
+        }
+        false
+    }
+
+    /// Returns true once when the current track completes in after-track mode.
+    pub fn take_track_completion(&mut self) -> bool {
+        if self.mode == SleepTimerMode::AfterTrack {
+            self.cancel();
+            return true;
+        }
+        false
+    }
+
+    pub fn cancel(&mut self) {
+        self.mode = SleepTimerMode::Off;
+        self.deadline = None;
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QueueTrack {
@@ -192,6 +265,11 @@ impl AudioPlayer {
         }
     }
 
+    pub fn stop(&mut self) {
+        self.sink.pause();
+        let _ = self.sink.try_seek(Duration::ZERO);
+    }
+
     pub fn set_volume(&mut self, volume: f32) {
         self.volume = volume.clamp(0.0, 1.0);
         self.sink.set_volume(self.volume);
@@ -240,6 +318,41 @@ mod tests {
                 path: PathBuf::from(format!("{id}.mp3")),
             })
             .collect()
+    }
+
+
+    #[test]
+    fn sleep_timer_cycles_through_deadline_and_after_track_modes() {
+        use super::{SleepTimer, SleepTimerMode};
+        use std::time::{Duration, Instant};
+
+        let now = Instant::now();
+        let mut timer = SleepTimer::default();
+        assert_eq!(timer.cycle(now), SleepTimerMode::FifteenMinutes);
+        assert!(!timer.take_expired(now + Duration::from_secs(899)));
+        assert!(timer.take_expired(now + Duration::from_secs(900)));
+        assert_eq!(timer.mode(), SleepTimerMode::Off);
+
+        assert_eq!(timer.cycle(now), SleepTimerMode::FifteenMinutes);
+        assert_eq!(timer.cycle(now), SleepTimerMode::ThirtyMinutes);
+        assert_eq!(timer.cycle(now), SleepTimerMode::SixtyMinutes);
+        assert_eq!(timer.cycle(now), SleepTimerMode::AfterTrack);
+        assert!(!timer.take_track_completion());
+        assert!(timer.take_track_completion());
+        assert_eq!(timer.mode(), SleepTimerMode::Off);
+    }
+
+    #[test]
+    fn sleep_timer_can_be_cancelled_before_deadline() {
+        use super::{SleepTimer, SleepTimerMode};
+        use std::time::Instant;
+
+        let mut timer = SleepTimer::default();
+        timer.cycle(Instant::now());
+        timer.cancel();
+        assert_eq!(timer.mode(), SleepTimerMode::Off);
+        assert!(!timer.take_expired(Instant::now()));
+        assert_ne!(timer.mode(), SleepTimerMode::FifteenMinutes);
     }
 
     #[test]
