@@ -899,6 +899,7 @@ fn run_app() -> anyhow::Result<()> {
     }
     {
         let queue = Rc::clone(&playback_queue);
+        let library = Rc::clone(&library);
         let weak = window.as_weak();
         window.on_toggle_shuffle(move || {
             let enabled = !queue.borrow().is_shuffled();
