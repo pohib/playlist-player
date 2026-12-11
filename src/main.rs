@@ -441,7 +441,7 @@ fn navigate_local_track(
     match player.borrow_mut().play(&path) {
         Ok(()) => {
             window.set_is_playing(true);
-            window.set_selected_track_id(track_id);
+            window.set_selected_track_id(track_id.into());
             window.set_selected_track_title(
                 metadata
                     .get("title")
