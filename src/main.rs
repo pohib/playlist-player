@@ -392,12 +392,17 @@ fn navigate_local_track(
     audio_player: &Option<Rc<RefCell<AudioPlayer>>>,
     weak: &slint::Weak<AppWindow>,
     direction: isize,
+    automatic: bool,
 ) {
     let Some(window) = weak.upgrade() else { return; };
     let playlist_id = window.get_selected_playlist_id().to_string();
     let track = {
         let mut queue = queue.borrow_mut();
-        let selected = if direction > 0 { queue.next() } else { queue.previous() };
+        let selected = if direction > 0 {
+            if automatic { queue.next_on_completion() } else { queue.next() }
+        } else {
+            queue.previous()
+        };
         selected.map(|entry| (entry.id.clone(), entry.path.clone()))
     };
     let Some((track_id, path)) = track else {
@@ -816,7 +821,7 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         if is_previous {
             window.on_previous_track(move || {
-                navigate_local_track(&library, &queue, &audio_player, &weak, direction);
+                navigate_local_track(&library, &queue, &audio_player, &weak, direction, false);
             });
         } else {
             window.on_next_track(move || {
@@ -1180,7 +1185,7 @@ fn run_app() -> anyhow::Result<()> {
                     window.set_is_playing(playing);
                 }
                 if completed {
-                    navigate_local_track(&library_for_completion, &queue_for_completion, &Some(Rc::clone(&player)), &weak, 1);
+                    navigate_local_track(&library_for_completion, &queue_for_completion, &Some(Rc::clone(&player)), &weak, 1, true);
                     if let Some(window) = weak.upgrade() {
                         if !player.borrow().is_playing() {
                             window.set_is_playing(false);
