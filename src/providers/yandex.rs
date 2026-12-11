@@ -224,11 +224,13 @@ impl YandexClient {
         let uid = status
             .pointer("/account/uid")
             .or_else(|| status.pointer("/user/uid"))
-            .and_then(Value::as_u64)
+            .and_then(|value| {
+                value.as_u64().or_else(|| value.as_str().and_then(|raw| raw.parse().ok()))
+            })
             .context("Яндекс не вернул UID авторизованного аккаунта")?;
         let result = self.request(&format!("/users/{uid}/likes/tracks"))?;
         let playlist = result.get("playlist").cloned().unwrap_or(result);
-        let (title, tracks) = self.normalize_playlist(playlist)?;
+        let (_, tracks) = self.normalize_playlist(playlist)?;
         Ok(("Мне нравится".to_owned(), tracks))
     }
 
@@ -404,6 +406,36 @@ mod tests {
             track["coverURL"],
             "https://avatars.yandex.net/get-music-content/cover/400x400"
         );
+    }
+
+    #[test]
+    fn normalizes_liked_tracks_playlist_without_losing_provider_ids() {
+        let client = YandexClient::new("").unwrap();
+        let payload = json!({
+            "title": "Мне нравится",
+            "tracks": [
+                {"id": 701, "title": "Track A", "durationMs": 91000, "artists": [{"name": "Artist A"}]},
+                {"id": 702, "title": "Track B", "durationMs": 122000, "artists": [{"name": "Artist B"}]}
+            ]
+        });
+        let (title, tracks) = client.normalize_playlist(payload).unwrap();
+        assert_eq!(title, "Мне нравится");
+        assert_eq!(tracks.len(), 2);
+        assert_eq!(tracks[0]["ymId"], "701");
+        assert_eq!(tracks[1]["ymId"], "702");
+        assert_eq!(tracks[1]["artist"], "Artist B");
+    }
+
+    #[test]
+    fn accepts_numeric_or_string_yandex_account_uids() {
+        let numeric = json!({"account":{"uid":12345}});
+        let string = json!({"account":{"uid":"12345"}});
+        for status in [numeric, string] {
+            let uid = status.pointer("/account/uid").and_then(|value| {
+                value.as_u64().or_else(|| value.as_str().and_then(|raw| raw.parse().ok()))
+            });
+            assert_eq!(uid, Some(12345));
+        }
     }
 
     #[test]
