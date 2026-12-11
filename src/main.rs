@@ -681,7 +681,7 @@ fn run_app() -> anyhow::Result<()> {
                                     // A slow provider request must not steal playback after the
                                     // user has selected another track or opened another playlist.
                                     let still_selected = window.get_selected_playlist_id().as_str() == playlist_id
-                                        && window.get_selected_track_id().as_str() == track_id;
+                                        && track_id == window.get_selected_track_id().as_str();
                                     if still_selected {
                                         let next_queue = build_playback_queue(&model, &playlist_id, Some(&track_id));
                                         let queue_for_view = next_queue.clone();
