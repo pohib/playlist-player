@@ -1932,6 +1932,7 @@ fn run_app() -> anyhow::Result<()> {
                     window.set_yandex_account_status("Аккаунт не подключён".into());
                     window.set_yandex_auth_code("".into());
                     window.set_yandex_auth_url("".into());
+                    window.set_yandex_playlists(ModelRc::new(VecModel::from(Vec::<YandexPlaylistInfo>::new())));
                     window.set_library_status(
                         "Учётные данные Яндекс ID удалены из Windows Credential Manager".into(),
                     );
