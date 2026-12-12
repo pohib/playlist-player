@@ -263,6 +263,16 @@ enum ProviderMediaEvent {
         track_id: String,
         result: Result<PathBuf, String>,
     },
+    StreamingReady {
+        playlist_id: String,
+        track_id: String,
+        result: Result<playlist_player_native::streaming::StreamingSource, String>,
+    },
+    StreamCached {
+        playlist_id: String,
+        track_id: String,
+        result: Result<PathBuf, String>,
+    },
     SingleProgress {
         playlist_id: String,
         track_id: String,
@@ -663,6 +673,9 @@ fn run_app() -> anyhow::Result<()> {
     let playlist_download_cancellation = Rc::new(RefCell::new(
         None::<playlist_player_native::download::DownloadCancellation>,
     ));
+    let single_download_cancellation = Rc::new(RefCell::new(
+        None::<playlist_player_native::download::DownloadCancellation>,
+    ));
     let yandex_auth_busy = Rc::new(RefCell::new(false));
     let yandex_auth_busy_for_timer = Rc::clone(&yandex_auth_busy);
 
@@ -686,6 +699,56 @@ fn run_app() -> anyhow::Result<()> {
             while let Ok(event) = provider_media_rx.try_recv() {
                 let Some(window) = import_window.upgrade() else { continue };
                 match event {
+                    ProviderMediaEvent::StreamingReady { playlist_id, track_id, result } => {
+                        let selected = window.get_selected_playlist_id().as_str() == playlist_id
+                            && window.get_selected_track_id().as_str() == track_id;
+                        if !selected { continue; }
+                        match result {
+                            Ok(source) => {
+                                if let Some(player) = &provider_audio_player {
+                                    match player.borrow_mut().play_streaming(source) {
+                                        Ok(()) => {
+                                            window.set_is_playing(true);
+                                            window.set_playback_progress(0.0);
+                                            window.set_library_status("Потоковое воспроизведение началось; offline-копия сохраняется в фоне".into());
+                                        }
+                                        Err(error) => {
+                                            window.set_is_playing(false);
+                                            window.set_library_status(format!("Не удалось запустить поток: {error}").into());
+                                        }
+                                    }
+                                } else {
+                                    window.set_library_status("Поток подготовлен, но аудиоустройство недоступно".into());
+                                }
+                            }
+                            Err(error) => {
+                                window.set_is_playing(false);
+                                window.set_library_status(format!("Не удалось подготовить поток: {error}").into());
+                            }
+                        }
+                    }
+                    ProviderMediaEvent::StreamCached { playlist_id, track_id, result } => {
+                        match result {
+                            Ok(path) => {
+                                let mut model = import_library.borrow_mut();
+                                let path_text = path.to_string_lossy().to_string();
+                                if model.set_downloaded_path(&playlist_id, &track_id, &path_text, None) {
+                                    persist(&model, &import_data_dir);
+                                    if window.get_selected_playlist_id().as_str() == playlist_id {
+                                        refresh_window(&window, &model, Some(&playlist_id));
+                                        window.set_library_status("Поток воспроизводится; offline-копия сохранена".into());
+                                    }
+                                }
+                            }
+                            Err(error) => {
+                                if window.get_selected_playlist_id().as_str() == playlist_id
+                                    && window.get_selected_track_id().as_str() == track_id
+                                {
+                                    window.set_library_status(format!("Поток продолжает воспроизводиться, но offline-копию сохранить не удалось: {error}").into());
+                                }
+                            }
+                        }
+                    }
                     ProviderMediaEvent::SingleProgress { playlist_id, track_id, downloaded_bytes, total_bytes } => {
                         if window.get_selected_playlist_id().as_str() == playlist_id
                             && window.get_selected_track_id().as_str() == track_id
@@ -1403,6 +1466,7 @@ fn run_app() -> anyhow::Result<()> {
         let queue_for_selection = Rc::clone(&playback_queue);
         let audio_player_for_selection = audio_player.clone();
         let media_tx = provider_media_tx.clone();
+        let single_cancellation = Rc::clone(&single_download_cancellation);
         let download_root = data_dir.join("downloads");
         let download_data_dir = data_dir.clone();
         let weak = window.as_weak();
@@ -1410,6 +1474,9 @@ fn run_app() -> anyhow::Result<()> {
             let Some(window) = weak.upgrade() else {
                 return;
             };
+            if let Some(previous) = single_cancellation.borrow_mut().take() {
+                previous.cancel();
+            }
             let playlist_id = window.get_selected_playlist_id().to_string();
             let mut model = library.borrow_mut();
             let track = model
@@ -1495,45 +1562,72 @@ fn run_app() -> anyhow::Result<()> {
                     let track_snapshot_id = track_id.to_string();
                     let tx = media_tx.clone();
                     let root = download_root.clone();
+                    let cancellation =
+                        playlist_player_native::download::DownloadCancellation::default();
+                    *single_cancellation.borrow_mut() = Some(cancellation.clone());
+                    let worker_cancellation = cancellation.clone();
                     window.set_is_playing(false);
                     window.set_library_status(
-                        "Получаем поток провайдера и сохраняем трек для офлайн-воспроизведения…"
-                            .into(),
+                        "Подготавливаем поток и одновременно сохраняем offline-копию…".into(),
                     );
                     let spawn_result = std::thread::Builder::new()
                         .name("provider-track-playback".into())
                         .spawn(move || {
-                            let cancellation =
-                                playlist_player_native::download::DownloadCancellation::default();
-                            let progress_tx = tx.clone();
-                            let progress_playlist = playlist_snapshot.clone();
-                            let progress_track = track_snapshot_id.clone();
-                            let result = playlist_player_native::provider_media::download_track_with_progress(
+                            let mut resolver = playlist_player_native::provider_media::ProviderResolver::new();
+                            match playlist_player_native::provider_stream::ProviderStreamSession::start(
+                                &mut resolver,
                                 &track_snapshot,
                                 &root,
                                 &playlist_snapshot,
                                 &track_snapshot_id,
-                                &cancellation,
-                                move |downloaded_bytes, total_bytes| {
-                                    let _ = progress_tx.send(ProviderMediaEvent::SingleProgress {
-                                        playlist_id: progress_playlist.clone(),
-                                        track_id: progress_track.clone(),
-                                        downloaded_bytes,
-                                        total_bytes,
+                                worker_cancellation.clone(),
+                            ) {
+                                Ok(session) => {
+                                    let _ = tx.send(ProviderMediaEvent::StreamingReady {
+                                        playlist_id: playlist_snapshot.clone(),
+                                        track_id: track_snapshot_id.clone(),
+                                        result: Ok(session.source),
                                     });
-                                },
-                            )
-                            .map(|downloaded| downloaded.path)
-                            .map_err(|error| format!("{error:#}"));
-                            if tx
-                                .send(ProviderMediaEvent::Single {
-                                    playlist_id: playlist_snapshot,
-                                    track_id: track_snapshot_id,
-                                    result,
-                                })
-                                .is_err()
-                            {
-                                tracing::debug!("provider playback result receiver was dropped");
+                                    let cached = session.completion.recv()
+                                        .unwrap_or_else(|_| Err("Поток завершился без результата загрузки".into()))
+                                        .map(|downloaded| downloaded.path);
+                                    let _ = tx.send(ProviderMediaEvent::StreamCached {
+                                        playlist_id: playlist_snapshot,
+                                        track_id: track_snapshot_id,
+                                        result: cached,
+                                    });
+                                }
+                                Err(stream_error) => {
+                                    if worker_cancellation.is_cancelled() {
+                                        return;
+                                    }
+                                    tracing::debug!(error = %stream_error, "direct stream unavailable; using complete-download fallback");
+                                    let progress_tx = tx.clone();
+                                    let progress_playlist = playlist_snapshot.clone();
+                                    let progress_track = track_snapshot_id.clone();
+                                    let result = playlist_player_native::provider_media::download_track_with_progress(
+                                        &track_snapshot,
+                                        &root,
+                                        &playlist_snapshot,
+                                        &track_snapshot_id,
+                                        &worker_cancellation,
+                                        move |downloaded_bytes, total_bytes| {
+                                            let _ = progress_tx.send(ProviderMediaEvent::SingleProgress {
+                                                playlist_id: progress_playlist.clone(),
+                                                track_id: progress_track.clone(),
+                                                downloaded_bytes,
+                                                total_bytes,
+                                            });
+                                        },
+                                    )
+                                    .map(|downloaded| downloaded.path)
+                                    .map_err(|error| format!("{error:#}"));
+                                    let _ = tx.send(ProviderMediaEvent::Single {
+                                        playlist_id: playlist_snapshot,
+                                        track_id: track_snapshot_id,
+                                        result,
+                                    });
+                                }
                             }
                         });
                     if let Err(error) = spawn_result {
