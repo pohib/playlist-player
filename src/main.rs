@@ -847,10 +847,34 @@ fn run_app() -> anyhow::Result<()> {
             }
         });
     }
+    let (preferences_tx, preferences_rx) = mpsc::channel::<serde_json::Value>();
+    let preferences_dir_for_worker = data_dir.clone();
+    std::thread::Builder::new()
+        .name("playlist-preferences-writer".into())
+        .spawn(move || {
+            while let Ok(mut latest) = preferences_rx.recv() {
+                loop {
+                    match preferences_rx.recv_timeout(Duration::from_millis(200)) {
+                        Ok(next) => latest = next,
+                        Err(mpsc::RecvTimeoutError::Timeout) => break,
+                        Err(mpsc::RecvTimeoutError::Disconnected) => {
+                            if let Err(error) = storage::save_state(&preferences_dir_for_worker, "prefs.json", &latest) {
+                                tracing::error!(%error, "could not save preferences during shutdown");
+                            }
+                            return;
+                        }
+                    }
+                }
+                if let Err(error) = storage::save_state(&preferences_dir_for_worker, "prefs.json", &latest) {
+                    tracing::error!(%error, "could not save preferences");
+                }
+            }
+        })
+        .context("could not start preferences writer")?;
     {
         let weak = window.as_weak();
         let eq_player = audio_player.clone();
-        let preferences_dir = data_dir.clone();
+        let preferences_tx = preferences_tx.clone();
         window.on_preferences_changed(move || {
             let Some(window) = weak.upgrade() else {
                 return;
@@ -883,8 +907,8 @@ fn run_app() -> anyhow::Result<()> {
                 "volume": window.get_volume(),
                 "playbackSpeed": window.get_playback_speed_label().to_string().trim_end_matches('×').parse::<f32>().unwrap_or(1.0)
             });
-            if let Err(error) = storage::save_state(&preferences_dir, "prefs.json", &preferences) {
-                tracing::error!(%error, "could not save preferences");
+            if let Err(error) = preferences_tx.send(preferences) {
+                tracing::warn!(%error, "preferences writer is unavailable");
             }
         });
     }

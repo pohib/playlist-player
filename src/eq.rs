@@ -6,7 +6,7 @@
 
 use rodio::Source;
 use std::sync::{
-    atomic::{AtomicU64, Ordering},
+    atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicU8, Ordering},
     Arc, RwLock,
 };
 use std::time::Duration;
@@ -151,35 +151,126 @@ impl EqSettings {
     }
 }
 
+struct AtomicEqBand {
+    frequency_hz: AtomicU32,
+    gain_db: AtomicU32,
+    q: AtomicU32,
+    filter_type: AtomicU8,
+    bypassed: AtomicBool,
+}
+
+impl AtomicEqBand {
+    fn new(band: EqBand) -> Self {
+        Self {
+            frequency_hz: AtomicU32::new(band.frequency_hz.to_bits()),
+            gain_db: AtomicU32::new(band.gain_db.to_bits()),
+            q: AtomicU32::new(band.q.to_bits()),
+            filter_type: AtomicU8::new(band.filter_type as u8),
+            bypassed: AtomicBool::new(band.bypassed),
+        }
+    }
+
+    fn store(&self, band: EqBand) {
+        self.frequency_hz.store(band.frequency_hz.to_bits(), Ordering::Relaxed);
+        self.gain_db.store(band.gain_db.to_bits(), Ordering::Relaxed);
+        self.q.store(band.q.to_bits(), Ordering::Relaxed);
+        self.filter_type.store(band.filter_type as u8, Ordering::Relaxed);
+        self.bypassed.store(band.bypassed, Ordering::Relaxed);
+    }
+
+    fn load(&self) -> EqBand {
+        EqBand::with_options(
+            f32::from_bits(self.frequency_hz.load(Ordering::Relaxed)),
+            f32::from_bits(self.gain_db.load(Ordering::Relaxed)),
+            f32::from_bits(self.q.load(Ordering::Relaxed)),
+            EqFilterType::from_index(self.filter_type.load(Ordering::Relaxed) as usize),
+            self.bypassed.load(Ordering::Relaxed),
+        )
+    }
+}
+
+struct EqShared {
+    revision: AtomicU64,
+    enabled: AtomicBool,
+    bands: [AtomicEqBand; MAX_EQ_BANDS],
+    solo_band: AtomicI32,
+    output_gain_db: AtomicU32,
+}
+
+impl EqShared {
+    fn new(settings: EqSettings) -> Self {
+        Self {
+            revision: AtomicU64::new(2),
+            enabled: AtomicBool::new(settings.enabled),
+            bands: std::array::from_fn(|index| AtomicEqBand::new(settings.bands[index])),
+            solo_band: AtomicI32::new(settings.solo_band.map_or(-1, |index| index as i32)),
+            output_gain_db: AtomicU32::new(settings.output_gain_db.to_bits()),
+        }
+    }
+
+    fn load_settings(&self) -> EqSettings {
+        EqSettings {
+            enabled: self.enabled.load(Ordering::Relaxed),
+            bands: std::array::from_fn(|index| self.bands[index].load()),
+            solo_band: match self.solo_band.load(Ordering::Relaxed) {
+                index if index >= 0 && (index as usize) < MAX_EQ_BANDS => Some(index as usize),
+                _ => None,
+            },
+            output_gain_db: f32::from_bits(self.output_gain_db.load(Ordering::Relaxed)),
+        }
+    }
+
+    fn store_settings(&self, settings: EqSettings) {
+        self.enabled.store(settings.enabled, Ordering::Relaxed);
+        for (target, band) in self.bands.iter().zip(settings.bands) {
+            target.store(band);
+        }
+        self.solo_band.store(settings.solo_band.map_or(-1, |index| index as i32), Ordering::Relaxed);
+        self.output_gain_db.store(settings.output_gain_db.to_bits(), Ordering::Relaxed);
+    }
+}
+
 #[derive(Clone)]
 pub struct EqController {
-    settings: Arc<RwLock<EqSettings>>,
-    revision: Arc<AtomicU64>,
+    shared: Arc<EqShared>,
     ab_snapshots: Arc<RwLock<[Option<EqSettings>; 2]>>,
 }
 
 impl Default for EqController {
     fn default() -> Self {
         Self {
-            settings: Arc::new(RwLock::new(EqSettings::default())),
-            revision: Arc::new(AtomicU64::new(1)),
+            shared: Arc::new(EqShared::new(EqSettings::default())),
             ab_snapshots: Arc::new(RwLock::new([None, None])),
         }
     }
 }
 
 impl EqController {
+    /// A seqlock-style snapshot: the audio thread never waits for a UI lock.
     pub fn settings(&self) -> EqSettings {
-        self.settings.read().map(|settings| *settings).unwrap_or_default()
+        loop {
+            let before = self.shared.revision.load(Ordering::Acquire);
+            if before & 1 == 1 {
+                std::hint::spin_loop();
+                continue;
+            }
+            let settings = self.shared.load_settings();
+            let after = self.shared.revision.load(Ordering::Acquire);
+            if before == after {
+                return settings;
+            }
+        }
     }
 
     pub fn update(&self, settings: EqSettings) {
-        if let Ok(mut current) = self.settings.write() {
-            if *current != settings {
-                *current = settings;
-                self.revision.fetch_add(1, Ordering::Release);
-            }
+        if self.settings() == settings {
+            return;
         }
+        // The UI is the sole writer. Odd revisions indicate a write in progress;
+        // the final release increment publishes the entire fixed-size snapshot.
+        self.shared.revision.fetch_add(1, Ordering::AcqRel);
+        self.shared.store_settings(settings);
+        self.shared.revision.fetch_add(1, Ordering::Release);
     }
 
     pub fn set_enabled(&self, enabled: bool) {
@@ -218,6 +309,16 @@ impl EqController {
 
     pub fn has_ab(&self, slot: usize) -> bool {
         slot <= 1 && self.ab_snapshots.read().is_ok_and(|snapshots| snapshots[slot].is_some())
+    }
+
+    fn audio_snapshot(&self) -> Option<(u64, EqSettings)> {
+        let before = self.shared.revision.load(Ordering::Acquire);
+        if before & 1 == 1 {
+            return None;
+        }
+        let settings = self.shared.load_settings();
+        let after = self.shared.revision.load(Ordering::Acquire);
+        (before == after).then_some((after, settings))
     }
 
     pub fn process<S>(&self, source: S) -> EqSource<S>
@@ -338,20 +439,21 @@ where
 {
     fn new(source: S, controller: EqController) -> Self {
         let settings = controller.settings();
+        let channels = (source.channels() as usize).clamp(1, MAX_CHANNELS);
+        let applied_revision = controller.shared.revision.load(Ordering::Acquire);
         let mut source_adapter = Self {
             source,
             controller,
             coefficients: [IDENTITY; MAX_EQ_BANDS],
             states: [[FilterState::default(); MAX_EQ_BANDS]; MAX_CHANNELS],
-            channels: (source.channels() as usize).clamp(1, MAX_CHANNELS),
+            channels,
             frame_position: 0,
-            applied_revision: 0,
+            applied_revision,
             enabled: settings.enabled,
             output_gain: 10.0_f32.powf(settings.output_gain_db / 20.0),
             solo_band: settings.solo_band,
         };
         source_adapter.apply_settings(settings);
-        source_adapter.applied_revision = 0;
         source_adapter
     }
 
@@ -379,13 +481,12 @@ where
     }
 
     fn refresh_settings(&mut self) {
-        let revision = self.controller.revision.load(Ordering::Acquire);
-        if revision == self.applied_revision {
-            return;
+        if let Some((revision, settings)) = self.controller.audio_snapshot() {
+            if revision != self.applied_revision {
+                self.apply_settings(settings);
+                self.applied_revision = revision;
+            }
         }
-        let settings = self.controller.settings();
-        self.apply_settings(settings);
-        self.applied_revision = revision;
     }
 }
 
