@@ -4,10 +4,9 @@
 //! module handles only direct audio responses with a supported Content-Type.
 
 use anyhow::{bail, Context, Result};
-use reqwest::blocking::Response;
 use std::{
     fs::{self, File},
-    io::{Read, Write},
+    io::{Cursor, Read, Write},
     path::{Path, PathBuf},
     sync::mpsc::{self, Receiver},
     thread,
@@ -138,8 +137,8 @@ impl ProviderStreamSession {
     }
 }
 
-fn produce(
-    mut response: Response,
+fn produce<R: Read>(
+    mut response: R,
     temporary: &Path,
     destination: &Path,
     spool: &GrowingSpool,
@@ -176,12 +175,7 @@ fn produce(
     file.flush()?;
     file.sync_all()?;
     spool.finish()?;
-    if destination.exists() {
-        fs::remove_file(destination)
-            .with_context(|| format!("Не удалось заменить {}", destination.display()))?;
-    }
-    fs::rename(temporary, destination)
-        .with_context(|| format!("Не удалось сохранить {}", destination.display()))?;
+    replace_file(temporary, destination)?;
     Ok(DownloadedTrack {
         track_id: destination
             .file_stem()
@@ -191,6 +185,45 @@ fn produce(
         path: destination.to_path_buf(),
         bytes: total,
     })
+}
+
+
+/// Replace a finalized cache file without discarding the previous copy when
+/// the new rename fails. The backup is unique per operation and is removed
+/// only after the new file is in place.
+fn replace_file(temporary: &Path, destination: &Path) -> Result<()> {
+    if !destination.exists() {
+        return fs::rename(temporary, destination)
+            .with_context(|| format!("Не удалось сохранить {}", destination.display()));
+    }
+
+    let backup = destination.with_file_name(format!(
+        ".{}.{}.previous",
+        destination.file_name().and_then(|name| name.to_str()).unwrap_or("audio"),
+        Uuid::new_v4()
+    ));
+    fs::rename(destination, &backup)
+        .with_context(|| format!("Не удалось подготовить замену {}", destination.display()))?;
+
+    match fs::rename(temporary, destination) {
+        Ok(()) => {
+            if let Err(error) = fs::remove_file(&backup) {
+                tracing::warn!(%error, path = %backup.display(), "could not remove replaced audio backup");
+            }
+            Ok(())
+        }
+        Err(error) => {
+            if let Err(restore_error) = fs::rename(&backup, destination) {
+                return Err(error).with_context(|| {
+                    format!(
+                        "Не удалось сохранить новую копию {} и восстановить прежнюю ({restore_error})",
+                        destination.display()
+                    )
+                });
+            }
+            Err(error).with_context(|| format!("Не удалось сохранить {}", destination.display()))
+        }
+    }
 }
 
 fn valid_component(value: &str) -> bool {
@@ -217,6 +250,43 @@ fn extension_for(content_type: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn producer_streams_to_cache_and_growing_reader_without_network() {
+        let directory = tempfile::tempdir().unwrap();
+        let temporary = directory.path().join("track.part");
+        let destination = directory.path().join("track.mp3");
+        let spool_path = directory.path().join("track.spool");
+        let spool = GrowingSpool::create(&spool_path).unwrap();
+        let cancellation = DownloadCancellation::default();
+        let payload = vec![0x5a; MIN_AUDIO_BYTES as usize];
+
+        let downloaded = produce(
+            Cursor::new(payload.clone()),
+            &temporary,
+            &destination,
+            &spool,
+            &cancellation,
+        ).unwrap();
+
+        assert_eq!(downloaded.bytes, payload.len() as u64);
+        assert_eq!(fs::read(&destination).unwrap(), payload);
+        let mut reader = spool.reader();
+        let mut streamed = Vec::new();
+        reader.read_to_end(&mut streamed).unwrap();
+        assert_eq!(streamed, payload);
+    }
+
+    #[test]
+    fn failed_cache_replacement_preserves_previous_offline_copy() {
+        let directory = tempfile::tempdir().unwrap();
+        let destination = directory.path().join("track.mp3");
+        fs::write(&destination, b"previous-complete-copy").unwrap();
+        let missing_temporary = directory.path().join("missing.part");
+
+        assert!(replace_file(&missing_temporary, &destination).is_err());
+        assert_eq!(fs::read(&destination).unwrap(), b"previous-complete-copy");
+    }
 
     #[test]
     fn rejects_path_components_and_unknown_media_types() {

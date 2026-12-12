@@ -8,12 +8,12 @@
 use std::{
     fs::{File, OpenOptions},
     io::{self, Read, Seek, SeekFrom, Write},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, Condvar, Mutex},
 };
 
 struct SpoolState {
-    file: File,
+    file: Option<File>,
     written: u64,
     finished: bool,
     cancelled: bool,
@@ -22,6 +22,18 @@ struct SpoolState {
 struct SharedSpool {
     state: Mutex<SpoolState>,
     changed: Condvar,
+    path: PathBuf,
+}
+
+impl Drop for SharedSpool {
+    fn drop(&mut self) {
+        // Windows does not permit deleting an open file. Close the handle
+        // before removing the spool; this runs only after every reader exits.
+        if let Ok(state) = self.state.get_mut() {
+            state.file.take();
+        }
+        let _ = std::fs::remove_file(&self.path);
+    }
 }
 
 /// A single-writer growing file that can be read before the download completes.
@@ -42,12 +54,13 @@ impl GrowingSpool {
         Ok(Self {
             shared: Arc::new(SharedSpool {
                 state: Mutex::new(SpoolState {
-                    file,
+                    file: Some(file),
                     written: 0,
                     finished: false,
                     cancelled: false,
                 }),
                 changed: Condvar::new(),
+                path: path.to_path_buf(),
             }),
         })
     }
@@ -73,8 +86,9 @@ impl GrowingSpool {
             ));
         }
         let offset = state.written;
-        state.file.seek(SeekFrom::Start(offset))?;
-        state.file.write_all(bytes)?;
+        let file = state.file.as_mut().ok_or_else(|| io::Error::other("growing audio spool file is closed"))?;
+        file.seek(SeekFrom::Start(offset))?;
+        file.write_all(bytes)?;
         state.written = offset.saturating_add(bytes.len() as u64);
         self.shared.changed.notify_all();
         Ok(())
@@ -85,7 +99,7 @@ impl GrowingSpool {
     pub fn finish(&self) -> io::Result<()> {
         let mut state = self.lock_state()?;
         if !state.cancelled {
-            state.file.flush()?;
+            state.file.as_mut().ok_or_else(|| io::Error::other("growing audio spool file is closed"))?.flush()?;
             state.finished = true;
         }
         self.shared.changed.notify_all();
@@ -154,8 +168,9 @@ impl Read for GrowingReader {
         }
 
         let available = (state.written - self.cursor).min(output.len() as u64) as usize;
-        state.file.seek(SeekFrom::Start(self.cursor))?;
-        let read = state.file.read(&mut output[..available])?;
+        let file = state.file.as_mut().ok_or_else(|| io::Error::other("growing audio spool file is closed"))?;
+        file.seek(SeekFrom::Start(self.cursor))?;
+        let read = file.read(&mut output[..available])?;
         self.cursor = self.cursor.saturating_add(read as u64);
         Ok(read)
     }
@@ -252,6 +267,19 @@ mod tests {
             spool.append(b"late").unwrap_err().kind(),
             io::ErrorKind::BrokenPipe
         );
+    }
+
+    #[test]
+    fn spool_file_is_removed_after_last_reader_is_dropped() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("track.spool");
+        let spool = GrowingSpool::create(&path).unwrap();
+        let reader = spool.reader();
+        spool.append(b"audio").unwrap();
+        drop(spool);
+        assert!(path.exists(), "reader still owns the backing file");
+        drop(reader);
+        assert!(!path.exists(), "last reader drop must release the temporary file");
     }
 
     #[test]
