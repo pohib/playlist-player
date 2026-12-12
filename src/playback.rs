@@ -11,6 +11,16 @@ use std::{
     time::{Duration, Instant},
 };
 
+fn next_playback_speed(current: f32) -> f32 {
+    match current {
+        speed if (speed - 1.0).abs() < 0.01 => 1.25,
+        speed if (speed - 1.25).abs() < 0.01 => 1.5,
+        speed if (speed - 1.5).abs() < 0.01 => 2.0,
+        speed if (speed - 2.0).abs() < 0.01 => 0.75,
+        _ => 1.0,
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SleepTimerMode {
     #[default]
@@ -500,13 +510,7 @@ impl AudioPlayer {
     }
 
     pub fn cycle_speed(&mut self) -> f32 {
-        let speed = match self.speed {
-            speed if (speed - 1.0).abs() < 0.01 => 1.25,
-            speed if (speed - 1.25).abs() < 0.01 => 1.5,
-            speed if (speed - 1.5).abs() < 0.01 => 2.0,
-            speed if (speed - 2.0).abs() < 0.01 => 0.75,
-            _ => 1.0,
-        };
+        let speed = next_playback_speed(self.speed);
         self.set_speed(speed);
         self.speed
     }
@@ -558,6 +562,16 @@ mod tests {
                 path: PathBuf::from(format!("{id}.mp3")),
             })
             .collect()
+    }
+
+    #[test]
+    fn playback_speed_cycles_through_supported_rates() {
+        let mut speed = 1.0;
+        let expected = [1.25, 1.5, 2.0, 0.75, 1.0];
+        for next in expected {
+            speed = next_playback_speed(speed);
+            assert!((speed - next).abs() < f32::EPSILON);
+        }
     }
 
     #[test]
