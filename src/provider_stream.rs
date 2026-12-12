@@ -82,7 +82,10 @@ impl ProviderStreamSession {
             .to_ascii_lowercase();
         let extension = extension_for(&content_type)
             .with_context(|| format!("Неподдерживаемый тип аудио: {content_type}"))?;
-        if response.content_length().is_some_and(|size| size > MAX_AUDIO_BYTES) {
+        if response
+            .content_length()
+            .is_some_and(|size| size > MAX_AUDIO_BYTES)
+        {
             bail!("Аудиофайл превышает ограничение 512 МБ");
         }
 
@@ -149,7 +152,9 @@ fn produce(
         if cancellation.is_cancelled() {
             bail!("Загрузка отменена");
         }
-        let read = response.read(&mut buffer).context("Ошибка чтения аудиопотока")?;
+        let read = response
+            .read(&mut buffer)
+            .context("Ошибка чтения аудиопотока")?;
         if read == 0 {
             break;
         }
@@ -158,7 +163,9 @@ fn produce(
             bail!("Аудиофайл превышает ограничение 512 МБ");
         }
         file.write_all(&buffer[..read])?;
-        spool.append(&buffer[..read]).context("Не удалось передать данные декодеру")?;
+        spool
+            .append(&buffer[..read])
+            .context("Не удалось передать данные декодеру")?;
     }
     if total < MIN_AUDIO_BYTES {
         bail!("Источник вернул слишком маленький или пустой аудиофайл");
@@ -176,7 +183,11 @@ fn produce(
     fs::rename(temporary, destination)
         .with_context(|| format!("Не удалось сохранить {}", destination.display()))?;
     Ok(DownloadedTrack {
-        track_id: destination.file_stem().and_then(|value| value.to_str()).unwrap_or_default().to_owned(),
+        track_id: destination
+            .file_stem()
+            .and_then(|value| value.to_str())
+            .unwrap_or_default()
+            .to_owned(),
         path: destination.to_path_buf(),
         bytes: total,
     })
@@ -185,7 +196,9 @@ fn produce(
 fn valid_component(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 128
-        && value.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
 }
 
 fn extension_for(content_type: &str) -> Option<&'static str> {
