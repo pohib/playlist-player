@@ -273,6 +273,7 @@ enum ProviderMediaEvent {
     },
     PlaylistFinished {
         playlist_id: String,
+        recovered_track_ids: Vec<String>,
         report: playlist_player_native::download::PlaylistDownloadReport,
     },
 }
@@ -752,17 +753,21 @@ fn run_app() -> anyhow::Result<()> {
                             ).into());
                         }
                     }
-                    ProviderMediaEvent::PlaylistFinished { playlist_id, report } => {
+                    ProviderMediaEvent::PlaylistFinished { playlist_id, recovered_track_ids, report } => {
                         // Progress events are sent before this terminal event on the
                         // same channel, so successful paths have already been persisted.
                         let model = import_library.borrow();
                         // Count only files still attached to live library entries;
                         // tracks may have been removed while the background batch ran.
-                        let saved = report.downloaded.iter().filter(|downloaded| {
-                            queue_track_metadata(&model, &playlist_id, &downloaded.track_id)
-                                .and_then(|track| track.get("localPath").and_then(serde_json::Value::as_str).map(str::to_owned))
-                                .is_some_and(|path| path == downloaded.path.to_string_lossy().as_ref() && Path::new(&path).is_file())
-                        }).count();
+                        let saved = report.downloaded.iter()
+                            .map(|downloaded| downloaded.track_id.as_str())
+                            .chain(recovered_track_ids.iter().map(String::as_str))
+                            .filter(|track_id| {
+                                queue_track_metadata(&model, &playlist_id, track_id)
+                                    .and_then(|track| track.get("localPath").and_then(serde_json::Value::as_str).map(str::to_owned))
+                                    .is_some_and(|path| Path::new(&path).is_file())
+                            })
+                            .count();
                         if window.get_selected_playlist_id().as_str() == playlist_id {
                             refresh_window(&window, &model, Some(&playlist_id));
                         }
@@ -1609,6 +1614,7 @@ fn run_app() -> anyhow::Result<()> {
             // the small crash window between finalizing an audio file and persisting
             // its localPath in library.json.
             let mut recovered = 0usize;
+            let mut recovered_track_ids = Vec::new();
             let tracks = {
                 let mut model = library.borrow_mut();
                 let candidates = model
@@ -1651,6 +1657,7 @@ fn run_app() -> anyhow::Result<()> {
                                 &playlist_id, track_id, &path.to_string_lossy(), None
                             ) {
                                 recovered += 1;
+                                recovered_track_ids.push(track_id.to_owned());
                                 changed = true;
                             } else {
                                 pending.push(track);
@@ -1685,12 +1692,17 @@ fn run_app() -> anyhow::Result<()> {
             let cancellation = playlist_player_native::download::DownloadCancellation::default();
             *cancellation_slot.borrow_mut() = Some(cancellation.clone());
             window.set_playlist_download_in_progress(true);
-            window.set_playlist_download_progress(0.0);
+            let initial_total = recovered + tracks.len();
+            window.set_playlist_download_progress(
+                if initial_total == 0 { 0.0 } else { recovered as f32 / initial_total as f32 }
+            );
             window
                 .set_library_status(format!("Подготовка загрузки {} треков…", tracks.len()).into());
             let tx = tx.clone();
             let root = root.clone();
             let playlist_snapshot = playlist_id.clone();
+            let recovered_offset = recovered;
+            let recovered_track_ids_for_worker = recovered_track_ids.clone();
             let spawn_result = std::thread::Builder::new()
                 .name("provider-playlist-download".into())
                 .spawn(move || {
@@ -1711,8 +1723,8 @@ fn run_app() -> anyhow::Result<()> {
                                 |progress| {
                                     let _ = tx.send(ProviderMediaEvent::PlaylistProgress {
                                         playlist_id: playlist_snapshot.clone(),
-                                        completed: progress.completed,
-                                        total: progress.total,
+                                        completed: recovered_offset + progress.completed,
+                                        total: recovered_offset + progress.total,
                                         track_id: progress.track_id,
                                         downloaded_bytes: progress.downloaded_bytes,
                                         downloaded_path: progress.downloaded_path,
@@ -1734,6 +1746,7 @@ fn run_app() -> anyhow::Result<()> {
                     };
                     let _ = tx.send(ProviderMediaEvent::PlaylistFinished {
                         playlist_id: playlist_snapshot,
+                        recovered_track_ids: recovered_track_ids_for_worker,
                         report,
                     });
                 });
