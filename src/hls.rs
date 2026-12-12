@@ -429,12 +429,14 @@ where
         let mut key_cache: HashMap<String, Vec<u8>> = HashMap::new();
         let mut demuxer = TsAudioDemuxer::default();
         let mut total_audio_bytes = 0_u64;
+        let mut total_network_bytes = 0_u64;
 
         for segment in &playlist.segments {
             if cancelled.load(Ordering::Acquire) {
                 bail!("Загрузка отменена");
             }
             let mut bytes = get_bytes(client, &segment.url, headers, MAX_HLS_SEGMENT_BYTES)?;
+            total_network_bytes = total_network_bytes.saturating_add(bytes.len() as u64);
             if bytes.len() > MAX_HLS_SEGMENT_BYTES {
                 bail!("HLS segment exceeds the 32 MiB safety limit");
             }
@@ -460,7 +462,8 @@ where
                 bail!("HLS audio exceeds the 512 MiB safety limit");
             }
             output.write_all(&audio)?;
-            progress(total_audio_bytes);
+            // Report actual media-segment payload received, not extracted audio size.
+            progress(total_network_bytes);
         }
 
         let extension = demuxer.finish_streamed(total_audio_bytes)?;
