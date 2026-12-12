@@ -164,6 +164,14 @@ export component AppWindow inherits Window {
     in property <string> eq_response_path: "M 0 150 L 1000 150 L 0 150 Z";
     in property <[float]> spectrum_levels: [0.0];
     in property <[float]> spectrum_peaks: [0.0];
+    in property <float> meter_pre_l: 0.0;
+    in property <float> meter_pre_r: 0.0;
+    in property <float> meter_post_l: 0.0;
+    in property <float> meter_post_r: 0.0;
+    in property <string> meter_pre_left: "-96.0 dBFS · TP -96.0";
+    in property <string> meter_pre_right: "-96.0 dBFS · TP -96.0";
+    in property <string> meter_post_left: "-96.0 dBFS · TP -96.0";
+    in property <string> meter_post_right: "-96.0 dBFS · TP -96.0";
     in-out property <bool> spectrum_pre_eq: false;
     in-out property <int> spectrum_resolution: 8192;
     in-out property <float> spectrum_smoothing: 0.72;
@@ -879,7 +887,49 @@ VerticalLayout {
                     }
                 }
                 Rectangle { height: 28px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 9px; Text { text: "▸ Настройки спектроанализатора"; color: #d7d0de; font-size: 10px; x: 12px; vertical-alignment: center; } }
-                HorizontalLayout { height: 54px; spacing: 10px; Rectangle { horizontal-stretch: 1; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 10px; VerticalLayout { padding: 8px; Text { text: "Вход · до EQ"; color: #eee8f2; font-size: 10px; } Rectangle { height: 5px; background: root.theme_border; border-radius: 99px; Rectangle { width: 68%; height: 5px; background: root.theme_accent; border-radius: 99px; } } } } Rectangle { horizontal-stretch: 1; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 10px; VerticalLayout { padding: 8px; Text { text: "Выход · после EQ"; color: #eee8f2; font-size: 10px; } Rectangle { height: 5px; background: root.theme_border; border-radius: 99px; Rectangle { width: 82%; height: 5px; background: root.theme_accent; border-radius: 99px; } } } } }
+                HorizontalLayout {
+                    height: 92px; spacing: 10px;
+                    Rectangle {
+                        horizontal-stretch: 1; background: root.theme_surface_raised;
+                        border-width: 1px; border-color: root.theme_border; border-radius: 10px;
+                        VerticalLayout {
+                            padding: 8px; spacing: 5px;
+                            Text { text: "ВХОД · ДО EQ"; color: #eee8f2; font-size: 10px; font-weight: 700; }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: "L"; color: root.theme_muted; font-size: 9px; width: 10px; }
+                                Rectangle { horizontal-stretch: 1; height: 6px; background: root.theme_border; border-radius: 99px; Rectangle { width: parent.width * root.meter_pre_l; height: 6px; background: root.theme_accent; border-radius: 99px; } }
+                                Text { text: root.meter_pre_left; color: root.theme_text; font-size: 9px; width: 124px; }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: "R"; color: root.theme_muted; font-size: 9px; width: 10px; }
+                                Rectangle { horizontal-stretch: 1; height: 6px; background: root.theme_border; border-radius: 99px; Rectangle { width: parent.width * root.meter_pre_r; height: 6px; background: root.theme_accent; border-radius: 99px; } }
+                                Text { text: root.meter_pre_right; color: root.theme_text; font-size: 9px; width: 124px; }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1; background: root.theme_surface_raised;
+                        border-width: 1px; border-color: root.theme_border; border-radius: 10px;
+                        VerticalLayout {
+                            padding: 8px; spacing: 5px;
+                            Text { text: "ВЫХОД · ПОСЛЕ EQ"; color: #eee8f2; font-size: 10px; font-weight: 700; }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: "L"; color: root.theme_muted; font-size: 9px; width: 10px; }
+                                Rectangle { horizontal-stretch: 1; height: 6px; background: root.theme_border; border-radius: 99px; Rectangle { width: parent.width * root.meter_post_l; height: 6px; background: root.theme_accent; border-radius: 99px; } }
+                                Text { text: root.meter_post_left; color: root.theme_text; font-size: 9px; width: 124px; }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: "R"; color: root.theme_muted; font-size: 9px; width: 10px; }
+                                Rectangle { horizontal-stretch: 1; height: 6px; background: root.theme_border; border-radius: 99px; Rectangle { width: parent.width * root.meter_post_r; height: 6px; background: root.theme_accent; border-radius: 99px; } }
+                                Text { text: root.meter_post_right; color: root.theme_text; font-size: 9px; width: 124px; }
+                            }
+                        }
+                    }
+                }
                 Text { text: "8 полос · 20 Hz – 20 kHz · фильтры с нулевой задержкой"; color: #c9c1d1; font-size: 11px; }
                     }
                 }
