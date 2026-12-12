@@ -157,12 +157,13 @@ where
         .with_context(|| format!("Не удалось создать каталог {}", directory.display()))?;
 
     if source.hls || source.url.to_ascii_lowercase().contains(".m3u8") {
-        let destination = crate::hls::download_hls(
+        let destination = crate::hls::download_hls_with_progress(
             client,
             &source.url,
             &source.headers,
             &directory.join(track_id),
             &cancellation.0,
+            |downloaded_bytes| progress(downloaded_bytes, None),
         )?;
         let bytes = fs::metadata(&destination)?.len();
         if bytes < MIN_AUDIO_BYTES {
