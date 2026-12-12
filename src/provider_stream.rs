@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 use crate::{
     download::{self, DownloadCancellation, DownloadedTrack},
+    hls,
     growing_stream::GrowingSpool,
     provider_media::ProviderResolver,
     streaming::StreamingSource,
@@ -35,9 +36,8 @@ pub struct ProviderStreamSession {
 }
 
 impl ProviderStreamSession {
-    /// Resolve and open a direct provider response, then start a disk-backed
-    /// producer and a background decoder. Call from a worker thread: probing
-    /// may wait for the first network bytes.
+    /// Resolve a provider response and start a disk-backed producer plus decoder.
+    /// Call from a worker thread: probing may wait for the first network bytes.
     pub fn start(
         resolver: &mut ProviderResolver,
         track: &serde_json::Value,
@@ -51,15 +51,23 @@ impl ProviderStreamSession {
             bail!("Некорректный идентификатор плейлиста или трека");
         }
         let resolved = resolver.resolve_track(track)?;
-        if resolved.hls || resolved.url.to_ascii_lowercase().contains(".m3u8") {
-            bail!("HLS остаётся на отдельном download-before-play пути");
-        }
         let url = url::Url::parse(&resolved.url).context("Некорректная ссылка аудиопотока")?;
         if url.scheme() != "https" || url.host_str().is_none() || !url.username().is_empty() {
             bail!("Аудиопоток должен использовать безопасную HTTPS-ссылку");
         }
         if cancellation.is_cancelled() {
             bail!("Загрузка отменена");
+        }
+        if resolved.hls || url.path().to_ascii_lowercase().ends_with(".m3u8") {
+            return Self::start_hls(
+                &resolved.url,
+                &resolved.headers,
+                root,
+                playlist_id,
+                track_id,
+                cancellation,
+                progress,
+            );
         }
 
         let client = download::http_client()?;
@@ -169,6 +177,80 @@ impl ProviderStreamSession {
             _spool_path: spool_path,
         })
     }
+
+    fn start_hls(
+        url: &str,
+        headers: &std::collections::HashMap<String, String>,
+        root: &Path,
+        playlist_id: &str,
+        track_id: &str,
+        cancellation: DownloadCancellation,
+        mut progress: impl FnMut(u64, Option<u64>) + Send + 'static,
+    ) -> Result<Self> {
+        let directory = root.join(playlist_id);
+        fs::create_dir_all(&directory)
+            .with_context(|| format!("Не удалось создать каталог {}", directory.display()))?;
+        let spool_path = directory.join(format!(".{track_id}.{}.spool", Uuid::new_v4()));
+        let destination_without_extension = directory.join(track_id);
+        let spool = GrowingSpool::create(&spool_path)?;
+        let producer_spool = spool.clone();
+        let producer_cancel = cancellation.clone();
+        let client = download::http_client()?;
+        let url = url.to_owned();
+        let headers = headers.clone();
+        let (completion_tx, completion) = mpsc::channel();
+
+        thread::Builder::new()
+            .name("provider-hls-stream".into())
+            .spawn(move || {
+                let result = hls::download_hls_streaming_with_progress(
+                    &client,
+                    &url,
+                    &headers,
+                    &destination_without_extension,
+                    producer_cancel.as_atomic(),
+                    &producer_spool,
+                    |bytes| progress(bytes, None),
+                )
+                .and_then(|path| {
+                    let bytes = fs::metadata(&path)
+                        .with_context(|| format!("Не удалось проверить {}", path.display()))?
+                        .len();
+                    Ok(DownloadedTrack {
+                        track_id: path
+                            .file_stem()
+                            .and_then(|value| value.to_str())
+                            .unwrap_or_default()
+                            .to_owned(),
+                        path,
+                        bytes,
+                    })
+                });
+                if let Err(error) = &result {
+                    let _ = producer_spool.cancel();
+                    tracing::debug!(%error, "provider HLS stream producer stopped");
+                }
+                let _ = completion_tx.send(result.map_err(|error| format!("{error:#}")));
+            })
+            .context("Не удалось запустить HLS-аудиопоток")?;
+
+        let mut source = match StreamingSource::from_reader(spool.reader()) {
+            Ok(source) => source,
+            Err(error) => {
+                cancellation.cancel();
+                let _ = spool.cancel();
+                let _ = fs::remove_file(&spool_path);
+                return Err(error).context("Не удалось подготовить HLS-декодер");
+            }
+        };
+        Ok(Self {
+            source,
+            completion,
+            cancellation,
+            _spool_path: spool_path,
+        })
+    }
+
 }
 
 fn produce<R: Read>(

@@ -14,6 +14,8 @@ use std::{
 };
 use uuid::Uuid;
 
+use crate::growing_stream::GrowingSpool;
+
 const MAX_HLS_AUDIO_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_HLS_SEGMENT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_HLS_PLAYLIST_BYTES: usize = 1024 * 1024;
@@ -402,7 +404,55 @@ pub fn download_hls_with_progress<Progress>(
     headers: &HashMap<String, String>,
     destination_without_extension: &Path,
     cancelled: &AtomicBool,
+    progress: Progress,
+) -> Result<std::path::PathBuf>
+where
+    Progress: FnMut(u64),
+{
+    download_hls_internal(
+        client,
+        url,
+        headers,
+        destination_without_extension,
+        cancelled,
+        progress,
+        None,
+    )
+}
+
+/// Download and demux HLS segments incrementally into both the offline file
+/// and a growing seekable spool consumed by the background audio decoder.
+pub fn download_hls_streaming_with_progress<Progress>(
+    client: &Client,
+    url: &str,
+    headers: &HashMap<String, String>,
+    destination_without_extension: &Path,
+    cancelled: &AtomicBool,
+    spool: &GrowingSpool,
+    progress: Progress,
+) -> Result<std::path::PathBuf>
+where
+    Progress: FnMut(u64),
+{
+    download_hls_internal(
+        client,
+        url,
+        headers,
+        destination_without_extension,
+        cancelled,
+        progress,
+        Some(spool),
+    )
+}
+
+fn download_hls_internal<Progress>(
+    client: &Client,
+    url: &str,
+    headers: &HashMap<String, String>,
+    destination_without_extension: &Path,
+    cancelled: &AtomicBool,
     mut progress: Progress,
+    spool: Option<&GrowingSpool>,
 ) -> Result<std::path::PathBuf>
 where
     Progress: FnMut(u64),
@@ -462,11 +512,17 @@ where
                 bail!("HLS audio exceeds the 512 MiB safety limit");
             }
             output.write_all(&audio)?;
+            if let Some(spool) = spool {
+                spool.append(&audio).context("Не удалось передать HLS-аудио декодеру")?;
+            }
             // Report actual media-segment payload received, not extracted audio size.
             progress(total_network_bytes);
         }
 
         let extension = demuxer.finish_streamed(total_audio_bytes)?;
+        if let Some(spool) = spool {
+            spool.finish()?;
+        }
         output.flush()?;
         output.sync_all()?;
         drop(output);
@@ -484,6 +540,9 @@ where
 
     if result.is_err() {
         let _ = fs::remove_file(&temporary);
+        if let Some(spool) = spool {
+            let _ = spool.cancel();
+        }
     }
     result
 }

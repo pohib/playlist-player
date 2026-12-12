@@ -73,6 +73,10 @@ impl DownloadCancellation {
     pub fn is_cancelled(&self) -> bool {
         self.0.load(Ordering::Acquire)
     }
+
+    pub(crate) fn as_atomic(&self) -> &AtomicBool {
+        &self.0
+    }
 }
 
 /// Recover a finalized provider download that reached disk immediately before
