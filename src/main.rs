@@ -1227,6 +1227,20 @@ fn run_app() -> anyhow::Result<()> {
     {
         let player = audio_player.clone();
         let weak = window.as_weak();
+        window.on_cycle_playback_speed(move || {
+            let Some(player) = &player else {
+                return;
+            };
+            let speed = player.borrow_mut().cycle_speed();
+            if let Some(window) = weak.upgrade() {
+                window.set_playback_speed_label(format!("{speed:.2}×").into());
+                window.set_library_status(format!("Скорость воспроизведения: {speed:.2}×").into());
+            }
+        });
+    }
+    {
+        let player = audio_player.clone();
+        let weak = window.as_weak();
         window.on_volume_changed(move |volume| {
             if let Some(player) = &player {
                 player.borrow_mut().set_volume(volume);

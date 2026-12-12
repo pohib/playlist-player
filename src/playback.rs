@@ -337,6 +337,7 @@ pub struct AudioPlayer {
     current_path: Option<PathBuf>,
     duration: Option<Duration>,
     volume: f32,
+    speed: f32,
     completion_reported: bool,
     streaming_active: bool,
     streaming_error: Option<Arc<Mutex<Option<String>>>>,
@@ -357,6 +358,7 @@ impl AudioPlayer {
             current_path: None,
             duration: None,
             volume: 1.0,
+            speed: 1.0,
             completion_reported: false,
             streaming_active: false,
             streaming_error: None,
@@ -379,6 +381,7 @@ impl AudioPlayer {
         self.sink.stop();
         self.sink = Sink::try_new(&self.output).context("could not create playback sink")?;
         self.sink.set_volume(self.volume);
+        self.sink.set_speed(self.speed);
         self.sink.append(decoder);
         self.sink.play();
         self.current_path = Some(path.to_path_buf());
@@ -398,6 +401,7 @@ impl AudioPlayer {
         self.sink.stop();
         self.sink = Sink::try_new(&self.output).context("could not create playback sink")?;
         self.sink.set_volume(self.volume);
+        self.sink.set_speed(self.speed);
         self.duration = source.total_duration();
         self.streaming_error = Some(source.decoder_error_handle());
         self.streaming_buffering = Some(source.buffering_handle());
@@ -484,6 +488,22 @@ impl AudioPlayer {
     pub fn set_volume(&mut self, volume: f32) {
         self.volume = volume.clamp(0.0, 1.0);
         self.sink.set_volume(self.volume);
+    }
+
+    pub fn speed(&self) -> f32 {
+        self.speed
+    }
+
+    pub fn cycle_speed(&mut self) -> f32 {
+        self.speed = match self.speed {
+            speed if (speed - 1.0).abs() < 0.01 => 1.25,
+            speed if (speed - 1.25).abs() < 0.01 => 1.5,
+            speed if (speed - 1.5).abs() < 0.01 => 2.0,
+            speed if (speed - 2.0).abs() < 0.01 => 0.75,
+            _ => 1.0,
+        };
+        self.sink.set_speed(self.speed);
+        self.speed
     }
 
     pub fn seek(&self, position: Duration) -> Result<()> {
