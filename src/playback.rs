@@ -494,7 +494,15 @@ impl AudioPlayer {
         }
     }
 
-    pub fn eq_controller(&self) -> EqController {\n        self.eq.clone()\n    }\n\n    pub fn set_eq_enabled(&self, enabled: bool) {\n        self.eq.set_enabled(enabled);\n    }\n\n    pub fn set_volume(&mut self, volume: f32) {
+    pub fn eq_controller(&self) -> EqController {
+        self.eq.clone()
+    }
+
+    pub fn set_eq_enabled(&self, enabled: bool) {
+        self.eq.set_enabled(enabled);
+    }
+
+    pub fn set_volume(&mut self, volume: f32) {
         self.volume = volume.clamp(0.0, 1.0);
         self.sink.set_volume(self.volume);
     }
