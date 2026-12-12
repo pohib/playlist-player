@@ -8,7 +8,6 @@ use anyhow::{Context, Result};
 use rodio::Source;
 use std::{
     collections::VecDeque,
-    io::{Read, Seek},
     sync::{
         mpsc::{self, Receiver, SyncSender, TryRecvError},
         Arc, Mutex,
