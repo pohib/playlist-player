@@ -274,6 +274,9 @@ fn valid_component(value: &str) -> bool {
 }
 
 fn extension_from_signature(prefix: &[u8]) -> Option<&'static str> {
+    if prefix.len() >= 2 && prefix[0] == 0xff && prefix[1] & 0xf6 == 0xf0 {
+        return Some("aac");
+    }
     if prefix.starts_with(b"ID3")
         || prefix.len() >= 2 && prefix[0] == 0xff && prefix[1] & 0xe0 == 0xe0
     {
@@ -285,14 +288,11 @@ fn extension_from_signature(prefix: &[u8]) -> Option<&'static str> {
     if prefix.starts_with(b"fLaC") {
         return Some("flac");
     }
-    if prefix.starts_with(b"RIFF") && prefix.get(8..12) == Some(b"WAVE") {
+    if prefix.starts_with(b"RIFF") && prefix.get(8..12) == Some(&b"WAVE"[..]) {
         return Some("wav");
     }
-    if prefix.len() >= 8 && prefix.get(4..8) == Some(b"ftyp") {
+    if prefix.len() >= 8 && prefix.get(4..8) == Some(&b"ftyp"[..]) {
         return Some("m4a");
-    }
-    if prefix.len() >= 2 && prefix[0] == 0xff && prefix[1] & 0xf6 == 0xf0 {
-        return Some("aac");
     }
     None
 }
