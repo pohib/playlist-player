@@ -111,6 +111,14 @@ impl StreamingSource {
         })
     }
 
+    /// Use provider/library metadata when the container does not declare a
+    /// reliable frame count. A duration reported by the decoder always wins.
+    pub fn set_duration_hint(&mut self, duration: Duration) {
+        if self.duration.is_none() && !duration.is_zero() {
+            self.duration = Some(duration);
+        }
+    }
+
     /// Returns an asynchronous decoder failure after queued PCM has drained.
     pub fn take_decoder_error(&self) -> Option<String> {
         self.decoder_error.lock().ok()?.take()
@@ -227,6 +235,17 @@ impl Source for StreamingSource {
 mod tests {
     use super::*;
     use std::sync::mpsc;
+
+    #[test]
+    fn duration_hint_fills_missing_container_duration_only() {
+        let (_sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
+        let mut source = StreamingSource::from_parts(receiver, 2, 48_000);
+        assert_eq!(source.total_duration(), None);
+        source.set_duration_hint(Duration::from_secs(123));
+        assert_eq!(source.total_duration(), Some(Duration::from_secs(123)));
+        source.set_duration_hint(Duration::from_secs(456));
+        assert_eq!(source.total_duration(), Some(Duration::from_secs(123)));
+    }
 
     #[test]
     fn bounded_queue_reports_capacity_and_stream_format() {

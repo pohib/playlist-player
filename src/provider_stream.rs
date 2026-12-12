@@ -10,6 +10,7 @@ use std::{
     path::{Path, PathBuf},
     sync::mpsc::{self, Receiver},
     thread,
+    time::Duration,
 };
 use uuid::Uuid;
 
@@ -147,7 +148,7 @@ impl ProviderStreamSession {
             })
             .context("Не удалось запустить сетевой аудиопоток")?;
 
-        let source = match StreamingSource::from_reader(spool.reader()) {
+        let mut source = match StreamingSource::from_reader(spool.reader()) {
             Ok(source) => source,
             Err(error) => {
                 cancellation.cancel();
@@ -156,6 +157,10 @@ impl ProviderStreamSession {
                 return Err(error).context("Не удалось подготовить декодер аудиопотока");
             }
         };
+
+        if let Some(seconds) = track.get("duration").and_then(serde_json::Value::as_u64) {
+            source.set_duration_hint(Duration::from_secs(seconds));
+        }
 
         Ok(Self {
             source,
