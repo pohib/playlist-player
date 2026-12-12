@@ -126,7 +126,7 @@ pub fn download_track(
         track_id,
         source,
         cancellation,
-        |_| {},
+        |_, _| {},
     )
 }
 
@@ -215,7 +215,6 @@ where
         &mut response,
         &temporary,
         cancellation,
-        total_bytes,
         &mut |bytes| progress(bytes, total_bytes),
     );
 
@@ -255,7 +254,6 @@ fn write_response<Progress>(
     response: &mut reqwest::blocking::Response,
     temporary: &Path,
     cancellation: &DownloadCancellation,
-    total_bytes: Option<u64>,
     progress: &mut Progress,
 ) -> Result<u64>
 where
@@ -503,7 +501,6 @@ mod tests {
             &mut response,
             &destination,
             &cancellation,
-            Some(body.len() as u64),
             &mut |bytes| updates.push(bytes),
         )
         .unwrap();
