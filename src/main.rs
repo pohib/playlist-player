@@ -1373,13 +1373,14 @@ fn run_app() -> anyhow::Result<()> {
         let audio_player_for_selection = audio_player.clone();
         let media_tx = provider_media_tx.clone();
         let download_root = data_dir.join("downloads");
+        let download_data_dir = data_dir.clone();
         let weak = window.as_weak();
         window.on_select_track(move |track_id| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
             let playlist_id = window.get_selected_playlist_id().to_string();
-            let model = library.borrow();
+            let mut model = library.borrow_mut();
             let track = model
                 .all()
                 .iter()
@@ -1392,8 +1393,30 @@ fn run_app() -> anyhow::Result<()> {
                     tracks.iter().find(|t| {
                         t.get("id").and_then(serde_json::Value::as_str) == Some(track_id.as_str())
                     })
-                });
-            if let Some(track) = track {
+                })
+                .cloned();
+            if let Some(mut track) = track {
+                // A previous process may have finalized the file but exited before
+                // persisting localPath. Recover it before making another provider call.
+                if matches!(
+                    track.get("source").and_then(serde_json::Value::as_str),
+                    Some("vk" | "yandex")
+                ) && !track.get("localPath")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|path| Path::new(path).is_file())
+                {
+                    if let Ok(Some(path)) = playlist_player_native::download::recover_download_path(
+                        &download_root, &playlist_id, track_id.as_str()
+                    ) {
+                        let path_text = path.to_string_lossy().to_string();
+                        if model.set_downloaded_path(
+                            &playlist_id, track_id.as_str(), &path_text, None
+                        ) {
+                            persist(&model, &download_data_dir);
+                            track["localPath"] = json!(path_text);
+                        }
+                    }
+                }
                 let queue_tracks =
                     build_playback_queue(&model, &playlist_id, Some(track_id.as_str()));
                 *queue_for_selection.borrow_mut() = queue_tracks;
