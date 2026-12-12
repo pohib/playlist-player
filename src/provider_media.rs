@@ -162,7 +162,7 @@ pub fn download_track_with_progress<Progress>(
     playlist_id: &str,
     library_track_id: &str,
     cancellation: &DownloadCancellation,
-    progress: Progress,
+    mut progress: Progress,
 ) -> Result<DownloadedTrack>
 where
     Progress: FnMut(u64, Option<u64>),
