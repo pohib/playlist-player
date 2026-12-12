@@ -146,18 +146,40 @@ pub fn download_track(
     library_track_id: &str,
     cancellation: &DownloadCancellation,
 ) -> Result<DownloadedTrack> {
+    download_track_with_progress(
+        track,
+        root,
+        playlist_id,
+        library_track_id,
+        cancellation,
+        |_| {},
+    )
+}
+
+pub fn download_track_with_progress<Progress>(
+    track: &Value,
+    root: &Path,
+    playlist_id: &str,
+    library_track_id: &str,
+    cancellation: &DownloadCancellation,
+    progress: Progress,
+) -> Result<DownloadedTrack>
+where
+    Progress: FnMut(u64, Option<u64>),
+{
     if !valid_identifier(playlist_id) || !valid_identifier(library_track_id) {
         bail!("Некорректный идентификатор плейлиста или трека");
     }
     let source = resolve_track(track)?;
     let client = download::http_client()?;
-    download::download_track(
+    download::download_track_with_progress(
         &client,
         root,
         playlist_id,
         library_track_id,
         &source,
         cancellation,
+        |bytes| progress(bytes, None),
     )
 }
 
