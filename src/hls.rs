@@ -506,6 +506,23 @@ mod tests {
     }
 
     #[test]
+    fn demuxer_discards_malformed_transport_prefix_and_resynchronizes() {
+        let mut demuxer = TsAudioDemuxer::default();
+        let mut input = vec![0_u8; 188];
+        input.extend_from_slice(&[0x47, 0x1f, 0xff, 0x10]);
+        input.resize(376, 0xff);
+        demuxer.push(&input);
+        assert!(demuxer.packet_remainder.is_empty());
+    }
+
+    #[test]
+    fn demuxer_bounds_unmatched_transport_carry_to_one_packet() {
+        let mut demuxer = TsAudioDemuxer::default();
+        demuxer.push(&vec![0_u8; 4096]);
+        assert_eq!(demuxer.packet_remainder.len(), 187);
+    }
+
+    #[test]
     fn streamed_demuxer_rejects_truncated_output() {
         assert!(TsAudioDemuxer::default().finish_streamed(1023).is_err());
     }
