@@ -43,6 +43,8 @@ pub struct DownloadProgress {
     pub total: usize,
     pub track_id: String,
     pub downloaded_bytes: u64,
+    /// Expected response size when the server provides Content-Length.
+    pub total_bytes: Option<u64>,
     /// Finalized local file path for successful tracks; absent for failures.
     pub downloaded_path: Option<PathBuf>,
 }
@@ -205,9 +207,10 @@ where
         bail!("Аудиофайл превышает ограничение 512 МБ");
     }
 
+    let total_bytes = response.content_length();
     let destination = directory.join(format!("{track_id}.{extension}"));
     let temporary = directory.join(format!(".{track_id}.{}.part", Uuid::new_v4()));
-    let result = write_response(&mut response, &temporary, cancellation, &mut progress);
+    let result = write_response(&mut response, &temporary, cancellation, total_bytes, &mut progress);
 
     let bytes = match result {
         Ok(bytes) => bytes,
@@ -245,6 +248,7 @@ fn write_response<Progress>(
     response: &mut reqwest::blocking::Response,
     temporary: &Path,
     cancellation: &DownloadCancellation,
+    total_bytes: Option<u64>,
     progress: &mut Progress,
 ) -> Result<u64>
 where
@@ -322,6 +326,7 @@ where
                         total: tracks.len(),
                         track_id: track_id.to_owned(),
                         downloaded_bytes,
+                        total_bytes,
                         downloaded_path: None,
                     });
                 },
@@ -353,6 +358,7 @@ where
             total: tracks.len(),
             track_id: track_id.to_owned(),
             downloaded_bytes,
+            total_bytes: None,
             downloaded_path,
         });
     }
