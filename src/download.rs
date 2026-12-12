@@ -117,6 +117,31 @@ pub fn download_track(
     source: &ResolvedAudio,
     cancellation: &DownloadCancellation,
 ) -> Result<DownloadedTrack> {
+    download_track_with_progress(
+        client,
+        root,
+        playlist_id,
+        track_id,
+        source,
+        cancellation,
+        |_| {},
+    )
+}
+
+/// Download a resolved stream while reporting throttled byte progress.
+/// The callback runs on the worker thread and must not perform UI work.
+pub fn download_track_with_progress<Progress>(
+    client: &Client,
+    root: &Path,
+    playlist_id: &str,
+    track_id: &str,
+    source: &ResolvedAudio,
+    cancellation: &DownloadCancellation,
+    mut progress: Progress,
+) -> Result<DownloadedTrack>
+where
+    Progress: FnMut(u64),
+{
     validate_component(playlist_id, "playlist")?;
     validate_component(track_id, "track")?;
     validate_https_url(&source.url)?;
@@ -182,7 +207,7 @@ pub fn download_track(
 
     let destination = directory.join(format!("{track_id}.{extension}"));
     let temporary = directory.join(format!(".{track_id}.{}.part", Uuid::new_v4()));
-    let result = write_response(&mut response, &temporary, cancellation);
+    let result = write_response(&mut response, &temporary, cancellation, &mut progress);
 
     let bytes = match result {
         Ok(bytes) => bytes,
@@ -216,14 +241,19 @@ pub fn download_track(
     })
 }
 
-fn write_response(
+fn write_response<Progress>(
     response: &mut reqwest::blocking::Response,
     temporary: &Path,
     cancellation: &DownloadCancellation,
-) -> Result<u64> {
+    progress: &mut Progress,
+) -> Result<u64>
+where
+    Progress: FnMut(u64),
+{
     let mut file = File::create(temporary)?;
     let mut buffer = [0_u8; 64 * 1024];
     let mut total = 0_u64;
+    let mut last_reported = 0_u64;
 
     loop {
         if cancellation.is_cancelled() {
@@ -240,6 +270,15 @@ fn write_response(
             bail!("Аудиофайл превышает ограничение 512 МБ");
         }
         file.write_all(&buffer[..read])?;
+        // Avoid flooding the UI event loop on fast connections while still
+        // keeping progress responsive for large files.
+        if total.saturating_sub(last_reported) >= 256 * 1024 {
+            progress(total);
+            last_reported = total;
+        }
+    }
+    if total != last_reported {
+        progress(total);
     }
     file.flush()?;
     file.sync_all()?;
@@ -270,7 +309,23 @@ where
         }
         let track_id = track.download_id();
         let result = resolve(track).and_then(|source| {
-            download_track(client, root, playlist_id, track_id, &source, cancellation)
+            download_track_with_progress(
+                client,
+                root,
+                playlist_id,
+                track_id,
+                &source,
+                cancellation,
+                |downloaded_bytes| {
+                    progress(DownloadProgress {
+                        completed: index,
+                        total: tracks.len(),
+                        track_id: track_id.to_owned(),
+                        downloaded_bytes,
+                        downloaded_path: None,
+                    });
+                },
+            )
         });
         let (downloaded_bytes, downloaded_path) = match result {
             Ok(downloaded) => {
