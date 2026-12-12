@@ -9,3 +9,4 @@ pub mod playback;
 pub mod provider_media;
 pub mod providers;
 pub mod storage;
+pub mod streaming;
