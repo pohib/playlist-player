@@ -753,17 +753,10 @@ fn run_app() -> anyhow::Result<()> {
                         }
                     }
                     ProviderMediaEvent::PlaylistFinished { playlist_id, report } => {
-                        let mut model = import_library.borrow_mut();
-                        let mut saved = 0usize;
-                        for downloaded in &report.downloaded {
-                            let path = downloaded.path.to_string_lossy().to_string();
-                            if model.set_downloaded_path(&playlist_id, &downloaded.track_id, &path, None) {
-                                saved += 1;
-                            }
-                        }
-                        if saved > 0 {
-                            persist(&model, &import_data_dir);
-                        }
+                        // Progress events are sent before this terminal event on the
+                        // same channel, so successful paths have already been persisted.
+                        let saved = report.downloaded.len();
+                        let model = import_library.borrow();
                         if window.get_selected_playlist_id().as_str() == playlist_id {
                             refresh_window(&window, &model, Some(&playlist_id));
                         }
