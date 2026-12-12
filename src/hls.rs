@@ -386,6 +386,27 @@ pub fn download_hls(
     destination_without_extension: &Path,
     cancelled: &AtomicBool,
 ) -> Result<std::path::PathBuf> {
+    download_hls_with_progress(
+        client,
+        url,
+        headers,
+        destination_without_extension,
+        cancelled,
+        |_| {},
+    )
+}
+
+pub fn download_hls_with_progress<Progress>(
+    client: &Client,
+    url: &str,
+    headers: &HashMap<String, String>,
+    destination_without_extension: &Path,
+    cancelled: &AtomicBool,
+    mut progress: Progress,
+) -> Result<std::path::PathBuf>
+where
+    Progress: FnMut(u64),
+{
     let playlist = load_media(client, url.to_owned(), headers)?;
     if playlist.segments.is_empty() {
         bail!("HLS playlist contains no media segments");
@@ -439,6 +460,7 @@ pub fn download_hls(
                 bail!("HLS audio exceeds the 512 MiB safety limit");
             }
             output.write_all(&audio)?;
+            progress(total_audio_bytes);
         }
 
         let extension = demuxer.finish_streamed(total_audio_bytes)?;
