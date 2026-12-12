@@ -2489,14 +2489,26 @@ fn run_app() -> anyhow::Result<()> {
             slint::TimerMode::Repeated,
             Duration::from_millis(200),
             move || {
-                let (position, duration, completed, playing) = {
+                let (position, duration, completed, playing, decoder_error) = {
                     let mut player = player.borrow_mut();
                     let duration = player.duration();
                     let position = player.position();
                     let playing = player.is_playing();
                     let completed = player.take_completion();
-                    (position, duration, completed, playing)
+                    let decoder_error = player.take_streaming_error();
+                    (position, duration, completed, playing, decoder_error)
                 };
+                if let Some(error) = decoder_error {
+                    player.borrow_mut().stop();
+                    if let Some(window) = weak.upgrade() {
+                        window.set_is_playing(false);
+                        window.set_playback_progress(0.0);
+                        window.set_library_status(
+                            format!("Ошибка декодирования аудиопотока: {error}").into(),
+                        );
+                    }
+                    return;
+                }
                 let expired = sleep_timer_for_tick
                     .borrow_mut()
                     .take_expired(std::time::Instant::now());

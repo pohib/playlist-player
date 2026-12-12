@@ -119,6 +119,11 @@ impl StreamingSource {
         }
     }
 
+    /// Share the decoder failure slot with the player lifecycle monitor.
+    pub fn decoder_error_handle(&self) -> Arc<Mutex<Option<String>>> {
+        Arc::clone(&self.decoder_error)
+    }
+
     /// Returns an asynchronous decoder failure after queued PCM has drained.
     pub fn take_decoder_error(&self) -> Option<String> {
         self.decoder_error.lock().ok()?.take()

@@ -4,6 +4,7 @@ use std::{
     fs::File,
     io::BufReader,
     path::{Path, PathBuf},
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
@@ -335,6 +336,7 @@ pub struct AudioPlayer {
     volume: f32,
     completion_reported: bool,
     streaming_active: bool,
+    streaming_error: Option<Arc<Mutex<Option<String>>>>,
 }
 
 impl AudioPlayer {
@@ -351,6 +353,7 @@ impl AudioPlayer {
             volume: 1.0,
             completion_reported: false,
             streaming_active: false,
+            streaming_error: None,
         })
     }
 
@@ -371,6 +374,7 @@ impl AudioPlayer {
         self.sink.play();
         self.current_path = Some(path.to_path_buf());
         self.streaming_active = false;
+        self.streaming_error = None;
         self.completion_reported = false;
         Ok(())
     }
@@ -383,6 +387,7 @@ impl AudioPlayer {
         self.sink = Sink::try_new(&self.output).context("could not create playback sink")?;
         self.sink.set_volume(self.volume);
         self.duration = source.total_duration();
+        self.streaming_error = Some(source.decoder_error_handle());
         self.sink.append(source);
         self.sink.play();
         self.current_path = None;
@@ -415,7 +420,16 @@ impl AudioPlayer {
         // as a natural EOF by the completion poller.
         self.sink.stop();
         self.streaming_active = false;
+        self.streaming_error = None;
         self.completion_reported = true;
+    }
+
+    pub fn take_streaming_error(&mut self) -> Option<String> {
+        self.streaming_error
+            .as_ref()?
+            .lock()
+            .ok()?
+            .take()
     }
 
     pub fn set_volume(&mut self, volume: f32) {
