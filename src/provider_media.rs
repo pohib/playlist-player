@@ -24,7 +24,7 @@ fn valid_identifier(value: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
 }
 
-fn yandex_access_token() -> Result<String> {
+fn yandex_access_token() -> Result<(String, Option<u64>)> {
     let mut tokens: YandexTokens = credential_store::load_yandex_tokens()?
         .context("Для воспроизведения Яндекс Музыки подключите аккаунт в настройках")?;
     let now = SystemTime::now()
@@ -44,7 +44,7 @@ fn yandex_access_token() -> Result<String> {
             bail!("Токен Яндекс Музыки истёк. Переподключите аккаунт.");
         }
     }
-    Ok(tokens.access_token)
+    Ok((tokens.access_token, tokens.expires_at))
 }
 
 /// Owns provider sessions for the lifetime of a playback/download operation.
@@ -54,6 +54,7 @@ fn yandex_access_token() -> Result<String> {
 pub struct ProviderResolver {
     vk: Option<VkClient>,
     yandex: Option<YandexClient>,
+    yandex_refresh_at: Option<u64>,
 }
 
 impl ProviderResolver {
@@ -89,8 +90,24 @@ impl ProviderResolver {
                 if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
                     bail!("Некорректный исходный track ID Яндекс Музыки");
                 }
+                let now = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs();
                 if self.yandex.is_none() {
-                    self.yandex = Some(YandexClient::new(yandex_access_token()?)?);
+                    let (token, expires_at) = yandex_access_token()?;
+                    self.yandex = Some(YandexClient::new(token)?);
+                    self.yandex_refresh_at = expires_at.map(|expires| expires.saturating_sub(90));
+                } else if self.yandex_refresh_at.is_some_and(|refresh_at| now >= refresh_at) {
+                    // Refresh only at the token's safety boundary, then update the
+                    // existing client so its HTTP connection pool remains reusable.
+                    let (token, expires_at) = yandex_access_token()?;
+                    self.yandex
+                        .as_mut()
+                        .context("Не удалось инициализировать сессию Яндекс Музыки")?
+                        .set_access_token(token);
+                    self.yandex_refresh_at =
+                        expires_at.map(|expires| expires.saturating_sub(90));
                 }
                 self.yandex
                     .as_ref()
