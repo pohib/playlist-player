@@ -73,6 +73,27 @@ impl DownloadCancellation {
     }
 }
 
+/// Recover a finalized provider download that reached disk immediately before
+/// the process exited but whose library JSON update was not yet committed.
+/// Only known audio extensions and regular files inside the managed playlist
+/// directory are considered; temporary/partial files are never adopted.
+pub fn recover_download_path(root: &Path, playlist_id: &str, track_id: &str) -> Result<Option<PathBuf>> {
+    validate_component(playlist_id, "playlist")?;
+    validate_component(track_id, "track")?;
+    let directory = root.join(playlist_id);
+    let extensions = ["mp3", "aac", "m4a", "ogg", "flac", "wav", "opus"];
+    for extension in extensions {
+        let candidate = directory.join(format!("{track_id}.{extension}"));
+        let Ok(metadata) = fs::symlink_metadata(&candidate) else {
+            continue;
+        };
+        if metadata.file_type().is_file() && metadata.len() >= MIN_AUDIO_BYTES {
+            return Ok(Some(candidate));
+        }
+    }
+    Ok(None)
+}
+
 pub fn http_client() -> Result<Client> {
     Ok(Client::builder()
         .connect_timeout(Duration::from_secs(15))
@@ -325,6 +346,32 @@ mod tests {
         fn download_id(&self) -> &str {
             self.0
         }
+    }
+
+    #[test]
+    fn recovers_only_complete_regular_audio_files_from_managed_cache() {
+        let root = tempfile::tempdir().unwrap();
+        let playlist = root.path().join("playlist-1");
+        fs::create_dir_all(&playlist).unwrap();
+
+        let complete = playlist.join("track-1.mp3");
+        fs::write(&complete, vec![7_u8; MIN_AUDIO_BYTES as usize]).unwrap();
+        assert_eq!(
+            recover_download_path(root.path(), "playlist-1", "track-1").unwrap(),
+            Some(complete)
+        );
+
+        fs::write(playlist.join("track-2.mp3"), b"partial").unwrap();
+        fs::write(playlist.join(".track-3.part"), vec![1_u8; MIN_AUDIO_BYTES as usize]).unwrap();
+        assert_eq!(
+            recover_download_path(root.path(), "playlist-1", "track-2").unwrap(),
+            None
+        );
+        assert_eq!(
+            recover_download_path(root.path(), "playlist-1", "track-3").unwrap(),
+            None
+        );
+        assert!(recover_download_path(root.path(), "../outside", "track-1").is_err());
     }
 
     #[test]
