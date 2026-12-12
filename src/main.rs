@@ -269,6 +269,7 @@ enum ProviderMediaEvent {
         total: usize,
         track_id: String,
         downloaded_bytes: u64,
+        downloaded_path: Option<PathBuf>,
     },
     PlaylistFinished {
         playlist_id: String,
@@ -723,7 +724,23 @@ fn run_app() -> anyhow::Result<()> {
                             }
                         }
                     }
-                    ProviderMediaEvent::PlaylistProgress { playlist_id, completed, total, track_id, downloaded_bytes } => {
+                    ProviderMediaEvent::PlaylistProgress { playlist_id, completed, total, track_id, downloaded_bytes, downloaded_path } => {
+                        // Commit each completed file immediately. If the app exits
+                        // during a later track, already downloaded items remain usable.
+                        if let Some(path) = downloaded_path {
+                            let mut model = import_library.borrow_mut();
+                            if model.set_downloaded_path(
+                                &playlist_id,
+                                &track_id,
+                                &path.to_string_lossy(),
+                                None,
+                            ) {
+                                persist(&model, &import_data_dir);
+                                if window.get_selected_playlist_id().as_str() == playlist_id {
+                                    refresh_window(&window, &model, Some(&playlist_id));
+                                }
+                            }
+                        }
                         if window.get_selected_playlist_id().as_str() == playlist_id {
                             window.set_playlist_download_progress(
                                 if total == 0 { 0.0 } else { completed as f32 / total as f32 }
@@ -1656,6 +1673,7 @@ fn run_app() -> anyhow::Result<()> {
                                     total: progress.total,
                                     track_id: progress.track_id,
                                     downloaded_bytes: progress.downloaded_bytes,
+                                    downloaded_path: progress.downloaded_path,
                                 });
                                 },
                             )
