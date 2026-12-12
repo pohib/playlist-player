@@ -110,6 +110,16 @@ Provider playback currently downloads the selected item before starting the nati
 
 ### Native streaming playback foundation
 
+The network-to-decoder bridge now has a growing seekable disk spool. A producer
+can append response chunks while a Symphonia reader consumes the available
+prefix; reaching the current end waits on a condition variable instead of
+reporting premature EOF. The reader supports backward seeks within downloaded
+bytes (needed by container probing), exposes the final byte length only after
+the producer finishes, and wakes immediately on cancellation. The spool is
+disk-backed, so response size does not grow the application's RAM footprint.
+This is a reusable transport primitive; direct/HLS provider playback still
+needs to be connected to it and to the Slint event lifecycle.
+
 The native audio layer now includes a Symphonia-backed streaming source. Encoded input is decoded on a dedicated worker and PCM is passed to Rodio through a bounded eight-packet queue. The Rodio callback never waits for the decoder: temporary queue starvation yields silence, and the source ends only after the decoder worker closes its sender and queued samples drain. Decoder failures are captured separately from the audio callback. AudioPlayer can now accept this source without a finalized local path.
 
 This is the decoder/output foundation, not yet end-to-end provider streaming: provider resolution and the existing download/cache path still need a growing seekable network spool, cancellation ownership, and UI event integration before VK/Yandex playback can begin before the complete file has downloaded.
