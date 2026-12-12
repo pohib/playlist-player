@@ -1,5 +1,5 @@
-use anyhow::{Context, Result};
 use crate::eq::EqController;
+use anyhow::{Context, Result};
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink, Source};
 use std::{
     fs::File,

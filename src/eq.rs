@@ -31,7 +31,11 @@ impl EqBand {
 
 impl Default for EqBand {
     fn default() -> Self {
-        Self { frequency_hz: 1_000.0, gain_db: 0.0, q: 0.707 }
+        Self {
+            frequency_hz: 1_000.0,
+            gain_db: 0.0,
+            q: 0.707,
+        }
     }
 }
 
@@ -70,7 +74,10 @@ impl Default for EqController {
 
 impl EqController {
     pub fn settings(&self) -> EqSettings {
-        self.settings.read().map(|settings| settings.clone()).unwrap_or_default()
+        self.settings
+            .read()
+            .map(|settings| settings.clone())
+            .unwrap_or_default()
     }
 
     pub fn update(&self, settings: EqSettings) {
@@ -124,7 +131,10 @@ impl FilterState {
 
 fn peaking_coefficients(sample_rate: f32, band: EqBand) -> Coefficients {
     if band.gain_db.abs() < 0.0001 {
-        return Coefficients { b0: 1.0, ..Coefficients::default() };
+        return Coefficients {
+            b0: 1.0,
+            ..Coefficients::default()
+        };
     }
     let frequency = band.frequency_hz.min(sample_rate * 0.49).max(1.0);
     let omega = std::f32::consts::TAU * frequency / sample_rate.max(1.0);
@@ -159,7 +169,9 @@ where
     fn new(source: S, controller: EqController) -> Self {
         let channels = source.channels().max(1) as usize;
         let settings = controller.settings();
-        let coefficients = settings.bands.iter()
+        let coefficients = settings
+            .bands
+            .iter()
             .map(|band| peaking_coefficients(source.sample_rate() as f32, *band))
             .collect::<Vec<_>>();
         let states = (0..channels)
@@ -183,7 +195,9 @@ where
             return;
         }
         let settings = self.controller.settings();
-        self.coefficients = settings.bands.iter()
+        self.coefficients = settings
+            .bands
+            .iter()
             .map(|band| peaking_coefficients(self.source.sample_rate() as f32, *band))
             .collect();
         for channel in &mut self.states {
@@ -234,10 +248,18 @@ impl<S> Source for EqSource<S>
 where
     S: Source<Item = f32>,
 {
-    fn current_frame_len(&self) -> Option<usize> { self.source.current_frame_len() }
-    fn channels(&self) -> u16 { self.source.channels() }
-    fn sample_rate(&self) -> u32 { self.source.sample_rate() }
-    fn total_duration(&self) -> Option<Duration> { self.source.total_duration() }
+    fn current_frame_len(&self) -> Option<usize> {
+        self.source.current_frame_len()
+    }
+    fn channels(&self) -> u16 {
+        self.source.channels()
+    }
+    fn sample_rate(&self) -> u32 {
+        self.source.sample_rate()
+    }
+    fn total_duration(&self) -> Option<Duration> {
+        self.source.total_duration()
+    }
 }
 
 #[cfg(test)]
@@ -246,7 +268,9 @@ mod tests {
     use rodio::buffer::SamplesBuffer;
 
     fn render(controller: &EqController, samples: Vec<f32>, channels: u16, rate: u32) -> Vec<f32> {
-        controller.process(SamplesBuffer::new(channels, rate, samples)).collect()
+        controller
+            .process(SamplesBuffer::new(channels, rate, samples))
+            .collect()
     }
 
     #[test]
