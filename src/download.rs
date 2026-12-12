@@ -211,7 +211,13 @@ where
     let total_bytes = response.content_length();
     let destination = directory.join(format!("{track_id}.{extension}"));
     let temporary = directory.join(format!(".{track_id}.{}.part", Uuid::new_v4()));
-    let result = write_response(&mut response, &temporary, cancellation, total_bytes, &mut |bytes| progress(bytes, total_bytes));
+    let result = write_response(
+        &mut response,
+        &temporary,
+        cancellation,
+        total_bytes,
+        &mut |bytes| progress(bytes, total_bytes),
+    );
 
     let bytes = match result {
         Ok(bytes) => bytes,
@@ -493,9 +499,13 @@ mod tests {
         let destination = temp.path().join("transfer.part");
         let cancellation = DownloadCancellation::default();
         let mut updates = Vec::new();
-        let written = write_response(&mut response, &destination, &cancellation, Some(body.len() as u64), &mut |bytes| {
-            updates.push(bytes)
-        })
+        let written = write_response(
+            &mut response,
+            &destination,
+            &cancellation,
+            Some(body.len() as u64),
+            &mut |bytes| updates.push(bytes),
+        )
         .unwrap();
 
         server.join().unwrap();
