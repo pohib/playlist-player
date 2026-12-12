@@ -492,7 +492,7 @@ mod tests {
         let destination = temp.path().join("transfer.part");
         let cancellation = DownloadCancellation::default();
         let mut updates = Vec::new();
-        let written = write_response(&mut response, &destination, &cancellation, &mut |bytes| {
+        let written = write_response(&mut response, &destination, &cancellation, Some(body.len() as u64), &mut |bytes| {
             updates.push(bytes)
         })
         .unwrap();
