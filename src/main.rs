@@ -643,6 +643,10 @@ fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
             .map(|band| band.filter_type as i32)
             .collect::<Vec<_>>(),
     )));
+    window.set_eq_band_positions(ModelRc::new(VecModel::from(
+        settings.band_positions().to_vec(),
+    )));
+    window.set_eq_response_path(settings.response_path(window.get_eq_scale() as f32).into());
     window.set_eq_enabled(settings.enabled);
     window.set_eq_output_gain(settings.output_gain_db);
 }
@@ -888,6 +892,20 @@ fn run_app() -> anyhow::Result<()> {
             if let Some(window) = weak.upgrade() {
                 sync_eq_controls(&window, controller.settings());
                 window.invoke_preferences_changed();
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_scale_changed(move |scale| {
+            if let Some(window) = weak.upgrade() {
+                let settings = eq_player.as_ref()
+                    .map(|player| player.borrow().eq_controller().settings())
+                    .unwrap_or_default();
+                let scale = scale.clamp(6, 24);
+                window.set_eq_scale(scale);
+                window.set_eq_response_path(settings.response_path(scale as f32).into());
             }
         });
     }

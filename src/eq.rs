@@ -124,6 +124,55 @@ impl Default for EqSettings {
 }
 
 impl EqSettings {
+    pub fn band_positions(&self) -> [f32; MAX_EQ_BANDS] {
+        std::array::from_fn(|index| {
+            (self.bands[index].frequency_hz.max(20.0) / 20.0).ln() / 1_000.0_f32.ln()
+        })
+    }
+
+    /// Build a scalable SVG path for the cascaded minimum-phase response.
+    /// This runs on the UI thread only when a control changes.
+    pub fn response_path(&self, scale_db: f32) -> String {
+        const POINTS: usize = 192;
+        const WIDTH: f32 = 1_000.0;
+        const HEIGHT: f32 = 300.0;
+        let scale = finite_or(scale_db, 18.0).clamp(6.0, 24.0);
+        let sample_rate = 48_000.0_f32;
+        let max_frequency = 20_000.0_f32.min(sample_rate * 0.49);
+        let mut path = String::with_capacity(POINTS * 24 + 32);
+        use std::fmt::Write as _;
+        for point in 0..POINTS {
+            let progress = point as f32 / (POINTS - 1) as f32;
+            let frequency = 20.0 * (max_frequency / 20.0).powf(progress);
+            let mut response_db = self.output_gain_db.clamp(-18.0, 18.0);
+            if self.enabled {
+                for (index, band) in self.bands.iter().enumerate() {
+                    if band.bypassed || self.solo_band.is_some_and(|solo| solo != index) {
+                        continue;
+                    }
+                    if self.solo_band.is_none()
+                        && matches!(band.filter_type, EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf)
+                        && band.gain_db.abs() < 0.0001
+                    {
+                        continue;
+                    }
+                    let filter_type = if self.solo_band == Some(index) {
+                        EqFilterType::BandPass
+                    } else {
+                        band.filter_type
+                    };
+                    let coefficients = biquad_coefficients(sample_rate, *band, filter_type);
+                    response_db += biquad_magnitude_db(coefficients, frequency, sample_rate);
+                }
+            }
+            let x = progress * WIDTH;
+            let y = HEIGHT * 0.5 - response_db.clamp(-scale, scale) / scale * (HEIGHT * 0.43);
+            let _ = write!(path, "{} {:.2} {:.2}", if point == 0 { "M" } else { "L" }, x, y);
+        }
+        path.push_str(" L 1000 150 L 0 150 Z");
+        path
+    }
+
     pub fn reset(&mut self) {
         *self = Self::default();
     }
@@ -446,6 +495,18 @@ fn biquad_coefficients(sample_rate: f32, band: EqBand, filter_type: EqFilterType
     }
 }
 
+fn biquad_magnitude_db(coefficients: Coefficients, frequency: f32, sample_rate: f32) -> f32 {
+    let omega = std::f32::consts::TAU * frequency / sample_rate;
+    let (sin, cos) = omega.sin_cos();
+    let cos2 = cos * cos - sin * sin;
+    let sin2 = 2.0 * cos * sin;
+    let nr = coefficients.b0 + coefficients.b1 * cos + coefficients.b2 * cos2;
+    let ni = -coefficients.b1 * sin - coefficients.b2 * sin2;
+    let dr = 1.0 + coefficients.a1 * cos + coefficients.a2 * cos2;
+    let di = -coefficients.a1 * sin - coefficients.a2 * sin2;
+    20.0 * (nr.hypot(ni) / dr.hypot(di).max(1.0e-12)).max(1.0e-12).log10()
+}
+
 const IDENTITY: Coefficients = Coefficients {
     b0: 1.0,
     b1: 0.0,
@@ -459,6 +520,7 @@ pub struct EqSource<S> {
     source: S,
     controller: EqController,
     coefficients: [Coefficients; MAX_EQ_BANDS],
+    active_bands: [bool; MAX_EQ_BANDS],
     states: [[FilterState; MAX_EQ_BANDS]; MAX_CHANNELS],
     channels: usize,
     frame_position: usize,
@@ -480,6 +542,7 @@ where
             source,
             controller,
             coefficients: [IDENTITY; MAX_EQ_BANDS],
+            active_bands: [false; MAX_EQ_BANDS],
             states: [[FilterState::default(); MAX_EQ_BANDS]; MAX_CHANNELS],
             channels,
             frame_position: 0,
@@ -501,7 +564,16 @@ where
             let band = settings.bands[index];
             let active = settings.enabled
                 && !band.bypassed
-                && self.solo_band.is_none_or(|solo| solo == index);
+                && self.solo_band.is_none_or(|solo| solo == index)
+                && (self.solo_band == Some(index)
+                    || !matches!(band.filter_type, EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf)
+                    || band.gain_db.abs() >= 0.0001);
+            if active && !self.active_bands[index] {
+                for channel in &mut self.states {
+                    channel[index] = FilterState::default();
+                }
+            }
+            self.active_bands[index] = active;
             let filter_type = if self.solo_band == Some(index) {
                 EqFilterType::BandPass
             } else {
@@ -546,10 +618,15 @@ where
         let mut sample = input;
         if self.enabled {
             for index in 0..MAX_EQ_BANDS {
-                sample = self.states[channel][index].process(sample, self.coefficients[index]);
+                if self.active_bands[index] {
+                    sample = self.states[channel][index].process(sample, self.coefficients[index]);
+                }
             }
         }
-        Some(sample * self.output_gain)
+        if (self.output_gain - 1.0).abs() > 0.0001 {
+            sample *= self.output_gain;
+        }
+        Some(sample)
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -591,6 +668,23 @@ mod tests {
         let controller = EqController::default();
         let input = vec![0.1, -0.2, 0.3, -0.4, 0.5, -0.6];
         assert_eq!(render(&controller, input.clone(), 2, 48_000), input);
+    }
+
+    #[test]
+    fn flat_default_skips_all_filter_stages_in_audio_hot_path() {
+        let controller = EqController::default();
+        let source = controller.process(SamplesBuffer::new(2, 48_000, vec![0.1; 16]));
+        assert_eq!(source.active_bands, [false; MAX_EQ_BANDS]);
+    }
+
+    #[test]
+    fn response_path_contains_a_finite_closed_logarithmic_curve() {
+        let mut settings = EqSettings::default();
+        settings.bands[0].gain_db = 6.0;
+        let path = settings.response_path(18.0);
+        assert!(path.starts_with("M "));
+        assert!(path.ends_with(" L 1000 150 L 0 150 Z"));
+        assert!(path.len() > 1_000);
     }
 
     #[test]
