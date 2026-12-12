@@ -72,9 +72,10 @@ impl GrowingSpool {
                 "growing audio spool is already closed",
             ));
         }
-        state.file.seek(SeekFrom::Start(state.written))?;
+        let offset = state.written;
+        state.file.seek(SeekFrom::Start(offset))?;
         state.file.write_all(bytes)?;
-        state.written = state.written.saturating_add(bytes.len() as u64);
+        state.written = offset.saturating_add(bytes.len() as u64);
         self.shared.changed.notify_all();
         Ok(())
     }
