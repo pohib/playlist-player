@@ -457,6 +457,57 @@ mod tests {
     }
 
     #[test]
+    fn direct_transfer_reports_throttled_progress_before_eof() {
+        use std::{
+            io::Write,
+            net::TcpListener,
+            thread,
+        };
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let body = vec![0x5a_u8; 768 * 1024];
+        let server_body = body.clone();
+        let server = thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            let mut request = [0_u8; 1024];
+            let _ = std::io::Read::read(&mut socket, &mut request);
+            write!(
+                socket,
+                "HTTP/1.1 200 OK\\r\\nContent-Type: audio/mpeg\\r\\nContent-Length: {}\\r\\nConnection: close\\r\\n\\r\\n",
+                server_body.len()
+            )
+            .unwrap();
+            socket.write_all(&server_body).unwrap();
+        });
+
+        let client = Client::new();
+        let mut response = client
+            .get(format!("http://{address}/audio.mp3"))
+            .send()
+            .unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let destination = temp.path().join("transfer.part");
+        let cancellation = DownloadCancellation::default();
+        let mut updates = Vec::new();
+        let written = write_response(
+            &mut response,
+            &destination,
+            &cancellation,
+            &mut |bytes| updates.push(bytes),
+        )
+        .unwrap();
+
+        server.join().unwrap();
+        assert_eq!(written, body.len() as u64);
+        assert_eq!(std::fs::metadata(destination).unwrap().len(), written);
+        assert!(!updates.is_empty());
+        assert!(updates.windows(2).all(|pair| pair[0] < pair[1]));
+        assert_eq!(updates.last().copied(), Some(written));
+        assert!(updates.iter().any(|bytes| *bytes >= 256 * 1024));
+    }
+
+    #[test]
     fn cancellation_is_shared_between_worker_and_ui_handles() {
         let cancellation = DownloadCancellation::default();
         let worker = cancellation.clone();
