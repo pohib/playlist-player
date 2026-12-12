@@ -941,12 +941,12 @@ VerticalLayout {
                         }
                     }
                     Rectangle {
-                        height: 274px; background: root.theme_surface_raised;
+                        height: 294px; background: root.theme_surface_raised;
                         border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 9px;
                             Text { text: "СПЕКТРОАНАЛИЗАТОР · FFT"; color: #aaa2b9; font-size: 10px; font-weight: 750; }
-                            Text { text: "Разрешение: " + root.spectrum_resolution + " отсчётов"; color: root.theme_text; font-size: 12px; }
+                            Text { text: "Разрешение FFT"; color: root.theme_text; font-size: 12px; }
                             HorizontalLayout {
                                 spacing: 5px;
                                 GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "2K"; quiet: root.spectrum_resolution != 2048; clicked => { root.spectrum_resolution = 2048; root.preferences_changed(); } }
