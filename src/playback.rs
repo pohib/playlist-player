@@ -547,7 +547,7 @@ impl AudioPlayer {
 
 #[cfg(test)]
 mod tests {
-    use super::{PlaybackQueue, QueueTrack, RepeatMode};
+    use super::{next_playback_speed, PlaybackQueue, QueueTrack, RepeatMode};
     use std::path::PathBuf;
 
     fn tracks() -> Vec<QueueTrack> {
@@ -562,8 +562,8 @@ mod tests {
 
     #[test]
     fn playback_speed_cycles_through_supported_rates() {
-        let mut speed = 1.0;
-        let expected = [1.25, 1.5, 2.0, 0.75, 1.0];
+        let mut speed: f32 = 1.0;
+        let expected: [f32; 5] = [1.25, 1.5, 2.0, 0.75, 1.0];
         for next in expected {
             speed = next_playback_speed(speed);
             assert!((speed - next).abs() < f32::EPSILON);
