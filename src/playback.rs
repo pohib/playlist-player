@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+use crate::eq::EqController;
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink, Source};
 use std::{
     fs::File,
@@ -354,6 +355,7 @@ pub struct AudioPlayer {
     streaming_buffering: Option<Arc<AtomicBool>>,
     user_paused: bool,
     buffering_paused: bool,
+    eq: EqController,
 }
 
 impl AudioPlayer {
@@ -375,6 +377,7 @@ impl AudioPlayer {
             streaming_buffering: None,
             user_paused: false,
             buffering_paused: false,
+            eq: EqController::default(),
         })
     }
 
@@ -392,7 +395,7 @@ impl AudioPlayer {
         self.sink = Sink::try_new(&self.output).context("could not create playback sink")?;
         self.sink.set_volume(self.volume);
         self.sink.set_speed(self.speed);
-        self.sink.append(decoder);
+        self.sink.append(self.eq.process(decoder));
         self.sink.play();
         self.current_path = Some(path.to_path_buf());
         self.streaming_active = false;
@@ -417,7 +420,7 @@ impl AudioPlayer {
         self.streaming_buffering = Some(source.buffering_handle());
         self.user_paused = false;
         self.buffering_paused = false;
-        self.sink.append(source);
+        self.sink.append(self.eq.process(source));
         self.sink.play();
         self.current_path = None;
         self.streaming_active = true;
@@ -491,7 +494,7 @@ impl AudioPlayer {
         }
     }
 
-    pub fn set_volume(&mut self, volume: f32) {
+    pub fn eq_controller(&self) -> EqController {\n        self.eq.clone()\n    }\n\n    pub fn set_eq_enabled(&self, enabled: bool) {\n        self.eq.set_enabled(enabled);\n    }\n\n    pub fn set_volume(&mut self, volume: f32) {
         self.volume = volume.clamp(0.0, 1.0);
         self.sink.set_volume(self.volume);
     }
