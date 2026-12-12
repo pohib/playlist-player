@@ -43,6 +43,8 @@ pub struct DownloadProgress {
     pub total: usize,
     pub track_id: String,
     pub downloaded_bytes: u64,
+    /// Finalized local file path for successful tracks; absent for failures.
+    pub downloaded_path: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -245,11 +247,12 @@ where
         let result = resolve(track).and_then(|source| {
             download_track(client, root, playlist_id, track_id, &source, cancellation)
         });
-        let downloaded_bytes = match result {
+        let (downloaded_bytes, downloaded_path) = match result {
             Ok(downloaded) => {
                 let bytes = downloaded.bytes;
+                let path = downloaded.path.clone();
                 report.downloaded.push(downloaded);
-                bytes
+                (bytes, Some(path))
             }
             Err(error) => {
                 if cancellation.is_cancelled() {
@@ -260,7 +263,7 @@ where
                     track_id: track_id.to_owned(),
                     message: format!("{error:#}"),
                 });
-                0
+                (0, None)
             }
         };
         // Count failed attempts too, otherwise the UI progress bar stalls below
@@ -270,6 +273,7 @@ where
             total: tracks.len(),
             track_id: track_id.to_owned(),
             downloaded_bytes,
+            downloaded_path,
         });
     }
     report
