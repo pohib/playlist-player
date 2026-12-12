@@ -1660,14 +1660,14 @@ fn run_app() -> anyhow::Result<()> {
                                 &cancellation,
                                 |track| resolver.resolve_track(track),
                                 |progress| {
-                                let _ = tx.send(ProviderMediaEvent::PlaylistProgress {
-                                    playlist_id: playlist_snapshot.clone(),
-                                    completed: progress.completed,
-                                    total: progress.total,
-                                    track_id: progress.track_id,
-                                    downloaded_bytes: progress.downloaded_bytes,
-                                    downloaded_path: progress.downloaded_path,
-                                });
+                                    let _ = tx.send(ProviderMediaEvent::PlaylistProgress {
+                                        playlist_id: playlist_snapshot.clone(),
+                                        completed: progress.completed,
+                                        total: progress.total,
+                                        track_id: progress.track_id,
+                                        downloaded_bytes: progress.downloaded_bytes,
+                                        downloaded_path: progress.downloaded_path,
+                                    });
                                 },
                             )
                         }
