@@ -30,7 +30,7 @@ impl Drop for SharedSpool {
         // Windows does not permit deleting an open file. Close the handle
         // before removing the spool; this runs only after every reader exits.
         if let Ok(state) = self.state.get_mut() {
-            state.file.take();
+            drop(state.file.take());
         }
         let _ = std::fs::remove_file(&self.path);
     }
