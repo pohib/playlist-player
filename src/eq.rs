@@ -687,6 +687,9 @@ where
         self.frame_position = (self.frame_position + 1) % self.channels;
         let mut sample = input;
         self.level_meter.push(false, channel.min(1), input);
+        if self.channels == 1 {
+            self.level_meter.push(false, 1, input);
+        }
         self.spectrum_pre_sum += input;
         if self.enabled {
             for active_position in 0..self.active_count {
@@ -698,6 +701,9 @@ where
             sample *= self.output_gain;
         }
         self.level_meter.push(true, channel.min(1), sample);
+        if self.channels == 1 {
+            self.level_meter.push(true, 1, sample);
+        }
         self.spectrum_post_sum += sample;
         if self.frame_position == 0 {
             let channel_scale = 1.0 / self.channels as f32;
