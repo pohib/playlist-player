@@ -10,6 +10,7 @@ use std::{
     collections::VecDeque,
     sync::{
         mpsc::{self, Receiver, SyncSender, TryRecvError},
+        atomic::{AtomicBool, Ordering},
         Arc, Mutex,
     },
     thread,
@@ -40,6 +41,7 @@ pub struct StreamingSource {
     sample_rate: u32,
     duration: Option<Duration>,
     finished: bool,
+    buffering: Arc<AtomicBool>,
     decoder_error: Arc<Mutex<Option<String>>>,
 }
 
@@ -87,11 +89,13 @@ impl StreamingSource {
         let (sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
         let decoder_error = Arc::new(Mutex::new(None));
         let worker_error = Arc::clone(&decoder_error);
+        let buffering = Arc::new(AtomicBool::new(true));
+        let worker_buffering = Arc::clone(&buffering);
 
         thread::Builder::new()
             .name("playlist-audio-decoder".into())
             .spawn(move || {
-                let decode_result = decode_packets(&mut *format, &mut *decoder, track_id, sender);
+                let decode_result = decode_packets(&mut *format, &mut *decoder, track_id, sender, worker_buffering);
                 if let Err(error) = decode_result {
                     if let Ok(mut slot) = worker_error.lock() {
                         *slot = Some(format!("{error:#}"));
@@ -107,6 +111,7 @@ impl StreamingSource {
             sample_rate,
             duration,
             finished: false,
+            buffering,
             decoder_error,
         })
     }
@@ -117,6 +122,15 @@ impl StreamingSource {
         if self.duration.is_none() && !duration.is_zero() {
             self.duration = Some(duration);
         }
+    }
+
+    /// Share buffering state with the player lifecycle monitor.
+    pub fn buffering_handle(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.buffering)
+    }
+
+    pub fn is_buffering(&self) -> bool {
+        self.buffering.load(Ordering::Relaxed)
     }
 
     /// Share the decoder failure slot with the player lifecycle monitor.
@@ -135,15 +149,18 @@ impl StreamingSource {
         }
         match self.receiver.try_recv() {
             Ok(samples) => {
+                self.buffering.store(false, Ordering::Relaxed);
                 self.current.extend(samples);
                 true
             }
             Err(TryRecvError::Empty) => {
+                self.buffering.store(true, Ordering::Relaxed);
                 // A zero sample is emitted by next(); never wait on the
                 // decoder or network worker from the real-time audio thread.
                 true
             }
             Err(TryRecvError::Disconnected) => {
+                self.buffering.store(false, Ordering::Relaxed);
                 self.finished = true;
                 false
             }
@@ -159,6 +176,7 @@ impl StreamingSource {
             sample_rate,
             duration: None,
             finished: false,
+            buffering: Arc::new(AtomicBool::new(false)),
             decoder_error: Arc::new(Mutex::new(None)),
         }
     }
@@ -169,6 +187,7 @@ fn decode_packets(
     decoder: &mut dyn symphonia::core::codecs::Decoder,
     track_id: u32,
     sender: SyncSender<Vec<f32>>,
+    buffering: Arc<AtomicBool>,
 ) -> Result<()> {
     loop {
         let packet = match format.next_packet() {
@@ -199,6 +218,7 @@ fn decode_packets(
                 // data that can no longer be consumed.
                 return Ok(());
             }
+            buffering.store(false, Ordering::Relaxed);
         }
     }
     Ok(())
@@ -271,8 +291,10 @@ mod tests {
         let (sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
         let mut source = StreamingSource::from_parts(receiver, 2, 44_100);
         assert_eq!(source.next(), Some(0.0));
+        assert!(source.is_buffering());
         sender.send(vec![0.25, -0.25]).unwrap();
         assert_eq!(source.next(), Some(0.25));
+        assert!(!source.is_buffering());
         assert_eq!(source.next(), Some(-0.25));
         assert_eq!(source.next(), Some(0.0));
     }

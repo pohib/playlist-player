@@ -4,7 +4,10 @@ use std::{
     fs::File,
     io::BufReader,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     time::{Duration, Instant},
 };
 
@@ -337,6 +340,9 @@ pub struct AudioPlayer {
     completion_reported: bool,
     streaming_active: bool,
     streaming_error: Option<Arc<Mutex<Option<String>>>>,
+    streaming_buffering: Option<Arc<AtomicBool>>,
+    user_paused: bool,
+    buffering_paused: bool,
 }
 
 impl AudioPlayer {
@@ -354,6 +360,9 @@ impl AudioPlayer {
             completion_reported: false,
             streaming_active: false,
             streaming_error: None,
+            streaming_buffering: None,
+            user_paused: false,
+            buffering_paused: false,
         })
     }
 
@@ -375,6 +384,9 @@ impl AudioPlayer {
         self.current_path = Some(path.to_path_buf());
         self.streaming_active = false;
         self.streaming_error = None;
+        self.streaming_buffering = None;
+        self.user_paused = false;
+        self.buffering_paused = false;
         self.completion_reported = false;
         Ok(())
     }
@@ -388,6 +400,9 @@ impl AudioPlayer {
         self.sink.set_volume(self.volume);
         self.duration = source.total_duration();
         self.streaming_error = Some(source.decoder_error_handle());
+        self.streaming_buffering = Some(source.buffering_handle());
+        self.user_paused = false;
+        self.buffering_paused = false;
         self.sink.append(source);
         self.sink.play();
         self.current_path = None;
@@ -404,10 +419,18 @@ impl AudioPlayer {
             }
             return Ok(false);
         }
-        if self.sink.is_paused() {
-            self.sink.play();
+        if self.user_paused {
+            self.user_paused = false;
+            if !self.is_buffering() {
+                self.sink.play();
+                self.buffering_paused = false;
+            } else {
+                self.buffering_paused = true;
+            }
             Ok(true)
         } else {
+            self.user_paused = true;
+            self.buffering_paused = false;
             self.sink.pause();
             Ok(false)
         }
@@ -421,6 +444,9 @@ impl AudioPlayer {
         self.sink.stop();
         self.streaming_active = false;
         self.streaming_error = None;
+        self.streaming_buffering = None;
+        self.user_paused = false;
+        self.buffering_paused = false;
         self.completion_reported = true;
     }
 
@@ -430,6 +456,29 @@ impl AudioPlayer {
             .lock()
             .ok()?
             .take()
+    }
+
+    pub fn is_buffering(&self) -> bool {
+        self.streaming_buffering
+            .as_ref()
+            .is_some_and(|state| state.load(Ordering::Relaxed))
+    }
+
+    /// Pause the sink during network starvation so playback position does not
+    /// run ahead while the decoder is emitting temporary silence.
+    pub fn update_buffering(&mut self) {
+        if self.user_paused || self.streaming_buffering.is_none() {
+            return;
+        }
+        if self.is_buffering() {
+            if !self.sink.is_paused() && !self.sink.empty() {
+                self.sink.pause();
+                self.buffering_paused = true;
+            }
+        } else if self.buffering_paused && !self.sink.empty() {
+            self.sink.play();
+            self.buffering_paused = false;
+        }
     }
 
     pub fn set_volume(&mut self, volume: f32) {
@@ -450,14 +499,14 @@ impl AudioPlayer {
         self.duration
     }
     pub fn is_playing(&self) -> bool {
-        !self.sink.is_paused() && !self.sink.empty()
+        !self.user_paused && !self.sink.empty()
     }
 
     /// Returns true exactly once when an actively playing track reaches EOF.
     /// Paused sinks and players that have never started a track are ignored.
     pub fn take_completion(&mut self) -> bool {
         if (self.current_path.is_none() && !self.streaming_active)
-            || self.sink.is_paused()
+            || self.user_paused
             || !self.sink.empty()
         {
             return false;

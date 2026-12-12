@@ -2491,6 +2491,7 @@ fn run_app() -> anyhow::Result<()> {
             move || {
                 let (position, duration, completed, playing, decoder_error) = {
                     let mut player = player.borrow_mut();
+                    player.update_buffering();
                     let duration = player.duration();
                     let position = player.position();
                     let playing = player.is_playing();
