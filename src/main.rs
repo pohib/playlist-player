@@ -1636,14 +1636,20 @@ fn run_app() -> anyhow::Result<()> {
                 .name("provider-playlist-download".into())
                 .spawn(move || {
                     let report = match playlist_player_native::download::http_client() {
-                        Ok(client) => playlist_player_native::download::download_playlist(
-                            &client,
-                            &root,
-                            &playlist_snapshot,
-                            &tracks,
-                            &cancellation,
-                            playlist_player_native::provider_media::resolve_track,
-                            |progress| {
+                        Ok(client) => {
+                            // Keep one authenticated provider session for the entire batch.
+                            // This preserves VK cookies/anonymous token and reuses Yandex's
+                            // connection pool instead of rebuilding clients per track.
+                            let mut resolver =
+                                playlist_player_native::provider_media::ProviderResolver::new();
+                            playlist_player_native::download::download_playlist(
+                                &client,
+                                &root,
+                                &playlist_snapshot,
+                                &tracks,
+                                &cancellation,
+                                |track| resolver.resolve_track(track),
+                                |progress| {
                                 let _ = tx.send(ProviderMediaEvent::PlaylistProgress {
                                     playlist_id: playlist_snapshot.clone(),
                                     completed: progress.completed,
@@ -1651,8 +1657,9 @@ fn run_app() -> anyhow::Result<()> {
                                     track_id: progress.track_id,
                                     downloaded_bytes: progress.downloaded_bytes,
                                 });
-                            },
-                        ),
+                                },
+                            )
+                        }
                         Err(error) => {
                             let mut report =
                                 playlist_player_native::download::PlaylistDownloadReport::default();
