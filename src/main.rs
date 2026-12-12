@@ -3,7 +3,7 @@
 use anyhow::Context;
 use playlist_player_native::{
     credential_store::{self, YandexTokens},
-    eq::{EqBand, EqSettings},
+    eq::{EqBand, EqFilterType, EqSettings, MAX_EQ_BANDS},
     library::{Library, FAVORITES_ID},
     playback::{AudioPlayer, PlaybackQueue, QueueTrack, RepeatMode, SleepTimer, SleepTimerMode},
     providers::{
@@ -585,19 +585,46 @@ fn navigate_local_track(
 fn eq_settings_from_preferences(preferences: &serde_json::Value) -> EqSettings {
     let mut settings = EqSettings::default();
     if let Some(bands) = preferences["eqBands"].as_array() {
-        for (index, band) in bands.iter().take(settings.bands.len()).enumerate() {
-            let default = settings.bands[index];
-            settings.bands[index] = EqBand::new(
-                band["frequencyHz"]
-                    .as_f64()
-                    .unwrap_or(default.frequency_hz as f64) as f32,
-                band["gainDb"].as_f64().unwrap_or(0.0) as f32,
+        // Migrate the first native five-band build without discarding user gains.
+        const LEGACY_MAP: [usize; 5] = [1, 2, 4, 5, 7];
+        for (index, band) in bands.iter().take(MAX_EQ_BANDS).enumerate() {
+            let target = if bands.len() == 5 { LEGACY_MAP[index] } else { index };
+            let default = settings.bands[target];
+            let filter_type = EqFilterType::from_index(
+                band["type"].as_u64().unwrap_or(0) as usize,
+            );
+            settings.bands[target] = EqBand::with_options(
+                band["frequencyHz"].as_f64().unwrap_or(default.frequency_hz as f64) as f32,
+                band["gainDb"].as_f64().unwrap_or(default.gain_db as f64) as f32,
                 band["q"].as_f64().unwrap_or(default.q as f64) as f32,
+                filter_type,
+                band["bypassed"].as_bool().unwrap_or(false),
             );
         }
     }
     settings.enabled = preferences["eqEnabled"].as_bool().unwrap_or(true);
+    settings.output_gain_db = preferences["eqOutputGain"].as_f64().unwrap_or(0.0) as f32;
     settings
+}
+
+fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
+    window.set_eq_band_gains(ModelRc::new(VecModel::from(
+        settings.bands.iter().map(|band| band.gain_db).collect::<Vec<_>>(),
+    )));
+    window.set_eq_band_frequencies(ModelRc::new(VecModel::from(
+        settings.bands.iter().map(|band| band.frequency_hz).collect::<Vec<_>>(),
+    )));
+    window.set_eq_band_qs(ModelRc::new(VecModel::from(
+        settings.bands.iter().map(|band| band.q).collect::<Vec<_>>(),
+    )));
+    window.set_eq_band_bypassed(ModelRc::new(VecModel::from(
+        settings.bands.iter().map(|band| band.bypassed).collect::<Vec<_>>(),
+    )));
+    window.set_eq_band_types(ModelRc::new(VecModel::from(
+        settings.bands.iter().map(|band| band.filter_type as i32).collect::<Vec<_>>(),
+    )));
+    window.set_eq_enabled(settings.enabled);
+    window.set_eq_output_gain(settings.output_gain_db);
 }
 
 fn run_app() -> anyhow::Result<()> {
@@ -656,14 +683,7 @@ fn run_app() -> anyhow::Result<()> {
         window.set_recent_section(preferences["recentSection"].as_bool().unwrap_or(false));
         window.set_play_time_section(preferences["playTimeSection"].as_bool().unwrap_or(false));
         let eq_settings = eq_settings_from_preferences(&preferences);
-        window.set_eq_enabled(eq_settings.enabled);
-        window.set_eq_band_gains(ModelRc::new(VecModel::from(
-            eq_settings
-                .bands
-                .iter()
-                .map(|band| band.gain_db)
-                .collect::<Vec<_>>(),
-        )));
+        sync_eq_controls(&window, eq_settings);
         if let Some(player) = &audio_player {
             player.borrow().eq_controller().update(eq_settings);
         }
@@ -684,24 +704,146 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         let eq_player = audio_player.clone();
         window.on_eq_gain_changed(move |index, gain_db| {
-            let Some(player) = &eq_player else {
-                return;
-            };
+            let Some(player) = &eq_player else { return };
             let controller = player.borrow().eq_controller();
             let mut settings = controller.settings();
             if let Some(band) = settings.bands.get_mut(index as usize) {
-                band.gain_db = EqBand::new(band.frequency_hz, gain_db, band.q).gain_db;
-                controller.update(settings.clone());
+                *band = EqBand::with_options(band.frequency_hz, gain_db, band.q, band.filter_type, band.bypassed);
+                controller.update(settings);
                 if let Some(window) = weak.upgrade() {
-                    window.set_eq_band_gains(ModelRc::new(VecModel::from(
-                        settings
-                            .bands
-                            .iter()
-                            .map(|item| item.gain_db)
-                            .collect::<Vec<_>>(),
-                    )));
+                    sync_eq_controls(&window, controller.settings());
                     window.invoke_preferences_changed();
                 }
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_frequency_changed(move |index, frequency| {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            if let Some(band) = settings.bands.get_mut(index as usize) {
+                *band = EqBand::with_options(frequency, band.gain_db, band.q, band.filter_type, band.bypassed);
+                controller.update(settings);
+                if let Some(window) = weak.upgrade() {
+                    sync_eq_controls(&window, controller.settings());
+                    window.invoke_preferences_changed();
+                }
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_q_changed(move |index, q| {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            if let Some(band) = settings.bands.get_mut(index as usize) {
+                *band = EqBand::with_options(band.frequency_hz, band.gain_db, q, band.filter_type, band.bypassed);
+                controller.update(settings);
+                if let Some(window) = weak.upgrade() {
+                    sync_eq_controls(&window, controller.settings());
+                    window.invoke_preferences_changed();
+                }
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_toggle_bypass(move |index| {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            if let Some(band) = settings.bands.get_mut(index as usize) {
+                band.bypassed = !band.bypassed;
+                controller.update(settings);
+                if let Some(window) = weak.upgrade() {
+                    sync_eq_controls(&window, controller.settings());
+                    window.invoke_preferences_changed();
+                }
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_toggle_solo(move |index| {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            settings.solo_band = if settings.solo_band == Some(index as usize) { None } else if (index as usize) < MAX_EQ_BANDS { Some(index as usize) } else { None };
+            controller.update(settings);
+            if let Some(window) = weak.upgrade() {
+                sync_eq_controls(&window, controller.settings());
+                window.invoke_preferences_changed();
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_cycle_type(move |index| {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            if let Some(band) = settings.bands.get_mut(index as usize) {
+                band.filter_type = EqFilterType::from_index((band.filter_type as usize + 1) % 8);
+                controller.update(settings);
+                if let Some(window) = weak.upgrade() {
+                    sync_eq_controls(&window, controller.settings());
+                    window.invoke_preferences_changed();
+                }
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_apply_preset(move |preset| {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            controller.apply_preset(preset as usize);
+            if let Some(window) = weak.upgrade() {
+                sync_eq_controls(&window, controller.settings());
+                window.invoke_preferences_changed();
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_reset(move || {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            controller.reset();
+            if let Some(window) = weak.upgrade() {
+                sync_eq_controls(&window, controller.settings());
+                window.invoke_preferences_changed();
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_capture_ab(move |slot| {
+            if let Some(player) = &eq_player {
+                player.borrow().eq_controller().capture_ab(slot as usize);
+            }
+            if let Some(window) = weak.upgrade() {
+                window.invoke_preferences_changed();
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_select_ab(move |slot| {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            if controller.select_ab(slot as usize) {
+                if let Some(window) = weak.upgrade() {
+                    sync_eq_controls(&window, controller.settings());
+                    window.invoke_preferences_changed();
+                }
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_output_gain_changed(move |gain_db| {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            settings.output_gain_db = gain_db.clamp(-18.0, 18.0);
+            controller.update(settings);
+            if let Some(window) = weak.upgrade() {
+                sync_eq_controls(&window, controller.settings());
+                window.invoke_preferences_changed();
             }
         });
     }
@@ -725,21 +867,17 @@ fn run_app() -> anyhow::Result<()> {
                 "recentSection": window.get_recent_section(),
                 "playTimeSection": window.get_play_time_section(),
                 "eqEnabled": window.get_eq_enabled(),
+                "eqOutputGain": eq_player.as_ref().map(|player| player.borrow().eq_controller().settings().output_gain_db).unwrap_or(0.0),
                 "eqBands": eq_player
                     .as_ref()
                     .map(|player| {
-                        player
-                            .borrow()
-                            .eq_controller()
-                            .settings()
-                            .bands
-                            .iter()
-                            .map(|band| json!({
-                                "frequencyHz": band.frequency_hz,
-                                "gainDb": band.gain_db,
-                                "q": band.q
-                            }))
-                            .collect::<Vec<_>>()
+                        player.borrow().eq_controller().settings().bands.iter().map(|band| json!({
+                            "frequencyHz": band.frequency_hz,
+                            "gainDb": band.gain_db,
+                            "q": band.q,
+                            "type": band.filter_type as u8,
+                            "bypassed": band.bypassed
+                        })).collect::<Vec<_>>()
                     })
                     .unwrap_or_default(),
                 "volume": window.get_volume(),

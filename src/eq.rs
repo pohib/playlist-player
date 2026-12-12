@@ -1,7 +1,8 @@
 //! Real-time parametric equalizer for decoded PCM playback.
 //!
-//! Coefficients are refreshed only when the controller revision changes. The
-//! audio iterator performs no allocation or coefficient calculation per sample.
+//! The audio callback uses fixed-size coefficient/state arrays. Parameter edits
+//! are published as one immutable-size snapshot and picked up once per audio
+//! frame; no per-sample locks, allocations, or coefficient calculations occur.
 
 use rodio::Source;
 use std::sync::{
@@ -10,50 +11,143 @@ use std::sync::{
 };
 use std::time::Duration;
 
-const CENTER_FREQUENCIES: [f32; 5] = [60.0, 250.0, 1_000.0, 4_000.0, 12_000.0];
+pub const MAX_EQ_BANDS: usize = 8;
+const MAX_CHANNELS: usize = 8;
+const CENTER_FREQUENCIES: [f32; MAX_EQ_BANDS] =
+    [32.0, 90.0, 220.0, 520.0, 1_200.0, 3_000.0, 7_200.0, 16_000.0];
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum EqFilterType {
+    #[default]
+    Peaking = 0,
+    LowShelf = 1,
+    HighShelf = 2,
+    Notch = 3,
+    BandPass = 4,
+    AllPass = 5,
+    LowPass = 6,
+    HighPass = 7,
+}
+
+impl EqFilterType {
+    pub fn from_index(index: usize) -> Self {
+        match index {
+            1 => Self::LowShelf,
+            2 => Self::HighShelf,
+            3 => Self::Notch,
+            4 => Self::BandPass,
+            5 => Self::AllPass,
+            6 => Self::LowPass,
+            7 => Self::HighPass,
+            _ => Self::Peaking,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Peaking => "Bell",
+            Self::LowShelf => "Low shelf",
+            Self::HighShelf => "High shelf",
+            Self::Notch => "Notch",
+            Self::BandPass => "Band pass",
+            Self::AllPass => "All pass",
+            Self::LowPass => "Low pass",
+            Self::HighPass => "High pass",
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EqBand {
     pub frequency_hz: f32,
     pub gain_db: f32,
     pub q: f32,
+    pub filter_type: EqFilterType,
+    pub bypassed: bool,
 }
 
 impl EqBand {
     pub fn new(frequency_hz: f32, gain_db: f32, q: f32) -> Self {
+        Self::with_options(
+            frequency_hz,
+            gain_db,
+            q,
+            EqFilterType::Peaking,
+            false,
+        )
+    }
+
+    pub fn with_options(
+        frequency_hz: f32,
+        gain_db: f32,
+        q: f32,
+        filter_type: EqFilterType,
+        bypassed: bool,
+    ) -> Self {
         Self {
-            frequency_hz: frequency_hz.clamp(20.0, 20_000.0),
-            gain_db: gain_db.clamp(-24.0, 24.0),
-            q: q.clamp(0.1, 10.0),
+            frequency_hz: finite_or(frequency_hz, 1_000.0).clamp(20.0, 20_000.0),
+            gain_db: finite_or(gain_db, 0.0).clamp(-18.0, 18.0),
+            q: finite_or(q, 1.0).clamp(0.1, 18.0),
+            filter_type,
+            bypassed,
         }
     }
 }
 
 impl Default for EqBand {
     fn default() -> Self {
-        Self {
-            frequency_hz: 1_000.0,
-            gain_db: 0.0,
-            q: 0.707,
-        }
+        Self::new(1_000.0, 0.0, 1.0)
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+fn finite_or(value: f32, fallback: f32) -> f32 {
+    if value.is_finite() { value } else { fallback }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EqSettings {
     pub enabled: bool,
-    pub bands: Vec<EqBand>,
+    pub bands: [EqBand; MAX_EQ_BANDS],
+    pub solo_band: Option<usize>,
+    pub output_gain_db: f32,
 }
 
 impl Default for EqSettings {
     fn default() -> Self {
         Self {
             enabled: true,
-            bands: CENTER_FREQUENCIES
-                .iter()
-                .map(|frequency| EqBand::new(*frequency, 0.0, 0.707))
-                .collect(),
+            bands: std::array::from_fn(|index| {
+                EqBand::new(CENTER_FREQUENCIES[index], 0.0, 1.0)
+            }),
+            solo_band: None,
+            output_gain_db: 0.0,
         }
+    }
+}
+
+impl EqSettings {
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    pub fn apply_preset(&mut self, preset: usize) {
+        const PRESETS: [[f32; MAX_EQ_BANDS]; 8] = [
+            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            [6.0, 5.0, 3.0, 0.0, -1.0, -2.0, -2.0, -2.0],
+            [-2.0, -1.0, 0.0, 1.0, 2.0, 4.0, 5.0, 6.0],
+            [-2.0, -1.0, 1.0, 3.0, 4.0, 2.0, 0.0, -1.0],
+            [5.0, 4.0, 2.0, -2.0, -1.0, 3.0, 5.0, 6.0],
+            [-1.0, 1.0, 3.0, 4.0, 3.0, 1.0, -1.0, -2.0],
+            [5.0, 4.0, 1.0, -2.0, 0.0, 3.0, 4.0, 5.0],
+            [3.0, 2.0, 0.0, -1.0, 0.0, 1.0, 2.0, 3.0],
+        ];
+        let gains = PRESETS.get(preset).unwrap_or(&PRESETS[0]);
+        for (band, gain) in self.bands.iter_mut().zip(gains) {
+            band.gain_db = *gain;
+            band.bypassed = false;
+        }
+        self.solo_band = None;
     }
 }
 
@@ -61,6 +155,7 @@ impl Default for EqSettings {
 pub struct EqController {
     settings: Arc<RwLock<EqSettings>>,
     revision: Arc<AtomicU64>,
+    ab_snapshots: Arc<RwLock<[Option<EqSettings>; 2]>>,
 }
 
 impl Default for EqController {
@@ -68,32 +163,61 @@ impl Default for EqController {
         Self {
             settings: Arc::new(RwLock::new(EqSettings::default())),
             revision: Arc::new(AtomicU64::new(1)),
+            ab_snapshots: Arc::new(RwLock::new([None, None])),
         }
     }
 }
 
 impl EqController {
     pub fn settings(&self) -> EqSettings {
-        self.settings
-            .read()
-            .map(|settings| settings.clone())
-            .unwrap_or_default()
+        self.settings.read().map(|settings| *settings).unwrap_or_default()
     }
 
     pub fn update(&self, settings: EqSettings) {
         if let Ok(mut current) = self.settings.write() {
-            *current = settings;
-            self.revision.fetch_add(1, Ordering::Release);
+            if *current != settings {
+                *current = settings;
+                self.revision.fetch_add(1, Ordering::Release);
+            }
         }
     }
 
     pub fn set_enabled(&self, enabled: bool) {
-        if let Ok(mut settings) = self.settings.write() {
-            if settings.enabled != enabled {
-                settings.enabled = enabled;
-                self.revision.fetch_add(1, Ordering::Release);
-            }
+        let mut settings = self.settings();
+        settings.enabled = enabled;
+        self.update(settings);
+    }
+
+    pub fn apply_preset(&self, preset: usize) {
+        let mut settings = self.settings();
+        settings.apply_preset(preset);
+        self.update(settings);
+    }
+
+    pub fn reset(&self) {
+        self.update(EqSettings::default());
+    }
+
+    pub fn capture_ab(&self, slot: usize) -> bool {
+        if slot > 1 { return false; }
+        let Ok(mut snapshots) = self.ab_snapshots.write() else { return false };
+        snapshots[slot] = Some(self.settings());
+        true
+    }
+
+    pub fn select_ab(&self, slot: usize) -> bool {
+        if slot > 1 { return false; }
+        let snapshot = self.ab_snapshots.read().ok().and_then(|snapshots| snapshots[slot]);
+        if let Some(settings) = snapshot {
+            self.update(settings);
+            true
+        } else {
+            false
         }
+    }
+
+    pub fn has_ab(&self, slot: usize) -> bool {
+        slot <= 1 && self.ab_snapshots.read().is_ok_and(|snapshots| snapshots[slot].is_some())
     }
 
     pub fn process<S>(&self, source: S) -> EqSource<S>
@@ -129,37 +253,83 @@ impl FilterState {
     }
 }
 
-fn peaking_coefficients(sample_rate: f32, band: EqBand) -> Coefficients {
-    if band.gain_db.abs() < 0.0001 {
-        return Coefficients {
-            b0: 1.0,
-            ..Coefficients::default()
-        };
-    }
+fn biquad_coefficients(sample_rate: f32, band: EqBand, filter_type: EqFilterType) -> Coefficients {
     let frequency = band.frequency_hz.min(sample_rate * 0.49).max(1.0);
     let omega = std::f32::consts::TAU * frequency / sample_rate.max(1.0);
-    let alpha = omega.sin() / (2.0 * band.q);
+    let (sin, cos) = omega.sin_cos();
+    let alpha = sin / (2.0 * band.q);
     let amplitude = 10.0_f32.powf(band.gain_db / 40.0);
-    let a0 = 1.0 + alpha / amplitude;
+    let (b0, b1, b2, a0, a1, a2) = match filter_type {
+        EqFilterType::Peaking => (
+            1.0 + alpha * amplitude, -2.0 * cos, 1.0 - alpha * amplitude,
+            1.0 + alpha / amplitude, -2.0 * cos, 1.0 - alpha / amplitude,
+        ),
+        EqFilterType::LowPass => (
+            (1.0 - cos) * 0.5, 1.0 - cos, (1.0 - cos) * 0.5,
+            1.0 + alpha, -2.0 * cos, 1.0 - alpha,
+        ),
+        EqFilterType::HighPass => (
+            (1.0 + cos) * 0.5, -(1.0 + cos), (1.0 + cos) * 0.5,
+            1.0 + alpha, -2.0 * cos, 1.0 - alpha,
+        ),
+        EqFilterType::Notch => (
+            1.0, -2.0 * cos, 1.0,
+            1.0 + alpha, -2.0 * cos, 1.0 - alpha,
+        ),
+        EqFilterType::BandPass => (
+            alpha, 0.0, -alpha,
+            1.0 + alpha, -2.0 * cos, 1.0 - alpha,
+        ),
+        EqFilterType::AllPass => (
+            1.0 - alpha, -2.0 * cos, 1.0 + alpha,
+            1.0 + alpha, -2.0 * cos, 1.0 - alpha,
+        ),
+        EqFilterType::LowShelf | EqFilterType::HighShelf => {
+            let shelf_beta = 2.0 * amplitude.sqrt() * alpha;
+            if filter_type == EqFilterType::LowShelf {
+                (
+                    amplitude * ((amplitude + 1.0) - (amplitude - 1.0) * cos + shelf_beta),
+                    2.0 * amplitude * ((amplitude - 1.0) - (amplitude + 1.0) * cos),
+                    amplitude * ((amplitude + 1.0) - (amplitude - 1.0) * cos - shelf_beta),
+                    (amplitude + 1.0) + (amplitude - 1.0) * cos + shelf_beta,
+                    -2.0 * ((amplitude - 1.0) + (amplitude + 1.0) * cos),
+                    (amplitude + 1.0) + (amplitude - 1.0) * cos - shelf_beta,
+                )
+            } else {
+                (
+                    amplitude * ((amplitude + 1.0) + (amplitude - 1.0) * cos + shelf_beta),
+                    -2.0 * amplitude * ((amplitude - 1.0) + (amplitude + 1.0) * cos),
+                    amplitude * ((amplitude + 1.0) + (amplitude - 1.0) * cos - shelf_beta),
+                    (amplitude + 1.0) - (amplitude - 1.0) * cos + shelf_beta,
+                    2.0 * ((amplitude - 1.0) - (amplitude + 1.0) * cos),
+                    (amplitude + 1.0) - (amplitude - 1.0) * cos - shelf_beta,
+                )
+            }
+        }
+    };
     Coefficients {
-        b0: (1.0 + alpha * amplitude) / a0,
-        b1: (-2.0 * omega.cos()) / a0,
-        b2: (1.0 - alpha * amplitude) / a0,
-        a1: (-2.0 * omega.cos()) / a0,
-        a2: (1.0 - alpha / amplitude) / a0,
+        b0: b0 / a0,
+        b1: b1 / a0,
+        b2: b2 / a0,
+        a1: a1 / a0,
+        a2: a2 / a0,
     }
 }
 
-/// Source adapter applying cascaded peaking filters to interleaved PCM.
+const IDENTITY: Coefficients = Coefficients { b0: 1.0, b1: 0.0, b2: 0.0, a1: 0.0, a2: 0.0 };
+
+/// Source adapter applying an eight-band parametric EQ to interleaved PCM.
 pub struct EqSource<S> {
     source: S,
     controller: EqController,
-    coefficients: Vec<Coefficients>,
-    states: Vec<Vec<FilterState>>,
+    coefficients: [Coefficients; MAX_EQ_BANDS],
+    states: [[FilterState; MAX_EQ_BANDS]; MAX_CHANNELS],
     channels: usize,
     frame_position: usize,
     applied_revision: u64,
     enabled: bool,
+    output_gain: f32,
+    solo_band: Option<usize>,
 }
 
 impl<S> EqSource<S>
@@ -167,25 +337,44 @@ where
     S: Source<Item = f32>,
 {
     fn new(source: S, controller: EqController) -> Self {
-        let channels = source.channels().max(1) as usize;
         let settings = controller.settings();
-        let coefficients = settings
-            .bands
-            .iter()
-            .map(|band| peaking_coefficients(source.sample_rate() as f32, *band))
-            .collect::<Vec<_>>();
-        let states = (0..channels)
-            .map(|_| vec![FilterState::default(); coefficients.len()])
-            .collect();
-        Self {
+        let mut source_adapter = Self {
             source,
             controller,
-            coefficients,
-            states,
-            channels,
+            coefficients: [IDENTITY; MAX_EQ_BANDS],
+            states: [[FilterState::default(); MAX_EQ_BANDS]; MAX_CHANNELS],
+            channels: (source.channels() as usize).clamp(1, MAX_CHANNELS),
             frame_position: 0,
             applied_revision: 0,
             enabled: settings.enabled,
+            output_gain: 10.0_f32.powf(settings.output_gain_db / 20.0),
+            solo_band: settings.solo_band,
+        };
+        source_adapter.apply_settings(settings);
+        source_adapter.applied_revision = 0;
+        source_adapter
+    }
+
+    fn apply_settings(&mut self, settings: EqSettings) {
+        let sample_rate = self.source.sample_rate() as f32;
+        self.enabled = settings.enabled;
+        self.output_gain = 10.0_f32.powf(settings.output_gain_db.clamp(-18.0, 18.0) / 20.0);
+        self.solo_band = settings.solo_band.filter(|index| *index < MAX_EQ_BANDS);
+        for index in 0..MAX_EQ_BANDS {
+            let band = settings.bands[index];
+            let active = settings.enabled
+                && !band.bypassed
+                && self.solo_band.is_none_or(|solo| solo == index);
+            let filter_type = if self.solo_band == Some(index) {
+                EqFilterType::BandPass
+            } else {
+                band.filter_type
+            };
+            self.coefficients[index] = if active {
+                biquad_coefficients(sample_rate, band, filter_type)
+            } else {
+                IDENTITY
+            };
         }
     }
 
@@ -195,16 +384,7 @@ where
             return;
         }
         let settings = self.controller.settings();
-        self.coefficients = settings
-            .bands
-            .iter()
-            .map(|band| peaking_coefficients(self.source.sample_rate() as f32, *band))
-            .collect();
-        for channel in &mut self.states {
-            channel.resize(self.coefficients.len(), FilterState::default());
-            channel.fill(FilterState::default());
-        }
-        self.enabled = settings.enabled;
+        self.apply_settings(settings);
         self.applied_revision = revision;
     }
 }
@@ -222,21 +402,14 @@ where
             self.refresh_settings();
         }
         let channel = self.frame_position;
-        self.frame_position += 1;
-        if self.frame_position >= self.channels {
-            self.frame_position = 0;
-        }
-        if !self.enabled {
-            return Some(input);
-        }
-        let Some(states) = self.states.get_mut(channel) else {
-            return Some(input);
-        };
+        self.frame_position = (self.frame_position + 1) % self.channels;
         let mut sample = input;
-        for (state, coefficients) in states.iter_mut().zip(self.coefficients.iter().copied()) {
-            sample = state.process(sample, coefficients);
+        if self.enabled {
+            for index in 0..MAX_EQ_BANDS {
+                sample = self.states[channel][index].process(sample, self.coefficients[index]);
+            }
         }
-        Some(sample)
+        Some(sample * self.output_gain)
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -248,18 +421,10 @@ impl<S> Source for EqSource<S>
 where
     S: Source<Item = f32>,
 {
-    fn current_frame_len(&self) -> Option<usize> {
-        self.source.current_frame_len()
-    }
-    fn channels(&self) -> u16 {
-        self.source.channels()
-    }
-    fn sample_rate(&self) -> u32 {
-        self.source.sample_rate()
-    }
-    fn total_duration(&self) -> Option<Duration> {
-        self.source.total_duration()
-    }
+    fn current_frame_len(&self) -> Option<usize> { self.source.current_frame_len() }
+    fn channels(&self) -> u16 { self.source.channels() }
+    fn sample_rate(&self) -> u32 { self.source.sample_rate() }
+    fn total_duration(&self) -> Option<Duration> { self.source.total_duration() }
 }
 
 #[cfg(test)]
@@ -268,9 +433,7 @@ mod tests {
     use rodio::buffer::SamplesBuffer;
 
     fn render(controller: &EqController, samples: Vec<f32>, channels: u16, rate: u32) -> Vec<f32> {
-        controller
-            .process(SamplesBuffer::new(channels, rate, samples))
-            .collect()
+        controller.process(SamplesBuffer::new(channels, rate, samples)).collect()
     }
 
     #[test]
@@ -289,21 +452,23 @@ mod tests {
     }
 
     #[test]
-    fn band_settings_are_clamped_to_safe_ranges() {
+    fn band_settings_are_clamped_and_non_finite_values_are_rejected() {
         let band = EqBand::new(50_000.0, 80.0, 0.01);
         assert_eq!(band.frequency_hz, 20_000.0);
-        assert_eq!(band.gain_db, 24.0);
+        assert_eq!(band.gain_db, 18.0);
         assert_eq!(band.q, 0.1);
+        let invalid = EqBand::new(f32::NAN, f32::INFINITY, f32::NAN);
+        assert_eq!(invalid, EqBand::new(1_000.0, 0.0, 1.0));
     }
 
     #[test]
-    fn positive_gain_changes_energy_near_band_center() {
+    fn peaking_gain_changes_energy_near_band_center() {
         let controller = EqController::default();
         let mut settings = controller.settings();
-        settings.bands[2].gain_db = 9.0;
+        settings.bands[4].gain_db = 9.0;
         controller.update(settings);
         let input = (0..48_000)
-            .map(|index| (std::f32::consts::TAU * 1_000.0 * index as f32 / 48_000.0).sin() * 0.1)
+            .map(|index| (std::f32::consts::TAU * 1_200.0 * index as f32 / 48_000.0).sin() * 0.1)
             .collect::<Vec<_>>();
         let output = render(&controller, input.clone(), 1, 48_000);
         let input_energy = input.iter().skip(2_000).map(|v| v * v).sum::<f32>();
@@ -312,15 +477,56 @@ mod tests {
     }
 
     #[test]
-    fn settings_updates_are_applied_without_restarting_source() {
+    fn all_eight_bands_are_independent_and_live_updates_do_not_restart_source() {
         let controller = EqController::default();
         let source = SamplesBuffer::new(1, 48_000, vec![0.0; 128]);
         let mut output = controller.process(source);
         assert_eq!(output.next(), Some(0.0));
         let mut settings = controller.settings();
-        settings.enabled = false;
+        settings.bands[7].frequency_hz = 16_000.0;
+        settings.bands[7].gain_db = 6.0;
         controller.update(settings);
         assert_eq!(output.next(), Some(0.0));
         assert_eq!(output.collect::<Vec<_>>().len(), 126);
+    }
+
+    #[test]
+    fn filter_types_and_bypass_are_applied() {
+        let controller = EqController::default();
+        let mut settings = controller.settings();
+        settings.bands[0] = EqBand::with_options(
+            100.0, 9.0, 0.707, EqFilterType::LowShelf, false,
+        );
+        controller.update(settings);
+        let input = vec![0.1; 512];
+        let boosted = render(&controller, input.clone(), 1, 48_000);
+        assert!(boosted.iter().skip(64).sum::<f32>() > input.iter().skip(64).sum::<f32>());
+        settings.bands[0].bypassed = true;
+        controller.update(settings);
+        assert_eq!(render(&controller, input.clone(), 1, 48_000), input);
+    }
+
+    #[test]
+    fn presets_and_ab_snapshots_restore_complete_state() {
+        let controller = EqController::default();
+        controller.apply_preset(1);
+        let bass = controller.settings();
+        assert_eq!(bass.bands[0].gain_db, 6.0);
+        assert!(controller.capture_ab(0));
+        controller.reset();
+        assert_eq!(controller.settings().bands[0].gain_db, 0.0);
+        assert!(controller.select_ab(0));
+        assert_eq!(controller.settings(), bass);
+        assert!(!controller.select_ab(1));
+    }
+
+    #[test]
+    fn output_gain_is_applied_without_changing_eq_filter_state() {
+        let controller = EqController::default();
+        let mut settings = controller.settings();
+        settings.output_gain_db = -6.0;
+        controller.update(settings);
+        let output = render(&controller, vec![0.5; 8], 1, 48_000);
+        assert!(output[0] < 0.26 && output[0] > 0.24);
     }
 }
