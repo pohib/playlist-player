@@ -330,6 +330,25 @@ mod tests {
     use std::io::Cursor;
 
     #[test]
+    fn detects_supported_audio_formats_from_container_signatures() {
+        assert_eq!(extension_from_signature(b"ID3\\x04\\x00\\x00"), Some("mp3"));
+        assert_eq!(extension_from_signature(&[0xff, 0xfb, 0x90, 0x64]), Some("mp3"));
+        assert_eq!(extension_from_signature(&[0xff, 0xf1, 0x50, 0x80]), Some("aac"));
+        assert_eq!(extension_from_signature(b"OggS\\x00"), Some("ogg"));
+        assert_eq!(extension_from_signature(b"fLaC\\x00"), Some("flac"));
+        assert_eq!(extension_from_signature(b"RIFF\\x00\\x00\\x00\\x00WAVE"), Some("wav"));
+        assert_eq!(extension_from_signature(b"\\x00\\x00\\x00\\x18ftypM4A "), Some("m4a"));
+        assert_eq!(extension_from_signature(b"not audio"), None);
+    }
+
+    #[test]
+    fn infers_supported_audio_extensions_from_url_path() {
+        assert_eq!(extension_from_path("/audio/file.mp3"), Some("mp3"));
+        assert_eq!(extension_from_path("/audio/file.m4a"), Some("m4a"));
+        assert_eq!(extension_from_path("/audio/file.exe"), None);
+    }
+
+    #[test]
     fn producer_streams_to_cache_and_growing_reader_without_network() {
         let directory = tempfile::tempdir().unwrap();
         let temporary = directory.path().join("track.part");
