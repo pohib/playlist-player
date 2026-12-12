@@ -6,7 +6,7 @@
 use anyhow::{bail, Context, Result};
 use std::{
     fs::{self, File},
-    io::{Cursor, Read, Write},
+    io::{Read, Write},
     path::{Path, PathBuf},
     sync::mpsc::{self, Receiver},
     thread,
@@ -250,6 +250,7 @@ fn extension_for(content_type: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Cursor;
 
     #[test]
     fn producer_streams_to_cache_and_growing_reader_without_network() {
