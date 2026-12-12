@@ -65,6 +65,7 @@ impl ProviderStreamSession {
                 root,
                 playlist_id,
                 track_id,
+                track.get("duration").and_then(serde_json::Value::as_u64),
                 cancellation,
                 progress,
             );
@@ -117,12 +118,6 @@ impl ProviderStreamSession {
                 format!("Не удалось определить формат аудио (Content-Type: {content_type})")
             })?;
         let response = Cursor::new(prefix).chain(response);
-        if response
-            .content_length()
-            .is_some_and(|size| size > MAX_AUDIO_BYTES)
-        {
-            bail!("Аудиофайл превышает ограничение 512 МБ");
-        }
 
         let directory = root.join(playlist_id);
         fs::create_dir_all(&directory)
@@ -184,6 +179,7 @@ impl ProviderStreamSession {
         root: &Path,
         playlist_id: &str,
         track_id: &str,
+        duration_hint: Option<u64>,
         cancellation: DownloadCancellation,
         mut progress: impl FnMut(u64, Option<u64>) + Send + 'static,
     ) -> Result<Self> {
@@ -243,6 +239,9 @@ impl ProviderStreamSession {
                 return Err(error).context("Не удалось подготовить HLS-декодер");
             }
         };
+        if let Some(seconds) = duration_hint {
+            source.set_duration_hint(Duration::from_secs(seconds));
+        }
         Ok(Self {
             source,
             completion,
