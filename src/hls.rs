@@ -142,6 +142,18 @@ fn parse_iv(value: &str) -> Result<[u8; 16]> {
     Ok(iv)
 }
 
+fn read_limited<R: Read>(reader: R, limit: usize) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    reader
+        .take(limit as u64 + 1)
+        .read_to_end(&mut bytes)
+        .context("Unable to read bounded response")?;
+    if bytes.len() > limit {
+        bail!("HLS resource exceeds its {limit}-byte safety limit");
+    }
+    Ok(bytes)
+}
+
 /// Read a bounded HLS resource. Checking Content-Length alone is insufficient:
 /// chunked responses can omit it, so the reader is also capped at limit + 1.
 fn get_bytes(
@@ -166,20 +178,7 @@ fn get_bytes(
     {
         bail!("HLS resource exceeds its {limit}-byte safety limit");
     }
-    let mut bytes = Vec::with_capacity(
-        response
-            .content_length()
-            .unwrap_or(0)
-            .min(limit as u64) as usize,
-    );
-    response
-        .take(limit as u64 + 1)
-        .read_to_end(&mut bytes)
-        .context("Unable to read HLS response")?;
-    if bytes.len() > limit {
-        bail!("HLS resource exceeds its {limit}-byte safety limit");
-    }
-    Ok(bytes)
+    read_limited(response, limit)
 }
 
 fn load_media(
@@ -453,6 +452,13 @@ pub fn download_hls(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bounded_hls_reader_accepts_exact_limit_and_rejects_oversized_chunked_body() {
+        assert_eq!(read_limited(&b"1234"[..], 4).unwrap(), b"1234");
+        assert!(read_limited(&b"12345"[..], 4).is_err());
+        assert_eq!(read_limited(&b""[..], 0).unwrap(), b"");
+    }
 
     #[test]
     fn demuxer_can_drain_incremental_audio_without_retaining_prior_chunks() {
