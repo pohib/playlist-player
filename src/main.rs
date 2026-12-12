@@ -1589,6 +1589,19 @@ fn run_app() -> anyhow::Result<()> {
                                 &playlist_snapshot,
                                 &track_snapshot_id,
                                 worker_cancellation.clone(),
+                                {
+                                    let progress_tx = tx.clone();
+                                    let progress_playlist = playlist_snapshot.clone();
+                                    let progress_track = track_snapshot_id.clone();
+                                    move |downloaded_bytes, total_bytes| {
+                                        let _ = progress_tx.send(ProviderMediaEvent::SingleProgress {
+                                            playlist_id: progress_playlist.clone(),
+                                            track_id: progress_track.clone(),
+                                            downloaded_bytes,
+                                            total_bytes,
+                                        });
+                                    }
+                                },
                             ) {
                                 Ok(session) => {
                                     let _ = tx.send(ProviderMediaEvent::StreamingReady {

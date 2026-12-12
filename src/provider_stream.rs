@@ -44,6 +44,7 @@ impl ProviderStreamSession {
         playlist_id: &str,
         track_id: &str,
         cancellation: DownloadCancellation,
+        mut progress: impl FnMut(u64, Option<u64>) + Send + 'static,
     ) -> Result<Self> {
         if !valid_component(playlist_id) || !valid_component(track_id) {
             bail!("Некорректный идентификатор плейлиста или трека");
@@ -81,6 +82,7 @@ impl ProviderStreamSession {
             .to_ascii_lowercase();
         let extension = extension_for(&content_type)
             .with_context(|| format!("Неподдерживаемый тип аудио: {content_type}"))?;
+        let expected_bytes = response.content_length();
         if response
             .content_length()
             .is_some_and(|size| size > MAX_AUDIO_BYTES)
@@ -108,6 +110,8 @@ impl ProviderStreamSession {
                     &destination,
                     &producer_spool,
                     &producer_cancel,
+                    expected_bytes,
+                    &mut progress,
                 );
                 if let Err(error) = &result {
                     let _ = producer_spool.cancel();
@@ -143,10 +147,13 @@ fn produce<R: Read>(
     destination: &Path,
     spool: &GrowingSpool,
     cancellation: &DownloadCancellation,
+    expected_bytes: Option<u64>,
+    progress: &mut impl FnMut(u64, Option<u64>),
 ) -> Result<DownloadedTrack> {
     let mut file = File::create(temporary)?;
     let mut buffer = [0_u8; CHUNK_BYTES];
     let mut total = 0_u64;
+    let mut last_reported = 0_u64;
     loop {
         if cancellation.is_cancelled() {
             bail!("Загрузка отменена");
@@ -165,6 +172,10 @@ fn produce<R: Read>(
         spool
             .append(&buffer[..read])
             .context("Не удалось передать данные декодеру")?;
+        if total.saturating_sub(last_reported) >= 256 * 1024 {
+            progress(total, expected_bytes);
+            last_reported = total;
+        }
     }
     if total < MIN_AUDIO_BYTES {
         bail!("Источник вернул слишком маленький или пустой аудиофайл");
@@ -172,6 +183,7 @@ fn produce<R: Read>(
     if cancellation.is_cancelled() {
         bail!("Загрузка отменена");
     }
+    progress(total, expected_bytes);
     file.flush()?;
     file.sync_all()?;
     spool.finish()?;
@@ -270,6 +282,8 @@ mod tests {
             &destination,
             &spool,
             &cancellation,
+            None,
+            &mut |_, _| {},
         )
         .unwrap();
 
