@@ -593,6 +593,8 @@ where
         self.enabled = settings.enabled;
         self.output_gain = 10.0_f32.powf(settings.output_gain_db.clamp(-18.0, 18.0) / 20.0);
         self.solo_band = settings.solo_band.filter(|index| *index < MAX_EQ_BANDS);
+        let previous_active = self.active_indices;
+        let previous_count = self.active_count;
         self.active_count = 0;
         for index in 0..MAX_EQ_BANDS {
             let band = settings.bands[index];
@@ -605,7 +607,7 @@ where
                         EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf
                     )
                     || band.gain_db.abs() >= 0.0001);
-            let was_active = self.active_indices[..self.active_count].contains(&index);
+            let was_active = previous_active[..previous_count].contains(&index);
             if active && !was_active {
                 for channel in &mut self.states {
                     channel[index] = FilterState::default();
