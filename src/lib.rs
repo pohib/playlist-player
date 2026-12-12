@@ -6,6 +6,7 @@ pub mod eq;
 pub mod growing_stream;
 pub mod hls;
 pub mod library;
+pub mod level_meter;
 pub mod media;
 pub mod playback;
 pub mod provider_media;
