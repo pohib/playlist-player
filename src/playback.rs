@@ -357,7 +357,7 @@ impl AudioPlayer {
             sink,
             current_path: None,
             duration: None,
-            volume: 1.0,
+            volume: 0.8,
             speed: 1.0,
             completion_reported: false,
             streaming_active: false,
@@ -494,15 +494,20 @@ impl AudioPlayer {
         self.speed
     }
 
+    pub fn set_speed(&mut self, speed: f32) {
+        self.speed = speed.clamp(0.5, 2.0);
+        self.sink.set_speed(self.speed);
+    }
+
     pub fn cycle_speed(&mut self) -> f32 {
-        self.speed = match self.speed {
+        let speed = match self.speed {
             speed if (speed - 1.0).abs() < 0.01 => 1.25,
             speed if (speed - 1.25).abs() < 0.01 => 1.5,
             speed if (speed - 1.5).abs() < 0.01 => 2.0,
             speed if (speed - 2.0).abs() < 0.01 => 0.75,
             _ => 1.0,
         };
-        self.sink.set_speed(self.speed);
+        self.set_speed(speed);
         self.speed
     }
 

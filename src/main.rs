@@ -637,6 +637,18 @@ fn run_app() -> anyhow::Result<()> {
         window.set_recent_section(preferences["recentSection"].as_bool().unwrap_or(false));
         window.set_play_time_section(preferences["playTimeSection"].as_bool().unwrap_or(false));
         window.set_eq_enabled(preferences["eqEnabled"].as_bool().unwrap_or(true));
+        if let Some(volume) = preferences["volume"].as_f64() {
+            window.set_volume((volume as f32).clamp(0.0, 1.0));
+        }
+        let speed = preferences["playbackSpeed"].as_f64().unwrap_or(1.0) as f32;
+        if let Some(player) = &audio_player {
+            player.borrow_mut().set_volume(window.get_volume());
+            player.borrow_mut().set_speed(speed);
+        }
+        window.set_playback_speed_label(format!("{speed:.2}×").into());
+    }
+    if let Some(player) = &audio_player {
+        player.borrow_mut().set_volume(window.get_volume());
     }
     {
         let weak = window.as_weak();
@@ -653,7 +665,9 @@ fn run_app() -> anyhow::Result<()> {
                 "spectrumFull": window.get_spectrum_full(),
                 "recentSection": window.get_recent_section(),
                 "playTimeSection": window.get_play_time_section(),
-                "eqEnabled": window.get_eq_enabled()
+                "eqEnabled": window.get_eq_enabled(),
+                "volume": window.get_volume(),
+                "playbackSpeed": window.get_playback_speed_label().trim_end_matches('×').parse::<f32>().unwrap_or(1.0)
             });
             if let Err(error) = storage::save_state(&preferences_dir, "prefs.json", &preferences) {
                 tracing::error!(%error, "could not save preferences");
@@ -1235,6 +1249,7 @@ fn run_app() -> anyhow::Result<()> {
             if let Some(window) = weak.upgrade() {
                 window.set_playback_speed_label(format!("{speed:.2}×").into());
                 window.set_library_status(format!("Скорость воспроизведения: {speed:.2}×").into());
+                window.invoke_preferences_changed();
             }
         });
     }
@@ -1247,6 +1262,7 @@ fn run_app() -> anyhow::Result<()> {
             }
             if let Some(window) = weak.upgrade() {
                 window.set_volume(volume.clamp(0.0, 1.0));
+                window.invoke_preferences_changed();
             }
         });
     }
