@@ -418,8 +418,16 @@ mod tests {
     #[test]
     fn demuxer_can_drain_incremental_audio_without_retaining_prior_chunks() {
         let mut demuxer = TsAudioDemuxer::default();
-        assert!(demuxer.drain_output().is_empty());
-        assert!(demuxer.finish_streamed(0).is_err());
+        demuxer.output = vec![7_u8; 2048];
+        let drained = demuxer.drain_output();
+        assert_eq!(drained.len(), 2048);
+        assert!(demuxer.output.is_empty());
+        assert_eq!(demuxer.finish_streamed(drained.len() as u64).unwrap(), "mp3");
+    }
+
+    #[test]
+    fn streamed_demuxer_rejects_truncated_output() {
+        assert!(TsAudioDemuxer::default().finish_streamed(1023).is_err());
     }
 
     #[test]
