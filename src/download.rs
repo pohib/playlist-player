@@ -474,7 +474,7 @@ mod tests {
             let _ = std::io::Read::read(&mut socket, &mut request);
             write!(
                 socket,
-                "HTTP/1.1 200 OK\\r\\nContent-Type: audio/mpeg\\r\\nContent-Length: {}\\r\\nConnection: close\\r\\n\\r\\n",
+                "HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                 server_body.len()
             )
             .unwrap();
