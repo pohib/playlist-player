@@ -513,7 +513,9 @@ where
             }
             output.write_all(&audio)?;
             if let Some(spool) = spool {
-                spool.append(&audio).context("Не удалось передать HLS-аудио декодеру")?;
+                spool
+                    .append(&audio)
+                    .context("Не удалось передать HLS-аудио декодеру")?;
             }
             // Report actual media-segment payload received, not extracted audio size.
             progress(total_network_bytes);
@@ -551,11 +553,18 @@ fn replace_hls_file(temporary: &Path, destination: &Path) -> Result<()> {
     }
     let backup = destination.with_file_name(format!(
         ".{}.{}.previous",
-        destination.file_name().and_then(|name| name.to_str()).unwrap_or("audio"),
+        destination
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("audio"),
         Uuid::new_v4()
     ));
-    fs::rename(destination, &backup)
-        .with_context(|| format!("Не удалось подготовить замену HLS-кэша {}", destination.display()))?;
+    fs::rename(destination, &backup).with_context(|| {
+        format!(
+            "Не удалось подготовить замену HLS-кэша {}",
+            destination.display()
+        )
+    })?;
     match fs::rename(temporary, destination) {
         Ok(()) => {
             if let Err(error) = fs::remove_file(&backup) {
@@ -569,7 +578,8 @@ fn replace_hls_file(temporary: &Path, destination: &Path) -> Result<()> {
                     format!("Не удалось сохранить HLS-кэш {} и восстановить прежнюю копию ({restore_error})", destination.display())
                 });
             }
-            Err(error).with_context(|| format!("Не удалось сохранить HLS-кэш {}", destination.display()))
+            Err(error)
+                .with_context(|| format!("Не удалось сохранить HLS-кэш {}", destination.display()))
         }
     }
 }

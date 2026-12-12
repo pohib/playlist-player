@@ -465,11 +465,7 @@ impl AudioPlayer {
     }
 
     pub fn take_streaming_error(&mut self) -> Option<String> {
-        self.streaming_error
-            .as_ref()?
-            .lock()
-            .ok()?
-            .take()
+        self.streaming_error.as_ref()?.lock().ok()?.take()
     }
 
     pub fn is_buffering(&self) -> bool {

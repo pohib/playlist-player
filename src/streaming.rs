@@ -9,8 +9,8 @@ use rodio::Source;
 use std::{
     collections::VecDeque,
     sync::{
-        mpsc::{self, Receiver, SyncSender, TryRecvError},
         atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, SyncSender, TryRecvError},
         Arc, Mutex,
     },
     thread,
@@ -95,7 +95,13 @@ impl StreamingSource {
         thread::Builder::new()
             .name("playlist-audio-decoder".into())
             .spawn(move || {
-                let decode_result = decode_packets(&mut *format, &mut *decoder, track_id, sender, worker_buffering);
+                let decode_result = decode_packets(
+                    &mut *format,
+                    &mut *decoder,
+                    track_id,
+                    sender,
+                    worker_buffering,
+                );
                 if let Err(error) = decode_result {
                     if let Ok(mut slot) = worker_error.lock() {
                         *slot = Some(format!("{error:#}"));
