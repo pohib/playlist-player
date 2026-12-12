@@ -274,7 +274,8 @@ mod tests {
         let spool_path = directory.path().join("track.spool");
         let spool = GrowingSpool::create(&spool_path).unwrap();
         let cancellation = DownloadCancellation::default();
-        let payload = vec![0x5a; MIN_AUDIO_BYTES as usize];
+        let payload = vec![0x5a; 600 * 1024];
+        let mut progress = Vec::new();
 
         let downloaded = produce(
             Cursor::new(payload.clone()),
@@ -282,12 +283,17 @@ mod tests {
             &destination,
             &spool,
             &cancellation,
-            None,
-            &mut |_, _| {},
+            Some(payload.len() as u64),
+            &mut |bytes, total| progress.push((bytes, total)),
         )
         .unwrap();
 
         assert_eq!(downloaded.bytes, payload.len() as u64);
+        assert!(progress.len() >= 2, "large transfers report incremental progress");
+        assert_eq!(
+            progress.last(),
+            Some(&(payload.len() as u64, Some(payload.len() as u64)))
+        );
         assert_eq!(fs::read(&destination).unwrap(), payload);
         let mut reader = spool.reader();
         let mut streamed = Vec::new();
