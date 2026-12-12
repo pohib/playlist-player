@@ -162,6 +162,9 @@ export component AppWindow inherits Window {
     in property <[float]> eq_band_gains: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
     in property <[float]> eq_band_positions: [0.068, 0.218, 0.347, 0.471, 0.593, 0.725, 0.855, 0.968];
     in property <string> eq_response_path: "M 0 150 L 1000 150 L 0 150 Z";
+    in property <[float]> spectrum_levels: [0.0];
+    in property <[float]> spectrum_peaks: [0.0];
+    in-out property <bool> spectrum_pre_eq: false;
     in property <[float]> eq_band_frequencies: [32.0, 90.0, 220.0, 520.0, 1200.0, 3000.0, 7200.0, 16000.0];
     in property <[float]> eq_band_qs: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
     in property <[bool]> eq_band_bypassed: [false, false, false, false, false, false, false, false];
@@ -1250,6 +1253,43 @@ VerticalLayout {
                             full_player_sleep_timer := GlassButton { accent: root.theme_accent; label: root.sleep_timer_mode == 0 ? "Таймер" : root.sleep_timer_mode == 1 ? "До конца трека" : root.sleep_timer_mode == 2 ? "15 минут" : root.sleep_timer_mode == 3 ? "30 минут" : "60 минут"; icon_image: @image-url("icons/clock.svg"); quiet: true; clicked => { root.cycle_sleep_timer(); } }
                             GlassButton { accent: root.theme_accent; label: root.playback_speed_label; quiet: true; clicked => { root.cycle_playback_speed(); } }
                             GlassButton { accent: root.theme_accent; label: "EQ"; icon_image: @image-url("icons/equalizer.svg"); quiet: true; }
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 118px;
+                    background: root.theme_surface;
+                    border-width: 1px; border-color: root.theme_border; border-radius: 14px;
+                    VerticalLayout {
+                        padding: 8px; spacing: 6px;
+                        HorizontalLayout {
+                            Text { text: "СПЕКТР · 96 ПОЛОС"; color: root.theme_muted; font-size: 9px; font-weight: 750; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; background: transparent; }
+                            GlassButton { accent: root.theme_accent; label: root.spectrum_pre_eq ? "До EQ" : "После EQ"; quiet: !root.spectrum_pre_eq; clicked => { root.spectrum_pre_eq = !root.spectrum_pre_eq; } }
+                        }
+                        Rectangle {
+                            height: 82px; background: transparent; clip: true;
+                            for bar in 0..96 : Rectangle {
+                                x: bar * (parent.width / 96);
+                                width: max(1px, parent.width / 96 - 1px);
+                                height: 100%;
+                                background: transparent;
+                                Rectangle {
+                                    x: 0px;
+                                    y: parent.height - max(2px, 78px * (root.spectrum_levels.length > bar ? root.spectrum_levels[bar] : 0.0));
+                                    width: 100%;
+                                    height: max(2px, 78px * (root.spectrum_levels.length > bar ? root.spectrum_levels[bar] : 0.0));
+                                    background: root.theme_accent;
+                                    border-radius: 2px;
+                                }
+                                Rectangle {
+                                    x: 0px;
+                                    y: parent.height - 78px * (root.spectrum_peaks.length > bar ? root.spectrum_peaks[bar] : 0.0);
+                                    width: 100%; height: 2px;
+                                    background: #fffaff;
+                                    opacity: 0.9;
+                                }
+                            }
                         }
                     }
                 }

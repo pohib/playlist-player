@@ -4,6 +4,7 @@
 //! are published as one immutable-size snapshot and picked up once per audio
 //! frame; no per-sample locks, allocations, or coefficient calculations occur.
 
+use crate::spectrum::SpectrumCapture;
 use rodio::Source;
 use std::sync::{
     atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicU8, Ordering},
@@ -312,6 +313,7 @@ impl EqShared {
 pub struct EqController {
     shared: Arc<EqShared>,
     ab_snapshots: Arc<RwLock<[Option<EqSettings>; 2]>>,
+    spectrum: SpectrumCapture,
 }
 
 impl Default for EqController {
@@ -319,6 +321,7 @@ impl Default for EqController {
         Self {
             shared: Arc::new(EqShared::new(EqSettings::default())),
             ab_snapshots: Arc::new(RwLock::new([None, None])),
+            spectrum: SpectrumCapture::default(),
         }
     }
 }
@@ -411,6 +414,10 @@ impl EqController {
         let settings = self.shared.load_settings();
         let after = self.shared.revision.load(Ordering::Acquire);
         (before == after).then_some((after, settings))
+    }
+
+    pub fn spectrum_capture(&self) -> SpectrumCapture {
+        self.spectrum.clone()
     }
 
     pub fn process<S>(&self, source: S) -> EqSource<S>
@@ -557,6 +564,7 @@ pub struct EqSource<S> {
     enabled: bool,
     output_gain: f32,
     solo_band: Option<usize>,
+    spectrum: SpectrumCapture,
 }
 
 impl<S> EqSource<S>
@@ -566,7 +574,10 @@ where
     fn new(source: S, controller: EqController) -> Self {
         let settings = controller.settings();
         let channels = (source.channels() as usize).clamp(1, MAX_CHANNELS);
+        let sample_rate = source.sample_rate();
         let applied_revision = controller.shared.revision.load(Ordering::Acquire);
+        let spectrum = controller.spectrum.clone();
+        spectrum.set_sample_rate(sample_rate);
         let mut source_adapter = Self {
             source,
             controller,
@@ -580,6 +591,7 @@ where
             enabled: settings.enabled,
             output_gain: 10.0_f32.powf(settings.output_gain_db / 20.0),
             solo_band: settings.solo_band,
+            spectrum,
         };
         source_adapter.apply_settings(settings);
         source_adapter
@@ -656,6 +668,9 @@ where
         let channel = self.frame_position;
         self.frame_position = (self.frame_position + 1) % self.channels;
         let mut sample = input;
+        if channel == 0 {
+            self.spectrum.push_pre(input);
+        }
         if self.enabled {
             for active_position in 0..self.active_count {
                 let index = self.active_indices[active_position];
@@ -664,6 +679,9 @@ where
         }
         if (self.output_gain - 1.0).abs() > 0.0001 {
             sample *= self.output_gain;
+        }
+        if channel == 0 {
+            self.spectrum.push_post(sample);
         }
         Some(sample)
     }

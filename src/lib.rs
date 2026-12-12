@@ -11,5 +11,6 @@ pub mod playback;
 pub mod provider_media;
 pub mod provider_stream;
 pub mod providers;
+pub mod spectrum;
 pub mod storage;
 pub mod streaming;
