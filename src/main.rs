@@ -1592,7 +1592,8 @@ fn run_app() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let cancellation_slot = Rc::clone(&playlist_download_cancellation);
         let tx = provider_media_tx.clone();
-        let root = data_dir.join("downloads");
+        let download_data_dir = data_dir.clone();
+        let root = download_data_dir.join("downloads");
         let weak = window.as_weak();
         window.on_download_playlist(move || {
             if cancellation_slot.borrow().is_some() {
@@ -1659,7 +1660,7 @@ fn run_app() -> anyhow::Result<()> {
                     }
                 }
                 if changed {
-                    persist(&model, &data_dir);
+                    persist(&model, &download_data_dir);
                 }
                 pending
             };
