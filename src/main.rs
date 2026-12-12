@@ -3,6 +3,7 @@
 use anyhow::Context;
 use playlist_player_native::{
     credential_store::{self, YandexTokens},
+    eq::{EqBand, EqSettings},
     library::{Library, FAVORITES_ID},
     playback::{AudioPlayer, PlaybackQueue, QueueTrack, RepeatMode, SleepTimer, SleepTimerMode},
     providers::{
@@ -581,6 +582,22 @@ fn navigate_local_track(
     }
 }
 
+fn eq_settings_from_preferences(preferences: &serde_json::Value) -> EqSettings {
+    let mut settings = EqSettings::default();
+    if let Some(bands) = preferences["eqBands"].as_array() {
+        for (index, band) in bands.iter().take(settings.bands.len()).enumerate() {
+            let default = settings.bands[index];
+            settings.bands[index] = EqBand::new(
+                band["frequencyHz"].as_f64().unwrap_or(default.frequency_hz as f64) as f32,
+                band["gainDb"].as_f64().unwrap_or(0.0) as f32,
+                band["q"].as_f64().unwrap_or(default.q as f64) as f32,
+            );
+        }
+    }
+    settings.enabled = preferences["eqEnabled"].as_bool().unwrap_or(true);
+    settings
+}
+
 fn run_app() -> anyhow::Result<()> {
     let log_path = startup_log_path();
     let writer_path = log_path.clone();
@@ -636,9 +653,13 @@ fn run_app() -> anyhow::Result<()> {
         window.set_spectrum_full(preferences["spectrumFull"].as_bool().unwrap_or(true));
         window.set_recent_section(preferences["recentSection"].as_bool().unwrap_or(false));
         window.set_play_time_section(preferences["playTimeSection"].as_bool().unwrap_or(false));
-        window.set_eq_enabled(preferences["eqEnabled"].as_bool().unwrap_or(true));
+        let eq_settings = eq_settings_from_preferences(&preferences);
+        window.set_eq_enabled(eq_settings.enabled);
+        window.set_eq_band_gains(ModelRc::new(VecModel::from(
+            eq_settings.bands.iter().map(|band| band.gain_db).collect::<Vec<_>>(),
+        )));
         if let Some(player) = &audio_player {
-            player.borrow().set_eq_enabled(window.get_eq_enabled());
+            player.borrow().eq_controller().update(eq_settings);
         }
         if let Some(volume) = preferences["volume"].as_f64() {
             window.set_volume((volume as f32).clamp(0.0, 1.0));
@@ -652,6 +673,27 @@ fn run_app() -> anyhow::Result<()> {
     }
     if let Some(player) = &audio_player {
         player.borrow_mut().set_volume(window.get_volume());
+    }
+    {
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_gain_changed(move |index, gain_db| {
+            let Some(player) = &eq_player else {
+                return;
+            };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            if let Some(band) = settings.bands.get_mut(index as usize) {
+                band.gain_db = EqBand::new(band.frequency_hz, gain_db, band.q).gain_db;
+                controller.update(settings.clone());
+                if let Some(window) = weak.upgrade() {
+                    window.set_eq_band_gains(ModelRc::new(VecModel::from(
+                        settings.bands.iter().map(|item| item.gain_db).collect::<Vec<_>>(),
+                    )));
+                    window.invoke_preferences_changed();
+                }
+            }
+        });
     }
     {
         let weak = window.as_weak();
@@ -673,6 +715,23 @@ fn run_app() -> anyhow::Result<()> {
                 "recentSection": window.get_recent_section(),
                 "playTimeSection": window.get_play_time_section(),
                 "eqEnabled": window.get_eq_enabled(),
+                "eqBands": eq_player
+                    .as_ref()
+                    .map(|player| {
+                        player
+                            .borrow()
+                            .eq_controller()
+                            .settings()
+                            .bands
+                            .iter()
+                            .map(|band| json!({
+                                "frequencyHz": band.frequency_hz,
+                                "gainDb": band.gain_db,
+                                "q": band.q
+                            }))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default(),
                 "volume": window.get_volume(),
                 "playbackSpeed": window.get_playback_speed_label().to_string().trim_end_matches('×').parse::<f32>().unwrap_or(1.0)
             });
