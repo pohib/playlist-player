@@ -43,7 +43,7 @@ branch remains the stable Electron release and is not modified by this work.
 7. [ ] Завершить аудит аудиодвижка и перенести оставшиеся состояния очереди и системные интеграции.
 8. [~] Базовые CRUD-операции библиотеки и плейлистов, сортировка, избранное и импорт локальных файлов реализованы; остаются полный набор действий и синхронизация.
 9. [~] Перенести provider metadata/import: VK public track/playlist links и Yandex public track/playlist/UUID links работают через общий importer; Yandex Device Flow, Credential Manager, token refresh, liked-tracks import, authenticated account-playlist discovery и импорт отдельных аккаунтных плейлистов подключены к native settings UI. Порядок плейлистов сохраняется по ответу API; остаются синхронизация изменений/удалений и проверка на реальных аккаунтных fixtures.
-10. [~] Provider resolver подключён к download-before-play: выбранный VK/Yandex-трек скачивается в native cache, localPath сохраняется в исходной записи библиотеки, после чего файл воспроизводится через AudioPlayer и доступен офлайн. Для плейлиста подключены последовательная фоновая загрузка, progress events, отмена и фиксация всех завершённых файлов; повторная загрузка пропускает существующие локальные копии. Не реализованы true streaming/buffering, менеджер повторных попыток и перенос старого Electron offline cache.
+10. [~] Provider resolver подключён к download-before-play: выбранный VK/Yandex-трек скачивается в native cache, localPath сохраняется в исходной записи библиотеки, после чего файл воспроизводится через AudioPlayer и доступен офлайн. Для плейлиста подключены последовательная фоновая загрузка, progress events, отмена и фиксация всех завершённых файлов; повторная загрузка пропускает существующие локальные копии. VK anonymous session (cookies/token) и Yandex authenticated HTTP client теперь переиспользуются в пределах пакетной загрузки. Не реализованы true streaming/buffering, устойчивое восстановление незавершённых загрузок и перенос старого Electron offline cache.
 11. [ ] Перенести DSP/EQ, FFT и визуализаторы с проверкой производительности.
 12. [ ] Перенести остальные функции, настройки и интеграцию с Windows; затем выполнить полный функциональный аудит.
 
@@ -94,7 +94,7 @@ Local file/folder import and embedded cover management have a first native imple
 |---|---|---|
 | Импорт ссылки на трек | Реализован metadata importer | Реализован metadata importer |
 | Импорт публичного плейлиста | Реализован metadata importer | Реализован metadata importer, включая UUID |
-| Импорт пользовательского списка плейлистов | Не входит в выбранный сценарий | API discovery добавлен; UI и импорт списка не подключены |
+| Импорт пользовательского списка плейлистов | Не входит в выбранный сценарий | API discovery, список в настройках и импорт отдельных плейлистов подключены |
 | Авторизация | Анонимная web/API-сессия | OAuth Device Flow + Windows Credential Manager |
 | Обновление токена | Анонимный токен обновляется клиентом по сроку | Refresh token поддержан |
 | Получение URL потока | API audio streams + web reload fallback | Authenticated download-info + signed MP3 URL |
@@ -105,4 +105,4 @@ Local file/folder import and embedded cover management have a first native imple
 
 VK profile/audio-wall import intentionally remains unsupported to match the product's link-only scope: individual tracks and public playlists only.
 
-Provider playback currently downloads the selected item before starting the native audio player; it is not direct streaming. Playlist downloads run sequentially in a background worker, expose progress and cancellation, skip existing local files, and persist every completed item even if the remaining queue is cancelled.
+Provider playback currently downloads the selected item before starting the native audio player; it is not direct streaming. Playlist downloads run sequentially in a background worker, expose progress and cancellation, skip existing local files, persist every completed item even if the remaining queue is cancelled, and reuse provider sessions across tracks.
