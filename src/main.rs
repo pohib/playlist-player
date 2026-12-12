@@ -637,6 +637,9 @@ fn run_app() -> anyhow::Result<()> {
         window.set_recent_section(preferences["recentSection"].as_bool().unwrap_or(false));
         window.set_play_time_section(preferences["playTimeSection"].as_bool().unwrap_or(false));
         window.set_eq_enabled(preferences["eqEnabled"].as_bool().unwrap_or(true));
+        if let Some(player) = &audio_player {
+            player.borrow().set_eq_enabled(window.get_eq_enabled());
+        }
         if let Some(volume) = preferences["volume"].as_f64() {
             window.set_volume((volume as f32).clamp(0.0, 1.0));
         }
@@ -652,11 +655,15 @@ fn run_app() -> anyhow::Result<()> {
     }
     {
         let weak = window.as_weak();
+        let eq_player = audio_player.clone();
         let preferences_dir = data_dir.clone();
         window.on_preferences_changed(move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
+            if let Some(player) = &eq_player {
+                player.borrow().set_eq_enabled(window.get_eq_enabled());
+            }
             let preferences = json!({
                 "themeChoice": window.get_theme_choice(),
                 "coverAnimation": window.get_cover_animation(),
