@@ -421,8 +421,10 @@ mod tests {
 
     #[test]
     fn demuxer_can_drain_incremental_audio_without_retaining_prior_chunks() {
-        let mut demuxer = TsAudioDemuxer::default();
-        demuxer.output = vec![7_u8; 2048];
+        let demuxer = TsAudioDemuxer {
+            output: vec![7_u8; 2048],
+            ..TsAudioDemuxer::default()
+        };
         let drained = demuxer.drain_output();
         assert_eq!(drained.len(), 2048);
         assert!(demuxer.output.is_empty());
