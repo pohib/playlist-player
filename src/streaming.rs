@@ -21,7 +21,7 @@ use symphonia::core::{
     codecs::DecoderOptions,
     errors::Error as SymphoniaError,
     formats::FormatOptions,
-    io::{MediaSourceStream, MediaSourceStreamOptions},
+    io::{MediaSource, MediaSourceStream, MediaSourceStreamOptions},
     meta::MetadataOptions,
     probe::Hint,
 };
@@ -51,7 +51,7 @@ impl StreamingSource {
     /// from Rodio's callback thread.
     pub fn from_reader<R>(reader: R) -> Result<Self>
     where
-        R: Read + Seek + Send + 'static,
+        R: MediaSource + 'static,
     {
         let media = MediaSourceStream::new(Box::new(reader), MediaSourceStreamOptions::default());
         let probed = symphonia::default::get_probe()
