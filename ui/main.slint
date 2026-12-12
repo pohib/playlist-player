@@ -941,7 +941,7 @@ VerticalLayout {
                         }
                     }
                     Rectangle {
-                        height: 238px; background: root.theme_surface_raised;
+                        height: 274px; background: root.theme_surface_raised;
                         border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 9px;
@@ -962,6 +962,13 @@ VerticalLayout {
                                 GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "72%"; quiet: root.spectrum_smoothing != 0.72; clicked => { root.spectrum_smoothing = 0.72; root.preferences_changed(); } }
                                 GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "85%"; quiet: root.spectrum_smoothing != 0.85; clicked => { root.spectrum_smoothing = 0.85; root.preferences_changed(); } }
                                 GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "93%"; quiet: root.spectrum_smoothing != 0.93; clicked => { root.spectrum_smoothing = 0.93; root.preferences_changed(); } }
+                            }
+                            Text { text: "Спад пиков"; color: root.theme_text; font-size: 11px; }
+                            HorizontalLayout {
+                                spacing: 5px;
+                                GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "Медленный"; quiet: root.spectrum_peak_fall != 0.0015; clicked => { root.spectrum_peak_fall = 0.0015; root.preferences_changed(); } }
+                                GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "Обычный"; quiet: root.spectrum_peak_fall != 0.0035; clicked => { root.spectrum_peak_fall = 0.0035; root.preferences_changed(); } }
+                                GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "Быстрый"; quiet: root.spectrum_peak_fall != 0.008; clicked => { root.spectrum_peak_fall = 0.008; root.preferences_changed(); } }
                             }
                             HorizontalLayout {
                                 Text { text: "Чувствительность"; color: root.theme_muted; font-size: 11px; vertical-alignment: center; }

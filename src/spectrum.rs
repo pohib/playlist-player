@@ -316,6 +316,29 @@ mod tests {
         }
     }
     #[test]
+    fn sample_ring_copies_recent_window_and_rejects_insufficient_samples() {
+        use super::{SampleRing, RING_SIZE};
+        let ring = SampleRing::default();
+        let mut target = [0.0_f32; 4];
+        assert!(!ring.copy_latest(&mut target));
+        for sample in 1..=4 {
+            ring.push(sample as f32);
+        }
+        assert!(ring.copy_latest(&mut target));
+        assert_eq!(target, [1.0, 2.0, 3.0, 4.0]);
+        for sample in 5..=(RING_SIZE + 4) {
+            ring.push(sample as f32);
+        }
+        assert!(ring.copy_latest(&mut target));
+        assert_eq!(target, [
+            (RING_SIZE + 1) as f32,
+            (RING_SIZE + 2) as f32,
+            (RING_SIZE + 3) as f32,
+            (RING_SIZE + 4) as f32,
+        ]);
+    }
+
+    #[test]
     fn resolution_snaps_to_supported_fft_sizes() {
         assert_eq!(valid_fft_size(2_900), 2_048);
         assert_eq!(valid_fft_size(5_100), 4_096);
