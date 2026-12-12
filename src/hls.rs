@@ -518,7 +518,7 @@ mod tests {
     #[test]
     fn demuxer_bounds_unmatched_transport_carry_to_one_packet() {
         let mut demuxer = TsAudioDemuxer::default();
-        demuxer.push(&vec![0_u8; 4096]);
+        demuxer.push(&[0_u8; 4096]);
         assert_eq!(demuxer.packet_remainder.len(), 187);
     }
 
