@@ -2,6 +2,7 @@ slint::include_modules!();
 
 pub mod credential_store;
 pub mod download;
+pub mod growing_stream;
 pub mod hls;
 pub mod library;
 pub mod media;
