@@ -187,7 +187,6 @@ fn produce<R: Read>(
     })
 }
 
-
 /// Replace a finalized cache file without discarding the previous copy when
 /// the new rename fails. The backup is unique per operation and is removed
 /// only after the new file is in place.
@@ -199,7 +198,10 @@ fn replace_file(temporary: &Path, destination: &Path) -> Result<()> {
 
     let backup = destination.with_file_name(format!(
         ".{}.{}.previous",
-        destination.file_name().and_then(|name| name.to_str()).unwrap_or("audio"),
+        destination
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("audio"),
         Uuid::new_v4()
     ));
     fs::rename(destination, &backup)
@@ -268,7 +270,8 @@ mod tests {
             &destination,
             &spool,
             &cancellation,
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(downloaded.bytes, payload.len() as u64);
         assert_eq!(fs::read(&destination).unwrap(), payload);

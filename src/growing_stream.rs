@@ -86,7 +86,10 @@ impl GrowingSpool {
             ));
         }
         let offset = state.written;
-        let file = state.file.as_mut().ok_or_else(|| io::Error::other("growing audio spool file is closed"))?;
+        let file = state
+            .file
+            .as_mut()
+            .ok_or_else(|| io::Error::other("growing audio spool file is closed"))?;
         file.seek(SeekFrom::Start(offset))?;
         file.write_all(bytes)?;
         state.written = offset.saturating_add(bytes.len() as u64);
@@ -99,7 +102,11 @@ impl GrowingSpool {
     pub fn finish(&self) -> io::Result<()> {
         let mut state = self.lock_state()?;
         if !state.cancelled {
-            state.file.as_mut().ok_or_else(|| io::Error::other("growing audio spool file is closed"))?.flush()?;
+            state
+                .file
+                .as_mut()
+                .ok_or_else(|| io::Error::other("growing audio spool file is closed"))?
+                .flush()?;
             state.finished = true;
         }
         self.shared.changed.notify_all();
@@ -168,7 +175,10 @@ impl Read for GrowingReader {
         }
 
         let available = (state.written - self.cursor).min(output.len() as u64) as usize;
-        let file = state.file.as_mut().ok_or_else(|| io::Error::other("growing audio spool file is closed"))?;
+        let file = state
+            .file
+            .as_mut()
+            .ok_or_else(|| io::Error::other("growing audio spool file is closed"))?;
         file.seek(SeekFrom::Start(self.cursor))?;
         let read = file.read(&mut output[..available])?;
         self.cursor = self.cursor.saturating_add(read as u64);
@@ -279,7 +289,10 @@ mod tests {
         drop(spool);
         assert!(path.exists(), "reader still owns the backing file");
         drop(reader);
-        assert!(!path.exists(), "last reader drop must release the temporary file");
+        assert!(
+            !path.exists(),
+            "last reader drop must release the temporary file"
+        );
     }
 
     #[test]
