@@ -588,13 +588,17 @@ fn eq_settings_from_preferences(preferences: &serde_json::Value) -> EqSettings {
         // Migrate the first native five-band build without discarding user gains.
         const LEGACY_MAP: [usize; 5] = [1, 2, 4, 5, 7];
         for (index, band) in bands.iter().take(MAX_EQ_BANDS).enumerate() {
-            let target = if bands.len() == 5 { LEGACY_MAP[index] } else { index };
+            let target = if bands.len() == 5 {
+                LEGACY_MAP[index]
+            } else {
+                index
+            };
             let default = settings.bands[target];
-            let filter_type = EqFilterType::from_index(
-                band["type"].as_u64().unwrap_or(0) as usize,
-            );
+            let filter_type = EqFilterType::from_index(band["type"].as_u64().unwrap_or(0) as usize);
             settings.bands[target] = EqBand::with_options(
-                band["frequencyHz"].as_f64().unwrap_or(default.frequency_hz as f64) as f32,
+                band["frequencyHz"]
+                    .as_f64()
+                    .unwrap_or(default.frequency_hz as f64) as f32,
                 band["gainDb"].as_f64().unwrap_or(default.gain_db as f64) as f32,
                 band["q"].as_f64().unwrap_or(default.q as f64) as f32,
                 filter_type,
@@ -609,19 +613,35 @@ fn eq_settings_from_preferences(preferences: &serde_json::Value) -> EqSettings {
 
 fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
     window.set_eq_band_gains(ModelRc::new(VecModel::from(
-        settings.bands.iter().map(|band| band.gain_db).collect::<Vec<_>>(),
+        settings
+            .bands
+            .iter()
+            .map(|band| band.gain_db)
+            .collect::<Vec<_>>(),
     )));
     window.set_eq_band_frequencies(ModelRc::new(VecModel::from(
-        settings.bands.iter().map(|band| band.frequency_hz).collect::<Vec<_>>(),
+        settings
+            .bands
+            .iter()
+            .map(|band| band.frequency_hz)
+            .collect::<Vec<_>>(),
     )));
     window.set_eq_band_qs(ModelRc::new(VecModel::from(
         settings.bands.iter().map(|band| band.q).collect::<Vec<_>>(),
     )));
     window.set_eq_band_bypassed(ModelRc::new(VecModel::from(
-        settings.bands.iter().map(|band| band.bypassed).collect::<Vec<_>>(),
+        settings
+            .bands
+            .iter()
+            .map(|band| band.bypassed)
+            .collect::<Vec<_>>(),
     )));
     window.set_eq_band_types(ModelRc::new(VecModel::from(
-        settings.bands.iter().map(|band| band.filter_type as i32).collect::<Vec<_>>(),
+        settings
+            .bands
+            .iter()
+            .map(|band| band.filter_type as i32)
+            .collect::<Vec<_>>(),
     )));
     window.set_eq_enabled(settings.enabled);
     window.set_eq_output_gain(settings.output_gain_db);
@@ -708,7 +728,13 @@ fn run_app() -> anyhow::Result<()> {
             let controller = player.borrow().eq_controller();
             let mut settings = controller.settings();
             if let Some(band) = settings.bands.get_mut(index as usize) {
-                *band = EqBand::with_options(band.frequency_hz, gain_db, band.q, band.filter_type, band.bypassed);
+                *band = EqBand::with_options(
+                    band.frequency_hz,
+                    gain_db,
+                    band.q,
+                    band.filter_type,
+                    band.bypassed,
+                );
                 controller.update(settings);
                 if let Some(window) = weak.upgrade() {
                     sync_eq_controls(&window, controller.settings());
@@ -723,7 +749,13 @@ fn run_app() -> anyhow::Result<()> {
             let controller = player.borrow().eq_controller();
             let mut settings = controller.settings();
             if let Some(band) = settings.bands.get_mut(index as usize) {
-                *band = EqBand::with_options(frequency, band.gain_db, band.q, band.filter_type, band.bypassed);
+                *band = EqBand::with_options(
+                    frequency,
+                    band.gain_db,
+                    band.q,
+                    band.filter_type,
+                    band.bypassed,
+                );
                 controller.update(settings);
                 if let Some(window) = weak.upgrade() {
                     sync_eq_controls(&window, controller.settings());
@@ -738,7 +770,13 @@ fn run_app() -> anyhow::Result<()> {
             let controller = player.borrow().eq_controller();
             let mut settings = controller.settings();
             if let Some(band) = settings.bands.get_mut(index as usize) {
-                *band = EqBand::with_options(band.frequency_hz, band.gain_db, q, band.filter_type, band.bypassed);
+                *band = EqBand::with_options(
+                    band.frequency_hz,
+                    band.gain_db,
+                    q,
+                    band.filter_type,
+                    band.bypassed,
+                );
                 controller.update(settings);
                 if let Some(window) = weak.upgrade() {
                     sync_eq_controls(&window, controller.settings());
@@ -767,7 +805,13 @@ fn run_app() -> anyhow::Result<()> {
             let Some(player) = &eq_player else { return };
             let controller = player.borrow().eq_controller();
             let mut settings = controller.settings();
-            settings.solo_band = if settings.solo_band == Some(index as usize) { None } else if (index as usize) < MAX_EQ_BANDS { Some(index as usize) } else { None };
+            settings.solo_band = if settings.solo_band == Some(index as usize) {
+                None
+            } else if (index as usize) < MAX_EQ_BANDS {
+                Some(index as usize)
+            } else {
+                None
+            };
             controller.update(settings);
             if let Some(window) = weak.upgrade() {
                 sync_eq_controls(&window, controller.settings());
