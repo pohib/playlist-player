@@ -152,9 +152,7 @@ impl EqSettings {
                 if self.solo_band.is_none()
                     && matches!(
                         band.filter_type,
-                        EqFilterType::Peaking
-                            | EqFilterType::LowShelf
-                            | EqFilterType::HighShelf
+                        EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf
                     )
                     && band.gain_db.abs() < 0.0001
                 {
@@ -182,8 +180,7 @@ impl EqSettings {
             let mut response_db = self.output_gain_db.clamp(-18.0, 18.0);
             for index in 0..MAX_EQ_BANDS {
                 if active[index] {
-                    response_db +=
-                        biquad_magnitude_db(coefficients[index], cos, sin, cos2, sin2);
+                    response_db += biquad_magnitude_db(coefficients[index], cos, sin, cos2, sin2);
                 }
             }
             let x = progress * WIDTH;
