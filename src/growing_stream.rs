@@ -259,16 +259,10 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let spool = GrowingSpool::create(&directory.path().join("track.part")).unwrap();
         let reader = spool.reader();
-        assert_eq!(
-            symphonia::core::io::MediaSource::byte_len(&reader),
-            None
-        );
+        assert_eq!(symphonia::core::io::MediaSource::byte_len(&reader), None);
         spool.append(b"abc").unwrap();
         spool.finish().unwrap();
         let reader = spool.reader();
-        assert_eq!(
-            symphonia::core::io::MediaSource::byte_len(&reader),
-            Some(3)
-        );
+        assert_eq!(symphonia::core::io::MediaSource::byte_len(&reader), Some(3));
     }
 }
