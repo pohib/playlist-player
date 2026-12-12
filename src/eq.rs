@@ -720,6 +720,29 @@ mod tests {
     }
 
     #[test]
+    fn active_filter_indices_stay_compact_after_live_bypass_updates() {
+        let controller = EqController::default();
+        let mut settings = controller.settings();
+        settings.bands[1].gain_db = 6.0;
+        settings.bands[5].gain_db = -4.0;
+        controller.update(settings);
+
+        let source = SamplesBuffer::new(1, 48_000, vec![0.1; 16]);
+        let mut output = controller.process(source);
+        assert_eq!(output.active_count, 2);
+        assert_eq!(&output.active_indices[..output.active_count], &[1, 5]);
+        assert_eq!(output.next(), Some(0.1));
+
+        let mut settings = controller.settings();
+        settings.bands[1].bypassed = true;
+        controller.update(settings);
+        let _ = output.next();
+
+        assert_eq!(output.active_count, 1);
+        assert_eq!(&output.active_indices[..output.active_count], &[5]);
+    }
+
+    #[test]
     fn response_path_contains_a_finite_closed_logarithmic_curve() {
         let mut settings = EqSettings::default();
         settings.bands[0].gain_db = 6.0;
