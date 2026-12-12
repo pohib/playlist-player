@@ -8,13 +8,16 @@ use reqwest::blocking::Client;
 use std::{
     collections::HashMap,
     fs::{self, File},
-    io::Write,
+    io::{Read, Write},
     path::Path,
     sync::atomic::{AtomicBool, Ordering},
 };
+use uuid::Uuid;
 
 const MAX_HLS_AUDIO_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_HLS_SEGMENT_BYTES: usize = 32 * 1024 * 1024;
+const MAX_HLS_PLAYLIST_BYTES: usize = 1024 * 1024;
+const MAX_HLS_KEY_BYTES: usize = 16;
 
 type Aes128CbcDec = cbc::Decryptor<Aes128>;
 
@@ -139,7 +142,14 @@ fn parse_iv(value: &str) -> Result<[u8; 16]> {
     Ok(iv)
 }
 
-fn get_bytes(client: &Client, url: &str, headers: &HashMap<String, String>) -> Result<Vec<u8>> {
+/// Read a bounded HLS resource. Checking Content-Length alone is insufficient:
+/// chunked responses can omit it, so the reader is also capped at limit + 1.
+fn get_bytes(
+    client: &Client,
+    url: &str,
+    headers: &HashMap<String, String>,
+    limit: usize,
+) -> Result<Vec<u8>> {
     let mut request = client.get(url);
     for (name, value) in headers {
         request = request.header(name, value);
@@ -150,7 +160,26 @@ fn get_bytes(client: &Client, url: &str, headers: &HashMap<String, String>) -> R
     if !response.status().is_success() {
         bail!("HLS HTTP {}", response.status());
     }
-    Ok(response.bytes()?.to_vec())
+    if response
+        .content_length()
+        .is_some_and(|length| length > limit as u64)
+    {
+        bail!("HLS resource exceeds its {limit}-byte safety limit");
+    }
+    let mut bytes = Vec::with_capacity(
+        response
+            .content_length()
+            .unwrap_or(0)
+            .min(limit as u64) as usize,
+    );
+    response
+        .take(limit as u64 + 1)
+        .read_to_end(&mut bytes)
+        .context("Unable to read HLS response")?;
+    if bytes.len() > limit {
+        bail!("HLS resource exceeds its {limit}-byte safety limit");
+    }
+    Ok(bytes)
 }
 
 fn load_media(
@@ -158,7 +187,7 @@ fn load_media(
     mut url: String,
     headers: &HashMap<String, String>,
 ) -> Result<MediaPlaylist> {
-    let text = String::from_utf8(get_bytes(client, &url, headers)?)?;
+    let text = String::from_utf8(get_bytes(client, &url, headers, MAX_HLS_PLAYLIST_BYTES)?)?;
     if text.contains("#EXT-X-STREAM-INF") {
         let lines = text.lines().map(str::trim).collect::<Vec<_>>();
         let mut best: Option<(u64, String)> = None;
@@ -354,7 +383,13 @@ pub fn download_hls(
     fs::create_dir_all(destination_parent)?;
     // Write each demuxed segment immediately. Memory use is bounded by the
     // current encrypted TS segment plus the small parser carry-over buffer.
-    let temporary = destination_without_extension.with_extension("hls.part");
+    let file_name = destination_without_extension
+        .file_name()
+        .context("HLS destination has no file name")?
+        .to_string_lossy();
+    // A unique sibling temp file prevents concurrent track requests from
+    // truncating or deleting one another's in-progress HLS output.
+    let temporary = destination_parent.join(format!(".{file_name}.{}.hls.part", Uuid::new_v4()));
     let result = (|| -> Result<std::path::PathBuf> {
         let mut output = File::create(&temporary)?;
         let mut key_cache: HashMap<String, Vec<u8>> = HashMap::new();
@@ -365,13 +400,13 @@ pub fn download_hls(
             if cancelled.load(Ordering::Acquire) {
                 bail!("Загрузка отменена");
             }
-            let mut bytes = get_bytes(client, &segment.url, headers)?;
+            let mut bytes = get_bytes(client, &segment.url, headers, MAX_HLS_SEGMENT_BYTES)?;
             if bytes.len() > MAX_HLS_SEGMENT_BYTES {
                 bail!("HLS segment exceeds the 32 MiB safety limit");
             }
             if let Some(key_ref) = &segment.key {
                 if !key_cache.contains_key(&key_ref.url) {
-                    let key = get_bytes(client, &key_ref.url, headers)?;
+                    let key = get_bytes(client, &key_ref.url, headers, MAX_HLS_KEY_BYTES)?;
                     if key.len() != 16 {
                         bail!("HLS AES-128 key must contain exactly 16 bytes");
                     }
