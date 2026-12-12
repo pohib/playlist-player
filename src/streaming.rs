@@ -27,9 +27,11 @@ use symphonia::core::{
 };
 
 const PCM_QUEUE_CHUNKS: usize = 8;
+const PCM_CHUNK_SAMPLES: usize = 8 * 1024;
 
 /// Maximum number of decoded samples held in the channel, excluding the
 /// current packet being decoded and the packet currently consumed by Rodio.
+/// Each message is capped at PCM_CHUNK_SAMPLES, so queued PCM is at most 256 KiB.
 pub const PCM_QUEUE_CAPACITY_CHUNKS: usize = PCM_QUEUE_CHUNKS;
 
 pub struct StreamingSource {
@@ -181,10 +183,12 @@ fn decode_packets(
         let mut samples =
             SampleBuffer::<f32>::new(decoded.capacity() as u64, *decoded.spec());
         samples.copy_interleaved_ref(decoded);
-        if sender.send(samples.samples().to_vec()).is_err() {
-            // The player has switched tracks or stopped. Do not keep decoding
-            // data that can no longer be consumed.
-            break;
+        for chunk in samples.samples().chunks(PCM_CHUNK_SAMPLES) {
+            if sender.send(chunk.to_vec()).is_err() {
+                // The player has switched tracks or stopped. Do not keep decoding
+                // data that can no longer be consumed.
+                return Ok(());
+            }
         }
     }
     Ok(())
@@ -234,6 +238,7 @@ mod tests {
         assert_eq!(source.channels(), 2);
         assert_eq!(source.sample_rate(), 48_000);
         assert_eq!(PCM_QUEUE_CAPACITY_CHUNKS, 8);
+        assert_eq!(PCM_QUEUE_CHUNKS * PCM_CHUNK_SAMPLES * std::mem::size_of::<f32>(), 256 * 1024);
         drop(sender);
     }
 
