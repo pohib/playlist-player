@@ -244,21 +244,32 @@ pub struct TsAudioDemuxer {
     audio_pid: Option<u16>,
     audio_stream_type: u8,
     started: bool,
+    /// Incomplete MPEG-TS packet bytes carried across arbitrary network reads
+    /// and segment boundaries (at most 187 bytes after each push).
+    packet_remainder: Vec<u8>,
     output: Vec<u8>,
 }
 
 impl TsAudioDemuxer {
     pub fn push(&mut self, data: &[u8]) {
+        self.packet_remainder.extend_from_slice(data);
         let mut offset = 0;
-        while offset + 188 <= data.len() {
-            if data[offset] != 0x47 {
-                if let Some(next) = data[offset + 1..].iter().position(|byte| *byte == 0x47) {
+        while offset + 188 <= self.packet_remainder.len() {
+            if self.packet_remainder[offset] != 0x47 {
+                let search_end = self.packet_remainder.len().saturating_sub(187);
+                if let Some(next) = self.packet_remainder[offset + 1..search_end]
+                    .iter()
+                    .position(|byte| *byte == 0x47)
+                {
                     offset += next + 1;
                     continue;
                 }
+                // Keep only bytes that could still form a packet once the next
+                // network read arrives; never let malformed input grow the carry.
+                offset = self.packet_remainder.len().saturating_sub(187);
                 break;
             }
-            let packet = &data[offset..offset + 188];
+            let packet = &self.packet_remainder[offset..offset + 188];
             offset += 188;
             let pid = (((packet[1] & 0x1f) as u16) << 8) | packet[2] as u16;
             let payload_start_indicator = packet[1] & 0x40 != 0;
@@ -331,6 +342,9 @@ impl TsAudioDemuxer {
                     self.output.extend_from_slice(payload);
                 }
             }
+        }
+        if offset > 0 {
+            self.packet_remainder.drain(..offset);
         }
     }
 
@@ -473,6 +487,22 @@ mod tests {
             demuxer.finish_streamed(drained.len() as u64).unwrap(),
             "mp3"
         );
+    }
+
+    #[test]
+    fn demuxer_preserves_partial_transport_packets_between_pushes() {
+        let mut demuxer = TsAudioDemuxer::default();
+        let mut packet = [0xff_u8; 188];
+        packet[0] = 0x47;
+        packet[1] = 0x1f;
+        packet[2] = 0xff;
+        packet[3] = 0x10;
+
+        demuxer.push(&packet[..73]);
+        assert_eq!(demuxer.packet_remainder.len(), 73);
+
+        demuxer.push(&packet[73..]);
+        assert!(demuxer.packet_remainder.is_empty());
     }
 
     #[test]
