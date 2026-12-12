@@ -269,6 +269,7 @@ enum ProviderMediaEvent {
         total: usize,
         track_id: String,
         downloaded_bytes: u64,
+        total_bytes: Option<u64>,
         downloaded_path: Option<PathBuf>,
     },
     PlaylistFinished {
@@ -725,7 +726,7 @@ fn run_app() -> anyhow::Result<()> {
                             }
                         }
                     }
-                    ProviderMediaEvent::PlaylistProgress { playlist_id, completed, total, track_id, downloaded_bytes, downloaded_path } => {
+                    ProviderMediaEvent::PlaylistProgress { playlist_id, completed, total, track_id, downloaded_bytes, total_bytes, downloaded_path } => {
                         // Commit each completed file immediately. If the app exits
                         // during a later track, already downloaded items remain usable.
                         if let Some(path) = downloaded_path {
@@ -743,8 +744,16 @@ fn run_app() -> anyhow::Result<()> {
                             }
                         }
                         if window.get_selected_playlist_id().as_str() == playlist_id {
+                            let fraction = total_bytes
+                                .filter(|expected| *expected > 0)
+                                .map(|expected| (downloaded_bytes as f64 / expected as f64).clamp(0.0, 0.99) as f32)
+                                .unwrap_or(0.0);
                             window.set_playlist_download_progress(
-                                if total == 0 { 0.0 } else { completed as f32 / total as f32 }
+                                if total == 0 {
+                                    0.0
+                                } else {
+                                    ((completed as f32 + fraction) / total as f32).clamp(0.0, 0.999)
+                                }
                             );
                             let mib = downloaded_bytes as f64 / (1024.0 * 1024.0);
                             window.set_library_status(format!(
@@ -1771,6 +1780,7 @@ fn run_app() -> anyhow::Result<()> {
                                         total: recovered_offset + progress.total,
                                         track_id: progress.track_id,
                                         downloaded_bytes: progress.downloaded_bytes,
+                                        total_bytes: progress.total_bytes,
                                         downloaded_path: progress.downloaded_path,
                                     });
                                 },
