@@ -53,10 +53,7 @@ impl StreamingSource {
     where
         R: Read + Seek + Send + 'static,
     {
-        let media = MediaSourceStream::new(
-            Box::new(reader),
-            MediaSourceStreamOptions::default(),
-        );
+        let media = MediaSourceStream::new(Box::new(reader), MediaSourceStreamOptions::default());
         let probed = symphonia::default::get_probe()
             .format(
                 &Hint::new(),
@@ -90,12 +87,7 @@ impl StreamingSource {
         thread::Builder::new()
             .name("playlist-audio-decoder".into())
             .spawn(move || {
-                let decode_result = decode_packets(
-                    &mut *format,
-                    &mut *decoder,
-                    track_id,
-                    sender,
-                );
+                let decode_result = decode_packets(&mut *format, &mut *decoder, track_id, sender);
                 if let Err(error) = decode_result {
                     if let Ok(mut slot) = worker_error.lock() {
                         *slot = Some(format!("{error:#}"));
@@ -180,8 +172,7 @@ fn decode_packets(
             Err(SymphoniaError::DecodeError(_)) => continue,
             Err(error) => return Err(error).context("Ошибка декодирования аудиопакета"),
         };
-        let mut samples =
-            SampleBuffer::<f32>::new(decoded.capacity() as u64, *decoded.spec());
+        let mut samples = SampleBuffer::<f32>::new(decoded.capacity() as u64, *decoded.spec());
         samples.copy_interleaved_ref(decoded);
         for chunk in samples.samples().chunks(PCM_CHUNK_SAMPLES) {
             if sender.send(chunk.to_vec()).is_err() {
@@ -238,7 +229,10 @@ mod tests {
         assert_eq!(source.channels(), 2);
         assert_eq!(source.sample_rate(), 48_000);
         assert_eq!(PCM_QUEUE_CAPACITY_CHUNKS, 8);
-        assert_eq!(PCM_QUEUE_CHUNKS * PCM_CHUNK_SAMPLES * std::mem::size_of::<f32>(), 256 * 1024);
+        assert_eq!(
+            PCM_QUEUE_CHUNKS * PCM_CHUNK_SAMPLES * std::mem::size_of::<f32>(),
+            256 * 1024
+        );
         drop(sender);
     }
 
