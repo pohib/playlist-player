@@ -179,7 +179,7 @@ where
         library_track_id,
         &source,
         cancellation,
-        |bytes, total| progress(bytes, total),
+        progress,
     )
 }
 
