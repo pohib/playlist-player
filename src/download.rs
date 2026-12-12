@@ -373,6 +373,7 @@ mod tests {
         assert_eq!(updates[0].completed, 1);
         assert_eq!(updates[1].completed, 2);
         assert_eq!(updates[1].total, 2);
+        assert!(updates.iter().all(|update| update.downloaded_path.is_none()));
     }
 
     #[test]
