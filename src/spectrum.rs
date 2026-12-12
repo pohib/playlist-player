@@ -5,7 +5,7 @@ use std::{
     time::Duration,
 };
 pub const SPECTRUM_BARS: usize = 96;
-const RING_SIZE: usize = 32_768;
+const RING_SIZE: usize = 65_536;
 const DEFAULT_FFT_SIZE: usize = 8_192;
 const TRANSIENT_FFT_SIZE: usize = 2_048;
 const MIN_FREQUENCY: f32 = 20.0;
@@ -49,7 +49,7 @@ impl SampleRing {
                 self.samples[(start as usize + offset) % RING_SIZE].load(Ordering::Relaxed)
             );
         }
-        self.write_index.load(Ordering::Acquire).wrapping_sub(end) < RING_SIZE as u64
+        self.write_index.load(Ordering::Acquire).wrapping_sub(end) < (RING_SIZE - target.len()) as u64
     }
 }
 

@@ -565,6 +565,8 @@ pub struct EqSource<S> {
     output_gain: f32,
     solo_band: Option<usize>,
     spectrum: SpectrumCapture,
+    spectrum_pre_sum: f32,
+    spectrum_post_sum: f32,
 }
 
 impl<S> EqSource<S>
@@ -592,6 +594,8 @@ where
             output_gain: 10.0_f32.powf(settings.output_gain_db / 20.0),
             solo_band: settings.solo_band,
             spectrum,
+            spectrum_pre_sum: 0.0,
+            spectrum_post_sum: 0.0,
         };
         source_adapter.apply_settings(settings);
         source_adapter
@@ -666,11 +670,13 @@ where
             self.refresh_settings();
         }
         let channel = self.frame_position;
+        if channel == 0 {
+            self.spectrum_pre_sum = 0.0;
+            self.spectrum_post_sum = 0.0;
+        }
         self.frame_position = (self.frame_position + 1) % self.channels;
         let mut sample = input;
-        if channel == 0 {
-            self.spectrum.push_pre(input);
-        }
+        self.spectrum_pre_sum += input;
         if self.enabled {
             for active_position in 0..self.active_count {
                 let index = self.active_indices[active_position];
@@ -680,8 +686,11 @@ where
         if (self.output_gain - 1.0).abs() > 0.0001 {
             sample *= self.output_gain;
         }
-        if channel == 0 {
-            self.spectrum.push_post(sample);
+        self.spectrum_post_sum += sample;
+        if self.frame_position == 0 {
+            let channel_scale = 1.0 / self.channels as f32;
+            self.spectrum.push_pre(self.spectrum_pre_sum * channel_scale);
+            self.spectrum.push_post(self.spectrum_post_sum * channel_scale);
         }
         Some(sample)
     }
