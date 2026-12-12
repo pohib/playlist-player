@@ -214,7 +214,7 @@ fn load_media(
         url = best
             .context("HLS master playlist contains no media variants")?
             .1;
-        let media = String::from_utf8(get_bytes(client, &url, headers)?)?;
+        let media = String::from_utf8(get_bytes(client, &url, headers, MAX_HLS_PLAYLIST_BYTES)?)?;
         parse_media_playlist(&media, &url)
     } else {
         parse_media_playlist(&text, &url)
