@@ -208,8 +208,6 @@ impl ProviderStreamSession {
         let producer_spool = spool.clone();
         let producer_cancel = cancellation.clone();
         let client = download::http_client()?;
-        let url = url;
-        let headers = headers;
         let (completion_tx, completion) = mpsc::channel();
 
         thread::Builder::new()
