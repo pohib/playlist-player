@@ -1401,16 +1401,22 @@ fn run_app() -> anyhow::Result<()> {
                 if matches!(
                     track.get("source").and_then(serde_json::Value::as_str),
                     Some("vk" | "yandex")
-                ) && !track.get("localPath")
+                ) && !track
+                    .get("localPath")
                     .and_then(serde_json::Value::as_str)
                     .is_some_and(|path| Path::new(path).is_file())
                 {
                     if let Ok(Some(path)) = playlist_player_native::download::recover_download_path(
-                        &download_root, &playlist_id, track_id.as_str()
+                        &download_root,
+                        &playlist_id,
+                        track_id.as_str(),
                     ) {
                         let path_text = path.to_string_lossy().to_string();
                         if model.set_downloaded_path(
-                            &playlist_id, track_id.as_str(), &path_text, None
+                            &playlist_id,
+                            track_id.as_str(),
+                            &path_text,
+                            None,
                         ) {
                             persist(&model, &download_data_dir);
                             track["localPath"] = json!(path_text);
@@ -1650,11 +1656,14 @@ fn run_app() -> anyhow::Result<()> {
                     .and_then(|playlist| playlist.get("tracks"))
                     .and_then(serde_json::Value::as_array)
                     .map(|tracks| {
-                        tracks.iter()
-                            .filter(|track| matches!(
-                                track.get("source").and_then(serde_json::Value::as_str),
-                                Some("vk" | "yandex")
-                            ))
+                        tracks
+                            .iter()
+                            .filter(|track| {
+                                matches!(
+                                    track.get("source").and_then(serde_json::Value::as_str),
+                                    Some("vk" | "yandex")
+                                )
+                            })
                             .cloned()
                             .collect::<Vec<_>>()
                     })
@@ -1666,18 +1675,24 @@ fn run_app() -> anyhow::Result<()> {
                     let Some(track_id) = track.get("id").and_then(serde_json::Value::as_str) else {
                         continue;
                     };
-                    let existing = track.get("localPath")
+                    let existing = track
+                        .get("localPath")
                         .and_then(serde_json::Value::as_str)
                         .is_some_and(|path| Path::new(path).is_file());
                     if existing {
                         continue;
                     }
                     match playlist_player_native::download::recover_download_path(
-                        &root, &playlist_id, track_id
+                        &root,
+                        &playlist_id,
+                        track_id,
                     ) {
                         Ok(Some(path)) => {
                             if model.set_downloaded_path(
-                                &playlist_id, track_id, &path.to_string_lossy(), None
+                                &playlist_id,
+                                track_id,
+                                &path.to_string_lossy(),
+                                None,
                             ) {
                                 recovered += 1;
                                 recovered_track_ids.push(track_id.to_owned());
@@ -1709,16 +1724,22 @@ fn run_app() -> anyhow::Result<()> {
             }
             if recovered > 0 {
                 window.set_library_status(
-                    format!("Восстановлено из кэша {recovered} треков; загружаем ещё {}…", tracks.len()).into()
+                    format!(
+                        "Восстановлено из кэша {recovered} треков; загружаем ещё {}…",
+                        tracks.len()
+                    )
+                    .into(),
                 );
             }
             let cancellation = playlist_player_native::download::DownloadCancellation::default();
             *cancellation_slot.borrow_mut() = Some(cancellation.clone());
             window.set_playlist_download_in_progress(true);
             let initial_total = recovered + tracks.len();
-            window.set_playlist_download_progress(
-                if initial_total == 0 { 0.0 } else { recovered as f32 / initial_total as f32 }
-            );
+            window.set_playlist_download_progress(if initial_total == 0 {
+                0.0
+            } else {
+                recovered as f32 / initial_total as f32
+            });
             window
                 .set_library_status(format!("Подготовка загрузки {} треков…", tracks.len()).into());
             let tx = tx.clone();

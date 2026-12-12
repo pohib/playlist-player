@@ -77,7 +77,11 @@ impl DownloadCancellation {
 /// the process exited but whose library JSON update was not yet committed.
 /// Only known audio extensions and regular files inside the managed playlist
 /// directory are considered; temporary/partial files are never adopted.
-pub fn recover_download_path(root: &Path, playlist_id: &str, track_id: &str) -> Result<Option<PathBuf>> {
+pub fn recover_download_path(
+    root: &Path,
+    playlist_id: &str,
+    track_id: &str,
+) -> Result<Option<PathBuf>> {
     validate_component(playlist_id, "playlist")?;
     validate_component(track_id, "track")?;
     let directory = root.join(playlist_id);
@@ -362,7 +366,11 @@ mod tests {
         );
 
         fs::write(playlist.join("track-2.mp3"), b"partial").unwrap();
-        fs::write(playlist.join(".track-3.part"), vec![1_u8; MIN_AUDIO_BYTES as usize]).unwrap();
+        fs::write(
+            playlist.join(".track-3.part"),
+            vec![1_u8; MIN_AUDIO_BYTES as usize],
+        )
+        .unwrap();
         assert_eq!(
             recover_download_path(root.path(), "playlist-1", "track-2").unwrap(),
             None

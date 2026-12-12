@@ -105,7 +105,10 @@ impl ProviderResolver {
                     let (token, expires_at) = yandex_access_token()?;
                     self.yandex = Some(YandexClient::new(token)?);
                     self.yandex_refresh_at = expires_at;
-                } else if self.yandex_refresh_at.is_some_and(|refresh_at| now >= refresh_at) {
+                } else if self
+                    .yandex_refresh_at
+                    .is_some_and(|refresh_at| now >= refresh_at)
+                {
                     // Refresh only at the token's safety boundary, then update the
                     // existing client so its HTTP connection pool remains reusable.
                     let (token, expires_at) = yandex_access_token()?;
