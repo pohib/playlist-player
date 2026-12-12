@@ -263,6 +263,12 @@ enum ProviderMediaEvent {
         track_id: String,
         result: Result<PathBuf, String>,
     },
+    SingleProgress {
+        playlist_id: String,
+        track_id: String,
+        downloaded_bytes: u64,
+        total_bytes: Option<u64>,
+    },
     PlaylistProgress {
         playlist_id: String,
         completed: usize,
@@ -680,6 +686,19 @@ fn run_app() -> anyhow::Result<()> {
             while let Ok(event) = provider_media_rx.try_recv() {
                 let Some(window) = import_window.upgrade() else { continue };
                 match event {
+                    ProviderMediaEvent::SingleProgress { playlist_id, track_id, downloaded_bytes, total_bytes } => {
+                        if window.get_selected_playlist_id().as_str() == playlist_id
+                            && window.get_selected_track_id().as_str() == track_id
+                        {
+                            let downloaded_mib = downloaded_bytes as f64 / (1024.0 * 1024.0);
+                            let expected = total_bytes
+                                .map(|bytes| format!(" / {:.1} МБ", bytes as f64 / (1024.0 * 1024.0)))
+                                .unwrap_or_default();
+                            window.set_library_status(format!(
+                                "Загрузка трека для воспроизведения: {downloaded_mib:.1} МБ{expected}"
+                            ).into());
+                        }
+                    }
                     ProviderMediaEvent::Single { playlist_id, track_id, result } => {
                         match result {
                             Ok(path) => {
@@ -1486,12 +1505,23 @@ fn run_app() -> anyhow::Result<()> {
                         .spawn(move || {
                             let cancellation =
                                 playlist_player_native::download::DownloadCancellation::default();
-                            let result = playlist_player_native::provider_media::download_track(
+                            let progress_tx = tx.clone();
+                            let progress_playlist = playlist_snapshot.clone();
+                            let progress_track = track_snapshot_id.clone();
+                            let result = playlist_player_native::provider_media::download_track_with_progress(
                                 &track_snapshot,
                                 &root,
                                 &playlist_snapshot,
                                 &track_snapshot_id,
                                 &cancellation,
+                                move |downloaded_bytes, total_bytes| {
+                                    let _ = progress_tx.send(ProviderMediaEvent::SingleProgress {
+                                        playlist_id: progress_playlist.clone(),
+                                        track_id: progress_track.clone(),
+                                        downloaded_bytes,
+                                        total_bytes,
+                                    });
+                                },
                             )
                             .map(|downloaded| downloaded.path)
                             .map_err(|error| format!("{error:#}"));
