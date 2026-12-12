@@ -734,18 +734,16 @@ VerticalLayout {
                             Rectangle { horizontal-stretch: 1; background: transparent; }
                             Text { text: root.eq_enabled ? "Включён" : "Выключен"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
                             ThemeToggle { checked: root.eq_enabled; accent: root.theme_accent; changed(value) => { root.eq_enabled = value; root.preferences_changed(); } }
-                            GlassButton { accent: root.theme_accent; label: "+ Добавить точку"; icon_image: @image-url("icons/plus.svg"); clicked => { root.eq_point_count = root.eq_point_count + 1; } }
+
                         }
                         HorizontalLayout {
                             spacing: 8px;
-                            Text { text: "Точки кривой"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
+                            Text { text: "8 независимых полос · realtime DSP"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
-                            GlassButton { accent: root.theme_accent; label: "Удалить выбранную"; icon_image: @image-url("icons/trash.svg"); quiet: true; clicked => { root.eq_point_count = root.eq_point_count > 1 ? root.eq_point_count - 1 : 1; } }
-                            GlassButton { accent: root.theme_accent; label: "Сбросить"; icon_image: @image-url("icons/repeat.svg"); danger: true; clicked => { root.eq_point_count = 5; root.eq_scale = 18; root.eq_enabled = true; } }
+                            GlassButton { accent: root.theme_accent; label: "Сбросить EQ"; icon_image: @image-url("icons/repeat.svg"); danger: true; clicked => { root.eq_reset(); } }
                         }
                     }
                 }
-                Rectangle { height: 70px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px; VerticalLayout { padding: 10px; spacing: 8px; Text { text: "ВЫХОДНОЙ УРОВЕНЬ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Rectangle { height: 5px; background: root.theme_border; border-radius: 99px; Rectangle { x: parent.width * 0.52; width: 12px; height: 12px; y: -3px; background: #fffaff; border-radius: 99px; } } Text { text: "0.0 dB"; color: #aaa4b4; font-size: 10px; } } }
 
                 VerticalLayout {
                     height: 62px; spacing: 4px;
@@ -770,11 +768,19 @@ VerticalLayout {
                     for row in [0, 1, 2, 3, 4, 5] : Rectangle { y: row * parent.height / 6; width: 100%; height: 1px; background: #ffffff28; }
                     for col in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : Rectangle { x: col * parent.width / 10; width: 1px; height: 100%; background: #ffffff18; }
                     Rectangle { x: 0px; y: parent.height * 0.53; width: 100%; height: 2px; background: root.theme_accent; opacity: 0.8; }
-                    Rectangle { x: parent.width * 0.08; y: parent.height * (0.53 - root.eq_band_gains[0] / root.eq_scale * 0.42) - 6px; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
-                    Rectangle { x: parent.width * 0.25; y: parent.height * (0.53 - root.eq_band_gains[1] / root.eq_scale * 0.42) - 6px; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
-                    Rectangle { x: parent.width * 0.45; y: parent.height * (0.53 - root.eq_band_gains[2] / root.eq_scale * 0.42) - 6px; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
-                    Rectangle { x: parent.width * 0.66; y: parent.height * (0.53 - root.eq_band_gains[3] / root.eq_scale * 0.42) - 6px; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
-                    Rectangle { x: parent.width * 0.86; y: parent.height * (0.53 - root.eq_band_gains[4] / root.eq_scale * 0.42) - 6px; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: #e83da8; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.068; y: parent.height * (0.53 - root.eq_band_gains[0] / root.eq_scale * 0.42) - 6px; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.218; y: parent.height * (0.53 - root.eq_band_gains[1] / root.eq_scale * 0.42) - 6px; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.347; y: parent.height * (0.53 - root.eq_band_gains[2] / root.eq_scale * 0.42) - 6px; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.471; y: parent.height * (0.53 - root.eq_band_gains[3] / root.eq_scale * 0.42) - 6px; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.593; y: parent.height * (0.53 - root.eq_band_gains[4] / root.eq_scale * 0.42) - 6px; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.725; y: parent.height * (0.53 - root.eq_band_gains[5] / root.eq_scale * 0.42) - 6px; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.855; y: parent.height * (0.53 - root.eq_band_gains[6] / root.eq_scale * 0.42) - 6px; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
+                    Rectangle { x: parent.width * 0.968; y: parent.height * (0.53 - root.eq_band_gains[7] / root.eq_scale * 0.42) - 6px; width: 12px; height: 12px; background: #fffaff; border-width: 2px; border-color: root.theme_accent; border-radius: 99px; }
+
+
+
+
+
                     Text { text: "20             50             100             200             500             1k             2k             5k             10k             20k"; color: #8e879b; font-size: 9px; y: parent.height - 18px; }
                 }
                 HorizontalLayout {
@@ -856,7 +862,7 @@ VerticalLayout {
                 }
                 Rectangle { height: 28px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 9px; Text { text: "▸ Настройки спектроанализатора"; color: #d7d0de; font-size: 10px; x: 12px; vertical-alignment: center; } }
                 HorizontalLayout { height: 54px; spacing: 10px; Rectangle { horizontal-stretch: 1; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 10px; VerticalLayout { padding: 8px; Text { text: "Вход · до EQ"; color: #eee8f2; font-size: 10px; } Rectangle { height: 5px; background: root.theme_border; border-radius: 99px; Rectangle { width: 68%; height: 5px; background: root.theme_accent; border-radius: 99px; } } } } Rectangle { horizontal-stretch: 1; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 10px; VerticalLayout { padding: 8px; Text { text: "Выход · после EQ"; color: #eee8f2; font-size: 10px; } Rectangle { height: 5px; background: root.theme_border; border-radius: 99px; Rectangle { width: 82%; height: 5px; background: root.theme_accent; border-radius: 99px; } } } } }
-                Text { text: "Активных точек эквалайзера: " + root.eq_point_count; color: #c9c1d1; font-size: 11px; }
+                Text { text: "8 полос · 20 Hz – 20 kHz · фильтры с нулевой задержкой"; color: #c9c1d1; font-size: 11px; }
                     }
                 }
             }

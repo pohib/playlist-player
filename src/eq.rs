@@ -129,15 +129,16 @@ impl EqSettings {
     }
 
     pub fn apply_preset(&mut self, preset: usize) {
+        // Exact eight-band expansion of Electron's five-value preset arrays.
         const PRESETS: [[f32; MAX_EQ_BANDS]; 8] = [
             [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [6.0, 5.0, 3.0, 0.0, -1.0, -2.0, -2.0, -2.0],
-            [-2.0, -1.0, 0.0, 1.0, 2.0, 4.0, 5.0, 6.0],
-            [-2.0, -1.0, 1.0, 3.0, 4.0, 2.0, 0.0, -1.0],
-            [5.0, 4.0, 2.0, -2.0, -1.0, 3.0, 5.0, 6.0],
-            [-1.0, 1.0, 3.0, 4.0, 3.0, 1.0, -1.0, -2.0],
-            [5.0, 4.0, 1.0, -2.0, 0.0, 3.0, 4.0, 5.0],
-            [3.0, 2.0, 0.0, -1.0, 0.0, 1.0, 2.0, 3.0],
+            [6.0, 6.0, 4.0, 0.0, -1.0, -1.0, -2.0, -2.0],
+            [-2.0, -2.0, -1.0, 0.0, 4.0, 4.0, 6.0, 6.0],
+            [-2.0, -2.0, 0.0, 4.0, 3.0, 3.0, -1.0, -1.0],
+            [5.0, 5.0, 3.0, -2.0, 3.0, 3.0, 5.0, 5.0],
+            [-1.0, -1.0, 3.0, 4.0, 2.0, 2.0, -1.0, -1.0],
+            [5.0, 5.0, 2.0, -1.0, 3.0, 3.0, 4.0, 4.0],
+            [3.0, 3.0, 2.0, -1.0, 2.0, 2.0, 3.0, 3.0],
         ];
         let gains = PRESETS.get(preset).unwrap_or(&PRESETS[0]);
         for (band, gain) in self.bands.iter_mut().zip(gains) {
@@ -414,7 +415,7 @@ fn biquad_coefficients(sample_rate: f32, band: EqBand, filter_type: EqFilterType
             1.0 - alpha,
         ),
         EqFilterType::LowShelf | EqFilterType::HighShelf => {
-            let shelf_beta = 2.0 * amplitude.sqrt() * alpha;
+            let shelf_beta = std::f32::consts::SQRT_2 * amplitude.sqrt() * sin;
             if filter_type == EqFilterType::LowShelf {
                 (
                     amplitude * ((amplitude + 1.0) - (amplitude - 1.0) * cos + shelf_beta),
@@ -515,11 +516,15 @@ where
     }
 
     fn refresh_settings(&mut self) {
+        // Fast path: one atomic revision read per audio frame. The eight-band
+        // snapshot is copied only after a real UI parameter change.
+        let revision = self.controller.shared.revision.load(Ordering::Acquire);
+        if revision == self.applied_revision || revision & 1 == 1 {
+            return;
+        }
         if let Some((revision, settings)) = self.controller.audio_snapshot() {
-            if revision != self.applied_revision {
-                self.apply_settings(settings);
-                self.applied_revision = revision;
-            }
+            self.apply_settings(settings);
+            self.applied_revision = revision;
         }
     }
 }
