@@ -6,7 +6,7 @@
 use anyhow::{bail, Context, Result};
 use std::{
     fs::{self, File},
-    io::{Read, Write},
+    io::{Cursor, Read, Write},
     path::{Path, PathBuf},
     sync::mpsc::{self, Receiver},
     thread,
@@ -80,9 +80,34 @@ impl ProviderStreamSession {
             .unwrap_or("")
             .trim()
             .to_ascii_lowercase();
-        let extension = extension_for(&content_type)
-            .with_context(|| format!("Неподдерживаемый тип аудио: {content_type}"))?;
         let expected_bytes = response.content_length();
+        if expected_bytes.is_some_and(|size| size > MAX_AUDIO_BYTES) {
+            bail!("Аудиофайл превышает ограничение 512 МБ");
+        }
+
+        // Providers/CDNs frequently label valid audio as
+        // application/octet-stream. Read only a tiny prefix, identify the
+        // container from its signature, then replay those bytes into the
+        // normal producer so neither decoder nor offline cache loses data.
+        let mut response = response;
+        let mut prefix = Vec::with_capacity(16);
+        let mut probe = [0_u8; 16];
+        while prefix.len() < probe.len() {
+            let read = response
+                .read(&mut probe[prefix.len()..])
+                .context("Не удалось определить формат аудиопотока")?;
+            if read == 0 {
+                break;
+            }
+            prefix.extend_from_slice(&probe[prefix.len()..prefix.len() + read]);
+        }
+        let extension = extension_from_signature(&prefix)
+            .or_else(|| extension_for(&content_type))
+            .or_else(|| extension_from_path(url.path()))
+            .with_context(|| {
+                format!("Не удалось определить формат аудио (Content-Type: {content_type})")
+            })?;
+        let response = Cursor::new(prefix).chain(response);
         if response
             .content_length()
             .is_some_and(|size| size > MAX_AUDIO_BYTES)
@@ -246,6 +271,44 @@ fn valid_component(value: &str) -> bool {
         && value
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+}
+
+fn extension_from_signature(prefix: &[u8]) -> Option<&'static str> {
+    if prefix.starts_with(b"ID3")
+        || prefix.len() >= 2 && prefix[0] == 0xff && prefix[1] & 0xe0 == 0xe0
+    {
+        return Some("mp3");
+    }
+    if prefix.starts_with(b"OggS") {
+        return Some("ogg");
+    }
+    if prefix.starts_with(b"fLaC") {
+        return Some("flac");
+    }
+    if prefix.starts_with(b"RIFF") && prefix.get(8..12) == Some(b"WAVE") {
+        return Some("wav");
+    }
+    if prefix.len() >= 8 && prefix.get(4..8) == Some(b"ftyp") {
+        return Some("m4a");
+    }
+    if prefix.len() >= 2 && prefix[0] == 0xff && prefix[1] & 0xf6 == 0xf0 {
+        return Some("aac");
+    }
+    None
+}
+
+fn extension_from_path(path: &str) -> Option<&'static str> {
+    let extension = Path::new(path).extension()?.to_str()?.to_ascii_lowercase();
+    match extension.as_str() {
+        "mp3" => Some("mp3"),
+        "aac" => Some("aac"),
+        "m4a" | "mp4" => Some("m4a"),
+        "ogg" | "oga" => Some("ogg"),
+        "flac" => Some("flac"),
+        "wav" => Some("wav"),
+        "opus" => Some("opus"),
+        _ => None,
+    }
 }
 
 fn extension_for(content_type: &str) -> Option<&'static str> {
