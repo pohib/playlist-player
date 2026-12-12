@@ -531,10 +531,7 @@ where
             bail!("Загрузка отменена");
         }
         let destination = destination_without_extension.with_extension(extension);
-        if destination.exists() {
-            fs::remove_file(&destination)?;
-        }
-        fs::rename(&temporary, &destination)?;
+        replace_hls_file(&temporary, &destination)?;
         Ok(destination)
     })();
 
@@ -547,9 +544,49 @@ where
     result
 }
 
+fn replace_hls_file(temporary: &Path, destination: &Path) -> Result<()> {
+    if !destination.exists() {
+        return fs::rename(temporary, destination)
+            .with_context(|| format!("Не удалось сохранить HLS-кэш {}", destination.display()));
+    }
+    let backup = destination.with_file_name(format!(
+        ".{}.{}.previous",
+        destination.file_name().and_then(|name| name.to_str()).unwrap_or("audio"),
+        Uuid::new_v4()
+    ));
+    fs::rename(destination, &backup)
+        .with_context(|| format!("Не удалось подготовить замену HLS-кэша {}", destination.display()))?;
+    match fs::rename(temporary, destination) {
+        Ok(()) => {
+            if let Err(error) = fs::remove_file(&backup) {
+                tracing::warn!(%error, path = %backup.display(), "could not remove replaced HLS cache backup");
+            }
+            Ok(())
+        }
+        Err(error) => {
+            if let Err(restore_error) = fs::rename(&backup, destination) {
+                return Err(error).with_context(|| {
+                    format!("Не удалось сохранить HLS-кэш {} и восстановить прежнюю копию ({restore_error})", destination.display())
+                });
+            }
+            Err(error).with_context(|| format!("Не удалось сохранить HLS-кэш {}", destination.display()))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failed_hls_cache_replacement_preserves_previous_offline_copy() {
+        let directory = tempfile::tempdir().unwrap();
+        let destination = directory.path().join("track.mp3");
+        fs::write(&destination, b"previous-complete-copy").unwrap();
+        let missing_temporary = directory.path().join("missing.part");
+        assert!(replace_hls_file(&missing_temporary, &destination).is_err());
+        assert_eq!(fs::read(&destination).unwrap(), b"previous-complete-copy");
+    }
 
     #[test]
     fn bounded_hls_reader_accepts_exact_limit_and_rejects_oversized_chunked_body() {
