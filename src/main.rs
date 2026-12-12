@@ -756,9 +756,12 @@ fn run_app() -> anyhow::Result<()> {
                                 }
                             );
                             let mib = downloaded_bytes as f64 / (1024.0 * 1024.0);
+                            let transfer_size = total_bytes
+                                .map(|expected| format!(" / {:.1} МБ", expected as f64 / (1024.0 * 1024.0)))
+                                .unwrap_or_default();
                             window.set_library_status(format!(
-                                "Загрузка плейлиста: {completed}/{total} · {} · {mib:.1} МБ",
-                                track_id
+                                "Загрузка плейлиста: {completed}/{total} · {} · {mib:.1} МБ{}",
+                                track_id, transfer_size
                             ).into());
                         }
                     }
