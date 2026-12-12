@@ -1,6 +1,9 @@
 //! Real-time audio capture with FFT analysis isolated from the output callback.
 use std::{
-    sync::{atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering}, Arc, RwLock},
+    sync::{
+        atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
+        Arc, RwLock,
+    },
     thread::{self, JoinHandle},
     time::Duration,
 };
@@ -13,12 +16,18 @@ const MAX_FREQUENCY: f32 = 20_000.0;
 const VALID_FFT_SIZES: [usize; 5] = [2_048, 4_096, 8_192, 16_384, 32_768];
 
 fn valid_fft_size(requested: u32) -> usize {
-    VALID_FFT_SIZES.iter().copied()
+    VALID_FFT_SIZES
+        .iter()
+        .copied()
         .min_by_key(|candidate| candidate.abs_diff(requested as usize))
         .unwrap_or(DEFAULT_FFT_SIZE)
 }
 fn finite_clamp(value: f32, fallback: f32, min: f32, max: f32) -> f32 {
-    if value.is_finite() { value.clamp(min, max) } else { fallback }
+    if value.is_finite() {
+        value.clamp(min, max)
+    } else {
+        fallback
+    }
 }
 
 struct SampleRing {
@@ -28,7 +37,9 @@ struct SampleRing {
 impl Default for SampleRing {
     fn default() -> Self {
         Self {
-            samples: (0..RING_SIZE).map(|_| AtomicU32::new(0.0_f32.to_bits())).collect(),
+            samples: (0..RING_SIZE)
+                .map(|_| AtomicU32::new(0.0_f32.to_bits()))
+                .collect(),
             write_index: AtomicU64::new(0),
         }
     }
@@ -38,18 +49,22 @@ impl SampleRing {
     fn push(&self, sample: f32) {
         let index = self.write_index.load(Ordering::Relaxed);
         self.samples[index as usize % RING_SIZE].store(sample.to_bits(), Ordering::Relaxed);
-        self.write_index.store(index.wrapping_add(1), Ordering::Release);
+        self.write_index
+            .store(index.wrapping_add(1), Ordering::Release);
     }
     fn copy_latest(&self, target: &mut [f32]) -> bool {
         let end = self.write_index.load(Ordering::Acquire);
-        if end < target.len() as u64 { return false; }
+        if end < target.len() as u64 {
+            return false;
+        }
         let start = end - target.len() as u64;
         for (offset, sample) in target.iter_mut().enumerate() {
             *sample = f32::from_bits(
-                self.samples[(start as usize + offset) % RING_SIZE].load(Ordering::Relaxed)
+                self.samples[(start as usize + offset) % RING_SIZE].load(Ordering::Relaxed),
             );
         }
-        self.write_index.load(Ordering::Acquire).wrapping_sub(end) < (RING_SIZE - target.len()) as u64
+        self.write_index.load(Ordering::Acquire).wrapping_sub(end)
+            < (RING_SIZE - target.len()) as u64
     }
 }
 
@@ -65,9 +80,12 @@ pub struct SpectrumFrame {
 impl Default for SpectrumFrame {
     fn default() -> Self {
         Self {
-            pre_eq: [0.0; SPECTRUM_BARS], post_eq: [0.0; SPECTRUM_BARS],
-            pre_peaks: [0.0; SPECTRUM_BARS], post_peaks: [0.0; SPECTRUM_BARS],
-            sample_rate: 48_000, fft_size: DEFAULT_FFT_SIZE as u32,
+            pre_eq: [0.0; SPECTRUM_BARS],
+            post_eq: [0.0; SPECTRUM_BARS],
+            pre_peaks: [0.0; SPECTRUM_BARS],
+            post_peaks: [0.0; SPECTRUM_BARS],
+            sample_rate: 48_000,
+            fft_size: DEFAULT_FFT_SIZE as u32,
         }
     }
 }
@@ -85,7 +103,8 @@ pub struct SpectrumCapture {
 impl Default for SpectrumCapture {
     fn default() -> Self {
         Self {
-            pre_eq: Arc::default(), post_eq: Arc::default(),
+            pre_eq: Arc::default(),
+            post_eq: Arc::default(),
             sample_rate: Arc::new(AtomicU32::new(48_000)),
             resolution: Arc::new(AtomicU32::new(DEFAULT_FFT_SIZE as u32)),
             smoothing: Arc::new(AtomicU32::new(0.72_f32.to_bits())),
@@ -99,16 +118,32 @@ impl SpectrumCapture {
         self.sample_rate.store(rate.max(8_000), Ordering::Relaxed);
     }
     pub fn configure(&self, resolution: u32, smoothing: f32, peak_fall: f32, sensitivity_db: f32) {
-        self.resolution.store(valid_fft_size(resolution) as u32, Ordering::Relaxed);
-        self.smoothing.store(finite_clamp(smoothing, 0.72, 0.1, 0.95).to_bits(), Ordering::Relaxed);
-        self.peak_fall.store(finite_clamp(peak_fall, 0.0035, 0.001, 0.02).to_bits(), Ordering::Relaxed);
-        self.sensitivity_db.store(finite_clamp(sensitivity_db, 0.0, -24.0, 24.0).to_bits(), Ordering::Relaxed);
+        self.resolution
+            .store(valid_fft_size(resolution) as u32, Ordering::Relaxed);
+        self.smoothing.store(
+            finite_clamp(smoothing, 0.72, 0.1, 0.95).to_bits(),
+            Ordering::Relaxed,
+        );
+        self.peak_fall.store(
+            finite_clamp(peak_fall, 0.0035, 0.001, 0.02).to_bits(),
+            Ordering::Relaxed,
+        );
+        self.sensitivity_db.store(
+            finite_clamp(sensitivity_db, 0.0, -24.0, 24.0).to_bits(),
+            Ordering::Relaxed,
+        );
     }
     #[inline]
-    pub fn push_pre(&self, sample: f32) { self.pre_eq.push(sample.clamp(-1.0, 1.0)); }
+    pub fn push_pre(&self, sample: f32) {
+        self.pre_eq.push(sample.clamp(-1.0, 1.0));
+    }
     #[inline]
-    pub fn push_post(&self, sample: f32) { self.post_eq.push(sample.clamp(-1.0, 1.0)); }
-    pub fn start_analyzer(&self) -> SpectrumAnalyzer { SpectrumAnalyzer::start(self.clone()) }
+    pub fn push_post(&self, sample: f32) {
+        self.post_eq.push(sample.clamp(-1.0, 1.0));
+    }
+    pub fn start_analyzer(&self) -> SpectrumAnalyzer {
+        SpectrumAnalyzer::start(self.clone())
+    }
 }
 
 pub struct SpectrumAnalyzer {
@@ -122,92 +157,123 @@ impl SpectrumAnalyzer {
         let stop = Arc::new(AtomicBool::new(false));
         let output = Arc::clone(&frame);
         let stopped = Arc::clone(&stop);
-        let worker = thread::Builder::new().name("playlist-spectrum-fft".into()).spawn(move || {
-            let mut resolution = DEFAULT_FFT_SIZE;
-            let mut pre_samples = vec![0.0; resolution];
-            let mut post_samples = vec![0.0; resolution];
-            let mut pre_re = vec![0.0; resolution];
-            let mut pre_im = vec![0.0; resolution];
-            let mut post_re = vec![0.0; resolution];
-            let mut post_im = vec![0.0; resolution];
-            let mut transient_pre = vec![0.0; TRANSIENT_FFT_SIZE];
-            let mut transient_post = vec![0.0; TRANSIENT_FFT_SIZE];
-            let mut transient_pre_re = vec![0.0; TRANSIENT_FFT_SIZE];
-            let mut transient_pre_im = vec![0.0; TRANSIENT_FFT_SIZE];
-            let mut transient_post_re = vec![0.0; TRANSIENT_FFT_SIZE];
-            let mut transient_post_im = vec![0.0; TRANSIENT_FFT_SIZE];
-            let mut pre_smooth = [0.0; SPECTRUM_BARS];
-            let mut post_smooth = [0.0; SPECTRUM_BARS];
-            let mut pre_peaks = [0.0; SPECTRUM_BARS];
-            let mut post_peaks = [0.0; SPECTRUM_BARS];
+        let worker = thread::Builder::new()
+            .name("playlist-spectrum-fft".into())
+            .spawn(move || {
+                let mut resolution = DEFAULT_FFT_SIZE;
+                let mut pre_samples = vec![0.0; resolution];
+                let mut post_samples = vec![0.0; resolution];
+                let mut pre_re = vec![0.0; resolution];
+                let mut pre_im = vec![0.0; resolution];
+                let mut post_re = vec![0.0; resolution];
+                let mut post_im = vec![0.0; resolution];
+                let mut transient_pre = vec![0.0; TRANSIENT_FFT_SIZE];
+                let mut transient_post = vec![0.0; TRANSIENT_FFT_SIZE];
+                let mut transient_pre_re = vec![0.0; TRANSIENT_FFT_SIZE];
+                let mut transient_pre_im = vec![0.0; TRANSIENT_FFT_SIZE];
+                let mut transient_post_re = vec![0.0; TRANSIENT_FFT_SIZE];
+                let mut transient_post_im = vec![0.0; TRANSIENT_FFT_SIZE];
+                let mut pre_smooth = [0.0; SPECTRUM_BARS];
+                let mut post_smooth = [0.0; SPECTRUM_BARS];
+                let mut pre_peaks = [0.0; SPECTRUM_BARS];
+                let mut post_peaks = [0.0; SPECTRUM_BARS];
 
-            while !stopped.load(Ordering::Relaxed) {
-                let requested = valid_fft_size(capture.resolution.load(Ordering::Relaxed));
-                if requested != resolution {
-                    resolution = requested;
-                    pre_samples.resize(resolution, 0.0);
-                    post_samples.resize(resolution, 0.0);
-                    pre_re.resize(resolution, 0.0);
-                    pre_im.resize(resolution, 0.0);
-                    post_re.resize(resolution, 0.0);
-                    post_im.resize(resolution, 0.0);
-                    pre_smooth.fill(0.0); post_smooth.fill(0.0);
-                    pre_peaks.fill(0.0); post_peaks.fill(0.0);
-                }
+                while !stopped.load(Ordering::Relaxed) {
+                    let requested = valid_fft_size(capture.resolution.load(Ordering::Relaxed));
+                    if requested != resolution {
+                        resolution = requested;
+                        pre_samples.resize(resolution, 0.0);
+                        post_samples.resize(resolution, 0.0);
+                        pre_re.resize(resolution, 0.0);
+                        pre_im.resize(resolution, 0.0);
+                        post_re.resize(resolution, 0.0);
+                        post_im.resize(resolution, 0.0);
+                        pre_smooth.fill(0.0);
+                        post_smooth.fill(0.0);
+                        pre_peaks.fill(0.0);
+                        post_peaks.fill(0.0);
+                    }
 
-                if capture.pre_eq.copy_latest(&mut pre_samples)
-                    && capture.post_eq.copy_latest(&mut post_samples)
-                {
-                    let rate = capture.sample_rate.load(Ordering::Relaxed).max(8_000);
-                    let smoothing = f32::from_bits(capture.smoothing.load(Ordering::Relaxed)).clamp(0.1, 0.95);
-                    let peak_fall = f32::from_bits(capture.peak_fall.load(Ordering::Relaxed)).clamp(0.001, 0.02);
-                    let sensitivity = f32::from_bits(capture.sensitivity_db.load(Ordering::Relaxed)).clamp(-24.0, 24.0);
-                    prepare_fft(&pre_samples, &mut pre_re, &mut pre_im);
-                    prepare_fft(&post_samples, &mut post_re, &mut post_im);
-                    fft(&mut pre_re, &mut pre_im);
-                    fft(&mut post_re, &mut post_im);
-                    let mut pre = aggregate_bands(&pre_re, &pre_im, rate, sensitivity);
-                    let mut post = aggregate_bands(&post_re, &post_im, rate, sensitivity);
-
-                    if resolution >= 16_384
-                        && capture.pre_eq.copy_latest(&mut transient_pre)
-                        && capture.post_eq.copy_latest(&mut transient_post)
+                    if capture.pre_eq.copy_latest(&mut pre_samples)
+                        && capture.post_eq.copy_latest(&mut post_samples)
                     {
-                        prepare_fft(&transient_pre, &mut transient_pre_re, &mut transient_pre_im);
-                        prepare_fft(&transient_post, &mut transient_post_re, &mut transient_post_im);
-                        fft(&mut transient_pre_re, &mut transient_pre_im);
-                        fft(&mut transient_post_re, &mut transient_post_im);
-                        let fast_pre = aggregate_bands(&transient_pre_re, &transient_pre_im, rate, sensitivity);
-                        let fast_post = aggregate_bands(&transient_post_re, &transient_post_im, rate, sensitivity);
+                        let rate = capture.sample_rate.load(Ordering::Relaxed).max(8_000);
+                        let smoothing = f32::from_bits(capture.smoothing.load(Ordering::Relaxed))
+                            .clamp(0.1, 0.95);
+                        let peak_fall = f32::from_bits(capture.peak_fall.load(Ordering::Relaxed))
+                            .clamp(0.001, 0.02);
+                        let sensitivity =
+                            f32::from_bits(capture.sensitivity_db.load(Ordering::Relaxed))
+                                .clamp(-24.0, 24.0);
+                        prepare_fft(&pre_samples, &mut pre_re, &mut pre_im);
+                        prepare_fft(&post_samples, &mut post_re, &mut post_im);
+                        fft(&mut pre_re, &mut pre_im);
+                        fft(&mut post_re, &mut post_im);
+                        let mut pre = aggregate_bands(&pre_re, &pre_im, rate, sensitivity);
+                        let mut post = aggregate_bands(&post_re, &post_im, rate, sensitivity);
+
+                        if resolution >= 16_384
+                            && capture.pre_eq.copy_latest(&mut transient_pre)
+                            && capture.post_eq.copy_latest(&mut transient_post)
+                        {
+                            prepare_fft(
+                                &transient_pre,
+                                &mut transient_pre_re,
+                                &mut transient_pre_im,
+                            );
+                            prepare_fft(
+                                &transient_post,
+                                &mut transient_post_re,
+                                &mut transient_post_im,
+                            );
+                            fft(&mut transient_pre_re, &mut transient_pre_im);
+                            fft(&mut transient_post_re, &mut transient_post_im);
+                            let fast_pre = aggregate_bands(
+                                &transient_pre_re,
+                                &transient_pre_im,
+                                rate,
+                                sensitivity,
+                            );
+                            let fast_post = aggregate_bands(
+                                &transient_post_re,
+                                &transient_post_im,
+                                rate,
+                                sensitivity,
+                            );
+                            for index in 0..SPECTRUM_BARS {
+                                pre[index] = pre[index].max(fast_pre[index] * 0.82);
+                                post[index] = post[index].max(fast_post[index] * 0.82);
+                            }
+                        }
+
+                        let frame_scale = 2.0_f32;
+                        let retention = smoothing.powf(frame_scale);
+                        let attack = 1.0 - retention;
+                        let fall = peak_fall * frame_scale;
                         for index in 0..SPECTRUM_BARS {
-                            pre[index] = pre[index].max(fast_pre[index] * 0.82);
-                            post[index] = post[index].max(fast_post[index] * 0.82);
+                            pre_smooth[index] += (pre[index] - pre_smooth[index]) * attack;
+                            post_smooth[index] += (post[index] - post_smooth[index]) * attack;
+                            pre_peaks[index] = (pre_peaks[index] - fall).max(pre_smooth[index]);
+                            post_peaks[index] = (post_peaks[index] - fall).max(post_smooth[index]);
+                        }
+                        if let Ok(mut latest) = output.write() {
+                            latest.pre_eq = pre_smooth;
+                            latest.post_eq = post_smooth;
+                            latest.pre_peaks = pre_peaks;
+                            latest.post_peaks = post_peaks;
+                            latest.sample_rate = rate;
+                            latest.fft_size = resolution as u32;
                         }
                     }
-
-                    let frame_scale = 2.0_f32;
-                    let retention = smoothing.powf(frame_scale);
-                    let attack = 1.0 - retention;
-                    let fall = peak_fall * frame_scale;
-                    for index in 0..SPECTRUM_BARS {
-                        pre_smooth[index] += (pre[index] - pre_smooth[index]) * attack;
-                        post_smooth[index] += (post[index] - post_smooth[index]) * attack;
-                        pre_peaks[index] = (pre_peaks[index] - fall).max(pre_smooth[index]);
-                        post_peaks[index] = (post_peaks[index] - fall).max(post_smooth[index]);
-                    }
-                    if let Ok(mut latest) = output.write() {
-                        latest.pre_eq = pre_smooth;
-                        latest.post_eq = post_smooth;
-                        latest.pre_peaks = pre_peaks;
-                        latest.post_peaks = post_peaks;
-                        latest.sample_rate = rate;
-                        latest.fft_size = resolution as u32;
-                    }
+                    thread::sleep(Duration::from_millis(33));
                 }
-                thread::sleep(Duration::from_millis(33));
-            }
-        }).expect("could not start spectrum worker");
-        Self { frame, stop, worker: Some(worker) }
+            })
+            .expect("could not start spectrum worker");
+        Self {
+            frame,
+            stop,
+            worker: Some(worker),
+        }
     }
     pub fn snapshot(&self) -> SpectrumFrame {
         self.frame.read().map(|frame| *frame).unwrap_or_default()
@@ -216,7 +282,9 @@ impl SpectrumAnalyzer {
 impl Drop for SpectrumAnalyzer {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
-        if let Some(worker) = self.worker.take() { let _ = worker.join(); }
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
     }
 }
 
@@ -233,9 +301,15 @@ fn fft(real: &mut [f32], imag: &mut [f32]) {
     let mut reversed = 0usize;
     for index in 1..length {
         let mut bit = length >> 1;
-        while reversed & bit != 0 { reversed ^= bit; bit >>= 1; }
+        while reversed & bit != 0 {
+            reversed ^= bit;
+            bit >>= 1;
+        }
         reversed ^= bit;
-        if index < reversed { real.swap(index, reversed); imag.swap(index, reversed); }
+        if index < reversed {
+            real.swap(index, reversed);
+            imag.swap(index, reversed);
+        }
     }
     let mut size = 2;
     while size <= length {
@@ -263,17 +337,26 @@ fn fft(real: &mut [f32], imag: &mut [f32]) {
         size <<= 1;
     }
 }
-fn aggregate_bands(real: &[f32], imag: &[f32], sample_rate: u32, sensitivity_db: f32) -> [f32; SPECTRUM_BARS] {
+fn aggregate_bands(
+    real: &[f32],
+    imag: &[f32],
+    sample_rate: u32,
+    sensitivity_db: f32,
+) -> [f32; SPECTRUM_BARS] {
     let mut output = [0.0_f32; SPECTRUM_BARS];
     let fft_size = real.len();
     let rate = sample_rate.max(8_000) as f32;
     let max_frequency = MAX_FREQUENCY.min(rate * 0.49);
     let span = 192.0 + sensitivity_db.clamp(-24.0, 24.0);
     for (bar, level) in output.iter_mut().enumerate() {
-        let low = MIN_FREQUENCY * (max_frequency / MIN_FREQUENCY).powf(bar as f32 / SPECTRUM_BARS as f32);
-        let high = MIN_FREQUENCY * (max_frequency / MIN_FREQUENCY).powf((bar + 1) as f32 / SPECTRUM_BARS as f32);
+        let low =
+            MIN_FREQUENCY * (max_frequency / MIN_FREQUENCY).powf(bar as f32 / SPECTRUM_BARS as f32);
+        let high = MIN_FREQUENCY
+            * (max_frequency / MIN_FREQUENCY).powf((bar + 1) as f32 / SPECTRUM_BARS as f32);
         let start = ((low * fft_size as f32 / rate).floor() as usize).max(1);
-        let end = ((high * fft_size as f32 / rate).ceil() as usize).min(fft_size / 2).max(start);
+        let end = ((high * fft_size as f32 / rate).ceil() as usize)
+            .min(fft_size / 2)
+            .max(start);
         let mut magnitude = 0.0_f32;
         for bin in start..=end {
             magnitude = magnitude.max(real[bin].hypot(imag[bin]) * (4.0 / fft_size as f32));
@@ -286,20 +369,28 @@ fn aggregate_bands(real: &[f32], imag: &[f32], sample_rate: u32, sensitivity_db:
 
 #[cfg(test)]
 mod tests {
-    use super::{aggregate_bands, fft, prepare_fft, valid_fft_size, DEFAULT_FFT_SIZE, SPECTRUM_BARS};
+    use super::{
+        aggregate_bands, fft, prepare_fft, valid_fft_size, DEFAULT_FFT_SIZE, SPECTRUM_BARS,
+    };
     #[test]
     fn radix_two_fft_places_a_tone_in_the_expected_bin() {
         let mut samples = vec![0.0_f32; DEFAULT_FFT_SIZE];
         let target = 128usize;
         for (index, sample) in samples.iter_mut().enumerate() {
-            *sample = (std::f32::consts::TAU * target as f32 * index as f32 / DEFAULT_FFT_SIZE as f32).sin();
+            *sample = (std::f32::consts::TAU * target as f32 * index as f32
+                / DEFAULT_FFT_SIZE as f32)
+                .sin();
         }
         let mut real = vec![0.0; DEFAULT_FFT_SIZE];
         let mut imag = vec![0.0; DEFAULT_FFT_SIZE];
         prepare_fft(&samples, &mut real, &mut imag);
         fft(&mut real, &mut imag);
         let peak = (1..DEFAULT_FFT_SIZE / 2)
-            .max_by(|&left, &right| real[left].hypot(imag[left]).total_cmp(&real[right].hypot(imag[right])))
+            .max_by(|&left, &right| {
+                real[left]
+                    .hypot(imag[left])
+                    .total_cmp(&real[right].hypot(imag[right]))
+            })
             .unwrap();
         assert_eq!(peak, target);
     }
@@ -311,7 +402,9 @@ mod tests {
             real[128.min(size / 2 - 1)] = size as f32 * 0.25;
             let levels = aggregate_bands(&real, &imag, 48_000, 0.0);
             assert_eq!(levels.len(), SPECTRUM_BARS);
-            assert!(levels.iter().all(|value| value.is_finite() && (0.0..=1.0).contains(value)));
+            assert!(levels
+                .iter()
+                .all(|value| value.is_finite() && (0.0..=1.0).contains(value)));
             assert!(levels.iter().any(|value| *value > 0.0));
         }
     }
@@ -330,12 +423,15 @@ mod tests {
             ring.push(sample as f32);
         }
         assert!(ring.copy_latest(&mut target));
-        assert_eq!(target, [
-            (RING_SIZE + 1) as f32,
-            (RING_SIZE + 2) as f32,
-            (RING_SIZE + 3) as f32,
-            (RING_SIZE + 4) as f32,
-        ]);
+        assert_eq!(
+            target,
+            [
+                (RING_SIZE + 1) as f32,
+                (RING_SIZE + 2) as f32,
+                (RING_SIZE + 3) as f32,
+                (RING_SIZE + 4) as f32,
+            ]
+        );
     }
 
     #[test]

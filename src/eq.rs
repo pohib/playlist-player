@@ -689,8 +689,10 @@ where
         self.spectrum_post_sum += sample;
         if self.frame_position == 0 {
             let channel_scale = 1.0 / self.channels as f32;
-            self.spectrum.push_pre(self.spectrum_pre_sum * channel_scale);
-            self.spectrum.push_post(self.spectrum_post_sum * channel_scale);
+            self.spectrum
+                .push_pre(self.spectrum_pre_sum * channel_scale);
+            self.spectrum
+                .push_post(self.spectrum_post_sum * channel_scale);
         }
         Some(sample)
     }
