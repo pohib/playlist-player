@@ -395,7 +395,7 @@ impl AudioPlayer {
         self.sink = Sink::try_new(&self.output).context("could not create playback sink")?;
         self.sink.set_volume(self.volume);
         self.sink.set_speed(self.speed);
-        self.sink.append(self.eq.process(decoder));
+        self.sink.append(self.eq.process(decoder.convert_samples::<f32>()));
         self.sink.play();
         self.current_path = Some(path.to_path_buf());
         self.streaming_active = false;
