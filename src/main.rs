@@ -900,7 +900,8 @@ fn run_app() -> anyhow::Result<()> {
         let eq_player = audio_player.clone();
         window.on_eq_scale_changed(move |scale| {
             if let Some(window) = weak.upgrade() {
-                let settings = eq_player.as_ref()
+                let settings = eq_player
+                    .as_ref()
                     .map(|player| player.borrow().eq_controller().settings())
                     .unwrap_or_default();
                 let scale = scale.clamp(6, 24);

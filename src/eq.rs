@@ -151,7 +151,12 @@ impl EqSettings {
                         continue;
                     }
                     if self.solo_band.is_none()
-                        && matches!(band.filter_type, EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf)
+                        && matches!(
+                            band.filter_type,
+                            EqFilterType::Peaking
+                                | EqFilterType::LowShelf
+                                | EqFilterType::HighShelf
+                        )
                         && band.gain_db.abs() < 0.0001
                     {
                         continue;
@@ -167,7 +172,13 @@ impl EqSettings {
             }
             let x = progress * WIDTH;
             let y = HEIGHT * 0.5 - response_db.clamp(-scale, scale) / scale * (HEIGHT * 0.43);
-            let _ = write!(path, "{} {:.2} {:.2}", if point == 0 { "M" } else { "L" }, x, y);
+            let _ = write!(
+                path,
+                "{} {:.2} {:.2}",
+                if point == 0 { "M" } else { "L" },
+                x,
+                y
+            );
         }
         path.push_str(" L 1000 150 L 0 150 Z");
         path
@@ -504,7 +515,9 @@ fn biquad_magnitude_db(coefficients: Coefficients, frequency: f32, sample_rate: 
     let ni = -coefficients.b1 * sin - coefficients.b2 * sin2;
     let dr = 1.0 + coefficients.a1 * cos + coefficients.a2 * cos2;
     let di = -coefficients.a1 * sin - coefficients.a2 * sin2;
-    20.0 * (nr.hypot(ni) / dr.hypot(di).max(1.0e-12)).max(1.0e-12).log10()
+    20.0 * (nr.hypot(ni) / dr.hypot(di).max(1.0e-12))
+        .max(1.0e-12)
+        .log10()
 }
 
 const IDENTITY: Coefficients = Coefficients {
@@ -566,7 +579,10 @@ where
                 && !band.bypassed
                 && self.solo_band.is_none_or(|solo| solo == index)
                 && (self.solo_band == Some(index)
-                    || !matches!(band.filter_type, EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf)
+                    || !matches!(
+                        band.filter_type,
+                        EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf
+                    )
                     || band.gain_db.abs() >= 0.0001);
             if active && !self.active_bands[index] {
                 for channel in &mut self.states {
