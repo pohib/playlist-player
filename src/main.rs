@@ -761,7 +761,7 @@ fn run_app() -> anyhow::Result<()> {
                         let saved = report.downloaded.iter().filter(|downloaded| {
                             queue_track_metadata(&model, &playlist_id, &downloaded.track_id)
                                 .and_then(|track| track.get("localPath").and_then(serde_json::Value::as_str).map(str::to_owned))
-                                .is_some_and(|path| path == downloaded.path.to_string_lossy() && Path::new(&path).is_file())
+                                .is_some_and(|path| path == downloaded.path.to_string_lossy().as_ref() && Path::new(&path).is_file())
                         }).count();
                         if window.get_selected_playlist_id().as_str() == playlist_id {
                             refresh_window(&window, &model, Some(&playlist_id));
