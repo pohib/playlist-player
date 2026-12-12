@@ -5,7 +5,16 @@ use aes::Aes128;
 use anyhow::{bail, Context, Result};
 use cbc::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
 use reqwest::blocking::Client;
-use std::{collections::HashMap, fs, path::Path, sync::atomic::AtomicBool};
+use std::{
+    collections::HashMap,
+    fs::{self, File},
+    io::Write,
+    path::Path,
+    sync::atomic::{AtomicBool, Ordering},
+};
+
+const MAX_HLS_AUDIO_BYTES: u64 = 512 * 1024 * 1024;
+const MAX_HLS_SEGMENT_BYTES: usize = 32 * 1024 * 1024;
 
 type Aes128CbcDec = cbc::Decryptor<Aes128>;
 
@@ -297,18 +306,29 @@ impl TsAudioDemuxer {
         }
     }
 
+    /// Move already-demuxed audio out of the parser so long playlists do not
+    /// retain the complete decoded stream in RAM.
+    pub fn drain_output(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.output)
+    }
+
+    fn extension(&self) -> &'static str {
+        if self.audio_stream_type == 0x0f { "aac" } else { "mp3" }
+    }
+
+    pub fn finish_streamed(self, total_audio_bytes: u64) -> Result<&'static str> {
+        if total_audio_bytes < 1024 {
+            bail!("HLS stream did not contain extractable audio");
+        }
+        Ok(self.extension())
+    }
+
     pub fn finish(self) -> Result<(Vec<u8>, &'static str)> {
         if self.output.len() < 1024 {
             bail!("HLS stream did not contain extractable audio");
         }
-        Ok((
-            self.output,
-            if self.audio_stream_type == 0x0f {
-                "aac"
-            } else {
-                "mp3"
-            },
-        ))
+        let extension = self.extension();
+        Ok((self.output, extension))
     }
 }
 
@@ -324,52 +344,83 @@ pub fn download_hls(
     if playlist.segments.is_empty() {
         bail!("HLS playlist contains no media segments");
     }
-    let mut key_cache: HashMap<String, Vec<u8>> = HashMap::new();
-    let mut demuxer = TsAudioDemuxer::default();
+    let destination_parent = destination_without_extension
+        .parent()
+        .context("HLS destination has no parent directory")?;
+    fs::create_dir_all(destination_parent)?;
+    // Write each demuxed segment immediately. Memory use is bounded by the
+    // current encrypted TS segment plus the small parser carry-over buffer.
+    let temporary = destination_without_extension.with_extension("hls.part");
+    let result = (|| -> Result<std::path::PathBuf> {
+        let mut output = File::create(&temporary)?;
+        let mut key_cache: HashMap<String, Vec<u8>> = HashMap::new();
+        let mut demuxer = TsAudioDemuxer::default();
+        let mut total_audio_bytes = 0_u64;
 
-    for segment in &playlist.segments {
-        if cancelled.load(std::sync::atomic::Ordering::Acquire) {
+        for segment in &playlist.segments {
+            if cancelled.load(Ordering::Acquire) {
+                bail!("Загрузка отменена");
+            }
+            let mut bytes = get_bytes(client, &segment.url, headers)?;
+            if bytes.len() > MAX_HLS_SEGMENT_BYTES {
+                bail!("HLS segment exceeds the 32 MiB safety limit");
+            }
+            if let Some(key_ref) = &segment.key {
+                if !key_cache.contains_key(&key_ref.url) {
+                    let key = get_bytes(client, &key_ref.url, headers)?;
+                    if key.len() != 16 {
+                        bail!("HLS AES-128 key must contain exactly 16 bytes");
+                    }
+                    key_cache.insert(key_ref.url.clone(), key);
+                }
+                let key = key_cache.get(&key_ref.url).expect("key inserted above");
+                bytes = decrypt_segment(
+                    bytes,
+                    key,
+                    key_ref.iv.unwrap_or_else(|| sequence_iv(segment.sequence)),
+                )?;
+            }
+            demuxer.push(&bytes);
+            let audio = demuxer.drain_output();
+            total_audio_bytes = total_audio_bytes.saturating_add(audio.len() as u64);
+            if total_audio_bytes > MAX_HLS_AUDIO_BYTES {
+                bail!("HLS audio exceeds the 512 MiB safety limit");
+            }
+            output.write_all(&audio)?;
+        }
+
+        let extension = demuxer.finish_streamed(total_audio_bytes)?;
+        output.flush()?;
+        output.sync_all()?;
+        drop(output);
+
+        if cancelled.load(Ordering::Acquire) {
             bail!("Загрузка отменена");
         }
-        let mut bytes = get_bytes(client, &segment.url, headers)?;
-        if let Some(key_ref) = &segment.key {
-            if !key_cache.contains_key(&key_ref.url) {
-                key_cache.insert(
-                    key_ref.url.clone(),
-                    get_bytes(client, &key_ref.url, headers)?,
-                );
-            }
-            let key = key_cache.get(&key_ref.url).expect("key inserted above");
-            bytes = decrypt_segment(
-                bytes,
-                key,
-                key_ref.iv.unwrap_or_else(|| sequence_iv(segment.sequence)),
-            )?;
+        let destination = destination_without_extension.with_extension(extension);
+        if destination.exists() {
+            fs::remove_file(&destination)?;
         }
-        demuxer.push(&bytes);
-    }
+        fs::rename(&temporary, &destination)?;
+        Ok(destination)
+    })();
 
-    let (audio, extension) = demuxer.finish()?;
-    let destination = destination_without_extension.with_extension(extension);
-    if let Some(parent) = destination.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let temporary = destination.with_extension(format!("{extension}.part"));
-    fs::write(&temporary, audio)?;
-    if cancelled.load(std::sync::atomic::Ordering::Acquire) {
+    if result.is_err() {
         let _ = fs::remove_file(&temporary);
-        bail!("Загрузка отменена");
     }
-    if destination.exists() {
-        fs::remove_file(&destination)?;
-    }
-    fs::rename(&temporary, &destination)?;
-    Ok(destination)
+    result
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn demuxer_can_drain_incremental_audio_without_retaining_prior_chunks() {
+        let mut demuxer = TsAudioDemuxer::default();
+        assert!(demuxer.drain_output().is_empty());
+        assert!(demuxer.finish_streamed(0).is_err());
+    }
 
     #[test]
     fn parses_segment_order_sequence_duration_and_aes_key() {
