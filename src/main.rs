@@ -755,8 +755,14 @@ fn run_app() -> anyhow::Result<()> {
                     ProviderMediaEvent::PlaylistFinished { playlist_id, report } => {
                         // Progress events are sent before this terminal event on the
                         // same channel, so successful paths have already been persisted.
-                        let saved = report.downloaded.len();
                         let model = import_library.borrow();
+                        // Count only files still attached to live library entries;
+                        // tracks may have been removed while the background batch ran.
+                        let saved = report.downloaded.iter().filter(|downloaded| {
+                            queue_track_metadata(&model, &playlist_id, &downloaded.track_id)
+                                .and_then(|track| track.get("localPath").and_then(serde_json::Value::as_str).map(str::to_owned))
+                                .is_some_and(|path| path == downloaded.path.to_string_lossy() && Path::new(&path).is_file())
+                        }).count();
                         if window.get_selected_playlist_id().as_str() == playlist_id {
                             refresh_window(&window, &model, Some(&playlist_id));
                         }
@@ -1598,9 +1604,13 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_library_status("Сначала откройте плейлист".into());
                 return;
             }
+            // Reconcile the managed cache before starting network work. This closes
+            // the small crash window between finalizing an audio file and persisting
+            // its localPath in library.json.
+            let mut recovered = 0usize;
             let tracks = {
-                let model = library.borrow();
-                model
+                let mut model = library.borrow_mut();
+                let candidates = model
                     .all()
                     .iter()
                     .find(|playlist| {
@@ -1610,28 +1620,66 @@ fn run_app() -> anyhow::Result<()> {
                     .and_then(|playlist| playlist.get("tracks"))
                     .and_then(serde_json::Value::as_array)
                     .map(|tracks| {
-                        tracks
-                            .iter()
-                            .filter(|track| {
-                                matches!(
-                                    track.get("source").and_then(serde_json::Value::as_str),
-                                    Some("vk" | "yandex")
-                                )
-                            })
-                            .filter(|track| {
-                                let path =
-                                    track.get("localPath").and_then(serde_json::Value::as_str);
-                                !path.is_some_and(|path| Path::new(path).is_file())
-                            })
+                        tracks.iter()
+                            .filter(|track| matches!(
+                                track.get("source").and_then(serde_json::Value::as_str),
+                                Some("vk" | "yandex")
+                            ))
                             .cloned()
                             .collect::<Vec<_>>()
                     })
-                    .unwrap_or_default()
+                    .unwrap_or_default();
+
+                let mut pending = Vec::new();
+                let mut changed = false;
+                for track in candidates {
+                    let Some(track_id) = track.get("id").and_then(serde_json::Value::as_str) else {
+                        continue;
+                    };
+                    let existing = track.get("localPath")
+                        .and_then(serde_json::Value::as_str)
+                        .is_some_and(|path| Path::new(path).is_file());
+                    if existing {
+                        continue;
+                    }
+                    match playlist_player_native::download::recover_download_path(
+                        &root, &playlist_id, track_id
+                    ) {
+                        Ok(Some(path)) => {
+                            if model.set_downloaded_path(
+                                &playlist_id, track_id, &path.to_string_lossy(), None
+                            ) {
+                                recovered += 1;
+                                changed = true;
+                            } else {
+                                pending.push(track);
+                            }
+                        }
+                        Ok(None) | Err(_) => pending.push(track),
+                    }
+                }
+                if changed {
+                    persist(&model, &data_dir);
+                }
+                pending
             };
             if tracks.is_empty() {
-                window
-                    .set_library_status("В плейлисте нет онлайн-треков, требующих загрузки".into());
+                let status = if recovered > 0 {
+                    format!("Восстановлено из кэша {recovered} треков; новых загрузок не требуется")
+                } else {
+                    "В плейлисте нет онлайн-треков, требующих загрузки".to_owned()
+                };
+                window.set_library_status(status.into());
+                if recovered > 0 {
+                    let model = library.borrow();
+                    refresh_window(&window, &model, Some(&playlist_id));
+                }
                 return;
+            }
+            if recovered > 0 {
+                window.set_library_status(
+                    format!("Восстановлено из кэша {recovered} треков; загружаем ещё {}…", tracks.len()).into()
+                );
             }
             let cancellation = playlist_player_native::download::DownloadCancellation::default();
             *cancellation_slot.borrow_mut() = Some(cancellation.clone());
