@@ -458,11 +458,7 @@ mod tests {
 
     #[test]
     fn direct_transfer_reports_throttled_progress_before_eof() {
-        use std::{
-            io::Write,
-            net::TcpListener,
-            thread,
-        };
+        use std::{io::Write, net::TcpListener, thread};
 
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
@@ -490,12 +486,9 @@ mod tests {
         let destination = temp.path().join("transfer.part");
         let cancellation = DownloadCancellation::default();
         let mut updates = Vec::new();
-        let written = write_response(
-            &mut response,
-            &destination,
-            &cancellation,
-            &mut |bytes| updates.push(bytes),
-        )
+        let written = write_response(&mut response, &destination, &cancellation, &mut |bytes| {
+            updates.push(bytes)
+        })
         .unwrap();
 
         server.join().unwrap();
