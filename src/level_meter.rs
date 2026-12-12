@@ -130,7 +130,6 @@ impl LevelMeterAnalyzer {
                             let mut sample_peak = 0.0_f32;
                             let mut true_peak = 0.0_f32;
                             for (index, &sample) in samples.iter().enumerate() {
-                                let sample = sample.clamp(-1.0, 1.0);
                                 square_sum += (sample as f64) * (sample as f64);
                                 sample_peak = sample_peak.max(sample.abs());
                                 if index >= 6 && index + 6 < samples.len() {
