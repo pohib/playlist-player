@@ -139,35 +139,51 @@ impl EqSettings {
         let scale = finite_or(scale_db, 18.0).clamp(6.0, 24.0);
         let sample_rate = 48_000.0_f32;
         let max_frequency = 20_000.0_f32.min(sample_rate * 0.49);
+
+        // Filter coefficients depend only on the current controls, not on the
+        // sampled frequency. Build them once instead of recalculating 192 times.
+        let mut coefficients = [IDENTITY; MAX_EQ_BANDS];
+        let mut active = [false; MAX_EQ_BANDS];
+        if self.enabled {
+            for (index, band) in self.bands.iter().enumerate() {
+                if band.bypassed || self.solo_band.is_some_and(|solo| solo != index) {
+                    continue;
+                }
+                if self.solo_band.is_none()
+                    && matches!(
+                        band.filter_type,
+                        EqFilterType::Peaking
+                            | EqFilterType::LowShelf
+                            | EqFilterType::HighShelf
+                    )
+                    && band.gain_db.abs() < 0.0001
+                {
+                    continue;
+                }
+                let filter_type = if self.solo_band == Some(index) {
+                    EqFilterType::BandPass
+                } else {
+                    band.filter_type
+                };
+                coefficients[index] = biquad_coefficients(sample_rate, *band, filter_type);
+                active[index] = true;
+            }
+        }
+
         let mut path = String::with_capacity(POINTS * 24 + 32);
         use std::fmt::Write as _;
         for point in 0..POINTS {
             let progress = point as f32 / (POINTS - 1) as f32;
             let frequency = 20.0 * (max_frequency / 20.0).powf(progress);
+            let omega = std::f32::consts::TAU * frequency / sample_rate;
+            let (sin, cos) = omega.sin_cos();
+            let cos2 = cos * cos - sin * sin;
+            let sin2 = 2.0 * cos * sin;
             let mut response_db = self.output_gain_db.clamp(-18.0, 18.0);
-            if self.enabled {
-                for (index, band) in self.bands.iter().enumerate() {
-                    if band.bypassed || self.solo_band.is_some_and(|solo| solo != index) {
-                        continue;
-                    }
-                    if self.solo_band.is_none()
-                        && matches!(
-                            band.filter_type,
-                            EqFilterType::Peaking
-                                | EqFilterType::LowShelf
-                                | EqFilterType::HighShelf
-                        )
-                        && band.gain_db.abs() < 0.0001
-                    {
-                        continue;
-                    }
-                    let filter_type = if self.solo_band == Some(index) {
-                        EqFilterType::BandPass
-                    } else {
-                        band.filter_type
-                    };
-                    let coefficients = biquad_coefficients(sample_rate, *band, filter_type);
-                    response_db += biquad_magnitude_db(coefficients, frequency, sample_rate);
+            for index in 0..MAX_EQ_BANDS {
+                if active[index] {
+                    response_db +=
+                        biquad_magnitude_db(coefficients[index], cos, sin, cos2, sin2);
                 }
             }
             let x = progress * WIDTH;
@@ -506,11 +522,13 @@ fn biquad_coefficients(sample_rate: f32, band: EqBand, filter_type: EqFilterType
     }
 }
 
-fn biquad_magnitude_db(coefficients: Coefficients, frequency: f32, sample_rate: f32) -> f32 {
-    let omega = std::f32::consts::TAU * frequency / sample_rate;
-    let (sin, cos) = omega.sin_cos();
-    let cos2 = cos * cos - sin * sin;
-    let sin2 = 2.0 * cos * sin;
+fn biquad_magnitude_db(
+    coefficients: Coefficients,
+    cos: f32,
+    sin: f32,
+    cos2: f32,
+    sin2: f32,
+) -> f32 {
     let nr = coefficients.b0 + coefficients.b1 * cos + coefficients.b2 * cos2;
     let ni = -coefficients.b1 * sin - coefficients.b2 * sin2;
     let dr = 1.0 + coefficients.a1 * cos + coefficients.a2 * cos2;
@@ -533,7 +551,8 @@ pub struct EqSource<S> {
     source: S,
     controller: EqController,
     coefficients: [Coefficients; MAX_EQ_BANDS],
-    active_bands: [bool; MAX_EQ_BANDS],
+    active_indices: [usize; MAX_EQ_BANDS],
+    active_count: usize,
     states: [[FilterState; MAX_EQ_BANDS]; MAX_CHANNELS],
     channels: usize,
     frame_position: usize,
@@ -555,7 +574,8 @@ where
             source,
             controller,
             coefficients: [IDENTITY; MAX_EQ_BANDS],
-            active_bands: [false; MAX_EQ_BANDS],
+            active_indices: [0; MAX_EQ_BANDS],
+            active_count: 0,
             states: [[FilterState::default(); MAX_EQ_BANDS]; MAX_CHANNELS],
             channels,
             frame_position: 0,
@@ -573,6 +593,7 @@ where
         self.enabled = settings.enabled;
         self.output_gain = 10.0_f32.powf(settings.output_gain_db.clamp(-18.0, 18.0) / 20.0);
         self.solo_band = settings.solo_band.filter(|index| *index < MAX_EQ_BANDS);
+        self.active_count = 0;
         for index in 0..MAX_EQ_BANDS {
             let band = settings.bands[index];
             let active = settings.enabled
@@ -584,12 +605,16 @@ where
                         EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf
                     )
                     || band.gain_db.abs() >= 0.0001);
-            if active && !self.active_bands[index] {
+            let was_active = self.active_indices[..self.active_count].contains(&index);
+            if active && !was_active {
                 for channel in &mut self.states {
                     channel[index] = FilterState::default();
                 }
             }
-            self.active_bands[index] = active;
+            if active {
+                self.active_indices[self.active_count] = index;
+                self.active_count += 1;
+            }
             let filter_type = if self.solo_band == Some(index) {
                 EqFilterType::BandPass
             } else {
@@ -633,10 +658,9 @@ where
         self.frame_position = (self.frame_position + 1) % self.channels;
         let mut sample = input;
         if self.enabled {
-            for index in 0..MAX_EQ_BANDS {
-                if self.active_bands[index] {
-                    sample = self.states[channel][index].process(sample, self.coefficients[index]);
-                }
+            for active_position in 0..self.active_count {
+                let index = self.active_indices[active_position];
+                sample = self.states[channel][index].process(sample, self.coefficients[index]);
             }
         }
         if (self.output_gain - 1.0).abs() > 0.0001 {
@@ -690,7 +714,7 @@ mod tests {
     fn flat_default_skips_all_filter_stages_in_audio_hot_path() {
         let controller = EqController::default();
         let source = controller.process(SamplesBuffer::new(2, 48_000, vec![0.1; 16]));
-        assert_eq!(source.active_bands, [false; MAX_EQ_BANDS]);
+        assert_eq!(source.active_count, 0);
     }
 
     #[test]
