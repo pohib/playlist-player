@@ -1028,6 +1028,13 @@ fn run_app() -> anyhow::Result<()> {
             .spectrum_capture()
             .start_analyzer()
     });
+    let level_meter_analyzer = audio_player.as_ref().map(|player| {
+        player
+            .borrow()
+            .eq_controller()
+            .level_meter_capture()
+            .start_analyzer()
+    });
     let pending_import = Rc::new(RefCell::new(None::<PendingImport>));
     let import_busy = Rc::new(RefCell::new(false));
     let (import_tx, import_rx) =
@@ -2942,7 +2949,7 @@ fn run_app() -> anyhow::Result<()> {
     }
 
     let spectrum_timer = slint::Timer::default();
-    if let Some(analyzer) = spectrum_analyzer {
+    if let (Some(analyzer), Some(meter)) = (spectrum_analyzer, level_meter_analyzer) {
         let weak = window.as_weak();
         spectrum_timer.start(
             slint::TimerMode::Repeated,
@@ -2957,6 +2964,16 @@ fn run_app() -> anyhow::Result<()> {
                 };
                 window.set_spectrum_levels(ModelRc::new(VecModel::from(levels.to_vec())));
                 window.set_spectrum_peaks(ModelRc::new(VecModel::from(peaks.to_vec())));
+                let levels = meter.snapshot();
+                let (pre, post) = (levels.pre_eq, levels.post_eq);
+                window.set_meter_pre_left(format!("{:.1} dBFS · TP {:.1}", pre.left.rms_dbfs, pre.left.true_peak_dbtp).into());
+                window.set_meter_pre_right(format!("{:.1} dBFS · TP {:.1}", pre.right.rms_dbfs, pre.right.true_peak_dbtp).into());
+                window.set_meter_post_left(format!("{:.1} dBFS · TP {:.1}", post.left.rms_dbfs, post.left.true_peak_dbtp).into());
+                window.set_meter_post_right(format!("{:.1} dBFS · TP {:.1}", post.right.rms_dbfs, post.right.true_peak_dbtp).into());
+                window.set_meter_pre_l((pre.left.rms_dbfs / 60.0 + 1.0).clamp(0.0, 1.0));
+                window.set_meter_pre_r((pre.right.rms_dbfs / 60.0 + 1.0).clamp(0.0, 1.0));
+                window.set_meter_post_l((post.left.rms_dbfs / 60.0 + 1.0).clamp(0.0, 1.0));
+                window.set_meter_post_r((post.right.rms_dbfs / 60.0 + 1.0).clamp(0.0, 1.0));
             },
         );
     }
