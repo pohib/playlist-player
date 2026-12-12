@@ -1,0 +1,273 @@
+//! Growing, seekable disk spool for network-backed audio decoding.
+//!
+//! Network producers append bounded chunks to disk while Symphonia consumes
+//! the same file through a blocking reader on its decoder thread. Temporary
+//! lack of bytes waits on a condition variable; EOF is visible only after the
+//! producer explicitly finishes. The audio callback never touches this type.
+
+use std::{
+    fs::{File, OpenOptions},
+    io::{self, Read, Seek, SeekFrom, Write},
+    path::Path,
+    sync::{Arc, Condvar, Mutex},
+};
+
+struct SpoolState {
+    file: File,
+    written: u64,
+    finished: bool,
+    cancelled: bool,
+}
+
+struct SharedSpool {
+    state: Mutex<SpoolState>,
+    changed: Condvar,
+}
+
+/// A single-writer growing file that can be read before the download completes.
+#[derive(Clone)]
+pub struct GrowingSpool {
+    shared: Arc<SharedSpool>,
+}
+
+impl GrowingSpool {
+    /// Create or truncate a private temporary spool file.
+    pub fn create(path: &Path) -> io::Result<Self> {
+        let file = OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .read(true)
+            .write(true)
+            .open(path)?;
+        Ok(Self {
+            shared: Arc::new(SharedSpool {
+                state: Mutex::new(SpoolState {
+                    file,
+                    written: 0,
+                    finished: false,
+                    cancelled: false,
+                }),
+                changed: Condvar::new(),
+            }),
+        })
+    }
+
+    /// Obtain a seekable reader for the decoder worker.
+    pub fn reader(&self) -> GrowingReader {
+        GrowingReader {
+            shared: Arc::clone(&self.shared),
+            cursor: 0,
+        }
+    }
+
+    /// Append one network chunk and wake readers waiting at the growing edge.
+    pub fn append(&self, bytes: &[u8]) -> io::Result<()> {
+        if bytes.is_empty() {
+            return Ok(());
+        }
+        let mut state = self.lock_state()?;
+        if state.finished || state.cancelled {
+            return Err(io::Error::new(
+                io::ErrorKind::BrokenPipe,
+                "growing audio spool is already closed",
+            ));
+        }
+        state.file.seek(SeekFrom::Start(state.written))?;
+        state.file.write_all(bytes)?;
+        state.written = state.written.saturating_add(bytes.len() as u64);
+        self.shared.changed.notify_all();
+        Ok(())
+    }
+
+    /// Mark the producer's successful EOF. Readers drain remaining bytes then
+    /// receive ordinary EOF.
+    pub fn finish(&self) -> io::Result<()> {
+        let mut state = self.lock_state()?;
+        if !state.cancelled {
+            state.file.flush()?;
+            state.finished = true;
+        }
+        self.shared.changed.notify_all();
+        Ok(())
+    }
+
+    /// Abort the producer and wake any decoder blocked waiting for more bytes.
+    pub fn cancel(&self) -> io::Result<()> {
+        let mut state = self.lock_state()?;
+        state.cancelled = true;
+        self.shared.changed.notify_all();
+        Ok(())
+    }
+
+    pub fn bytes_written(&self) -> io::Result<u64> {
+        Ok(self.lock_state()?.written)
+    }
+
+    pub fn is_finished(&self) -> io::Result<bool> {
+        Ok(self.lock_state()?.finished)
+    }
+
+    fn lock_state(&self) -> io::Result<std::sync::MutexGuard<'_, SpoolState>> {
+        self.shared
+            .state
+            .lock()
+            .map_err(|_| io::Error::other("growing audio spool lock poisoned"))
+    }
+}
+
+/// Independent cursor over a growing spool. Reads block only the caller's
+/// decoder thread when it reaches bytes that have not arrived yet.
+pub struct GrowingReader {
+    shared: Arc<SharedSpool>,
+    cursor: u64,
+}
+
+impl Read for GrowingReader {
+    fn read(&mut self, output: &mut [u8]) -> io::Result<usize> {
+        if output.is_empty() {
+            return Ok(0);
+        }
+
+        let mut state = self
+            .shared
+            .state
+            .lock()
+            .map_err(|_| io::Error::other("growing audio spool lock poisoned"))?;
+
+        while self.cursor >= state.written && !state.finished && !state.cancelled {
+            state = self
+                .shared
+                .changed
+                .wait(state)
+                .map_err(|_| io::Error::other("growing audio spool lock poisoned"))?;
+        }
+
+        if state.cancelled {
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "growing audio spool was cancelled",
+            ));
+        }
+        if self.cursor >= state.written {
+            return Ok(0);
+        }
+
+        let available = (state.written - self.cursor).min(output.len() as u64) as usize;
+        state.file.seek(SeekFrom::Start(self.cursor))?;
+        let read = state.file.read(&mut output[..available])?;
+        self.cursor = self.cursor.saturating_add(read as u64);
+        Ok(read)
+    }
+}
+
+impl Seek for GrowingReader {
+    fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
+        let state = self
+            .shared
+            .state
+            .lock()
+            .map_err(|_| io::Error::other("growing audio spool lock poisoned"))?;
+        let target = match position {
+            SeekFrom::Start(offset) => offset as i128,
+            SeekFrom::Current(offset) => self.cursor as i128 + offset as i128,
+            SeekFrom::End(offset) => state.written as i128 + offset as i128,
+        };
+        if target < 0 || target > state.written as i128 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "cannot seek outside the downloaded audio prefix",
+            ));
+        }
+        self.cursor = target as u64;
+        Ok(self.cursor)
+    }
+}
+
+impl symphonia::core::io::MediaSource for GrowingReader {
+    fn is_seekable(&self) -> bool {
+        true
+    }
+
+    fn byte_len(&self) -> Option<u64> {
+        let state = self.shared.state.lock().ok()?;
+        state.finished.then_some(state.written)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{sync::mpsc, thread, time::Duration};
+
+    #[test]
+    fn reader_waits_for_appended_bytes_and_only_then_observes_eof() {
+        let directory = tempfile::tempdir().unwrap();
+        let spool = GrowingSpool::create(&directory.path().join("track.part")).unwrap();
+        let mut reader = spool.reader();
+        let producer = spool.clone();
+        let (started_tx, started_rx) = mpsc::channel();
+
+        let worker = thread::spawn(move || {
+            started_tx.send(()).unwrap();
+            thread::sleep(Duration::from_millis(20));
+            producer.append(b"audio").unwrap();
+            producer.finish().unwrap();
+        });
+
+        started_rx.recv().unwrap();
+        let mut bytes = [0_u8; 8];
+        assert_eq!(reader.read(&mut bytes).unwrap(), 5);
+        assert_eq!(&bytes[..5], b"audio");
+        assert_eq!(reader.read(&mut bytes).unwrap(), 0);
+        worker.join().unwrap();
+    }
+
+    #[test]
+    fn reader_can_seek_within_downloaded_prefix() {
+        let directory = tempfile::tempdir().unwrap();
+        let spool = GrowingSpool::create(&directory.path().join("track.part")).unwrap();
+        spool.append(b"012345").unwrap();
+        let mut reader = spool.reader();
+        let mut bytes = [0_u8; 3];
+        assert_eq!(reader.read(&mut bytes).unwrap(), 3);
+        assert_eq!(&bytes, b"012");
+        assert_eq!(reader.seek(SeekFrom::Start(1)).unwrap(), 1);
+        assert_eq!(reader.read(&mut bytes).unwrap(), 3);
+        assert_eq!(&bytes, b"123");
+        assert!(reader.seek(SeekFrom::Start(7)).is_err());
+    }
+
+    #[test]
+    fn cancellation_wakes_reader_and_prevents_further_appends() {
+        let directory = tempfile::tempdir().unwrap();
+        let spool = GrowingSpool::create(&directory.path().join("track.part")).unwrap();
+        let mut reader = spool.reader();
+        spool.cancel().unwrap();
+        assert_eq!(
+            reader.read(&mut [0_u8; 1]).unwrap_err().kind(),
+            io::ErrorKind::Interrupted
+        );
+        assert_eq!(
+            spool.append(b"late").unwrap_err().kind(),
+            io::ErrorKind::BrokenPipe
+        );
+    }
+
+    #[test]
+    fn media_source_length_is_unknown_until_finish() {
+        let directory = tempfile::tempdir().unwrap();
+        let spool = GrowingSpool::create(&directory.path().join("track.part")).unwrap();
+        let reader = spool.reader();
+        assert_eq!(
+            symphonia::core::io::MediaSource::byte_len(&reader),
+            None
+        );
+        spool.append(b"abc").unwrap();
+        spool.finish().unwrap();
+        let reader = spool.reader();
+        assert_eq!(
+            symphonia::core::io::MediaSource::byte_len(&reader),
+            Some(3)
+        );
+    }
+}
