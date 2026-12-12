@@ -98,9 +98,9 @@ Local file/folder import and embedded cover management have a first native imple
 | Авторизация | Анонимная web/API-сессия | OAuth Device Flow + Windows Credential Manager |
 | Обновление токена | Анонимный токен обновляется клиентом по сроку | Refresh token поддержан |
 | Получение URL потока | API audio streams + web reload fallback | Authenticated download-info + signed MP3 URL |
-| Воспроизведение потока в native audio engine | Download-before-play через native AudioPlayer | Download-before-play через native AudioPlayer |
+| Воспроизведение потока в native audio engine | Direct/HLS streaming через Symphonia + Rodio; offline-кэш пишется параллельно | Direct/HLS streaming через Symphonia + Rodio; offline-кэш пишется параллельно |
 | Загрузка | Одиночная и пакетная загрузка с прогрессом/отменой | Одиночная и пакетная загрузка с прогрессом/отменой |
-| HLS | Общий AES-128/MPEG-TS download path | Общий AES-128/MPEG-TS download path |
+| HLS | AES-128/MPEG-TS demux with growing-spool playback and concurrent offline caching | AES-128/MPEG-TS demux with growing-spool playback and concurrent offline caching |
 | Прогресс/отмена в UI и запись в библиотеку | Промежуточный байтовый прогресс прямых потоков; single-track download сохраняет localPath | Подключено для плейлистов; single-track download сохраняет localPath |
 
 VK profile/audio-wall import intentionally remains unsupported to match the product's link-only scope: individual tracks and public playlists only.
@@ -110,16 +110,10 @@ Provider playback currently downloads the selected item before starting the nati
 
 ### Native streaming playback foundation
 
-The network-to-decoder bridge now has a growing seekable disk spool. A producer
-can append response chunks while a Symphonia reader consumes the available
-prefix; reaching the current end waits on a condition variable instead of
-reporting premature EOF. The reader supports backward seeks within downloaded
-bytes (needed by container probing), exposes the final byte length only after
-the producer finishes, and wakes immediately on cancellation. The spool is
-disk-backed, so response size does not grow the application's RAM footprint.
-This is a reusable transport primitive; direct/HLS provider playback still
-needs to be connected to it and to the Slint event lifecycle.
+The network-to-decoder bridge uses a growing seekable disk spool. Direct HTTP audio bytes and HLS-demuxed MPEG audio are appended while Symphonia consumes the available prefix; reads at the current end wait on a condition variable instead of reporting premature EOF. The reader supports backward seeks within the downloaded prefix for container probing, exposes final length only after completion, and wakes on cancellation. The spool is disk-backed, so response size does not increase application RAM usage.
 
-The native audio layer now includes a Symphonia-backed streaming source. Encoded input is decoded on a dedicated worker and PCM is passed to Rodio through a bounded eight-packet queue. The Rodio callback never waits for the decoder: temporary queue starvation yields silence, and the source ends only after the decoder worker closes its sender and queued samples drain. Decoder failures are captured separately from the audio callback. AudioPlayer can now accept this source without a finalized local path.
+The native audio layer decodes encoded input on a dedicated worker and passes PCM to Rodio through a bounded eight-chunk queue (256 KiB maximum queued PCM). The Rodio callback never waits for the decoder. Temporary starvation is reported to the player, which pauses the sink and resumes when data arrives so the playback clock does not run ahead during network stalls. Decoder failures are surfaced through the UI lifecycle monitor. Container signatures are used when providers/CDNs send generic MIME types; provider duration metadata fills missing container duration.
 
-This is the decoder/output foundation, not yet end-to-end provider streaming: provider resolution and the existing download/cache path still need a growing seekable network spool, cancellation ownership, and UI event integration before VK/Yandex playback can begin before the complete file has downloaded.
+VK and Yandex direct streams and HLS playlists now begin playback before the complete track has downloaded. Direct transfers and HLS segment demux run concurrently with durable offline-cache writes; each path emits byte progress and supports cancellation. Cache replacement preserves the previous complete offline file if the new rename fails. If streaming setup or format probing fails, the established complete-download path remains available as a fallback.
+
+Remaining audio work is explicit: provider-stream seeking is not yet implemented (the current seek path is fully supported for finalized local files), playback-speed control and Windows media-session/hotkey integration remain, and the EQ/FFT/visualizer panel is still a UI shell rather than an active DSP pipeline. These items must be completed and tested before declaring audio/player parity with Electron.
