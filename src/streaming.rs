@@ -1,0 +1,261 @@
+//! Bounded, background Symphonia decoding for network-backed playback.
+//!
+//! The decoder runs away from Rodio's audio callback. A small synchronous
+//! channel caps queued PCM memory; temporary starvation produces silence
+//! rather than blocking the device thread.
+
+use anyhow::{Context, Result};
+use rodio::Source;
+use std::{
+    collections::VecDeque,
+    io::{Read, Seek},
+    sync::{
+        mpsc::{self, Receiver, SyncSender, TryRecvError},
+        Arc, Mutex,
+    },
+    thread,
+    time::Duration,
+};
+use symphonia::core::{
+    audio::SampleBuffer,
+    codecs::DecoderOptions,
+    errors::Error as SymphoniaError,
+    formats::FormatOptions,
+    io::{MediaSourceStream, MediaSourceStreamOptions},
+    meta::MetadataOptions,
+    probe::Hint,
+};
+
+const PCM_QUEUE_CHUNKS: usize = 8;
+
+/// Maximum number of decoded samples held in the channel, excluding the
+/// current packet being decoded and the packet currently consumed by Rodio.
+pub const PCM_QUEUE_CAPACITY_CHUNKS: usize = PCM_QUEUE_CHUNKS;
+
+pub struct StreamingSource {
+    receiver: Receiver<Vec<f32>>,
+    current: VecDeque<f32>,
+    channels: u16,
+    sample_rate: u32,
+    finished: bool,
+    decoder_error: Arc<Mutex<Option<String>>>,
+}
+
+impl StreamingSource {
+    /// Start decoding an encoded, seekable stream on a dedicated worker.
+    ///
+    /// The reader may be a local file, a bounded spool reader, or a reader
+    /// backed by a network download worker. It must not perform network I/O
+    /// from Rodio's callback thread.
+    pub fn from_reader<R>(reader: R) -> Result<Self>
+    where
+        R: Read + Seek + Send + 'static,
+    {
+        let media = MediaSourceStream::new(
+            Box::new(reader),
+            MediaSourceStreamOptions::default(),
+        );
+        let probed = symphonia::default::get_probe()
+            .format(
+                &Hint::new(),
+                media,
+                &FormatOptions::default(),
+                &MetadataOptions::default(),
+            )
+            .context("Не удалось определить формат аудиопотока")?;
+        let mut format = probed.format;
+        let track = format
+            .default_track()
+            .context("В аудиопотоке отсутствует основной трек")?;
+        let track_id = track.id;
+        let channels = track
+            .codec_params
+            .channels
+            .context("В аудиопотоке не указано число каналов")?
+            .count() as u16;
+        let sample_rate = track
+            .codec_params
+            .sample_rate
+            .context("В аудиопотоке не указана частота дискретизации")?;
+        let mut decoder = symphonia::default::get_codecs()
+            .make(&track.codec_params, &DecoderOptions::default())
+            .context("Не удалось создать аудиодекодер")?;
+
+        let (sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
+        let decoder_error = Arc::new(Mutex::new(None));
+        let worker_error = Arc::clone(&decoder_error);
+
+        thread::Builder::new()
+            .name("playlist-audio-decoder".into())
+            .spawn(move || {
+                let decode_result = decode_packets(
+                    &mut *format,
+                    &mut *decoder,
+                    track_id,
+                    sender,
+                );
+                if let Err(error) = decode_result {
+                    if let Ok(mut slot) = worker_error.lock() {
+                        *slot = Some(format!("{error:#}"));
+                    }
+                }
+            })
+            .context("Не удалось запустить фоновый аудиодекодер")?;
+
+        Ok(Self {
+            receiver,
+            current: VecDeque::new(),
+            channels,
+            sample_rate,
+            finished: false,
+            decoder_error,
+        })
+    }
+
+    /// Returns an asynchronous decoder failure after queued PCM has drained.
+    pub fn take_decoder_error(&self) -> Option<String> {
+        self.decoder_error.lock().ok()?.take()
+    }
+
+    fn refill(&mut self) -> bool {
+        if self.finished {
+            return false;
+        }
+        match self.receiver.try_recv() {
+            Ok(samples) => {
+                self.current.extend(samples);
+                true
+            }
+            Err(TryRecvError::Empty) => {
+                // A zero sample is emitted by next(); never wait on the
+                // decoder or network worker from the real-time audio thread.
+                true
+            }
+            Err(TryRecvError::Disconnected) => {
+                self.finished = true;
+                false
+            }
+        }
+    }
+
+    #[cfg(test)]
+    fn from_parts(receiver: Receiver<Vec<f32>>, channels: u16, sample_rate: u32) -> Self {
+        Self {
+            receiver,
+            current: VecDeque::new(),
+            channels,
+            sample_rate,
+            finished: false,
+            decoder_error: Arc::new(Mutex::new(None)),
+        }
+    }
+}
+
+fn decode_packets(
+    format: &mut dyn symphonia::core::formats::FormatReader,
+    decoder: &mut dyn symphonia::core::codecs::Decoder,
+    track_id: u32,
+    sender: SyncSender<Vec<f32>>,
+) -> Result<()> {
+    loop {
+        let packet = match format.next_packet() {
+            Ok(packet) => packet,
+            Err(SymphoniaError::IoError(error))
+                if error.kind() == std::io::ErrorKind::UnexpectedEof =>
+            {
+                break;
+            }
+            Err(SymphoniaError::ResetRequired) => {
+                anyhow::bail!("Аудиопоток потребовал сброса декодера");
+            }
+            Err(error) => return Err(error).context("Ошибка чтения аудиопакета"),
+        };
+        if packet.track_id() != track_id {
+            continue;
+        }
+        let decoded = match decoder.decode(&packet) {
+            Ok(decoded) => decoded,
+            Err(SymphoniaError::DecodeError(_)) => continue,
+            Err(error) => return Err(error).context("Ошибка декодирования аудиопакета"),
+        };
+        let mut samples =
+            SampleBuffer::<f32>::new(decoded.capacity() as u64, *decoded.spec());
+        samples.copy_interleaved_ref(decoded);
+        if sender.send(samples.samples().to_vec()).is_err() {
+            // The player has switched tracks or stopped. Do not keep decoding
+            // data that can no longer be consumed.
+            break;
+        }
+    }
+    Ok(())
+}
+
+impl Iterator for StreamingSource {
+    type Item = f32;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if let Some(sample) = self.current.pop_front() {
+            return Some(sample);
+        }
+        if !self.refill() {
+            return None;
+        }
+        self.current.pop_front().or(Some(0.0))
+    }
+}
+
+impl Source for StreamingSource {
+    fn current_frame_len(&self) -> Option<usize> {
+        None
+    }
+
+    fn channels(&self) -> u16 {
+        self.channels
+    }
+
+    fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    fn total_duration(&self) -> Option<Duration> {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+
+    #[test]
+    fn bounded_queue_reports_capacity_and_stream_format() {
+        let (sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
+        let source = StreamingSource::from_parts(receiver, 2, 48_000);
+        assert_eq!(source.channels(), 2);
+        assert_eq!(source.sample_rate(), 48_000);
+        assert_eq!(PCM_QUEUE_CAPACITY_CHUNKS, 8);
+        drop(sender);
+    }
+
+    #[test]
+    fn temporary_decoder_starvation_emits_silence_without_ending_source() {
+        let (sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
+        let mut source = StreamingSource::from_parts(receiver, 2, 44_100);
+        assert_eq!(source.next(), Some(0.0));
+        sender.send(vec![0.25, -0.25]).unwrap();
+        assert_eq!(source.next(), Some(0.25));
+        assert_eq!(source.next(), Some(-0.25));
+        assert_eq!(source.next(), Some(0.0));
+    }
+
+    #[test]
+    fn source_ends_only_after_sender_disconnects_and_queue_drains() {
+        let (sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
+        let mut source = StreamingSource::from_parts(receiver, 1, 44_100);
+        sender.send(vec![0.5, 0.75]).unwrap();
+        drop(sender);
+        assert_eq!(source.next(), Some(0.5));
+        assert_eq!(source.next(), Some(0.75));
+        assert_eq!(source.next(), None);
+    }
+}
