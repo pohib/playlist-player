@@ -1,7 +1,7 @@
 //! Direct provider streaming into a growing disk spool and offline cache.
 //!
-//! HLS deliberately remains on the established segment downloader. This
-//! module handles only direct audio responses with a supported Content-Type.
+//! Direct responses and HLS are streamed into a growing disk spool while a
+//! durable offline cache is written in parallel.
 
 use anyhow::{bail, Context, Result};
 use std::{
@@ -35,6 +35,16 @@ pub struct ProviderStreamSession {
     _spool_path: PathBuf,
 }
 
+struct HlsStreamRequest {
+    url: String,
+    headers: std::collections::HashMap<String, String>,
+    root: PathBuf,
+    playlist_id: String,
+    track_id: String,
+    duration_hint: Option<u64>,
+    cancellation: DownloadCancellation,
+}
+
 impl ProviderStreamSession {
     /// Resolve a provider response and start a disk-backed producer plus decoder.
     /// Call from a worker thread: probing may wait for the first network bytes.
@@ -60,13 +70,15 @@ impl ProviderStreamSession {
         }
         if resolved.hls || url.path().to_ascii_lowercase().ends_with(".m3u8") {
             return Self::start_hls(
-                &resolved.url,
-                &resolved.headers,
-                root,
-                playlist_id,
-                track_id,
-                track.get("duration").and_then(serde_json::Value::as_u64),
-                cancellation,
+                HlsStreamRequest {
+                    url: resolved.url,
+                    headers: resolved.headers,
+                    root: root.to_path_buf(),
+                    playlist_id: playlist_id.to_owned(),
+                    track_id: track_id.to_owned(),
+                    duration_hint: track.get("duration").and_then(serde_json::Value::as_u64),
+                    cancellation,
+                },
                 progress,
             );
         }
@@ -175,26 +187,29 @@ impl ProviderStreamSession {
     }
 
     fn start_hls(
-        url: &str,
-        headers: &std::collections::HashMap<String, String>,
-        root: &Path,
-        playlist_id: &str,
-        track_id: &str,
-        duration_hint: Option<u64>,
-        cancellation: DownloadCancellation,
+        request: HlsStreamRequest,
         mut progress: impl FnMut(u64, Option<u64>) + Send + 'static,
     ) -> Result<Self> {
-        let directory = root.join(playlist_id);
+        let HlsStreamRequest {
+            url,
+            headers,
+            root,
+            playlist_id,
+            track_id,
+            duration_hint,
+            cancellation,
+        } = request;
+        let directory = root.join(&playlist_id);
         fs::create_dir_all(&directory)
             .with_context(|| format!("Не удалось создать каталог {}", directory.display()))?;
         let spool_path = directory.join(format!(".{track_id}.{}.spool", Uuid::new_v4()));
-        let destination_without_extension = directory.join(track_id);
+        let destination_without_extension = directory.join(&track_id);
         let spool = GrowingSpool::create(&spool_path)?;
         let producer_spool = spool.clone();
         let producer_cancel = cancellation.clone();
         let client = download::http_client()?;
-        let url = url.to_owned();
-        let headers = headers.clone();
+        let url = url;
+        let headers = headers;
         let (completion_tx, completion) = mpsc::channel();
 
         thread::Builder::new()
