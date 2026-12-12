@@ -334,6 +334,7 @@ pub struct AudioPlayer {
     duration: Option<Duration>,
     volume: f32,
     completion_reported: bool,
+    streaming_active: bool,
 }
 
 impl AudioPlayer {
@@ -349,6 +350,7 @@ impl AudioPlayer {
             duration: None,
             volume: 1.0,
             completion_reported: false,
+            streaming_active: false,
         })
     }
 
@@ -368,6 +370,23 @@ impl AudioPlayer {
         self.sink.append(decoder);
         self.sink.play();
         self.current_path = Some(path.to_path_buf());
+        self.streaming_active = false;
+        self.completion_reported = false;
+        Ok(())
+    }
+
+    /// Start a decoder-backed source without requiring a finalized local file.
+    /// The source owns its bounded decode queue and performs no blocking work
+    /// on Rodio's output callback.
+    pub fn play_streaming(&mut self, source: crate::streaming::StreamingSource) -> Result<()> {
+        self.sink.stop();
+        self.sink = Sink::try_new(&self.output).context("could not create playback sink")?;
+        self.sink.set_volume(self.volume);
+        self.sink.append(source);
+        self.sink.play();
+        self.current_path = None;
+        self.duration = None;
+        self.streaming_active = true;
         self.completion_reported = false;
         Ok(())
     }
@@ -419,13 +438,17 @@ impl AudioPlayer {
     /// Returns true exactly once when an actively playing track reaches EOF.
     /// Paused sinks and players that have never started a track are ignored.
     pub fn take_completion(&mut self) -> bool {
-        if self.current_path.is_none() || self.sink.is_paused() || !self.sink.empty() {
+        if (self.current_path.is_none() && !self.streaming_active)
+            || self.sink.is_paused()
+            || !self.sink.empty()
+        {
             return false;
         }
         if self.completion_reported {
             return false;
         }
         self.completion_reported = true;
+        self.streaming_active = false;
         true
     }
 }
