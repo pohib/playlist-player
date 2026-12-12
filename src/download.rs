@@ -142,7 +142,7 @@ pub fn download_track_with_progress<Progress>(
     mut progress: Progress,
 ) -> Result<DownloadedTrack>
 where
-    Progress: FnMut(u64),
+    Progress: FnMut(u64, Option<u64>),
 {
     validate_component(playlist_id, "playlist")?;
     validate_component(track_id, "track")?;
@@ -210,7 +210,7 @@ where
     let total_bytes = response.content_length();
     let destination = directory.join(format!("{track_id}.{extension}"));
     let temporary = directory.join(format!(".{track_id}.{}.part", Uuid::new_v4()));
-    let result = write_response(&mut response, &temporary, cancellation, total_bytes, &mut progress);
+    let result = write_response(&mut response, &temporary, cancellation, total_bytes, &mut |bytes| progress(bytes, total_bytes));
 
     let bytes = match result {
         Ok(bytes) => bytes,
@@ -320,7 +320,7 @@ where
                 track_id,
                 &source,
                 cancellation,
-                |downloaded_bytes| {
+                |downloaded_bytes, total_bytes| {
                     progress(DownloadProgress {
                         completed: index,
                         total: tracks.len(),
