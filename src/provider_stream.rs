@@ -289,7 +289,10 @@ mod tests {
         .unwrap();
 
         assert_eq!(downloaded.bytes, payload.len() as u64);
-        assert!(progress.len() >= 2, "large transfers report incremental progress");
+        assert!(
+            progress.len() >= 2,
+            "large transfers report incremental progress"
+        );
         assert_eq!(
             progress.last(),
             Some(&(payload.len() as u64, Some(payload.len() as u64)))
