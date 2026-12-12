@@ -152,7 +152,7 @@ pub fn download_track(
         playlist_id,
         library_track_id,
         cancellation,
-        |_| {},
+        |_, _| {},
     )
 }
 
