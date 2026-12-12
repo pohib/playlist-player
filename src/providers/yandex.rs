@@ -17,6 +17,10 @@ pub struct YandexClient {
 }
 
 impl YandexClient {
+    pub fn set_access_token(&mut self, access_token: impl Into<String>) {
+        self.access_token = access_token.into();
+    }
+
     pub fn new(access_token: impl Into<String>) -> Result<Self> {
         let access_token = access_token.into();
         // Public playlist/track metadata can be imported without an account.
