@@ -1477,6 +1477,14 @@ fn run_app() -> anyhow::Result<()> {
             if let Some(previous) = single_cancellation.borrow_mut().take() {
                 previous.cancel();
             }
+            // A selection change is an explicit playback transition: do not
+            // leave the previous local/provider source audible while the next
+            // provider stream is resolving or falling back to a full download.
+            if let Some(player) = &audio_player_for_selection {
+                player.borrow_mut().stop();
+            }
+            window.set_is_playing(false);
+            window.set_playback_progress(0.0);
             let playlist_id = window.get_selected_playlist_id().to_string();
             let mut model = library.borrow_mut();
             let track = model
