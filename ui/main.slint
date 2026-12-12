@@ -165,6 +165,10 @@ export component AppWindow inherits Window {
     in property <[float]> spectrum_levels: [0.0];
     in property <[float]> spectrum_peaks: [0.0];
     in-out property <bool> spectrum_pre_eq: false;
+    in-out property <int> spectrum_resolution: 8192;
+    in-out property <float> spectrum_smoothing: 0.72;
+    in-out property <float> spectrum_peak_fall: 0.0035;
+    in-out property <float> spectrum_sensitivity: 0.0;
     in property <[float]> eq_band_frequencies: [32.0, 90.0, 220.0, 520.0, 1200.0, 3000.0, 7200.0, 16000.0];
     in property <[float]> eq_band_qs: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
     in property <[bool]> eq_band_bypassed: [false, false, false, false, false, false, false, false];
@@ -936,7 +940,38 @@ VerticalLayout {
                             HorizontalLayout { Text { text: "Спектр в полном плеере"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_full; accent: root.theme_accent; changed(value) => { root.spectrum_full = value; root.preferences_changed(); } } }
                         }
                     }
-                    Rectangle { height: 160px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 10px; Text { text: "ДИАПАЗОН ШКАЛЫ DBFS"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Диапазон отображения спектра настраивается независимо."; color: #aaa4b4; font-size: 10px; } Text { text: "Список треков                                      −96…0 dBFS"; color: #eee8f2; font-size: 12px; } Text { text: "Мини-плеер                                      −120…0 dBFS"; color: #eee8f2; font-size: 12px; } Text { text: "Полный плеер                                    −144…0 dBFS"; color: #eee8f2; font-size: 12px; } } }
+                    Rectangle {
+                        height: 238px; background: root.theme_surface_raised;
+                        border-width: 1px; border-color: root.theme_border; border-radius: 16px;
+                        VerticalLayout {
+                            padding: 14px; spacing: 9px;
+                            Text { text: "СПЕКТРОАНАЛИЗАТОР · FFT"; color: #aaa2b9; font-size: 10px; font-weight: 750; }
+                            Text { text: "Разрешение: " + root.spectrum_resolution + " отсчётов"; color: root.theme_text; font-size: 12px; }
+                            HorizontalLayout {
+                                spacing: 5px;
+                                GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "2K"; quiet: root.spectrum_resolution != 2048; clicked => { root.spectrum_resolution = 2048; root.preferences_changed(); } }
+                                GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "4K"; quiet: root.spectrum_resolution != 4096; clicked => { root.spectrum_resolution = 4096; root.preferences_changed(); } }
+                                GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "8K"; quiet: root.spectrum_resolution != 8192; clicked => { root.spectrum_resolution = 8192; root.preferences_changed(); } }
+                                GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "16K"; quiet: root.spectrum_resolution != 16384; clicked => { root.spectrum_resolution = 16384; root.preferences_changed(); } }
+                                GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "32K"; quiet: root.spectrum_resolution != 32768; clicked => { root.spectrum_resolution = 32768; root.preferences_changed(); } }
+                            }
+                            Text { text: "Сглаживание"; color: root.theme_text; font-size: 11px; }
+                            HorizontalLayout {
+                                spacing: 5px;
+                                GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "55%"; quiet: root.spectrum_smoothing != 0.55; clicked => { root.spectrum_smoothing = 0.55; root.preferences_changed(); } }
+                                GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "72%"; quiet: root.spectrum_smoothing != 0.72; clicked => { root.spectrum_smoothing = 0.72; root.preferences_changed(); } }
+                                GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "85%"; quiet: root.spectrum_smoothing != 0.85; clicked => { root.spectrum_smoothing = 0.85; root.preferences_changed(); } }
+                                GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "93%"; quiet: root.spectrum_smoothing != 0.93; clicked => { root.spectrum_smoothing = 0.93; root.preferences_changed(); } }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Чувствительность"; color: root.theme_muted; font-size: 11px; vertical-alignment: center; }
+                                Rectangle { horizontal-stretch: 1; background: transparent; }
+                                GlassButton { accent: root.theme_accent; label: "−6 dB"; quiet: root.spectrum_sensitivity != -6.0; clicked => { root.spectrum_sensitivity = -6.0; root.preferences_changed(); } }
+                                GlassButton { accent: root.theme_accent; label: "0 dB"; quiet: root.spectrum_sensitivity != 0.0; clicked => { root.spectrum_sensitivity = 0.0; root.preferences_changed(); } }
+                                GlassButton { accent: root.theme_accent; label: "+6 dB"; quiet: root.spectrum_sensitivity != 6.0; clicked => { root.spectrum_sensitivity = 6.0; root.preferences_changed(); } }
+                            }
+                        }
+                    }
                     Rectangle { height: 110px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ГЛАВНЫЙ ЭКРАН"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { Text { text: "Недавно прослушанное"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.recent_section; accent: root.theme_accent; changed(value) => { root.recent_section = value; root.preferences_changed(); } } } HorizontalLayout { Text { text: "Время и запуски треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.play_time_section; accent: root.theme_accent; changed(value) => { root.play_time_section = value; root.preferences_changed(); } } } } }
                     Rectangle { height: 72px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ВОСПРОИЗВЕДЕНИЕ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Скорость воспроизведения"; color: #eee8f2; font-size: 12px; } } }
                     Rectangle {

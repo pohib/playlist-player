@@ -704,8 +704,28 @@ fn run_app() -> anyhow::Result<()> {
         window.set_spectrum_list(preferences["spectrumList"].as_bool().unwrap_or(true));
         window.set_spectrum_mini(preferences["spectrumMini"].as_bool().unwrap_or(true));
         window.set_spectrum_full(preferences["spectrumFull"].as_bool().unwrap_or(true));
+        window.set_spectrum_resolution(
+            preferences["spectrumResolution"].as_i64().unwrap_or(8_192).clamp(2_048, 32_768) as i32,
+        );
+        window.set_spectrum_smoothing(
+            preferences["spectrumSmoothing"].as_f64().unwrap_or(0.72).clamp(0.1, 0.95) as f32,
+        );
+        window.set_spectrum_peak_fall(
+            preferences["spectrumPeakFall"].as_f64().unwrap_or(0.0035).clamp(0.001, 0.02) as f32,
+        );
+        window.set_spectrum_sensitivity(
+            preferences["spectrumSensitivity"].as_f64().unwrap_or(0.0).clamp(-24.0, 24.0) as f32,
+        );
         window.set_recent_section(preferences["recentSection"].as_bool().unwrap_or(false));
         window.set_play_time_section(preferences["playTimeSection"].as_bool().unwrap_or(false));
+        if let Some(player) = &audio_player {
+            player.borrow().eq_controller().spectrum_capture().configure(
+                window.get_spectrum_resolution() as u32,
+                window.get_spectrum_smoothing(),
+                window.get_spectrum_peak_fall(),
+                window.get_spectrum_sensitivity(),
+            );
+        }
         let eq_settings = eq_settings_from_preferences(&preferences);
         sync_eq_controls(&window, eq_settings);
         if let Some(player) = &audio_player {
@@ -944,6 +964,12 @@ fn run_app() -> anyhow::Result<()> {
             };
             if let Some(player) = &eq_player {
                 player.borrow().set_eq_enabled(window.get_eq_enabled());
+                player.borrow().eq_controller().spectrum_capture().configure(
+                    window.get_spectrum_resolution() as u32,
+                    window.get_spectrum_smoothing(),
+                    window.get_spectrum_peak_fall(),
+                    window.get_spectrum_sensitivity(),
+                );
             }
             let preferences = json!({
                 "themeChoice": window.get_theme_choice(),
@@ -951,6 +977,10 @@ fn run_app() -> anyhow::Result<()> {
                 "spectrumList": window.get_spectrum_list(),
                 "spectrumMini": window.get_spectrum_mini(),
                 "spectrumFull": window.get_spectrum_full(),
+                "spectrumResolution": window.get_spectrum_resolution(),
+                "spectrumSmoothing": window.get_spectrum_smoothing(),
+                "spectrumPeakFall": window.get_spectrum_peak_fall(),
+                "spectrumSensitivity": window.get_spectrum_sensitivity(),
                 "recentSection": window.get_recent_section(),
                 "playTimeSection": window.get_play_time_section(),
                 "eqEnabled": window.get_eq_enabled(),
