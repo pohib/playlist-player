@@ -8,6 +8,7 @@ pub mod library;
 pub mod media;
 pub mod playback;
 pub mod provider_media;
+pub mod provider_stream;
 pub mod providers;
 pub mod storage;
 pub mod streaming;
