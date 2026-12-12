@@ -382,10 +382,10 @@ impl AudioPlayer {
         self.sink.stop();
         self.sink = Sink::try_new(&self.output).context("could not create playback sink")?;
         self.sink.set_volume(self.volume);
+        self.duration = source.total_duration();
         self.sink.append(source);
         self.sink.play();
         self.current_path = None;
-        self.duration = None;
         self.streaming_active = true;
         self.completion_reported = false;
         Ok(())
@@ -410,8 +410,12 @@ impl AudioPlayer {
 
     pub fn stop(&mut self) {
         // Emptying the sink makes the existing toggle path restart the current
-        // file from the beginning instead of resuming after the timer expires.
+        // local file from the beginning instead of resuming after the timer expires.
+        // A stopped network stream has no reusable source and must not be reported
+        // as a natural EOF by the completion poller.
         self.sink.stop();
+        self.streaming_active = false;
+        self.completion_reported = true;
     }
 
     pub fn set_volume(&mut self, volume: f32) {

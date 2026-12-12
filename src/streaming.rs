@@ -38,6 +38,7 @@ pub struct StreamingSource {
     current: VecDeque<f32>,
     channels: u16,
     sample_rate: u32,
+    duration: Option<Duration>,
     finished: bool,
     decoder_error: Arc<Mutex<Option<String>>>,
 }
@@ -75,6 +76,10 @@ impl StreamingSource {
             .codec_params
             .sample_rate
             .context("В аудиопотоке не указана частота дискретизации")?;
+        let duration = track
+            .codec_params
+            .n_frames
+            .map(|frames| Duration::from_secs_f64(frames as f64 / sample_rate as f64));
         let mut decoder = symphonia::default::get_codecs()
             .make(&track.codec_params, &DecoderOptions::default())
             .context("Не удалось создать аудиодекодер")?;
@@ -100,6 +105,7 @@ impl StreamingSource {
             current: VecDeque::new(),
             channels,
             sample_rate,
+            duration,
             finished: false,
             decoder_error,
         })
@@ -138,6 +144,7 @@ impl StreamingSource {
             current: VecDeque::new(),
             channels,
             sample_rate,
+            duration: None,
             finished: false,
             decoder_error: Arc::new(Mutex::new(None)),
         }
@@ -212,7 +219,7 @@ impl Source for StreamingSource {
     }
 
     fn total_duration(&self) -> Option<Duration> {
-        None
+        self.duration
     }
 }
 
