@@ -107,13 +107,20 @@ impl LevelMeterAnalyzer {
         let worker = thread::Builder::new().name("playlist-level-meter".into()).spawn(move || {
             let mut buffers: [Vec<f32>; CHANNELS] = std::array::from_fn(|_| vec![0.0; WINDOW_SIZE]);
             let mut holds = [[FLOOR_DB; 2]; 2];
-            let mut previous = [[FLOOR_DB; 2]; 2];
+            let mut hold_frames = [[0_u8; 2]; 2];
+            let mut last_writes = [u64::MAX; CHANNELS];
             let coefficients = oversampling_coefficients();
             while !stopped.load(Ordering::Relaxed) {
                 let mut values = [[ChannelMeter::default(); 2]; 2];
                 let mut valid = true;
                 for index in 0..CHANNELS {
-                    if !capture.rings[index].copy_latest(&mut buffers[index]) { valid = false; }
+                    let write = capture.rings[index].write.load(Ordering::Acquire);
+                    if !capture.rings[index].copy_latest(&mut buffers[index]) {
+                        valid = false;
+                    } else if write == last_writes[index] {
+                        buffers[index].fill(0.0);
+                    }
+                    last_writes[index] = write;
                 }
                 if valid {
                     for stage in 0..2 {
@@ -140,8 +147,15 @@ impl LevelMeterAnalyzer {
                             let rms_db = amplitude_db(rms);
                             let sample_db = amplitude_db(sample_peak);
                             let true_db = amplitude_db(true_peak.max(sample_peak));
-                            let held = holds[stage][channel];
-                            let hold = if true_db >= held { true_db } else { (held - 1.8).max(true_db) };
+                            let hold = if true_db >= holds[stage][channel] {
+                                hold_frames[stage][channel] = 5; // 450–500 ms peak hold at 10 Hz.
+                                true_db
+                            } else if hold_frames[stage][channel] > 0 {
+                                hold_frames[stage][channel] -= 1;
+                                holds[stage][channel]
+                            } else {
+                                (holds[stage][channel] - 1.8).max(true_db)
+                            };
                             holds[stage][channel] = hold;
                             values[stage][channel] = ChannelMeter {
                                 rms_dbfs: rms_db,
@@ -150,7 +164,6 @@ impl LevelMeterAnalyzer {
                                 peak_hold_dbtp: hold,
                                 crest_factor_db: (true_db - rms_db).max(0.0),
                             };
-                            previous[stage][channel] = true_db;
                         }
                     }
                     if let Ok(mut latest) = output.write() {
@@ -158,7 +171,6 @@ impl LevelMeterAnalyzer {
                         latest.post_eq = StereoMeter { left: values[1][0], right: values[1][1] };
                     }
                 }
-                let _ = &previous;
                 thread::sleep(Duration::from_millis(100));
             }
         }).expect("could not start level meter worker");
