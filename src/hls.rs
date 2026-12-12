@@ -313,7 +313,11 @@ impl TsAudioDemuxer {
     }
 
     fn extension(&self) -> &'static str {
-        if self.audio_stream_type == 0x0f { "aac" } else { "mp3" }
+        if self.audio_stream_type == 0x0f {
+            "aac"
+        } else {
+            "mp3"
+        }
     }
 
     pub fn finish_streamed(self, total_audio_bytes: u64) -> Result<&'static str> {
@@ -422,7 +426,10 @@ mod tests {
         let drained = demuxer.drain_output();
         assert_eq!(drained.len(), 2048);
         assert!(demuxer.output.is_empty());
-        assert_eq!(demuxer.finish_streamed(drained.len() as u64).unwrap(), "mp3");
+        assert_eq!(
+            demuxer.finish_streamed(drained.len() as u64).unwrap(),
+            "mp3"
+        );
     }
 
     #[test]
