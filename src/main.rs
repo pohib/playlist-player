@@ -975,7 +975,13 @@ fn run_app() -> anyhow::Result<()> {
             }
         });
     }
-    let spectrum_analyzer = audio_player.as_ref().map(|player| player.borrow().eq_controller().spectrum_capture().start_analyzer());
+    let spectrum_analyzer = audio_player.as_ref().map(|player| {
+        player
+            .borrow()
+            .eq_controller()
+            .spectrum_capture()
+            .start_analyzer()
+    });
     let pending_import = Rc::new(RefCell::new(None::<PendingImport>));
     let import_busy = Rc::new(RefCell::new(false));
     let (import_tx, import_rx) =
@@ -2892,17 +2898,21 @@ fn run_app() -> anyhow::Result<()> {
     let spectrum_timer = slint::Timer::default();
     if let Some(analyzer) = spectrum_analyzer {
         let weak = window.as_weak();
-        spectrum_timer.start(slint::TimerMode::Repeated, Duration::from_millis(33), move || {
-            let Some(window) = weak.upgrade() else { return };
-            let frame = analyzer.snapshot();
-            let (levels, peaks) = if window.get_spectrum_pre_eq() {
-                (frame.pre_eq, frame.pre_peaks)
-            } else {
-                (frame.post_eq, frame.post_peaks)
-            };
-            window.set_spectrum_levels(ModelRc::new(VecModel::from(levels.to_vec())));
-            window.set_spectrum_peaks(ModelRc::new(VecModel::from(peaks.to_vec())));
-        });
+        spectrum_timer.start(
+            slint::TimerMode::Repeated,
+            Duration::from_millis(33),
+            move || {
+                let Some(window) = weak.upgrade() else { return };
+                let frame = analyzer.snapshot();
+                let (levels, peaks) = if window.get_spectrum_pre_eq() {
+                    (frame.pre_eq, frame.pre_peaks)
+                } else {
+                    (frame.post_eq, frame.post_peaks)
+                };
+                window.set_spectrum_levels(ModelRc::new(VecModel::from(levels.to_vec())));
+                window.set_spectrum_peaks(ModelRc::new(VecModel::from(peaks.to_vec())));
+            },
+        );
     }
 
     window.run()?;
