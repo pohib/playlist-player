@@ -154,7 +154,8 @@ impl ProviderStreamSession {
         let mut source = match StreamingSource::from_reader(spool.reader()) {
             Ok(source) => source,
             Err(error) => {
-                cancellation.cancel();
+                // Stop the spool producer without marking the user's operation
+                // as cancelled; the caller can still fall back to full download.
                 let _ = spool.cancel();
                 let _ = fs::remove_file(&spool_path);
                 return Err(error).context("Не удалось подготовить декодер аудиопотока");
@@ -233,7 +234,8 @@ impl ProviderStreamSession {
         let mut source = match StreamingSource::from_reader(spool.reader()) {
             Ok(source) => source,
             Err(error) => {
-                cancellation.cancel();
+                // A failed early probe is not a user cancellation: stop this
+                // spool and allow the established complete-download fallback.
                 let _ = spool.cancel();
                 let _ = fs::remove_file(&spool_path);
                 return Err(error).context("Не удалось подготовить HLS-декодер");
