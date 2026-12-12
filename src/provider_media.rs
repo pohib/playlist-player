@@ -153,6 +153,25 @@ mod tests {
     }
 
     #[test]
+    fn provider_sessions_are_initialized_lazily_after_identifier_validation() {
+        let mut resolver = ProviderResolver::new();
+        assert!(resolver.vk.is_none());
+        assert!(resolver.yandex.is_none());
+
+        assert!(resolver
+            .resolve_track(&json!({"source":"vk","vkAudioId":"../invalid"}))
+            .is_err());
+        assert!(resolver
+            .resolve_track(&json!({"source":"yandex","ymId":"not-numeric"}))
+            .is_err());
+
+        // Malformed library metadata must not trigger token refresh, cookie
+        // negotiation, or creation of provider HTTP clients.
+        assert!(resolver.vk.is_none());
+        assert!(resolver.yandex.is_none());
+    }
+
+    #[test]
     fn provider_identifiers_reject_path_traversal_and_oversized_values() {
         assert!(!valid_identifier("../outside"));
         assert!(!valid_identifier(&"x".repeat(201)));
