@@ -588,7 +588,9 @@ fn eq_settings_from_preferences(preferences: &serde_json::Value) -> EqSettings {
         for (index, band) in bands.iter().take(settings.bands.len()).enumerate() {
             let default = settings.bands[index];
             settings.bands[index] = EqBand::new(
-                band["frequencyHz"].as_f64().unwrap_or(default.frequency_hz as f64) as f32,
+                band["frequencyHz"]
+                    .as_f64()
+                    .unwrap_or(default.frequency_hz as f64) as f32,
                 band["gainDb"].as_f64().unwrap_or(0.0) as f32,
                 band["q"].as_f64().unwrap_or(default.q as f64) as f32,
             );
@@ -656,7 +658,11 @@ fn run_app() -> anyhow::Result<()> {
         let eq_settings = eq_settings_from_preferences(&preferences);
         window.set_eq_enabled(eq_settings.enabled);
         window.set_eq_band_gains(ModelRc::new(VecModel::from(
-            eq_settings.bands.iter().map(|band| band.gain_db).collect::<Vec<_>>(),
+            eq_settings
+                .bands
+                .iter()
+                .map(|band| band.gain_db)
+                .collect::<Vec<_>>(),
         )));
         if let Some(player) = &audio_player {
             player.borrow().eq_controller().update(eq_settings);
@@ -688,7 +694,11 @@ fn run_app() -> anyhow::Result<()> {
                 controller.update(settings.clone());
                 if let Some(window) = weak.upgrade() {
                     window.set_eq_band_gains(ModelRc::new(VecModel::from(
-                        settings.bands.iter().map(|item| item.gain_db).collect::<Vec<_>>(),
+                        settings
+                            .bands
+                            .iter()
+                            .map(|item| item.gain_db)
+                            .collect::<Vec<_>>(),
                     )));
                     window.invoke_preferences_changed();
                 }
