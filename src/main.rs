@@ -2966,10 +2966,10 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_spectrum_peaks(ModelRc::new(VecModel::from(peaks.to_vec())));
                 let levels = meter.snapshot();
                 let (pre, post) = (levels.pre_eq, levels.post_eq);
-                window.set_meter_pre_left(format!("{:.1} dBFS · TP {:.1}", pre.left.rms_dbfs, pre.left.true_peak_dbtp).into());
-                window.set_meter_pre_right(format!("{:.1} dBFS · TP {:.1}", pre.right.rms_dbfs, pre.right.true_peak_dbtp).into());
-                window.set_meter_post_left(format!("{:.1} dBFS · TP {:.1}", post.left.rms_dbfs, post.left.true_peak_dbtp).into());
-                window.set_meter_post_right(format!("{:.1} dBFS · TP {:.1}", post.right.rms_dbfs, post.right.true_peak_dbtp).into());
+                window.set_meter_pre_left(format!("RMS {:.1} · SP {:.1} · TP {:.1}", pre.left.rms_dbfs, pre.left.sample_peak_dbfs, pre.left.true_peak_dbtp).into());
+                window.set_meter_pre_right(format!("RMS {:.1} · SP {:.1} · TP {:.1}", pre.right.rms_dbfs, pre.right.sample_peak_dbfs, pre.right.true_peak_dbtp).into());
+                window.set_meter_post_left(format!("RMS {:.1} · SP {:.1} · TP {:.1}", post.left.rms_dbfs, post.left.sample_peak_dbfs, post.left.true_peak_dbtp).into());
+                window.set_meter_post_right(format!("RMS {:.1} · SP {:.1} · TP {:.1}", post.right.rms_dbfs, post.right.sample_peak_dbfs, post.right.true_peak_dbtp).into());
                 window.set_meter_pre_l((pre.left.rms_dbfs / 60.0 + 1.0).clamp(0.0, 1.0));
                 window.set_meter_pre_r((pre.right.rms_dbfs / 60.0 + 1.0).clamp(0.0, 1.0));
                 window.set_meter_post_l((post.left.rms_dbfs / 60.0 + 1.0).clamp(0.0, 1.0));
