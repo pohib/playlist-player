@@ -44,7 +44,14 @@ fn yandex_access_token() -> Result<(String, Option<u64>)> {
             bail!("Токен Яндекс Музыки истёк. Переподключите аккаунт.");
         }
     }
-    Ok((tokens.access_token, tokens.expires_at))
+    let refresh_at = tokens.expires_at.map(|expires| {
+        if tokens.refresh_token.is_some() {
+            expires.saturating_sub(90)
+        } else {
+            expires
+        }
+    });
+    Ok((tokens.access_token, refresh_at))
 }
 
 /// Owns provider sessions for the lifetime of a playback/download operation.
@@ -97,7 +104,7 @@ impl ProviderResolver {
                 if self.yandex.is_none() {
                     let (token, expires_at) = yandex_access_token()?;
                     self.yandex = Some(YandexClient::new(token)?);
-                    self.yandex_refresh_at = expires_at.map(|expires| expires.saturating_sub(90));
+                    self.yandex_refresh_at = expires_at;
                 } else if self.yandex_refresh_at.is_some_and(|refresh_at| now >= refresh_at) {
                     // Refresh only at the token's safety boundary, then update the
                     // existing client so its HTTP connection pool remains reusable.
@@ -106,8 +113,7 @@ impl ProviderResolver {
                         .as_mut()
                         .context("Не удалось инициализировать сессию Яндекс Музыки")?
                         .set_access_token(token);
-                    self.yandex_refresh_at =
-                        expires_at.map(|expires| expires.saturating_sub(90));
+                    self.yandex_refresh_at = expires_at;
                 }
                 self.yandex
                     .as_ref()
