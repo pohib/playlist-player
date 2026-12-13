@@ -182,7 +182,7 @@ struct ImportLinkSheet: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
     }
 }
 
@@ -359,7 +359,7 @@ struct YandexAccountPlaylistsSheet: View {
             }
         }
         .task { loadPlaylists() }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
     }
 
     private func loadPlaylists() {
@@ -547,7 +547,7 @@ struct AppleMusicAccountPlaylistsSheet: View {
             }
             .task { if isLoading { loadPlaylists() } }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
     }
 
     private func loadPlaylists() {
@@ -799,7 +799,7 @@ struct AppSettingsView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
     }
 
     @ViewBuilder
@@ -1305,8 +1305,8 @@ struct AppSettingsView: View {
                 Circle()
                     .fill(swatch)
                     .frame(width: 26, height: 26)
-                Text(option.title)
-                    .foregroundStyle(Color.primary)
+                Text(option.title(for: AppearanceTheme.selected))
+                    .foregroundStyle(Theme.primaryText)
                 Spacer()
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")

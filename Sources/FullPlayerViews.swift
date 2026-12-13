@@ -412,7 +412,7 @@ struct FullPlayerView: View {
             .clipped()
             .ignoresSafeArea()
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
         .presentationDragIndicator(.visible)
         .sheet(isPresented: $showQueue) { QueueView() }
         .sheet(isPresented: $showSleepTimer) { SleepTimerSheet() }
@@ -600,7 +600,7 @@ struct SleepTimerSheet: View {
             }
         }
         .presentationDetents([.medium])
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
     }
 }
 
@@ -666,7 +666,7 @@ struct QueueView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
     }
 }
 
@@ -714,7 +714,7 @@ struct LinkWizardSheet: View {
                 ToolbarItem(placement: .topBarLeading) { Button("Закрыть") { dismiss() } }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
     }
 
     private func stepView(_ track: Track) -> some View {
@@ -868,7 +868,7 @@ struct SpotifyAccountPlaylistsSheet: View {
             }
         }
         .task { load() }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
     }
 
     private func load() {

@@ -639,7 +639,7 @@ struct TrackEditSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
     }
 }
 
@@ -710,7 +710,7 @@ struct TrackLinkSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
     }
 
     private func attachVK() {

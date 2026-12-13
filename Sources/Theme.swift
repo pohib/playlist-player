@@ -22,6 +22,23 @@ enum AccentTheme: String, CaseIterable, Identifiable {
         }
     }
 
+    func title(for appearance: AppearanceTheme) -> String {
+        guard appearance != .classic else { return title }
+        switch (appearance, self) {
+        case (.graphite, .systemDefault): "Янтарь"
+        case (.graphite, .pink): "Лёд"
+        case (.graphite, .violet): "Орхидея"
+        case (.graphite, .blue): "Нефрит"
+        case (.graphite, .mint): "Коралл"
+        case (.softLight, .systemDefault): "Терракота"
+        case (.softLight, .pink): "Океан"
+        case (.softLight, .violet): "Лаванда"
+        case (.softLight, .blue): "Роза"
+        case (.softLight, .mint): "Олива"
+        case (.classic, _): title
+        }
+    }
+
     var colors: (Color, Color) {
         switch self {
         case .systemDefault:
@@ -101,25 +118,35 @@ enum AppearanceTheme: String, CaseIterable, Identifiable {
 
 enum Theme {
     static var isLight: Bool { AppearanceTheme.selected == .softLight }
+
+    private static func blended(_ base: Color, with tint: Color, amount: CGFloat) -> Color {
+        let baseColor = UIColor(base)
+        let tintColor = UIColor(tint)
+        var br: CGFloat = 0, bg: CGFloat = 0, bb: CGFloat = 0, ba: CGFloat = 0
+        var tr: CGFloat = 0, tg: CGFloat = 0, tb: CGFloat = 0, ta: CGFloat = 0
+        baseColor.getRed(&br, green: &bg, blue: &bb, alpha: &ba)
+        tintColor.getRed(&tr, green: &tg, blue: &tb, alpha: &ta)
+        return Color(red: Double(br + (tr - br) * amount), green: Double(bg + (tg - bg) * amount), blue: Double(bb + (tb - bb) * amount), opacity: Double(ba))
+    }
     static var bgTop: Color {
         switch AppearanceTheme.selected {
         case .classic: AccentTheme.selected.backgroundColors.0
-        case .graphite: Color(red: 0.090, green: 0.098, blue: 0.110)
-        case .softLight: Color(red: 0.975, green: 0.953, blue: 0.929)
+        case .graphite: blended(Color(red: 0.090, green: 0.098, blue: 0.110), with: accentA, amount: 0.055)
+        case .softLight: blended(Color(red: 0.975, green: 0.953, blue: 0.929), with: accentA, amount: 0.045)
         }
     }
     static var bgBottom: Color {
         switch AppearanceTheme.selected {
         case .classic: AccentTheme.selected.backgroundColors.1
-        case .graphite: Color(red: 0.155, green: 0.145, blue: 0.165)
-        case .softLight: Color(red: 0.902, green: 0.886, blue: 0.929)
+        case .graphite: blended(Color(red: 0.155, green: 0.145, blue: 0.165), with: accentB, amount: 0.075)
+        case .softLight: blended(Color(red: 0.902, green: 0.886, blue: 0.929), with: accentB, amount: 0.065)
         }
     }
     static var surface: Color {
         switch AppearanceTheme.selected {
         case .classic: AccentTheme.selected.surfaceColor
-        case .graphite: Color(red: 0.145, green: 0.145, blue: 0.160)
-        case .softLight: Color(red: 0.985, green: 0.968, blue: 0.949)
+        case .graphite: blended(Color(red: 0.145, green: 0.145, blue: 0.160), with: accentA, amount: 0.075)
+        case .softLight: blended(Color(red: 0.985, green: 0.968, blue: 0.949), with: accentA, amount: 0.055)
         }
     }
     static var primaryText: Color { isLight ? Color(red: 0.17, green: 0.15, blue: 0.18) : Color(red: 0.96, green: 0.94, blue: 0.96) }
@@ -127,15 +154,13 @@ enum Theme {
     static var ambientGlowA: Color {
         switch AppearanceTheme.selected {
         case .classic: AccentTheme.selected.colors.1
-        case .graphite: Color(red: 0.55, green: 0.39, blue: 0.48)
-        case .softLight: Color(red: 0.88, green: 0.70, blue: 0.74)
+        case .graphite, .softLight: accentB
         }
     }
     static var ambientGlowB: Color {
         switch AppearanceTheme.selected {
         case .classic: AccentTheme.selected.colors.0
-        case .graphite: Color(red: 0.43, green: 0.37, blue: 0.50)
-        case .softLight: Color(red: 0.73, green: 0.69, blue: 0.82)
+        case .graphite, .softLight: accentA
         }
     }
     static var accentA: Color { AccentTheme.selected.colors(for: AppearanceTheme.selected).0 }

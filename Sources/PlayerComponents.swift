@@ -437,7 +437,7 @@ struct MiniPlayer: View {
             HStack(spacing: 12) {
                 AnimatedTrackCover(track: player.currentTrack, size: 46)
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(Color.white.opacity(0.14), lineWidth: 0.8))
+                        .stroke((Theme.isLight ? Color.black : Color.white).opacity(Theme.isLight ? 0.12 : 0.14), lineWidth: 0.8))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(player.currentTrack?.title ?? "").font(.subheadline.weight(.semibold)).lineLimit(1)
                     if let error = player.errorMessage {
@@ -452,7 +452,7 @@ struct MiniPlayer: View {
                     Theme.haptic(.soft)
                     player.previous()
                 } label: {
-                    Image(systemName: "backward.fill").font(.title3).foregroundStyle(Color.white)
+                    Image(systemName: "backward.fill").font(.title3).foregroundStyle(Theme.primaryText)
                         .frame(width: 34, height: 40)
                 }
                 .accessibilityLabel("Предыдущий трек")
@@ -471,7 +471,7 @@ struct MiniPlayer: View {
                     }
                 }
                 Button { player.next() } label: {
-                    Image(systemName: "forward.fill").font(.title3).foregroundStyle(Color.white)
+                    Image(systemName: "forward.fill").font(.title3).foregroundStyle(Theme.primaryText)
                         .frame(width: 34, height: 40)
                 }
                 .accessibilityLabel("Следующий трек")
@@ -524,7 +524,7 @@ struct MiniPlayer: View {
                     LinearGradient(
                         colors: [
                             Theme.accentA.opacity(player.isPlaying ? 0.62 : 0.34),
-                            Color.white.opacity(0.18),
+                            (Theme.isLight ? Color.black : Color.white).opacity(0.18),
                             Theme.accentB.opacity(player.isPlaying ? 0.42 : 0.22)
                         ],
                         startPoint: .topLeading,

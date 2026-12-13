@@ -192,7 +192,7 @@ struct RootView: View {
         .onAppear { updateIdleTimer() }
         .onChange(of: player.isPlaying) { _, _ in updateIdleTimer() }
         .onChange(of: keepScreenAwake) { _, _ in updateIdleTimer() }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
     }
 
     private func updateIdleTimer() {
