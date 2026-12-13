@@ -39,6 +39,7 @@ export struct SpotifyPlaylistInfo {
     id: string,
     title: string,
     track_count: string,
+    cover: image,
 }
 
 export struct QueueItemInfo {
@@ -1430,7 +1431,22 @@ VerticalLayout {
                                     VerticalLayout {
                                         padding: 6px; spacing: 5px;
                                         for playlist[i] in root.spotify_playlists : HorizontalLayout {
-                                            height: 30px; spacing: 8px;
+                                            height: 34px; spacing: 8px;
+                                            Rectangle {
+                                                width: 30px; height: 30px;
+                                                background: root.theme_surface;
+                                                border-width: 1px; border-color: root.theme_border;
+                                                border-radius: 6px; clip: true;
+                                                if playlist.cover.width > 0 : Image {
+                                                    source: playlist.cover; width: 100%; height: 100%;
+                                                    image-fit: cover;
+                                                }
+                                                if playlist.cover.width == 0 : Image {
+                                                    source: @image-url("icons/playlist.svg");
+                                                    width: 15px; height: 15px; image-fit: contain;
+                                                    horizontal-alignment: center; vertical-alignment: center;
+                                                }
+                                            }
                                             Text {
                                                 text: playlist.title + " · " + playlist.track_count;
                                                 color: root.theme_text; font-size: 10px;
