@@ -254,6 +254,8 @@ enum YandexAuthEvent {
     Failed(String),
 }
 
+enum SpotifyAuthEvent { Connected, Failed(String) }
+
 enum YandexPlaylistEvent {
     Loaded(Vec<serde_json::Value>),
     Failed(String),
@@ -936,6 +938,9 @@ fn run_app() -> anyhow::Result<()> {
         }
     };
     let window = AppWindow::new()?;
+    if credential_store::load_spotify_tokens()?.is_some() {
+        window.set_spotify_account_status("Аккаунт Spotify подключён".into());
+    }
     if credential_store::load_yandex_tokens()?.is_some() {
         window.set_yandex_account_status("Аккаунт Яндекса подключён".into());
     }
@@ -1285,6 +1290,7 @@ fn run_app() -> anyhow::Result<()> {
     let (provider_tx, provider_rx) =
         mpsc::channel::<Result<(String, Vec<serde_json::Value>), String>>();
     let (yandex_auth_tx, yandex_auth_rx) = mpsc::channel::<YandexAuthEvent>();
+    let (spotify_auth_tx, spotify_auth_rx) = mpsc::channel::<SpotifyAuthEvent>();
     let (yandex_playlist_tx, yandex_playlist_rx) = mpsc::channel::<YandexPlaylistEvent>();
     let (provider_media_tx, provider_media_rx) = mpsc::channel::<ProviderMediaEvent>();
     let playlist_download_cancellation = Rc::new(RefCell::new(
@@ -1294,6 +1300,8 @@ fn run_app() -> anyhow::Result<()> {
         None::<playlist_player_native::download::DownloadCancellation>,
     ));
     let yandex_auth_busy = Rc::new(RefCell::new(false));
+    let spotify_auth_busy = Rc::new(RefCell::new(false));
+    let spotify_auth_busy_for_timer = Rc::clone(&spotify_auth_busy);
     let yandex_auth_busy_for_timer = Rc::clone(&yandex_auth_busy);
 
     // Metadata probing and cover extraction run off the UI thread. A lightweight
@@ -1530,6 +1538,20 @@ fn run_app() -> anyhow::Result<()> {
                             window.set_yandex_account_status(
                                 format!("Ошибка авторизации: {error}").into(),
                             );
+                        }
+                    }
+                }
+            }
+            while let Ok(event) = spotify_auth_rx.try_recv() {
+                *spotify_auth_busy_for_timer.borrow_mut() = false;
+                if let Some(window) = import_window.upgrade() {
+                    match event {
+                        SpotifyAuthEvent::Connected => {
+                            window.set_spotify_account_status("Аккаунт Spotify подключён".into());
+                            window.set_library_status("Spotify подключён. Можно импортировать сохранённые треки или вставить ссылку на трек/плейлист.".into());
+                        }
+                        SpotifyAuthEvent::Failed(error) => {
+                            window.set_spotify_account_status(format!("Ошибка Spotify: {error}").into());
                         }
                     }
                 }
@@ -2808,6 +2830,77 @@ fn run_app() -> anyhow::Result<()> {
                 if let Some(window) = weak.upgrade() {
                     window
                         .set_library_status(format!("Не удалось запустить импорт: {error}").into());
+                }
+            }
+        });
+    }
+    {
+        let tx = spotify_auth_tx.clone();
+        let busy = Rc::clone(&spotify_auth_busy);
+        let weak = window.as_weak();
+        window.on_spotify_connect(move |client_id| {
+            if *busy.borrow() { return; }
+            let client_id = client_id.trim().to_owned();
+            if client_id.is_empty() {
+                if let Some(window) = weak.upgrade() {
+                    window.set_spotify_account_status("Укажи Spotify Client ID из Spotify Developer Dashboard".into());
+                }
+                return;
+            }
+            *busy.borrow_mut() = true;
+            if let Some(window) = weak.upgrade() {
+                window.set_spotify_account_status("Ожидаем подтверждения в браузере…".into());
+            }
+            let tx = tx.clone();
+            let spawn_result = std::thread::Builder::new().name("spotify-oauth-pkce".into()).spawn(move || {
+                match providers::spotify::connect(&client_id) {
+                    Ok(()) => { let _ = tx.send(SpotifyAuthEvent::Connected); }
+                    Err(error) => { let _ = tx.send(SpotifyAuthEvent::Failed(format!("{error:#}"))); }
+                }
+            });
+            if let Err(error) = spawn_result {
+                *busy.borrow_mut() = false;
+                if let Some(window) = weak.upgrade() {
+                    window.set_spotify_account_status(format!("Не удалось запустить авторизацию: {error}").into());
+                }
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_spotify_disconnect(move || {
+            match credential_store::clear_spotify_tokens() {
+                Ok(()) => if let Some(window) = weak.upgrade() {
+                    window.set_spotify_account_status("Аккаунт не подключён".into());
+                    window.set_library_status("Учётные данные Spotify удалены из Windows Credential Manager".into());
+                },
+                Err(error) => if let Some(window) = weak.upgrade() {
+                    window.set_spotify_account_status(format!("Не удалось отключить Spotify: {error:#}").into());
+                }
+            }
+        });
+    }
+    {
+        let tx = provider_tx.clone();
+        let busy = Rc::clone(&import_busy);
+        let weak = window.as_weak();
+        window.on_spotify_import_likes(move || {
+            if *busy.borrow() { return; }
+            *busy.borrow_mut() = true;
+            if let Some(window) = weak.upgrade() {
+                window.set_library_status("Получаем сохранённые треки Spotify…".into());
+            }
+            let tx = tx.clone();
+            let spawn_result = std::thread::Builder::new().name("spotify-liked-import".into()).spawn(move || {
+                let result = providers::spotify::SpotifyClient::new()
+                    .and_then(|mut client| client.saved_tracks())
+                    .map_err(|error| format!("{error:#}"));
+                let _ = tx.send(result);
+            });
+            if let Err(error) = spawn_result {
+                *busy.borrow_mut() = false;
+                if let Some(window) = weak.upgrade() {
+                    window.set_library_status(format!("Не удалось запустить импорт Spotify: {error}").into());
                 }
             }
         });

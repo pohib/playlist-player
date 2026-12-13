@@ -210,6 +210,8 @@ export component AppWindow inherits Window {
     in-out property <string> yandex_account_status: "Аккаунт не подключён";
     in-out property <string> yandex_auth_code: "";
     in-out property <string> yandex_auth_url: "";
+    in-out property <string> spotify_client_id: "";
+    in-out property <string> spotify_account_status: "Аккаунт не подключён";
     in-out property <string> import_dialog_title: "Импорт музыки";
     in-out property <string> import_selected_playlist_id: "__new__";
     in-out property <string> import_new_playlist_title: "Новая музыка";
@@ -238,6 +240,9 @@ export component AppWindow inherits Window {
     callback yandex_fetch_playlists();
     callback yandex_import_playlist(string);
     callback yandex_disconnect();
+    callback spotify_connect(string);
+    callback spotify_import_likes();
+    callback spotify_disconnect();
     callback download_playlist();
     callback cancel_playlist_download();
     callback import_files_to_playlist(string);
@@ -721,7 +726,7 @@ VerticalLayout {
                 GlassButton { accent: root.theme_accent; label: "Добавить аудиофайлы"; icon_image: @image-url("icons/file-audio.svg"); clicked => { root.add_menu_open = false; root.import_files(); } }
                 GlassButton { accent: root.theme_accent; label: "Добавить папку с музыкой..."; icon_image: @image-url("icons/folder.svg"); quiet: true; clicked => { root.add_menu_open = false; root.import_folder(); } }
                 GlassButton { accent: root.theme_accent; label: "Импорт Яндекс Музыки по ссылке"; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.add_menu_open = false; root.provider_link_url = ""; root.provider_link_dialog_open = true; } }
-                GlassButton { accent: root.theme_accent; label: "Плейлисты из Spotify..."; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.add_menu_open = false; root.library_status = "Импорт Spotify будет перенесён на следующем этапе"; } }
+                GlassButton { accent: root.theme_accent; label: "Импорт Spotify по ссылке"; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.add_menu_open = false; root.provider_link_url = ""; root.provider_link_dialog_open = true; } }
                 HorizontalLayout {
                     LineEdit { text <=> root.new_playlist_title; placeholder-text: "Новый плейлист"; font-size: 12px; }
                     GlassButton { accent: root.theme_accent; label: "Создать"; clicked => { root.create_playlist(root.new_playlist_title); root.add_menu_open = false; } }
@@ -1089,6 +1094,30 @@ VerticalLayout {
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        height: 190px; background: root.theme_surface_raised;
+                        border-width: 1px; border-color: root.theme_border; border-radius: 16px;
+                        VerticalLayout {
+                            padding: 14px; spacing: 9px;
+                            Text { text: "АККАУНТ SPOTIFY"; color: #aaa2b9; font-size: 10px; font-weight: 750; }
+                            Text { text: root.spotify_account_status; color: root.theme_text; font-size: 11px; }
+                            LineEdit {
+                                text <=> root.spotify_client_id;
+                                placeholder-text: "Spotify Client ID";
+                                font-size: 11px;
+                            }
+                            Text {
+                                text: "Создай приложение на developer.spotify.com/dashboard и добавь Redirect URI: http://127.0.0.1:8888/callback";
+                                color: root.theme_muted; font-size: 10px; wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                GlassButton { accent: root.theme_accent; label: "Подключить Spotify"; clicked => { root.spotify_connect(root.spotify_client_id); } }
+                                GlassButton { accent: root.theme_accent; label: "Мне нравится"; quiet: true; clicked => { root.spotify_import_likes(); } }
+                                GlassButton { accent: root.theme_accent; label: "Отключить"; danger: true; quiet: true; clicked => { root.spotify_disconnect(); } }
                             }
                         }
                     }
