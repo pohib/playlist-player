@@ -16,7 +16,7 @@ concurrency:
 jobs:
   capture-electron-reference:
     name: Build Electron reference and capture UI
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - name: Checkout native migration branch
@@ -130,16 +130,5 @@ jobs:
         shell: bash
         run: |
           if [ -f artifacts/electron-reference/manifest.json ]; then
-            node --input-type=module <<'NODE' >> "$GITHUB_STEP_SUMMARY"
-            import fs from 'node:fs';
-            const m = JSON.parse(fs.readFileSync('artifacts/electron-reference/manifest.json', 'utf8'));
-            console.log('## Electron visual reference');
-            console.log('');
-            console.log('- Electron version: ' + (m.electronVersion || '1.7.0'));
-            console.log('- Electron source commit: ' + (m.electronCommit || 'see checkout log'));
-            console.log('- UI states: ' + m.states.length);
-            console.log('- Accent themes: ' + m.themes.join(', '));
-            console.log('- Screenshots: ' + m.files.length);
-            console.log('- Gallery: index.html in the uploaded artifact');
-            NODE
+            node -e "const fs=require('fs'); const m=JSON.parse(fs.readFileSync('artifacts/electron-reference/manifest.json','utf8')); console.log('## Electron visual reference\\n'); console.log('- Electron version: '+(m.electronVersion||'1.7.0')); console.log('- Electron source commit: '+(m.electronCommit||'see checkout log')); console.log('- UI states: '+m.states.length); console.log('- Accent themes: '+m.themes.join(', ')); console.log('- Screenshots: '+m.files.length); console.log('- Gallery: index.html in the uploaded artifact');" >> "$GITHUB_STEP_SUMMARY"
           fi
