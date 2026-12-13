@@ -48,12 +48,22 @@ pub struct ByteRange {
 }
 
 fn parse_byte_range(value: &str) -> Result<(u64, Option<u64>)> {
-    let (length, offset) = value.trim().split_once('@').map_or((value.trim(), None), |(length, offset)| (length, Some(offset)));
-    let length = length.parse::<u64>().context("invalid HLS byte-range length")?;
+    let (length, offset) = value
+        .trim()
+        .split_once('@')
+        .map_or((value.trim(), None), |(length, offset)| {
+            (length, Some(offset))
+        });
+    let length = length
+        .parse::<u64>()
+        .context("invalid HLS byte-range length")?;
     if length == 0 {
         bail!("HLS byte-range length must be greater than zero");
     }
-    let offset = offset.map(str::parse::<u64>).transpose().context("invalid HLS byte-range offset")?;
+    let offset = offset
+        .map(str::parse::<u64>)
+        .transpose()
+        .context("invalid HLS byte-range offset")?;
     Ok((length, offset))
 }
 
@@ -144,8 +154,12 @@ pub fn parse_media_playlist(text: &str, base_url: &str) -> Result<MediaPlaylist>
             let byte_range = if let Some((length, explicit_offset)) = next_byte_range.take() {
                 let offset = explicit_offset
                     .or_else(|| previous_range_ends.get(&segment_url).copied())
-                    .context("implicit HLS byte-range offset has no preceding range for this resource")?;
-                let end = offset.checked_add(length).context("HLS byte-range end overflow")?;
+                    .context(
+                        "implicit HLS byte-range offset has no preceding range for this resource",
+                    )?;
+                let end = offset
+                    .checked_add(length)
+                    .context("HLS byte-range end overflow")?;
                 previous_range_ends.insert(segment_url.clone(), end);
                 Some(ByteRange { offset, length })
             } else {
@@ -220,17 +234,29 @@ fn get_bytes_with_range(
         request = request.header(name, value);
     }
     if let Some(range) = byte_range {
-        let end = range.offset.checked_add(range.length - 1).context("HLS byte-range end overflow")?;
-        request = request.header(reqwest::header::RANGE, format!("bytes={}-{}", range.offset, end));
+        let end = range
+            .offset
+            .checked_add(range.length - 1)
+            .context("HLS byte-range end overflow")?;
+        request = request.header(
+            reqwest::header::RANGE,
+            format!("bytes={}-{}", range.offset, end),
+        );
     }
     let response = request
         .send()
         .with_context(|| format!("HLS request failed: {url}"))?;
     if let Some(range) = byte_range {
         if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
-            bail!("HLS byte-range request returned HTTP {}; expected 206 Partial Content", response.status());
+            bail!(
+                "HLS byte-range request returned HTTP {}; expected 206 Partial Content",
+                response.status()
+            );
         }
-        let end = range.offset.checked_add(range.length - 1).context("HLS byte-range end overflow")?;
+        let end = range
+            .offset
+            .checked_add(range.length - 1)
+            .context("HLS byte-range end overflow")?;
         let expected_prefix = format!("bytes {}-{}/", range.offset, end);
         let content_range = response
             .headers()
@@ -252,7 +278,11 @@ fn get_bytes_with_range(
     let bytes = read_limited(response, limit)?;
     if let Some(range) = byte_range {
         if bytes.len() as u64 != range.length {
-            bail!("HLS byte-range response length mismatch: expected {}, received {}", range.length, bytes.len());
+            bail!(
+                "HLS byte-range response length mismatch: expected {}, received {}",
+                range.length,
+                bytes.len()
+            );
         }
     }
     Ok(bytes)
@@ -688,9 +718,27 @@ mod tests {
             "#EXTM3U\n#EXT-X-BYTERANGE:100@0\n#EXTINF:2,\nmedia.ts\n#EXT-X-BYTERANGE:80\n#EXTINF:2,\nmedia.ts\n#EXT-X-BYTERANGE:20@500\n#EXTINF:2,\nother.ts",
             "https://cdn.example/path/list.m3u8",
         ).unwrap();
-        assert_eq!(playlist.segments[0].byte_range, Some(ByteRange { offset: 0, length: 100 }));
-        assert_eq!(playlist.segments[1].byte_range, Some(ByteRange { offset: 100, length: 80 }));
-        assert_eq!(playlist.segments[2].byte_range, Some(ByteRange { offset: 500, length: 20 }));
+        assert_eq!(
+            playlist.segments[0].byte_range,
+            Some(ByteRange {
+                offset: 0,
+                length: 100
+            })
+        );
+        assert_eq!(
+            playlist.segments[1].byte_range,
+            Some(ByteRange {
+                offset: 100,
+                length: 80
+            })
+        );
+        assert_eq!(
+            playlist.segments[2].byte_range,
+            Some(ByteRange {
+                offset: 500,
+                length: 20
+            })
+        );
     }
 
     #[test]
@@ -698,15 +746,18 @@ mod tests {
         assert!(parse_media_playlist(
             "#EXT-X-BYTERANGE:0@0\nsegment.ts",
             "https://cdn.example/list.m3u8",
-        ).is_err());
+        )
+        .is_err());
         assert!(parse_media_playlist(
             "#EXT-X-BYTERANGE:100\nsegment.ts",
             "https://cdn.example/list.m3u8",
-        ).is_err());
+        )
+        .is_err());
         assert!(parse_media_playlist(
             "#EXT-X-BYTERANGE:18446744073709551615@1\nsegment.ts",
             "https://cdn.example/list.m3u8",
-        ).is_err());
+        )
+        .is_err());
     }
 
     #[test]
