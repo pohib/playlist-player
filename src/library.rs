@@ -630,8 +630,15 @@ impl Library {
         let mut by_metadata: std::collections::HashMap<String, Vec<(String, Option<String>)>> =
             std::collections::HashMap::new();
         for (title, artist, path, cover) in candidates {
-            let key = format!("{}|{}", title.trim().to_lowercase(), artist.trim().to_lowercase());
-            by_metadata.entry(key).or_default().push((path.clone(), cover.clone()));
+            let key = format!(
+                "{}|{}",
+                title.trim().to_lowercase(),
+                artist.trim().to_lowercase()
+            );
+            by_metadata
+                .entry(key)
+                .or_default()
+                .push((path.clone(), cover.clone()));
         }
 
         let mut repaired = 0;
@@ -651,11 +658,16 @@ impl Library {
                     text(track, "title").trim().to_lowercase(),
                     text(track, "artist").trim().to_lowercase()
                 );
-                let Some(matches) = by_metadata.get(&key).filter(|matches| matches.len() == 1) else {
+                let Some(matches) = by_metadata.get(&key).filter(|matches| matches.len() == 1)
+                else {
                     continue;
                 };
                 track["localPath"] = json!(matches[0].0);
-                if let Some(cover) = matches[0].1.as_deref().filter(|value| !value.trim().is_empty()) {
+                if let Some(cover) = matches[0]
+                    .1
+                    .as_deref()
+                    .filter(|value| !value.trim().is_empty())
+                {
                     track["coverPath"] = json!(cover);
                 }
                 repaired += 1;
@@ -775,13 +787,31 @@ mod tests {
             ]
         })]);
         let candidates = vec![
-            ("Song".to_owned(), "Artist".to_owned(), recovered.to_string_lossy().into_owned(), Some("cover.jpg".to_owned())),
-            ("Ambiguous".to_owned(), "Artist".to_owned(), "one.mp3".to_owned(), None),
-            ("Ambiguous".to_owned(), "Artist".to_owned(), "two.mp3".to_owned(), None),
+            (
+                "Song".to_owned(),
+                "Artist".to_owned(),
+                recovered.to_string_lossy().into_owned(),
+                Some("cover.jpg".to_owned()),
+            ),
+            (
+                "Ambiguous".to_owned(),
+                "Artist".to_owned(),
+                "one.mp3".to_owned(),
+                None,
+            ),
+            (
+                "Ambiguous".to_owned(),
+                "Artist".to_owned(),
+                "two.mp3".to_owned(),
+                None,
+            ),
         ];
         assert_eq!(lib.relink_missing_local_files(&candidates), 1);
         let tracks = lib.all()[0]["tracks"].as_array().unwrap();
-        assert_eq!(tracks[0]["localPath"], json!(recovered.to_string_lossy().to_string()));
+        assert_eq!(
+            tracks[0]["localPath"],
+            json!(recovered.to_string_lossy().to_string())
+        );
         assert_eq!(tracks[0]["coverPath"], json!("cover.jpg"));
         assert_eq!(tracks[0]["providerId"], json!("keep"));
         assert_eq!(tracks[1]["localPath"], json!("Z:/old/ambiguous.mp3"));
