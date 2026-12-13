@@ -486,6 +486,7 @@ mod tests {
         let native = root.path().join("native");
         let legacy_playlist = legacy.join("Playlists").join("playlist-1");
         fs::create_dir_all(&legacy_playlist).unwrap();
+        fs::create_dir_all(legacy.join("data")).unwrap();
         fs::write(
             legacy.join("data/library.json"),
             r#"[{"id":"playlist-1","tracks":[{"id":"track-1","source":"yandex"}]}]"#,
@@ -625,6 +626,7 @@ mod tests {
         let native_playlist = native.join("downloads/playlist-1");
         fs::create_dir_all(&legacy_playlist).unwrap();
         fs::create_dir_all(&native_playlist).unwrap();
+        fs::create_dir_all(legacy.join("data")).unwrap();
         fs::write(
             legacy.join("data/library.json"),
             r#"[{"id":"playlist-1","tracks":[{"id":"track-1","localPath":"C:/old/track-1.mp3"}]}]"#,
@@ -647,6 +649,7 @@ mod tests {
         let legacy = root.path().join("legacy");
         let native = root.path().join("native");
         fs::create_dir_all(legacy.join("Playlists")).unwrap();
+        fs::create_dir_all(legacy.join("data")).unwrap();
         fs::write(
             legacy.join("data/library.json"),
             r#"[{"id":"../outside","tracks":[{"id":"../../secret"}]}]"#,
