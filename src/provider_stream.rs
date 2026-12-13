@@ -73,7 +73,6 @@ fn send_direct_stream_request(
     bail!("Не удалось получить аудиопоток после {DIRECT_REQUEST_ATTEMPTS} попыток")
 }
 
-
 struct DirectResponseReader {
     client: reqwest::blocking::Client,
     url: String,
@@ -86,41 +85,73 @@ struct DirectResponseReader {
 }
 
 impl DirectResponseReader {
-    fn new(client: reqwest::blocking::Client, url: String,
+    fn new(
+        client: reqwest::blocking::Client,
+        url: String,
         headers: std::collections::HashMap<String, String>,
-        response: reqwest::blocking::Response, expected_bytes: Option<u64>,
-        cancellation: DownloadCancellation) -> Self {
-        Self { client, url, headers, response, cancellation, offset: 0, expected_bytes, attempts: 0 }
+        response: reqwest::blocking::Response,
+        expected_bytes: Option<u64>,
+        cancellation: DownloadCancellation,
+    ) -> Self {
+        Self {
+            client,
+            url,
+            headers,
+            response,
+            cancellation,
+            offset: 0,
+            expected_bytes,
+            attempts: 0,
+        }
     }
 
     fn reconnect(&mut self) -> io::Result<()> {
         if self.attempts >= DIRECT_REQUEST_ATTEMPTS {
-            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "Исчерпаны попытки восстановления аудиопотока"));
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "Исчерпаны попытки восстановления аудиопотока",
+            ));
         }
         let delay = Duration::from_millis(150_u64.saturating_mul(1_u64 << self.attempts.min(3)));
         let mut remaining = delay;
         while !remaining.is_zero() {
             if self.cancellation.is_cancelled() {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "Загрузка отменена"));
+                return Err(io::Error::new(
+                    io::ErrorKind::Interrupted,
+                    "Загрузка отменена",
+                ));
             }
             let slice = remaining.min(Duration::from_millis(25));
             thread::sleep(slice);
             remaining = remaining.saturating_sub(slice);
         }
         self.attempts += 1;
-        let mut request = self.client.get(&self.url)
+        let mut request = self
+            .client
+            .get(&self.url)
             .header(reqwest::header::RANGE, format!("bytes={}-", self.offset))
             .header(reqwest::header::ACCEPT_ENCODING, "identity");
-        for (name, value) in &self.headers { request = request.header(name, value); }
-        let response = request.send().map_err(|error|
-            io::Error::other(format!("Не удалось восстановить аудиопоток: {error}")))?;
+        for (name, value) in &self.headers {
+            request = request.header(name, value);
+        }
+        let response = request.send().map_err(|error| {
+            io::Error::other(format!("Не удалось восстановить аудиопоток: {error}"))
+        })?;
         if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
-            return Err(io::Error::new(io::ErrorKind::InvalidData,
-                format!("Сервер не поддерживает безопасное продолжение Range (HTTP {})", response.status())));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "Сервер не поддерживает безопасное продолжение Range (HTTP {})",
+                    response.status()
+                ),
+            ));
         }
         let expected_prefix = format!("bytes {}-", self.offset);
-        let content_range = response.headers().get(reqwest::header::CONTENT_RANGE)
-            .and_then(|value| value.to_str().ok()).unwrap_or("");
+        let content_range = response
+            .headers()
+            .get(reqwest::header::CONTENT_RANGE)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("");
         if !content_range.starts_with(&expected_prefix) {
             return Err(io::Error::new(io::ErrorKind::InvalidData,
                 format!("Некорректный Content-Range: ожидался {expected_prefix}, получен {content_range}")));
@@ -132,16 +163,29 @@ impl DirectResponseReader {
 
 impl Read for DirectResponseReader {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        if buffer.is_empty() { return Ok(0); }
+        if buffer.is_empty() {
+            return Ok(0);
+        }
         loop {
             if self.cancellation.is_cancelled() {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "Загрузка отменена"));
+                return Err(io::Error::new(
+                    io::ErrorKind::Interrupted,
+                    "Загрузка отменена",
+                ));
             }
             match self.response.read(buffer) {
-                Ok(0) if self.expected_bytes.is_some_and(|expected| self.offset < expected) => self.reconnect()?,
+                Ok(0)
+                    if self
+                        .expected_bytes
+                        .is_some_and(|expected| self.offset < expected) =>
+                {
+                    self.reconnect()?
+                }
                 Ok(read) => {
                     self.offset = self.offset.saturating_add(read as u64);
-                    if read > 0 { self.attempts = 0; }
+                    if read > 0 {
+                        self.attempts = 0;
+                    }
                     return Ok(read);
                 }
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => return Err(error),
@@ -229,8 +273,12 @@ impl ProviderStreamSession {
             bail!("Аудиофайл превышает ограничение 512 МБ");
         }
         let mut response = DirectResponseReader::new(
-            client, resolved.url.clone(), resolved.headers.clone(), response,
-            expected_bytes, cancellation.clone(),
+            client,
+            resolved.url.clone(),
+            resolved.headers.clone(),
+            response,
+            expected_bytes,
+            cancellation.clone(),
         );
 
         // Providers/CDNs frequently label valid audio as
@@ -608,7 +656,6 @@ mod tests {
         server.join().unwrap();
     }
 
-
     #[test]
     fn resumes_interrupted_direct_response_from_exact_range_offset() {
         use std::net::TcpListener;
@@ -620,30 +667,52 @@ mod tests {
             let mut request = Vec::new();
             let mut byte = [0_u8; 1];
             while !request.ends_with(b"\r\n\r\n") {
-                if first.read(&mut byte).unwrap_or(0) == 0 { break; }
+                if first.read(&mut byte).unwrap_or(0) == 0 {
+                    break;
+                }
                 request.push(byte[0]);
             }
-            first.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nabcde").unwrap();
+            first
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nabcde",
+                )
+                .unwrap();
             let _ = first.flush();
             drop(first);
 
             let (mut second, _) = listener.accept().unwrap();
             let mut request = Vec::new();
             while !request.ends_with(b"\r\n\r\n") {
-                if second.read(&mut byte).unwrap_or(0) == 0 { break; }
+                if second.read(&mut byte).unwrap_or(0) == 0 {
+                    break;
+                }
                 request.push(byte[0]);
             }
             let request = String::from_utf8_lossy(&request).to_ascii_lowercase();
-            assert!(request.contains("range: bytes=5-"), "unexpected request: {request}");
+            assert!(
+                request.contains("range: bytes=5-"),
+                "unexpected request: {request}"
+            );
             second.write_all(b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 5-9/10\r\nContent-Length: 5\r\nConnection: close\r\n\r\nfghij").unwrap();
             let _ = second.flush();
         });
         let url = format!("http://{address}/audio.mp3");
         let client = reqwest::blocking::Client::new();
-        let initial = send_direct_stream_request(&client, &url, &std::collections::HashMap::new(),
-            &DownloadCancellation::default()).unwrap();
-        let mut reader = DirectResponseReader::new(client, url, std::collections::HashMap::new(),
-            initial, Some(10), DownloadCancellation::default());
+        let initial = send_direct_stream_request(
+            &client,
+            &url,
+            &std::collections::HashMap::new(),
+            &DownloadCancellation::default(),
+        )
+        .unwrap();
+        let mut reader = DirectResponseReader::new(
+            client,
+            url,
+            std::collections::HashMap::new(),
+            initial,
+            Some(10),
+            DownloadCancellation::default(),
+        );
         let mut bytes = Vec::new();
         reader.read_to_end(&mut bytes).unwrap();
         assert_eq!(bytes, b"abcdefghij");
