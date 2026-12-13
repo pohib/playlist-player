@@ -981,6 +981,7 @@ fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
         settings.band_positions().to_vec(),
     )));
     window.set_eq_response_path(settings.response_path(window.get_eq_scale() as f32).into());
+    window.set_eq_phase_path(settings.phase_response_path().into());
     window.set_eq_enabled(settings.enabled);
     window.set_eq_output_gain(settings.output_gain_db);
 }
