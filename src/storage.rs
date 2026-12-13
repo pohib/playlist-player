@@ -205,9 +205,6 @@ fn import_legacy_offline_assets(
         };
 
         let source_dir = legacy_playlists.join(&playlist_id);
-        if !source_dir.is_dir() {
-            continue;
-        }
 
         for track in tracks {
             let Some(track_id) = track.get("id").and_then(Value::as_str).map(str::to_owned) else {
@@ -231,6 +228,12 @@ fn import_legacy_offline_assets(
                         }
                     }
                 }
+            }
+
+            // Artwork can live outside the audio cache directory. Preserve it
+            // even when this playlist has no downloaded tracks yet.
+            if !source_dir.is_dir() {
+                continue;
             }
 
             let current_path = track
@@ -547,6 +550,41 @@ mod tests {
         assert_eq!(fs::read(custom_track_cover_path).unwrap(), b"track-cover");
         assert!(playlist_cover.is_file());
         assert!(track_cover.is_file());
+    }
+
+    #[test]
+    fn imports_track_artwork_even_without_a_downloaded_playlist_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let legacy = root.path().join("legacy");
+        let native = root.path().join("native");
+        let covers = legacy.join("covers");
+        fs::create_dir_all(&covers).unwrap();
+        let cover = covers.join("track.png");
+        fs::write(&cover, b"artwork").unwrap();
+        fs::create_dir_all(legacy.join("data")).unwrap();
+        fs::write(
+            legacy.join("data/library.json"),
+            serde_json::to_vec(&json!([{
+                "id": "playlist-without-cache",
+                "tracks": [{
+                    "id": "track-1",
+                    "customCoverPath": cover.to_string_lossy()
+                }]
+            }]))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let imported = import_library_from(&legacy, &native).unwrap();
+        let imported_cover = PathBuf::from(
+            imported[0]["tracks"][0]["customCoverPath"]
+                .as_str()
+                .unwrap(),
+        );
+
+        assert_eq!(fs::read(imported_cover).unwrap(), b"artwork");
+        assert!(cover.is_file());
+        assert!(!native.join("downloads").exists());
     }
 
     #[test]
