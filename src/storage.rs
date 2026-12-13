@@ -93,7 +93,7 @@ fn safe_path_component(value: &str) -> bool {
         && value != "."
         && value != ".."
         && !value.contains('/')
-        && !value.contains('\\\\')
+        && !value.contains('\\')
         && value.chars().all(|character| {
             character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.')
         })
