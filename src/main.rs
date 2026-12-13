@@ -11,7 +11,7 @@ use playlist_player_native::{
         self,
         yandex_oauth::{DevicePoll, YandexOAuth},
     },
-    storage, AppWindow, PlaylistInfo, QueueItemInfo, RecentTrackInfo, SpotifyPlaylistInfo,
+    storage, updater, AppWindow, PlaylistInfo, QueueItemInfo, RecentTrackInfo, SpotifyPlaylistInfo,
     TrackInfo, YandexPlaylistInfo,
 };
 use serde_json::json;
@@ -1025,6 +1025,54 @@ fn run_app() -> anyhow::Result<()> {
         }
     };
     let window = AppWindow::new()?;
+    {
+        let weak = window.as_weak();
+        window.on_check_updates(move || {
+            let Some(window) = weak.upgrade() else { return };
+            window.set_update_available(false);
+            window.set_update_download_url("".into());
+            window.set_update_status("Проверяем последнюю сборку…".into());
+            let weak = weak.clone();
+            std::thread::spawn(move || {
+                let result = updater::check_for_updates();
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(window) = weak.upgrade() else { return };
+                    match result {
+                        Ok(updater::UpdateStatus::UpToDate) => {
+                            window.set_update_available(false);
+                            window.set_update_status("Установлена последняя доступная сборка".into());
+                        }
+                        Ok(updater::UpdateStatus::Available(info)) => {
+                            window.set_update_available(true);
+                            window.set_update_download_url(info.installer_url.into());
+                            window.set_update_status("Доступна новая сборка. Нажмите «Скачать», чтобы получить установщик.".into());
+                        }
+                        Err(error) => {
+                            window.set_update_available(false);
+                            window.set_update_status(format!("Не удалось проверить обновления: {error:#}").into());
+                        }
+                    }
+                });
+            });
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_open_update_download(move || {
+            let Some(window) = weak.upgrade() else { return };
+            let url = window.get_update_download_url().to_string();
+            if url.is_empty() { return; }
+            #[cfg(windows)]
+            if let Err(error) = std::process::Command::new("cmd")
+                .args(["/C", "start", "", url.as_str()])
+                .spawn()
+            {
+                window.set_update_status(format!("Не удалось открыть установщик: {error}").into());
+            }
+            #[cfg(not(windows))]
+            window.set_update_status("Загрузка обновлений доступна в Windows-сборке".into());
+        });
+    }
     if credential_store::load_spotify_tokens()?.is_some() {
         window.set_spotify_account_status("Аккаунт Spotify подключён".into());
     }
