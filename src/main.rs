@@ -2970,6 +2970,28 @@ fn run_app() -> anyhow::Result<()> {
     // Poll audio completion on Slint's event loop. Rodio's audio thread remains
     // independent; this timer only performs a cheap EOF check every 200 ms.
     // The player latches completion, so a finished queue cannot repeatedly skip.
+    // Windows media keys are handled on a dedicated message-pump thread.
+    // The Slint event loop only drains a bounded in-process channel.
+    let media_key_receiver = media_keys::start();
+    let media_key_timer = slint::Timer::default();
+    {
+        let weak = window.as_weak();
+        media_key_timer.start(
+            slint::TimerMode::Repeated,
+            Duration::from_millis(40),
+            move || {
+                let Some(window) = weak.upgrade() else { return };
+                while let Ok(command) = media_key_receiver.try_recv() {
+                    match command {
+                        media_keys::MediaCommand::TogglePlayback => window.invoke_toggle_playback(),
+                        media_keys::MediaCommand::Previous => window.invoke_previous_track(),
+                        media_keys::MediaCommand::Next => window.invoke_next_track(),
+                    }
+                }
+            },
+        );
+    }
+
     let completion_timer = slint::Timer::default();
     if let Some(player) = audio_player.clone() {
         let sleep_timer_for_tick = Rc::clone(&sleep_timer);

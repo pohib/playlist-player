@@ -15,3 +15,5 @@ pub mod providers;
 pub mod spectrum;
 pub mod storage;
 pub mod streaming;
+
+pub mod media_keys;
