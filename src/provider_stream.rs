@@ -738,7 +738,7 @@ mod tests {
     #[test]
     fn rejects_unsolicited_partial_response_that_does_not_cover_the_full_track() {
         let (url, server) = serve_direct_responses(vec![
-            b"HTTP/1.1 206 Partial Content\\r\\nContent-Range: bytes 0-3/10\\r\\nContent-Length: 4\\r\\nConnection: close\\r\\n\\r\\ntest",
+            b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-3/10\r\nContent-Length: 4\r\nConnection: close\r\n\r\ntest",
         ]);
         let response = send_direct_stream_request(
             &reqwest::blocking::Client::new(),
@@ -755,7 +755,7 @@ mod tests {
     #[test]
     fn accepts_initial_partial_status_only_when_it_covers_the_complete_representation() {
         let (url, server) = serve_direct_responses(vec![
-            b"HTTP/1.1 206 Partial Content\\r\\nContent-Range: bytes 0-3/4\\r\\nContent-Length: 4\\r\\nConnection: close\\r\\n\\r\\ntest",
+            b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-3/4\r\nContent-Length: 4\r\nConnection: close\r\n\r\ntest",
         ]);
         let response = send_direct_stream_request(
             &reqwest::blocking::Client::new(),
