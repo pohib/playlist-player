@@ -1061,7 +1061,9 @@ fn run_app() -> anyhow::Result<()> {
         window.on_open_update_download(move || {
             let Some(window) = weak.upgrade() else { return };
             let url = window.get_update_download_url().to_string();
-            if url.is_empty() { return; }
+            if url.is_empty() {
+                return;
+            }
             #[cfg(windows)]
             if let Err(error) = std::process::Command::new("cmd")
                 .args(["/C", "start", "", url.as_str()])

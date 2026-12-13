@@ -54,8 +54,9 @@ fn parse_release(document: &Value) -> Result<(String, String)> {
                 let name = asset.get("name").and_then(Value::as_str)?;
                 let url = asset.get("browser_download_url").and_then(Value::as_str)?;
                 (name == INSTALLER_ASSET
-                    && url.starts_with("https://github.com/pohib/playlist-player/releases/download/"))
-                    .then(|| url.to_owned())
+                    && url
+                        .starts_with("https://github.com/pohib/playlist-player/releases/download/"))
+                .then(|| url.to_owned())
             })
         })
         .context("The latest native release does not contain its Windows installer")?;
@@ -68,7 +69,9 @@ pub fn check_for_updates() -> Result<UpdateStatus> {
     let current_commit = option_env!("RUST_BUILD_SHA")
         .filter(|sha| sha.len() == 40)
         .map(str::to_ascii_lowercase)
-        .context("This executable has no embedded build revision; update checks require a CI build")?;
+        .context(
+            "This executable has no embedded build revision; update checks require a CI build",
+        )?;
 
     let client = Client::builder()
         .connect_timeout(Duration::from_secs(8))
@@ -118,7 +121,8 @@ mod tests {
 
     #[test]
     fn parses_only_a_full_git_commit_sha() {
-        let valid = serde_json::json!({"object": {"sha": "0123456789abcdef0123456789abcdef01234567"}});
+        let valid =
+            serde_json::json!({"object": {"sha": "0123456789abcdef0123456789abcdef01234567"}});
         assert_eq!(
             parse_tag_commit(&valid).unwrap(),
             "0123456789abcdef0123456789abcdef01234567"
