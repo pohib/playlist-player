@@ -1835,6 +1835,8 @@ fn run_app() -> anyhow::Result<()> {
     let pending_for_timer = Rc::clone(&pending_import);
     let folder_window = window.as_weak();
     let playlist_download_cancellation_for_timer = Rc::clone(&playlist_download_cancellation);
+    let spotify_playlists_state_for_timer = Rc::clone(&spotify_playlists_state);
+    let spotify_selected_ids_for_timer = Rc::clone(&spotify_selected_ids);
     let import_result_timer = slint::Timer::default();
     import_result_timer.start(
         slint::TimerMode::Repeated,
@@ -2067,11 +2069,11 @@ fn run_app() -> anyhow::Result<()> {
                     match event {
                         SpotifyPlaylistEvent::Loaded(playlists) => {
                             let count = playlists.len();
-                            *spotify_playlists_state.borrow_mut() = playlists;
-                            spotify_selected_ids.borrow_mut().clear();
+                            *spotify_playlists_state_for_timer.borrow_mut() = playlists;
+                            spotify_selected_ids_for_timer.borrow_mut().clear();
                             let rows = spotify_playlist_rows(
-                                &spotify_playlists_state.borrow(),
-                                &spotify_selected_ids.borrow(),
+                                &spotify_playlists_state_for_timer.borrow(),
+                                &spotify_selected_ids_for_timer.borrow(),
                             );
                             window.set_spotify_playlists(ModelRc::new(VecModel::from(rows)));
                             window.set_spotify_account_status("Аккаунт Spotify подключён".into());
