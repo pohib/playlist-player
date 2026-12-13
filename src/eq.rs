@@ -238,13 +238,14 @@ impl EqSettings {
             }
         }
 
-        let mut path = String::with_capacity(POINTS * 22);
-        use std::fmt::Write as _;
+        let mut phases = [0.0_f32; POINTS];
         let frequency_step = (max_frequency / 20.0).powf(1.0 / (POINTS - 1) as f32);
         let mut frequency = 20.0_f32;
         let mut previous_phase = 0.0_f32;
         let mut unwrapped_phase = 0.0_f32;
-        for point in 0..POINTS {
+        let mut min_phase = f32::INFINITY;
+        let mut max_phase = f32::NEG_INFINITY;
+        for (point, phase_slot) in phases.iter_mut().enumerate() {
             let omega = std::f32::consts::TAU * frequency / sample_rate;
             let (sin, cos) = omega.sin_cos();
             let cos2 = cos * cos - sin * sin;
@@ -268,8 +269,20 @@ impl EqSettings {
                 unwrapped_phase += delta;
             }
             previous_phase = phase;
+            *phase_slot = unwrapped_phase;
+            min_phase = min_phase.min(unwrapped_phase);
+            max_phase = max_phase.max(unwrapped_phase);
+            frequency *= frequency_step;
+        }
+
+        // Fit the complete unwrapped response into the graph. Clamping to ±π
+        // would hide additional rotations produced by cascaded filters.
+        let phase_range = (max_phase - min_phase).max(0.01);
+        let mut path = String::with_capacity(POINTS * 22);
+        use std::fmt::Write as _;
+        for (point, phase) in phases.iter().enumerate() {
             let x = point as f32 / (POINTS - 1) as f32 * WIDTH;
-            let y = HEIGHT * 0.5 - unwrapped_phase.clamp(-PI, PI) / PI * (HEIGHT * 0.43);
+            let y = 12.0 + (max_phase - phase) / phase_range * (HEIGHT - 24.0);
             let _ = write!(
                 path,
                 "{} {:.2} {:.2}",
@@ -277,7 +290,6 @@ impl EqSettings {
                 x,
                 y
             );
-            frequency *= frequency_step;
         }
         path
     }
@@ -984,10 +996,17 @@ mod tests {
         settings.bands[9] = EqBand::with_options(1_200.0, 6.0, 1.2, EqFilterType::Peaking, false);
         let shaped = settings.phase_response_path();
         assert_ne!(flat, shaped);
-        assert!(shaped
+        let coordinates = shaped
             .split_whitespace()
             .filter_map(|value| value.parse::<f32>().ok())
-            .all(f32::is_finite));
+            .collect::<Vec<_>>();
+        assert_eq!(coordinates.len(), 2 * 192);
+        assert!(coordinates.iter().all(|value| value.is_finite()));
+        let y_values = coordinates.iter().skip(1).step_by(2).copied().collect::<Vec<_>>();
+        assert!(y_values.iter().all(|value| (12.0..=288.0).contains(value)));
+        assert!(y_values.iter().copied().fold(f32::NEG_INFINITY, f32::max)
+            - y_values.iter().copied().fold(f32::INFINITY, f32::min) > 10.0,
+            "phase response must use the complete unwrapped range rather than clipping at ±180 degrees");
         settings.bands[9].bypassed = true;
         assert_eq!(settings.phase_response_path(), flat);
     }
