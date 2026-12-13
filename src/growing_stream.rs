@@ -215,6 +215,26 @@ impl Seek for GrowingReader {
             .state
             .lock()
             .map_err(|_| io::Error::other("growing audio spool lock poisoned"))?;
+        // SeekFrom::End is defined relative to the final stream length.
+        // A growing producer has no stable end until it finishes, so wait on
+        // the producer condition variable rather than treating the current
+        // downloaded prefix as EOF.
+        if matches!(position, SeekFrom::End(_)) {
+            while !state.finished && !state.cancelled {
+                state = self
+                    .shared
+                    .changed
+                    .wait(state)
+                    .map_err(|_| io::Error::other("growing audio spool lock poisoned"))?;
+            }
+            if state.cancelled {
+                return Err(io::Error::new(
+                    io::ErrorKind::Interrupted,
+                    "growing audio spool was cancelled during end-relative seek",
+                ));
+            }
+        }
+
         let target = match position {
             SeekFrom::Start(offset) => offset as i128,
             SeekFrom::Current(offset) => self.cursor as i128 + offset as i128,
@@ -346,6 +366,49 @@ mod tests {
         assert_eq!(reader.read(&mut bytes).unwrap(), 3);
         assert_eq!(&bytes, b"123");
         assert!(reader.seek(SeekFrom::Start(7)).is_err());
+    }
+
+    #[test]
+    fn end_relative_seek_waits_for_final_length_of_growing_stream() {
+        let directory = tempfile::tempdir().unwrap();
+        let spool = GrowingSpool::create(&directory.path().join("end-seek.part")).unwrap();
+        spool.append(b"prefix").unwrap();
+
+        let seek_spool = spool.clone();
+        let (started_tx, started_rx) = mpsc::channel();
+        let worker = thread::spawn(move || {
+            let mut reader = seek_spool.reader();
+            started_tx.send(()).unwrap();
+            reader.seek(SeekFrom::End(-2)).unwrap()
+        });
+
+        started_rx.recv().unwrap();
+        thread::sleep(Duration::from_millis(20));
+        assert!(!worker.is_finished(), "end-relative seek must wait for EOF");
+        spool.append(b"-tail").unwrap();
+        spool.finish().unwrap();
+
+        assert_eq!(worker.join().unwrap(), 9);
+    }
+
+    #[test]
+    fn cancelled_end_relative_seek_is_interrupted() {
+        let directory = tempfile::tempdir().unwrap();
+        let spool = GrowingSpool::create(&directory.path().join("cancel-end-seek.part")).unwrap();
+        spool.append(b"prefix").unwrap();
+
+        let seek_spool = spool.clone();
+        let (started_tx, started_rx) = mpsc::channel();
+        let worker = thread::spawn(move || {
+            let mut reader = seek_spool.reader();
+            started_tx.send(()).unwrap();
+            reader.seek(SeekFrom::End(0)).unwrap_err().kind()
+        });
+
+        started_rx.recv().unwrap();
+        thread::sleep(Duration::from_millis(20));
+        spool.cancel().unwrap();
+        assert_eq!(worker.join().unwrap(), io::ErrorKind::Interrupted);
     }
 
     #[test]
