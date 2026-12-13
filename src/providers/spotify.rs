@@ -10,8 +10,8 @@ use sha2::{Digest, Sha256};
 use std::{
     fs,
     io::{Read, Write},
-    path::PathBuf,
     net::TcpListener,
+    path::PathBuf,
     process::Command,
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -363,7 +363,9 @@ impl SpotifyClient {
         }
 
         let digest = format!("{:x}", Sha256::digest(&bytes));
-        let directory = crate::storage::data_directory().ok()?.join("covers/spotify");
+        let directory = crate::storage::data_directory()
+            .ok()?
+            .join("covers/spotify");
         fs::create_dir_all(&directory).ok()?;
         let destination = directory.join(format!("{digest}.{extension}"));
         if !destination.is_file() {
@@ -386,42 +388,42 @@ impl SpotifyClient {
         let items = self.pages("/me/playlists?limit=50")?;
         let mut cover_index = 0usize;
         Ok(items
-                .into_iter()
-                .filter_map(|item| {
-                    let id = item.get("id")?.as_str()?.to_owned();
-                    let title = item
-                        .get("name")
-                        .and_then(Value::as_str)
-                        .unwrap_or("Spotify playlist")
-                        .to_owned();
-                    let track_count = item
-                        .pointer("/items/total")
-                        .or_else(|| item.pointer("/tracks/total"))
-                        .and_then(Value::as_u64)
-                        .unwrap_or(0);
-                    let cover_url = item
-                        .pointer("/images/0/url")
-                        .and_then(Value::as_str)
-                        .map(str::to_owned);
-                    // Cache only a bounded initial batch so opening the account
-                    // view never triggers an unbounded burst of image downloads.
-                    let cover_path = if cover_index < 8 {
-                        cover_url
-                            .as_deref()
-                            .and_then(|url| self.cache_playlist_cover(url))
-                    } else {
-                        None
-                    };
-                    cover_index += 1;
-                    Some(SpotifyPlaylist {
-                        id,
-                        title,
-                        track_count,
-                        cover_url,
-                        cover_path,
-                    })
+            .into_iter()
+            .filter_map(|item| {
+                let id = item.get("id")?.as_str()?.to_owned();
+                let title = item
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("Spotify playlist")
+                    .to_owned();
+                let track_count = item
+                    .pointer("/items/total")
+                    .or_else(|| item.pointer("/tracks/total"))
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0);
+                let cover_url = item
+                    .pointer("/images/0/url")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned);
+                // Cache only a bounded initial batch so opening the account
+                // view never triggers an unbounded burst of image downloads.
+                let cover_path = if cover_index < 8 {
+                    cover_url
+                        .as_deref()
+                        .and_then(|url| self.cache_playlist_cover(url))
+                } else {
+                    None
+                };
+                cover_index += 1;
+                Some(SpotifyPlaylist {
+                    id,
+                    title,
+                    track_count,
+                    cover_url,
+                    cover_path,
                 })
-                .collect())
+            })
+            .collect())
     }
 
     pub fn saved_tracks(&mut self) -> Result<(String, Vec<Value>)> {
@@ -464,9 +466,8 @@ impl SpotifyClient {
 }
 
 fn is_allowed_cover_url(url: &str) -> bool {
-    Url::parse(url).is_ok_and(|parsed| {
-        parsed.scheme() == "https" && parsed.host_str() == Some("i.scdn.co")
-    })
+    Url::parse(url)
+        .is_ok_and(|parsed| parsed.scheme() == "https" && parsed.host_str() == Some("i.scdn.co"))
 }
 
 fn normalize_track(raw: Option<&Value>) -> Option<Value> {
@@ -526,7 +527,9 @@ mod tests {
         assert!(is_allowed_cover_url("https://i.scdn.co/image/abc"));
         assert!(!is_allowed_cover_url("http://i.scdn.co/image/abc"));
         assert!(!is_allowed_cover_url("https://example.com/image.jpg"));
-        assert!(!is_allowed_cover_url("https://i.scdn.co.example.com/image.jpg"));
+        assert!(!is_allowed_cover_url(
+            "https://i.scdn.co.example.com/image.jpg"
+        ));
         assert!(!is_allowed_cover_url("file:///C:/private/image.jpg"));
     }
 
