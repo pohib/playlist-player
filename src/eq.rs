@@ -910,7 +910,7 @@ mod tests {
     fn peaking_gain_changes_energy_near_band_center() {
         let controller = EqController::default();
         let mut settings = controller.settings();
-        settings.bands[4].gain_db = 9.0;
+        settings.bands[9].gain_db = 9.0;
         controller.update(settings);
         let input = (0..48_000)
             .map(|index| (std::f32::consts::TAU * 1_200.0 * index as f32 / 48_000.0).sin() * 0.1)
