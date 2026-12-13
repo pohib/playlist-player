@@ -317,7 +317,14 @@ fn decode_packets(
     let mut generation = 0_u64;
     loop {
         match commands.try_recv() {
-            Ok(request) => apply_seek(format, decoder, track_id, request, &mut generation, &control),
+            Ok(request) => apply_seek(
+                format,
+                decoder,
+                track_id,
+                request,
+                &mut generation,
+                &control,
+            ),
             Err(TryRecvError::Disconnected) => return Ok(()),
             Err(TryRecvError::Empty) => {}
         }
