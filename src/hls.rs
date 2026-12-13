@@ -28,6 +28,8 @@ pub struct Segment {
     pub url: String,
     pub sequence: u64,
     pub key: Option<EncryptionKey>,
+    /// Optional byte range within the segment URL (HLS EXT-X-BYTERANGE).
+    pub byte_range: Option<ByteRange>,
     /// The segment begins a new transport-stream continuity epoch.
     pub discontinuity: bool,
 }
@@ -36,6 +38,23 @@ pub struct Segment {
 pub struct EncryptionKey {
     pub url: String,
     pub iv: Option<[u8; 16]>,
+}
+
+/// A media segment stored as a byte range inside a larger resource.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ByteRange {
+    pub offset: u64,
+    pub length: u64,
+}
+
+fn parse_byte_range(value: &str) -> Result<(u64, Option<u64>)> {
+    let (length, offset) = value.trim().split_once('@').map_or((value.trim(), None), |(length, offset)| (length, Some(offset)));
+    let length = length.parse::<u64>().context("invalid HLS byte-range length")?;
+    if length == 0 {
+        bail!("HLS byte-range length must be greater than zero");
+    }
+    let offset = offset.map(str::parse::<u64>).transpose().context("invalid HLS byte-range offset")?;
+    Ok((length, offset))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -92,6 +111,8 @@ pub fn parse_media_playlist(text: &str, base_url: &str) -> Result<MediaPlaylist>
     let mut duration_seconds = 0.0;
     let mut current_key: Option<EncryptionKey> = None;
     let mut next_discontinuity = false;
+    let mut next_byte_range: Option<(u64, Option<u64>)> = None;
+    let mut previous_range_ends: HashMap<String, u64> = HashMap::new();
 
     for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
         if let Some(value) = line.strip_prefix("#EXT-X-MEDIA-SEQUENCE:") {
@@ -113,14 +134,28 @@ pub fn parse_media_playlist(text: &str, base_url: &str) -> Result<MediaPlaylist>
             }
         } else if line == "#EXT-X-DISCONTINUITY" {
             next_discontinuity = true;
+        } else if let Some(value) = line.strip_prefix("#EXT-X-BYTERANGE:") {
+            next_byte_range = Some(parse_byte_range(value)?);
         } else if let Some(value) = line.strip_prefix("#EXTINF:") {
             let number = value.split(',').next().unwrap_or("").trim();
             duration_seconds += number.parse::<f64>().unwrap_or(0.0);
         } else if !line.starts_with('#') {
+            let segment_url = resolve(base_url, line)?;
+            let byte_range = if let Some((length, explicit_offset)) = next_byte_range.take() {
+                let offset = explicit_offset
+                    .or_else(|| previous_range_ends.get(&segment_url).copied())
+                    .context("implicit HLS byte-range offset has no preceding range for this resource")?;
+                let end = offset.checked_add(length).context("HLS byte-range end overflow")?;
+                previous_range_ends.insert(segment_url.clone(), end);
+                Some(ByteRange { offset, length })
+            } else {
+                None
+            };
             segments.push(Segment {
-                url: resolve(base_url, line)?,
+                url: segment_url,
                 sequence,
                 key: current_key.clone(),
+                byte_range,
                 discontinuity: std::mem::take(&mut next_discontinuity),
             });
             sequence = sequence.saturating_add(1);
@@ -170,14 +205,32 @@ fn get_bytes(
     headers: &HashMap<String, String>,
     limit: usize,
 ) -> Result<Vec<u8>> {
+    get_bytes_with_range(client, url, headers, limit, None)
+}
+
+fn get_bytes_with_range(
+    client: &Client,
+    url: &str,
+    headers: &HashMap<String, String>,
+    limit: usize,
+    byte_range: Option<ByteRange>,
+) -> Result<Vec<u8>> {
     let mut request = client.get(url);
     for (name, value) in headers {
         request = request.header(name, value);
     }
+    if let Some(range) = byte_range {
+        let end = range.offset.checked_add(range.length - 1).context("HLS byte-range end overflow")?;
+        request = request.header(reqwest::header::RANGE, format!("bytes={}-{}", range.offset, end));
+    }
     let response = request
         .send()
         .with_context(|| format!("HLS request failed: {url}"))?;
-    if !response.status().is_success() {
+    if byte_range.is_some() {
+        if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
+            bail!("HLS byte-range request returned HTTP {}; expected 206 Partial Content", response.status());
+        }
+    } else if !response.status().is_success() {
         bail!("HLS HTTP {}", response.status());
     }
     if response
@@ -186,7 +239,13 @@ fn get_bytes(
     {
         bail!("HLS resource exceeds its {limit}-byte safety limit");
     }
-    read_limited(response, limit)
+    let bytes = read_limited(response, limit)?;
+    if let Some(range) = byte_range {
+        if bytes.len() as u64 != range.length {
+            bail!("HLS byte-range response length mismatch: expected {}, received {}", range.length, bytes.len());
+        }
+    }
+    Ok(bytes)
 }
 
 fn load_media(
@@ -504,7 +563,13 @@ where
             if segment.discontinuity {
                 demuxer.reset_transport_epoch();
             }
-            let mut bytes = get_bytes(client, &segment.url, headers, MAX_HLS_SEGMENT_BYTES)?;
+            let mut bytes = get_bytes_with_range(
+                client,
+                &segment.url,
+                headers,
+                MAX_HLS_SEGMENT_BYTES,
+                segment.byte_range,
+            )?;
             total_network_bytes = total_network_bytes.saturating_add(bytes.len() as u64);
             if bytes.len() > MAX_HLS_SEGMENT_BYTES {
                 bail!("HLS segment exceeds the 32 MiB safety limit");
@@ -606,6 +671,33 @@ fn replace_hls_file(temporary: &Path, destination: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_explicit_and_implicit_byte_ranges_for_the_same_resource() {
+        let playlist = parse_media_playlist(
+            "#EXTM3U\\n#EXT-X-BYTERANGE:100@0\\n#EXTINF:2,\\nmedia.ts\\n#EXT-X-BYTERANGE:80\\n#EXTINF:2,\\nmedia.ts\\n#EXT-X-BYTERANGE:20@500\\n#EXTINF:2,\\nother.ts",
+            "https://cdn.example/path/list.m3u8",
+        ).unwrap();
+        assert_eq!(playlist.segments[0].byte_range, Some(ByteRange { offset: 0, length: 100 }));
+        assert_eq!(playlist.segments[1].byte_range, Some(ByteRange { offset: 100, length: 80 }));
+        assert_eq!(playlist.segments[2].byte_range, Some(ByteRange { offset: 500, length: 20 }));
+    }
+
+    #[test]
+    fn rejects_invalid_or_unresolvable_byte_ranges() {
+        assert!(parse_media_playlist(
+            "#EXT-X-BYTERANGE:0@0\\nsegment.ts",
+            "https://cdn.example/list.m3u8",
+        ).is_err());
+        assert!(parse_media_playlist(
+            "#EXT-X-BYTERANGE:100\\nsegment.ts",
+            "https://cdn.example/list.m3u8",
+        ).is_err());
+        assert!(parse_media_playlist(
+            "#EXT-X-BYTERANGE:18446744073709551615@1\\nsegment.ts",
+            "https://cdn.example/list.m3u8",
+        ).is_err());
+    }
 
     #[test]
     fn discontinuity_is_attached_to_the_following_segment_only() {
