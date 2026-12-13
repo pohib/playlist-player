@@ -18,6 +18,7 @@ const prefs = read('renderer/js/prefs.js');
 const main = read('main.js');
 
 assert.ok(components.includes("if (opts.spectrum && cur)"), 'playlist spectrum must be attached only to the current track row');
+assert.ok(sheets.includes('const saveQueue = async () =>') && sheets.includes('p.queue.slice(Math.max(0, p.position))') && sheets.includes('ctx.lib.transferTracks([tracks[i].id], owner.id, id, false)'), 'queue sheet must save the current and upcoming queue into a new playlist while preserving order and cloning offline assets');
 assert.ok((playerUi.match(/max: 1000, step: 1/g) || []).length >= 2, 'mini and full player volume sliders must expose 1001 precise positions');
 assert.ok(playerUi.includes('p.volume * 1000') && playerUi.includes('e.target.value / 1000'), 'Windows volume slider must map its 0–1000 range to normalized audio volume');
 const playback = read('renderer/js/player.js');
