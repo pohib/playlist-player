@@ -217,6 +217,12 @@ private data class AppColorPalette(
 )
 
 private val AccentPalettes = mapOf(
+    "default" to AppColorPalette(
+        Color(0xFFFF4D8F), Color(0xFF7861FF),
+        Color(0xFF0B0812), Color(0xFF1D1027),
+        Color(0xE61A1025), Color(0xFF30203D),
+        Color(0xFF100A18), Color(0xFF3A2948)
+    ),
     "pink" to AppColorPalette(
         Color(0xFFFF3D8C), Color(0xFFC240DB),
         Color(0xFF0B0812), Color(0xFF1D1027),
@@ -242,6 +248,26 @@ private val AccentPalettes = mapOf(
         Color(0xFF091812), Color(0xFF2B4B40)
     )
 )
+private fun accentColorsFor(name: String, appearance: String): Pair<Color, Color> {
+    if (appearance == "classic") {
+        val palette = AccentPalettes[name] ?: AccentPalettes.getValue("pink")
+        return palette.primary to palette.secondary
+    }
+    return when (appearance to name) {
+        "graphite" to "default" -> Color(0xFFF278A9) to Color(0xFFB58BDF)
+        "graphite" to "pink" -> Color(0xFFFF78AD) to Color(0xFFD98AC7)
+        "graphite" to "violet" -> Color(0xFFB69AFF) to Color(0xFF8F8CF2)
+        "graphite" to "blue" -> Color(0xFF78B7FF) to Color(0xFF73D9E8)
+        "graphite" to "mint" -> Color(0xFF69D7B6) to Color(0xFF83BFE9)
+        "light" to "default" -> Color(0xFFCC477B) to Color(0xFF6556C8)
+        "light" to "pink" -> Color(0xFFC73470) to Color(0xFF9B419D)
+        "light" to "violet" -> Color(0xFF7043C7) to Color(0xFF4D56BD)
+        "light" to "blue" -> Color(0xFF286FCA) to Color(0xFF168BAF)
+        "light" to "mint" -> Color(0xFF16866B) to Color(0xFF267DA9)
+        else -> Color(0xFFCC477B) to Color(0xFF6556C8)
+    }
+}
+private var selectedAccentName by mutableStateOf("pink")
 private var currentPalette by mutableStateOf(AccentPalettes.getValue("pink"))
 private var appearanceThemeName by mutableStateOf("classic")
 private var Night by mutableStateOf(currentPalette.backgroundTop)
@@ -255,9 +281,11 @@ private var AccentColor by mutableStateOf(currentPalette.primary)
 
 private fun applyAccentPalette(name: String) {
     val palette = AccentPalettes[name] ?: AccentPalettes.getValue("pink")
+    selectedAccentName = if (name in AccentPalettes) name else "pink"
     currentPalette = palette
-    AccentColor = palette.primary
-    Violet = palette.secondary
+    val (primary, secondary) = accentColorsFor(selectedAccentName, appearanceThemeName)
+    AccentColor = primary
+    Violet = secondary
     Night = palette.backgroundTop
     BackgroundBottom = palette.backgroundBottom
     Panel = palette.panel
@@ -272,6 +300,9 @@ private fun applyAppearanceTheme(name: String) {
         "graphite" -> "graphite"
         else -> "classic"
     }
+    val (primaryAccent, secondaryAccent) = accentColorsFor(selectedAccentName, appearanceThemeName)
+    AccentColor = primaryAccent
+    Violet = secondaryAccent
     when (appearanceThemeName) {
         "light" -> {
             Night = Color(0xFFF8F3ED)
@@ -3557,9 +3588,10 @@ private fun SettingsScreen(
                 Text("Цвет акцента", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                 Text("Цветовая палитра акцентных градиентов и элементов управления", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AccentPalettes.forEach { (name, palette) ->
+                    AccentPalettes.forEach { (name, _) ->
+                        val swatchColors = accentColorsFor(name, appearanceThemeName)
                         Box(
-                            Modifier.size(36.dp).clip(CircleShape).background(palette.primary).hapticClickable(hapticsEnabled = hapticsEnabled) { onAccentColorChange(name) },
+                            Modifier.size(36.dp).clip(CircleShape).background(swatchColors.first).hapticClickable(hapticsEnabled = hapticsEnabled) { onAccentColorChange(name) },
                             contentAlignment = Alignment.Center
                         ) {
                             if (accentColorName == name) {
