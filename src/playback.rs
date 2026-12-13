@@ -487,6 +487,7 @@ impl AudioPlayer {
         self.sink.stop();
         self.streaming_active = false;
         self.streaming_error = None;
+        self.streaming_seek_error = None;
         self.streaming_buffering = None;
         self.user_paused = false;
         self.buffering_paused = false;
