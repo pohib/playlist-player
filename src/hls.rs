@@ -795,7 +795,7 @@ mod tests {
     #[test]
     fn media_timeline_resolves_segment_and_offset_at_boundaries() {
         let playlist = parse_media_playlist(
-            "#EXTM3U\\n#EXTINF:2.5,\\none.ts\\n#EXTINF:3,\\ntwo.ts\\n#EXTINF:1.25,\\nthree.ts",
+            "#EXTM3U\n#EXTINF:2.5,\none.ts\n#EXTINF:3,\ntwo.ts\n#EXTINF:1.25,\nthree.ts",
             "https://cdn.example/list.m3u8",
         )
         .unwrap();
@@ -821,11 +821,11 @@ mod tests {
     #[test]
     fn rejects_invalid_hls_segment_durations() {
         assert!(parse_media_playlist(
-            "#EXTINF:nan,\\none.ts",
+            "#EXTINF:nan,\none.ts",
             "https://cdn.example/list.m3u8",
         ).is_err());
         assert!(parse_media_playlist(
-            "#EXTINF:-1,\\none.ts",
+            "#EXTINF:-1,\none.ts",
             "https://cdn.example/list.m3u8",
         ).is_err());
     }
