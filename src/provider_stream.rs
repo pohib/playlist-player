@@ -310,9 +310,7 @@ fn produce<R: Read>(
     }
     if let Some(expected) = expected_bytes {
         if total != expected {
-            bail!(
-                "Аудиопоток завершился с неверной длиной: получено {total} байт из {expected}"
-            );
+            bail!("Аудиопоток завершился с неверной длиной: получено {total} байт из {expected}");
         }
     }
     if total < MIN_AUDIO_BYTES {
