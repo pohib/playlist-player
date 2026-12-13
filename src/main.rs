@@ -2989,7 +2989,14 @@ fn run_app() -> anyhow::Result<()> {
                     let completed = player.take_completion();
                     let decoder_error = player.take_streaming_error();
                     let seek_error = player.take_streaming_seek_error();
-                    (position, duration, completed, playing, decoder_error, seek_error)
+                    (
+                        position,
+                        duration,
+                        completed,
+                        playing,
+                        decoder_error,
+                        seek_error,
+                    )
                 };
                 if let Some(error) = decoder_error {
                     player.borrow_mut().stop();
