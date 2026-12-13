@@ -5,15 +5,15 @@
 //! event loop, where the existing playback callbacks remain the single source
 //! of truth. The listener is explicitly stopped when its owner is dropped.
 
-use std::{
-    sync::mpsc::{self, Receiver, TryRecvError},
-    thread::JoinHandle,
-};
 #[cfg(windows)]
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     mpsc::{SyncSender, TrySendError},
     Arc,
+};
+use std::{
+    sync::mpsc::{self, Receiver, TryRecvError},
+    thread::JoinHandle,
 };
 
 const MEDIA_COMMAND_QUEUE_CAPACITY: usize = 16;
@@ -58,7 +58,10 @@ pub fn start() -> MediaKeyListener {
     #[cfg(windows)]
     let (thread, shutdown) = {
         let shutdown = Arc::new(AtomicBool::new(false));
-        (start_windows_listener(sender, Arc::clone(&shutdown)), shutdown)
+        (
+            start_windows_listener(sender, Arc::clone(&shutdown)),
+            shutdown,
+        )
     };
     #[cfg(not(windows))]
     let thread = {
@@ -118,9 +121,8 @@ fn start_windows_listener(
 
             let mut message: MSG = unsafe { std::mem::zeroed() };
             while !shutdown.load(Ordering::Acquire) {
-                while unsafe {
-                    PeekMessageW(&mut message, std::ptr::null_mut(), 0, 0, PM_REMOVE)
-                } != 0
+                while unsafe { PeekMessageW(&mut message, std::ptr::null_mut(), 0, 0, PM_REMOVE) }
+                    != 0
                 {
                     if message.message != WM_HOTKEY {
                         continue;
