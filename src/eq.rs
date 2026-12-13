@@ -252,7 +252,7 @@ impl EqSettings {
         let mut active = [false; MAX_EQ_BANDS];
         if self.enabled {
             for (index, band) in self.bands.iter().enumerate() {
-                if band.bypassed || self.solo_band.is_some_and(|solo| solo != index) {
+                if !band.active || band.bypassed || self.solo_band.is_some_and(|solo| solo != index) {
                     continue;
                 }
                 if self.solo_band.is_none()
@@ -1146,6 +1146,17 @@ mod tests {
         assert!(settings.bands[added].active);
         assert_eq!(settings.bands[added].frequency_hz, CENTER_FREQUENCIES[5]);
         assert_eq!(settings.bands[added].gain_db, 0.0);
+    }
+
+    #[test]
+    fn inactive_band_is_excluded_from_phase_response() {
+        let mut settings = EqSettings::default();
+        settings.bands[7].gain_db = 10.0;
+        let active = settings.phase_response_path();
+        settings.bands[7].active = false;
+        assert_ne!(settings.phase_response_path(), active);
+        settings.bands[7].active = true;
+        assert_eq!(settings.phase_response_path(), active);
     }
 
     #[test]
