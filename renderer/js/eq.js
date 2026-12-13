@@ -142,20 +142,23 @@ export function calculateEqResponseDb(state, { sampleRate = 48000, points = 2048
   const maxFrequency=Math.min(EQ.maxF,sampleRate*.49), grid=makeResponseGrid(count,sampleRate,maxFrequency), frequencies=grid.frequencies;
   const butterworthQ={12:[.7071],24:[.5412,1.3065],36:[.5176,.7071,1.9319],48:[.5098,.6013,.8999,2.5629]};
   const active=state.enabled!==false;
-  const chains=[];
+  const chains=[], chainGainDb=[];
   if(active) for(let band=0;band<Math.min(EQ.maxBands,state.gains?.length||EQ.bands);band++) {
     if(state.bypassed?.[band]) continue;
     if(state.soloBand!=null && state.soloBand!==band) continue;
     const type=state.types?.[band]||'peaking', frequency=state.freqs?.[band]||EQ.defaultFreqs[band], q=state.q?.[band]||1, gain=Number(state.gains?.[band])||0;
-    if(state.soloBand===band) chains.push([biquadCoefficients('bandpass',frequency,q,0,sampleRate)]);
+    if(state.soloBand===band) { chains.push([biquadCoefficients('bandpass',frequency,q,0,sampleRate)]); chainGainDb.push(0); }
     else if(type==='lowpass'||type==='highpass') {
       const slope=[12,24,36,48].includes(Number(state.slopes?.[band]))?Number(state.slopes[band]):12;
-      chains.push(butterworthQ[slope].map((stageQ)=>biquadCoefficients(type,frequency,stageQ,0,sampleRate)));
-    } else chains.push([biquadCoefficients(type,frequency,q,gain,sampleRate)]);
+      chains.push(butterworthQ[slope].map((stageQ)=>biquadCoefficients(type,frequency,stageQ,0,sampleRate))); chainGainDb.push(gain);
+    } else { chains.push([biquadCoefficients(type,frequency,q,gain,sampleRate)]); chainGainDb.push(0); }
   }
   for(let i=0;i<count;i++) {
     let total=0;
-    for(const chain of chains) for(const coefficients of chain) total+=biquadMagnitudeDb(coefficients,grid.cosW[i],grid.sinW[i],grid.cos2W[i],grid.sin2W[i]);
+    for(let band=0;band<chains.length;band++) {
+      for(const coefficients of chains[band]) total+=biquadMagnitudeDb(coefficients,grid.cosW[i],grid.sinW[i],grid.cos2W[i],grid.sin2W[i]);
+      total += chainGainDb[band];
+    }
     responseDb[i]=total;
   }
   return { frequencies, responseDb };
@@ -276,7 +279,8 @@ export class EqualizerModel {
       const soloOther = this.soloBand != null && !solo, bypass = !active || !this.enabled || this.bypassed[i] || soloOther;
       const stageGains = this.appliedStageGains[i];
       const dryGain = bypass ? 1 : 0;
-      const wetGain = active && this.enabled && !this.bypassed[i] && (this.soloBand == null || solo) ? 1 : 0;
+      const wetGain = active && this.enabled && !this.bypassed[i] && (this.soloBand == null || solo)
+        ? (isSlope && !solo ? Math.pow(10, this.gains[i] / 20) : 1) : 0;
       if (stageGains.dry !== dryGain) { this.stages[i].dry.gain.setTargetAtTime(dryGain, t, 0.01); stageGains.dry = dryGain; }
       if (stageGains.wet !== wetGain) { this.stages[i].wet.gain.setTargetAtTime(wetGain, t, 0.01); stageGains.wet = wetGain; }
     });
@@ -293,7 +297,7 @@ export class EqualizerModel {
   setOutputGain(v) { const n = clamp(Math.round(v * 2) / 2, -18, 18); if (n === this.outputGain) return; this.outputGain = n; this.save(); }
   setGain(i, v) { const g = clamp(Math.round(v * 10) / 10, -EQ.maxGain, EQ.maxGain); if (g === this.gains[i]) return; this.presetName = null; this.gains[i] = g; this.save(); }
   freqRange(i) { return [i === 0 ? EQ.minF : Math.max(EQ.minF, this.freqs[i - 1] * 1.025), i === this.gains.length - 1 ? EQ.maxF : Math.min(EQ.maxF, this.freqs[i + 1] / 1.025)]; }
-  addBand(frequency = null, gain = 0) {
+  addBand(frequency = null, gain = 0, options = {}) {
     if (this.gains.length >= EQ.maxBands) return -1;
     let freq = Number(frequency);
     if (!Number.isFinite(freq) || freq <= 0) {
@@ -311,7 +315,8 @@ export class EqualizerModel {
     const left = at ? this.freqs[at - 1] : EQ.minF, right = at < this.freqs.length ? this.freqs[at] : EQ.maxF;
     const safeLow = left * (at ? 1.025 : 1), safeHigh = right / (at < this.freqs.length ? 1.025 : 1);
     const safeFreq = safeLow <= safeHigh ? clamp(freq, safeLow, safeHigh) : Math.sqrt(left * right);
-    const values = { gains: clamp(Math.round(Number(gain || 0) * 2) / 2, -EQ.maxGain, EQ.maxGain), freqs: safeFreq, q: 1, types: 'peaking', slopes: 12, bypassed: false };
+    const filterType = BAND_TYPES.includes(options.type) ? options.type : 'peaking';
+    const values = { gains: clamp(Math.round(Number(gain || 0) * 2) / 2, -EQ.maxGain, EQ.maxGain), freqs: safeFreq, q: 1, types: filterType, slopes: [12,24,36,48].includes(Number(options.slope)) ? Number(options.slope) : 12, bypassed: false };
     for (const [key, value] of Object.entries(values)) this[key].splice(at, 0, value);
     this.soloBand = this.soloBand == null ? null : this.soloBand >= at ? this.soloBand + 1 : this.soloBand;
     this.presetName = null; this.save(); return at;
@@ -329,7 +334,7 @@ export class EqualizerModel {
       const [lo, hi] = this.freqRange(i), next = clamp(Number(values.freq), lo, hi);
       if (Number.isFinite(next) && Math.abs(next - this.freqs[i]) >= 0.1) { this.freqs[i] = next; changed = true; }
     }
-    if (Object.hasOwn(values, 'gain') && !['lowpass','highpass','bandpass','allpass'].includes(this.types[i])) {
+    if (Object.hasOwn(values, 'gain') && !['bandpass','allpass'].includes(this.types[i])) {
       const next = clamp(Math.round(Number(values.gain) * 10) / 10, -EQ.maxGain, EQ.maxGain);
       if (Number.isFinite(next) && next !== this.gains[i]) { this.gains[i] = next; changed = true; }
     }
