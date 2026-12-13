@@ -2480,7 +2480,7 @@ fn run_app() -> anyhow::Result<()> {
             match playlist_player_native::media::read_metadata(&path, &covers_dir) {
                 Ok(metadata) => {
                     let mut model = library.borrow_mut();
-                    if !model.set_downloaded_path(
+                    if !model.relink_local_file(
                         &playlist_id,
                         &track_id,
                         &metadata.path,

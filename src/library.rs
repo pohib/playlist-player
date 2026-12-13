@@ -293,7 +293,10 @@ impl Library {
 
     /// Attach a completed provider download to the original library entry.
     /// Provider identity and all unknown metadata remain untouched.
-    pub fn set_downloaded_path(
+    /// Relink a local file and propagate the new path to every reference that
+    /// pointed at the same old file. This keeps duplicated playlist entries in
+    /// sync while preserving provider IDs and all unrelated metadata.
+    pub fn relink_local_file(
         &mut self,
         playlist_id: &str,
         track_id: &str,
@@ -307,22 +310,49 @@ impl Library {
             return false;
         };
         let Some(track) = self.playlists[index]
-            .get_mut("tracks")
-            .and_then(Value::as_array_mut)
+            .get("tracks")
+            .and_then(Value::as_array)
             .and_then(|tracks| {
                 tracks
-                    .iter_mut()
+                    .iter()
                     .find(|track| track.get("id").and_then(Value::as_str) == Some(track_id))
             })
         else {
             return false;
         };
-        track["localPath"] = json!(local_path);
-        if let Some(cover) = cover_path.filter(|value| !value.trim().is_empty()) {
-            track["coverPath"] = json!(cover);
+        let old_path = track
+            .get("localPath")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let old_identity = old_path.as_deref().map(local_path_identity);
+        let new_path = local_path.to_owned();
+        let mut updated = false;
+
+        for playlist in &mut self.playlists {
+            let Some(tracks) = playlist.get_mut("tracks").and_then(Value::as_array_mut) else {
+                continue;
+            };
+            for track in tracks {
+                let matches = track.get("id").and_then(Value::as_str) == Some(track_id)
+                    && playlist.get("id").and_then(Value::as_str) == Some(playlist_id);
+                let same_file = old_identity.as_ref().is_some_and(|identity| {
+                    track
+                        .get("localPath")
+                        .and_then(Value::as_str)
+                        .is_some_and(|path| local_path_identity(path) == *identity)
+                });
+                if matches || same_file {
+                    track["localPath"] = json!(new_path);
+                    if let Some(cover) = cover_path.filter(|value| !value.trim().is_empty()) {
+                        track["coverPath"] = json!(cover);
+                    }
+                    updated = true;
+                }
+            }
         }
-        true
+        updated
     }
+
 
     pub fn move_track(&mut self, playlist_id: &str, track_id: &str, offset: i32) -> bool {
         let Some(index) = self.index(playlist_id) else {
@@ -697,6 +727,31 @@ mod tests {
         assert_eq!(imported["ymId"], "77");
         assert_eq!(imported["coverURL"], "https://img.example/cover");
         assert!(imported["id"].as_str().is_some());
+    }
+
+    #[test]
+    fn relinking_a_shared_local_file_updates_all_references_and_preserves_provider_data() {
+        let directory = tempfile::tempdir().unwrap();
+        let old_path = directory.path().join("missing.mp3");
+        let new_path = directory.path().join("restored.mp3");
+        let mut lib = Library::new(vec![
+            json!({"id":"p1","tracks":[
+                {"id":"t1","localPath":old_path,"source":"yandex","ymId":"42","future":true}
+            ]}),
+            json!({"id":"p2","tracks":[
+                {"id":"t2","localPath":old_path,"source":"yandex","ymId":"42"}
+            ]})
+        ]);
+
+        assert!(lib.relink_local_file("p1", "t1", new_path.to_str().unwrap(), Some("cover.jpg")));
+        for playlist in lib.all() {
+            let track = &playlist["tracks"][0];
+            assert_eq!(track["localPath"], new_path.to_str().unwrap());
+            assert_eq!(track["coverPath"], "cover.jpg");
+            assert_eq!(track["source"], "yandex");
+            assert_eq!(track["ymId"], "42");
+        }
+        assert_eq!(lib.all()[0]["tracks"][0]["future"], true);
     }
 
     #[test]
