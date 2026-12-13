@@ -281,7 +281,10 @@ mod tests {
         let mut buffered = [0_u8; 3];
         assert_eq!(reader.read(&mut buffered).unwrap(), 3);
         assert_eq!(&buffered, b"abc");
-        assert_eq!(reader.read(&mut [0_u8; 1]).unwrap_err().kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(
+            reader.read(&mut [0_u8; 1]).unwrap_err().kind(),
+            io::ErrorKind::WouldBlock
+        );
 
         spool.append(b"d").unwrap();
         assert_eq!(reader.read(&mut [0_u8; 1]).unwrap(), 1);

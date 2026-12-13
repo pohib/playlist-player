@@ -7,11 +7,11 @@ use cbc::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
 use reqwest::blocking::Client;
 use std::{
     collections::HashMap,
-    time::Duration,
     fs::{self, File},
     io::{Read, Write},
     path::Path,
     sync::atomic::{AtomicBool, Ordering},
+    time::Duration,
 };
 use uuid::Uuid;
 
@@ -83,11 +83,14 @@ impl MediaPlaylist {
     /// The end of one segment belongs to the next segment, avoiding a seek
     /// landing on a completed boundary.
     pub fn segment_at_time(&self, position: Duration) -> Option<(usize, Duration)> {
-        self.segments.iter().enumerate().find_map(|(index, segment)| {
-            let end = segment.start.checked_add(segment.duration)?;
-            (position >= segment.start && position < end)
-                .then_some((index, position.saturating_sub(segment.start)))
-        })
+        self.segments
+            .iter()
+            .enumerate()
+            .find_map(|(index, segment)| {
+                let end = segment.start.checked_add(segment.duration)?;
+                (position >= segment.start && position < end)
+                    .then_some((index, position.saturating_sub(segment.start)))
+            })
     }
 }
 
@@ -812,22 +815,17 @@ mod tests {
             playlist.segment_at_time(Duration::from_millis(4_000)),
             Some((1, Duration::from_millis(1_500)))
         );
-        assert_eq!(
-            playlist.segment_at_time(Duration::from_millis(6_750)),
-            None
-        );
+        assert_eq!(playlist.segment_at_time(Duration::from_millis(6_750)), None);
     }
 
     #[test]
     fn rejects_invalid_hls_segment_durations() {
-        assert!(parse_media_playlist(
-            "#EXTINF:nan,\none.ts",
-            "https://cdn.example/list.m3u8",
-        ).is_err());
-        assert!(parse_media_playlist(
-            "#EXTINF:-1,\none.ts",
-            "https://cdn.example/list.m3u8",
-        ).is_err());
+        assert!(
+            parse_media_playlist("#EXTINF:nan,\none.ts", "https://cdn.example/list.m3u8",).is_err()
+        );
+        assert!(
+            parse_media_playlist("#EXTINF:-1,\none.ts", "https://cdn.example/list.m3u8",).is_err()
+        );
     }
 
     #[test]
