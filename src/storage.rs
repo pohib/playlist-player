@@ -77,7 +77,140 @@ pub fn import_library_from(legacy_dir: &Path, native_dir: &Path) -> Result<Vec<V
     };
 
     import_legacy_kv(legacy_dir, native_dir)?;
+    let mut library = library;
+    if import_legacy_offline_assets(legacy_dir, native_dir, &mut library)? {
+        save_library(native_dir, &library)?;
+    }
     Ok(library)
+}
+
+const LEGACY_AUDIO_EXTENSIONS: &[&str] = &[
+    "aac", "aif", "aiff", "alac", "flac", "m4a", "mp3", "ogg", "opus", "wav",
+];
+
+fn safe_path_component(value: &str) -> bool {
+    !value.is_empty()
+        && value != "."
+        && value != ".."
+        && !value.contains(['/', '\\\\'])
+        && value.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.')
+        })
+}
+
+/// Copy Electron's downloaded playlist files into the isolated native store.
+/// The legacy directory is read-only: files are never moved, renamed or
+/// deleted. Existing native files always win, making the operation retry-safe.
+fn import_legacy_offline_assets(
+    legacy_dir: &Path,
+    native_dir: &Path,
+    library: &mut [Value],
+) -> Result<bool> {
+    let legacy_playlists = legacy_dir.join("Playlists");
+    if !legacy_playlists.is_dir() {
+        return Ok(false);
+    }
+
+    let native_downloads = native_dir.join("downloads");
+    let mut changed = false;
+
+    for playlist in library {
+        let Some(playlist_id) = playlist.get("id").and_then(Value::as_str) else {
+            continue;
+        };
+        if !safe_path_component(playlist_id) {
+            tracing::warn!(playlist_id, "skipping unsafe legacy playlist id");
+            continue;
+        }
+        let Some(tracks) = playlist.get_mut("tracks").and_then(Value::as_array_mut) else {
+            continue;
+        };
+
+        let source_dir = legacy_playlists.join(playlist_id);
+        if !source_dir.is_dir() {
+            continue;
+        }
+
+        for track in tracks {
+            let Some(track_id) = track.get("id").and_then(Value::as_str) else {
+                continue;
+            };
+            if !safe_path_component(track_id) {
+                continue;
+            }
+
+            let current_path = track
+                .get("localPath")
+                .and_then(Value::as_str)
+                .map(PathBuf::from);
+            if current_path.as_ref().is_some_and(|path| path.is_file()) {
+                // A valid native path is already authoritative. A valid legacy
+                // path is copied below so the native install becomes independent.
+                if current_path
+                    .as_ref()
+                    .is_some_and(|path| path.starts_with(native_dir))
+                {
+                    continue;
+                }
+            }
+
+            let source = match fs::read_dir(&source_dir) {
+                Ok(entries) => entries.flatten().find_map(|entry| {
+                    let path = entry.path();
+                    let kind = entry.file_type().ok()?;
+                    if !kind.is_file() || kind.is_symlink() {
+                        return None;
+                    }
+                    let stem = path.file_stem()?.to_str()?;
+                    let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+                    (stem == track_id
+                        && LEGACY_AUDIO_EXTENSIONS.contains(&extension.as_str()))
+                    .then_some(path)
+                }),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+                Err(error) => {
+                    tracing::warn!(path = %source_dir.display(), %error, "cannot inspect legacy playlist cache");
+                    None
+                }
+            };
+            let Some(source) = source else {
+                continue;
+            };
+
+            let destination_dir = native_downloads.join(playlist_id);
+            fs::create_dir_all(&destination_dir)?;
+            let destination = destination_dir.join(
+                source
+                    .file_name()
+                    .context("legacy audio file has no filename")?,
+            );
+            if !destination.exists() {
+                let temporary = destination.with_extension(format!(
+                    "{}.importing",
+                    destination.extension().and_then(|value| value.to_str()).unwrap_or("audio")
+                ));
+                fs::copy(&source, &temporary).with_context(|| {
+                    format!("cannot copy legacy audio {}", source.display())
+                })?;
+                if let Err(error) = fs::rename(&temporary, &destination) {
+                    let _ = fs::remove_file(&temporary);
+                    if !destination.is_file() {
+                        return Err(error).with_context(|| {
+                            format!("cannot finalize imported audio {}", destination.display())
+                        });
+                    }
+                }
+            }
+
+            let native_path = destination.to_string_lossy().into_owned();
+            if track.get("localPath").and_then(Value::as_str) != Some(native_path.as_str()) {
+                track["localPath"] = Value::String(native_path);
+                changed = true;
+            }
+        }
+    }
+
+    Ok(changed)
 }
 
 /// Import settings, EQ configuration and playback history independently. This
@@ -249,6 +382,61 @@ mod tests {
             fs::read_to_string(native.join("prefs.json")).unwrap(),
             r#"{"theme":"import-me"}"#
         );
+    }
+
+    #[test]
+    fn imports_legacy_playlist_audio_without_modifying_electron_files() {
+        let root = tempfile::tempdir().unwrap();
+        let legacy = root.path().join("legacy");
+        let native = root.path().join("native");
+        let legacy_playlist = legacy.join("Playlists").join("playlist-1");
+        fs::create_dir_all(&legacy_playlist).unwrap();
+        fs::write(legacy.join("data/library.json"), r#"[{"id":"playlist-1","tracks":[{"id":"track-1","source":"yandex"}]}]"#).unwrap();
+        let legacy_audio = legacy_playlist.join("track-1.mp3");
+        fs::write(&legacy_audio, b"legacy-audio").unwrap();
+
+        let library = import_library_from(&legacy, &native).unwrap();
+        let imported = native.join("downloads/playlist-1/track-1.mp3");
+
+        assert_eq!(fs::read(&imported).unwrap(), b"legacy-audio");
+        assert_eq!(library[0]["tracks"][0]["localPath"], imported.to_string_lossy().as_ref());
+        assert_eq!(fs::read(&legacy_audio).unwrap(), b"legacy-audio");
+        assert!(legacy_audio.is_file());
+    }
+
+    #[test]
+    fn native_offline_file_wins_and_legacy_cache_import_is_idempotent() {
+        let root = tempfile::tempdir().unwrap();
+        let legacy = root.path().join("legacy");
+        let native = root.path().join("native");
+        let legacy_playlist = legacy.join("Playlists").join("playlist-1");
+        let native_playlist = native.join("downloads/playlist-1");
+        fs::create_dir_all(&legacy_playlist).unwrap();
+        fs::create_dir_all(&native_playlist).unwrap();
+        fs::write(legacy.join("data/library.json"), r#"[{"id":"playlist-1","tracks":[{"id":"track-1","localPath":"C:/old/track-1.mp3"}]}]"#).unwrap();
+        fs::write(legacy_playlist.join("track-1.mp3"), b"legacy").unwrap();
+        fs::write(native_playlist.join("track-1.mp3"), b"native").unwrap();
+
+        let first = import_library_from(&legacy, &native).unwrap();
+        let second = import_library_from(&legacy, &native).unwrap();
+        let imported = native_playlist.join("track-1.mp3");
+
+        assert_eq!(fs::read(imported).unwrap(), b"native");
+        assert_eq!(first, second);
+    }
+
+    #[test]
+    fn legacy_offline_import_rejects_path_traversal_ids() {
+        let root = tempfile::tempdir().unwrap();
+        let legacy = root.path().join("legacy");
+        let native = root.path().join("native");
+        fs::create_dir_all(legacy.join("Playlists")).unwrap();
+        fs::write(legacy.join("data/library.json"), r#"[{"id":"../outside","tracks":[{"id":"../../secret"}]}]"#).unwrap();
+
+        let library = import_library_from(&legacy, &native).unwrap();
+
+        assert_eq!(library[0]["id"], "../outside");
+        assert!(native.join("downloads").exists() == false);
     }
 
     #[test]
