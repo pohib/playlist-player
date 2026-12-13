@@ -291,6 +291,7 @@ impl EqSettings {
                 x,
                 y
             );
+            path.push(' ');
         }
         path
     }
