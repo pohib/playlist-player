@@ -17,6 +17,7 @@ struct SpoolState {
     written: u64,
     finished: bool,
     cancelled: bool,
+    reader_interrupted: bool,
 }
 
 struct SharedSpool {
@@ -58,6 +59,7 @@ impl GrowingSpool {
                     written: 0,
                     finished: false,
                     cancelled: false,
+                    reader_interrupted: false,
                 }),
                 changed: Condvar::new(),
                 path: path.to_path_buf(),
@@ -71,6 +73,15 @@ impl GrowingSpool {
             shared: Arc::clone(&self.shared),
             cursor: 0,
         }
+    }
+
+    /// Interrupt a decoder read so its worker can process a pending seek.
+    /// This does not cancel the network producer or discard buffered bytes.
+    pub fn wake_reader(&self) -> io::Result<()> {
+        let mut state = self.lock_state()?;
+        state.reader_interrupted = true;
+        self.shared.changed.notify_all();
+        Ok(())
     }
 
     /// Append one network chunk and wake readers waiting at the growing edge.
@@ -156,7 +167,11 @@ impl Read for GrowingReader {
             .lock()
             .map_err(|_| io::Error::other("growing audio spool lock poisoned"))?;
 
-        while self.cursor >= state.written && !state.finished && !state.cancelled {
+        while self.cursor >= state.written
+            && !state.finished
+            && !state.cancelled
+            && !state.reader_interrupted
+        {
             state = self
                 .shared
                 .changed
@@ -164,6 +179,13 @@ impl Read for GrowingReader {
                 .map_err(|_| io::Error::other("growing audio spool lock poisoned"))?;
         }
 
+        if state.reader_interrupted {
+            state.reader_interrupted = false;
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "growing audio spool read was interrupted",
+            ));
+        }
         if state.cancelled {
             return Err(io::Error::new(
                 io::ErrorKind::Interrupted,
