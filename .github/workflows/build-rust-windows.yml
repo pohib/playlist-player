@@ -2,6 +2,12 @@ name: Build native Rust Windows app
 
 on:
   workflow_dispatch:
+    inputs:
+      run_visual_parity:
+        description: "Run the optional Electron visual-reference job"
+        required: false
+        default: false
+        type: boolean
   push:
     branches:
       - rust-pc-port
@@ -14,6 +20,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  visual-parity:
+    name: Optional visual parity reference
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_visual_parity == true }}
+    uses: ./.github/workflows/electron-reference-screenshots.yml
+
   build:
     runs-on: windows-latest
     steps:
