@@ -267,7 +267,7 @@ fn import_legacy_offline_assets(
                 continue;
             };
 
-            let destination_dir = native_downloads.join(playlist_id);
+            let destination_dir = native_downloads.join(&playlist_id);
             fs::create_dir_all(&destination_dir)?;
             let destination = destination_dir.join(
                 source
