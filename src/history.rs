@@ -112,7 +112,8 @@ impl PlaybackHistory {
 
     /// Most recently started tracks, ordered by their last playback timestamp.
     pub fn recent_tracks(&self, limit: usize) -> Vec<Value> {
-        let Some(tracks) = self.document
+        let Some(tracks) = self
+            .document
             .get(HISTORY_KEY)
             .and_then(|history| history.get("tracks"))
             .and_then(Value::as_array)
@@ -129,7 +130,9 @@ impl PlaybackHistory {
             .cloned()
             .collect::<Vec<_>>();
         recent.sort_by(|left, right| {
-            right.get("lastPlayedAt").and_then(Value::as_u64)
+            right
+                .get("lastPlayedAt")
+                .and_then(Value::as_u64)
                 .cmp(&left.get("lastPlayedAt").and_then(Value::as_u64))
         });
         recent.truncate(limit);
@@ -140,7 +143,8 @@ impl PlaybackHistory {
     /// the six preceding days. Day buckets are persisted to avoid guessing
     /// weekly totals from lifetime per-track counters.
     pub fn weekly_summary(&self) -> (u64, u64) {
-        let Some(days) = self.document
+        let Some(days) = self
+            .document
             .get(HISTORY_KEY)
             .and_then(|history| history.get("days"))
             .and_then(Value::as_object)
@@ -155,12 +159,18 @@ impl PlaybackHistory {
                     return None;
                 }
                 Some((
-                    value.get("listeningSeconds").and_then(Value::as_u64).unwrap_or(0),
+                    value
+                        .get("listeningSeconds")
+                        .and_then(Value::as_u64)
+                        .unwrap_or(0),
                     value.get("trackCount").and_then(Value::as_u64).unwrap_or(0),
                 ))
             })
             .fold((0, 0), |(seconds, count), (day_seconds, day_count)| {
-                (seconds.saturating_add(day_seconds), count.saturating_add(day_count))
+                (
+                    seconds.saturating_add(day_seconds),
+                    count.saturating_add(day_count),
+                )
             })
     }
 
@@ -172,7 +182,10 @@ impl PlaybackHistory {
 
     fn record_daily_listened(&mut self, now: u64, seconds: u64) {
         let day = self.daily_entry_mut(now);
-        let total = day.get("listeningSeconds").and_then(Value::as_u64).unwrap_or(0);
+        let total = day
+            .get("listeningSeconds")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
         day["listeningSeconds"] = json!(total.saturating_add(seconds));
     }
 
@@ -184,7 +197,10 @@ impl PlaybackHistory {
         if !self.document.get(HISTORY_KEY).is_some_and(Value::is_object) {
             self.document[HISTORY_KEY] = json!({"tracks": []});
         }
-        if !self.document[HISTORY_KEY].get("days").is_some_and(Value::is_object) {
+        if !self.document[HISTORY_KEY]
+            .get("days")
+            .is_some_and(Value::is_object)
+        {
             self.document[HISTORY_KEY]["days"] = json!({});
         }
         let day_key = (now / 86_400).to_string();

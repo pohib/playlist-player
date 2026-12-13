@@ -11,8 +11,8 @@ use playlist_player_native::{
         self,
         yandex_oauth::{DevicePoll, YandexOAuth},
     },
-    storage, AppWindow, PlaylistInfo, QueueItemInfo, RecentTrackInfo, SpotifyPlaylistInfo, TrackInfo,
-    YandexPlaylistInfo,
+    storage, AppWindow, PlaylistInfo, QueueItemInfo, RecentTrackInfo, SpotifyPlaylistInfo,
+    TrackInfo, YandexPlaylistInfo,
 };
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -110,15 +110,13 @@ fn refresh_history_widgets(
                 .all()
                 .iter()
                 .find(|playlist| {
-                    playlist.get("id").and_then(serde_json::Value::as_str)
-                        == Some(playlist_id)
+                    playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id)
                 })
                 .and_then(|playlist| playlist.get("tracks"))
                 .and_then(serde_json::Value::as_array)
                 .and_then(|tracks| {
                     tracks.iter().find(|track| {
-                        track.get("id").and_then(serde_json::Value::as_str)
-                            == Some(track_id)
+                        track.get("id").and_then(serde_json::Value::as_str) == Some(track_id)
                     })
                 })?;
             let cover = track
@@ -130,12 +128,18 @@ fn refresh_history_widgets(
             Some(RecentTrackInfo {
                 playlist_id: playlist_id.into(),
                 id: track_id.into(),
-                title: track.get("title").and_then(serde_json::Value::as_str)
+                title: track
+                    .get("title")
+                    .and_then(serde_json::Value::as_str)
                     .or_else(|| entry.get("title").and_then(serde_json::Value::as_str))
-                    .unwrap_or("Без названия").into(),
-                artist: track.get("artist").and_then(serde_json::Value::as_str)
+                    .unwrap_or("Без названия")
+                    .into(),
+                artist: track
+                    .get("artist")
+                    .and_then(serde_json::Value::as_str)
                     .or_else(|| entry.get("artist").and_then(serde_json::Value::as_str))
-                    .unwrap_or("Неизвестный исполнитель").into(),
+                    .unwrap_or("Неизвестный исполнитель")
+                    .into(),
                 cover,
             })
         })
