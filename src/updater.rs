@@ -89,7 +89,7 @@ pub fn download_installer(info: &UpdateInfo) -> Result<PathBuf> {
     let final_url = response.url();
     let host = final_url.host_str().unwrap_or_default();
     if final_url.scheme() != "https"
-        || !matches!(host, "github.com" | "release-assets.githubusercontent.com")
+        || !matches!(host, "github.com" | "release-assets.githubusercontent.com" | "objects.githubusercontent.com" | "github-releases.githubusercontent.com")
     {
         bail!("installer download redirected to an untrusted host");
     }
@@ -213,9 +213,10 @@ mod tests {
                 "digest": "sha256:4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7"
             }]
         });
-        let (page, installer) = parse_release(&release).unwrap();
+        let (page, installer, digest) = parse_release(&release).unwrap();
         assert!(page.ends_with("pc-rust-latest"));
         assert!(installer.ends_with(INSTALLER_ASSET));
+        assert_eq!(digest, "4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7");
 
         let missing = serde_json::json!({
             "html_url": "https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest",
