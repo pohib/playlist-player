@@ -1500,11 +1500,11 @@ VerticalLayout {
                 border-color: root.theme_border; border-radius: 22px;
                 VerticalLayout {
                     padding: 22px; spacing: 14px;
-                    Text { text: "Импорт из VK или Яндекс Музыки"; color: root.theme_text; font-size: 21px; font-weight: 750; }
-                    Text { text: "Вставьте ссылку на отдельный трек или публичный плейлист. Ссылки на профили VK не импортируются."; color: root.theme_muted; font-size: 12px; wrap: word-wrap; }
+                    Text { text: "Импорт из VK, Яндекс Музыки или Spotify"; color: root.theme_text; font-size: 21px; font-weight: 750; }
+                    Text { text: "Вставьте ссылку на отдельный трек или публичный плейлист. Для VK ссылки на профили не поддерживаются."; color: root.theme_muted; font-size: 12px; wrap: word-wrap; }
                     LineEdit {
                         text <=> root.provider_link_url;
-                        placeholder-text: "https://vk.com/... или https://music.yandex.ru/...";
+                        placeholder-text: "VK · Яндекс Музыка · Spotify";
                         font-size: 13px;
                     }
                     Rectangle { vertical-stretch: 1; background: transparent; }
