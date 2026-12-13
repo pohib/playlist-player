@@ -322,6 +322,7 @@ export component AppWindow inherits Window {
         image-fit: cover;
         opacity: 0.96;
         source: root.appearance_choice == 2 ? @image-url("backgrounds/ambient-light.svg")
+            : root.appearance_choice == 1 ? @image-url("backgrounds/ambient-graphite.svg")
             : root.theme_choice == 0 ? @image-url("backgrounds/ambient-pink.svg")
             : root.theme_choice == 1 ? @image-url("backgrounds/ambient-rose.svg")
             : root.theme_choice == 2 ? @image-url("backgrounds/ambient-violet.svg")
