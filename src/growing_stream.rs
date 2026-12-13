@@ -210,7 +210,7 @@ impl Read for GrowingReader {
 
 impl Seek for GrowingReader {
     fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
-        let state = self
+        let mut state = self
             .shared
             .state
             .lock()
@@ -220,12 +220,37 @@ impl Seek for GrowingReader {
             SeekFrom::Current(offset) => self.cursor as i128 + offset as i128,
             SeekFrom::End(offset) => state.written as i128 + offset as i128,
         };
-        if target < 0 || target > state.written as i128 {
+        if target < 0 || target > u64::MAX as i128 {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                "cannot seek outside the downloaded audio prefix",
+                "audio seek position is outside the supported range",
             ));
         }
+
+        // A provider producer writes independently of the decoder. Waiting at
+        // this boundary lets forward seeks move beyond the currently buffered
+        // prefix without restarting or cancelling the download. The producer
+        // notifies this condition variable after every appended chunk.
+        while target > state.written as i128 && !state.finished && !state.cancelled {
+            state = self
+                .shared
+                .changed
+                .wait(state)
+                .map_err(|_| io::Error::other("growing audio spool lock poisoned"))?;
+        }
+        if state.cancelled {
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "growing audio spool was cancelled during seek",
+            ));
+        }
+        if target > state.written as i128 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "cannot seek beyond the completed audio stream",
+            ));
+        }
+
         self.cursor = target as u64;
         Ok(self.cursor)
     }
