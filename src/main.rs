@@ -3143,7 +3143,11 @@ mod playback_queue_metadata_tests {
             "source": "vk",
             "localPath": directory.path().join("missing.mp3")
         });
-        assert!(queue_track_from_metadata(&stale).unwrap().path.as_os_str().is_empty());
+        assert!(queue_track_from_metadata(&stale)
+            .unwrap()
+            .path
+            .as_os_str()
+            .is_empty());
     }
 
     #[test]
