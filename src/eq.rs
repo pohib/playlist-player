@@ -68,9 +68,15 @@ pub struct EqBand {
     pub q: f32,
     pub filter_type: EqFilterType,
     pub bypassed: bool,
+    pub active: bool,
 }
 
 impl EqBand {
+    pub fn with_active(mut self, active: bool) -> Self {
+        self.active = active;
+        self
+    }
+
     pub fn new(frequency_hz: f32, gain_db: f32, q: f32) -> Self {
         Self::with_options(frequency_hz, gain_db, q, EqFilterType::Peaking, false)
     }
@@ -88,6 +94,7 @@ impl EqBand {
             q: finite_or(q, 1.0).clamp(0.1, 18.0),
             filter_type,
             bypassed,
+            active: true,
         }
     }
 }
@@ -126,6 +133,34 @@ impl Default for EqSettings {
 }
 
 impl EqSettings {
+    /// Enable the first free slot without reallocating the audio-thread state.
+    pub fn add_band(&mut self) -> Option<usize> {
+        let index = self.bands.iter().position(|band| !band.active)?;
+        let frequency = CENTER_FREQUENCIES[index];
+        self.bands[index] = EqBand::new(frequency, 0.0, 1.0);
+        Some(index)
+    }
+
+    /// Disable a band while keeping at least one active filter.
+    pub fn remove_band(&mut self, index: usize) -> bool {
+        if index >= MAX_EQ_BANDS || !self.bands[index].active {
+            return false;
+        }
+        if self.bands.iter().filter(|band| band.active).count() <= 1 {
+            return false;
+        }
+        self.bands[index].active = false;
+        self.bands[index].bypassed = true;
+        if self.solo_band == Some(index) {
+            self.solo_band = None;
+        }
+        true
+    }
+
+    pub fn active_band_count(&self) -> usize {
+        self.bands.iter().filter(|band| band.active).count()
+    }
+
     pub fn band_positions(&self) -> [f32; MAX_EQ_BANDS] {
         std::array::from_fn(|index| {
             (self.bands[index].frequency_hz.max(20.0) / 20.0).ln() / 1_000.0_f32.ln()
@@ -148,7 +183,7 @@ impl EqSettings {
         let mut active = [false; MAX_EQ_BANDS];
         if self.enabled {
             for (index, band) in self.bands.iter().enumerate() {
-                if band.bypassed || self.solo_band.is_some_and(|solo| solo != index) {
+                if !band.active || band.bypassed || self.solo_band.is_some_and(|solo| solo != index) {
                     continue;
                 }
                 if self.solo_band.is_none()
@@ -335,6 +370,7 @@ impl EqSettings {
         for (band, gain) in self.bands.iter_mut().zip(gains) {
             band.gain_db = *gain;
             band.bypassed = false;
+            band.active = true;
         }
         self.solo_band = None;
     }
@@ -346,6 +382,7 @@ struct AtomicEqBand {
     q: AtomicU32,
     filter_type: AtomicU8,
     bypassed: AtomicBool,
+    active: AtomicBool,
 }
 
 impl AtomicEqBand {
@@ -356,6 +393,7 @@ impl AtomicEqBand {
             q: AtomicU32::new(band.q.to_bits()),
             filter_type: AtomicU8::new(band.filter_type as u8),
             bypassed: AtomicBool::new(band.bypassed),
+            active: AtomicBool::new(band.active),
         }
     }
 
@@ -368,6 +406,7 @@ impl AtomicEqBand {
         self.filter_type
             .store(band.filter_type as u8, Ordering::Relaxed);
         self.bypassed.store(band.bypassed, Ordering::Relaxed);
+        self.active.store(band.active, Ordering::Relaxed);
     }
 
     fn load(&self) -> EqBand {
@@ -378,6 +417,7 @@ impl AtomicEqBand {
             EqFilterType::from_index(self.filter_type.load(Ordering::Relaxed) as usize),
             self.bypassed.load(Ordering::Relaxed),
         )
+        .with_active(self.active.load(Ordering::Relaxed))
     }
 }
 
@@ -747,6 +787,7 @@ where
         for index in 0..MAX_EQ_BANDS {
             let band = settings.bands[index];
             let active = settings.enabled
+                && band.active
                 && !band.bypassed
                 && self.solo_band.is_none_or(|solo| solo == index)
                 && (self.solo_band == Some(index)
