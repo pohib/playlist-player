@@ -83,9 +83,9 @@ fn normalize_slope(slope: u8) -> u8 {
 fn butterworth_stage_q(slope: u8) -> &'static [f32] {
     match normalize_slope(slope) {
         24 => &[0.5412, 1.3065],
-        36 => &[0.5176, 0.7071, 1.9319],
+        36 => &[0.5176, std::f32::consts::FRAC_1_SQRT_2, 1.9319],
         48 => &[0.5098, 0.6013, 0.8999, 2.5629],
-        _ => &[0.7071],
+        _ => &[std::f32::consts::FRAC_1_SQRT_2],
     }
 }
 
@@ -261,9 +261,9 @@ impl EqSettings {
             let sin2 = 2.0 * cos * sin;
             let mut response_db = self.output_gain_db.clamp(-18.0, 18.0);
             for index in 0..MAX_EQ_BANDS {
-                for stage in 0..stage_counts[index] {
+                for coefficient in coefficients[index].iter().take(stage_counts[index]) {
                     response_db +=
-                        biquad_magnitude_db(coefficients[index][stage], cos, sin, cos2, sin2);
+                        biquad_magnitude_db(*coefficient, cos, sin, cos2, sin2);
                 }
                 if stage_counts[index] > 0 {
                     response_db += 20.0 * band_gains[index].log10();
@@ -420,8 +420,8 @@ impl EqSettings {
             let sin2 = 2.0 * cos * sin;
             let mut phase = 0.0_f32;
             for index in 0..MAX_EQ_BANDS {
-                for stage in 0..stage_counts[index] {
-                    phase += biquad_phase(coefficients[index][stage], cos, sin, cos2, sin2);
+                for coefficient in coefficients[index].iter().take(stage_counts[index]) {
+                    phase += biquad_phase(*coefficient, cos, sin, cos2, sin2);
                 }
             }
             if point == 0 {
