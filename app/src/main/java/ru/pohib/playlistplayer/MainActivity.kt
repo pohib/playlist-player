@@ -256,16 +256,16 @@ private fun blendColor(base: Color, tint: Color, amount: Float): Color = Color(
 )
 
 private fun accentTitleFor(name: String, appearance: String): String = when (appearance to name) {
-    "graphite" to "default" -> "Янтарь"
-    "graphite" to "pink" -> "Лёд"
-    "graphite" to "violet" -> "Орхидея"
-    "graphite" to "blue" -> "Нефрит"
-    "graphite" to "mint" -> "Коралл"
-    "light" to "default" -> "Терракота"
-    "light" to "pink" -> "Океан"
-    "light" to "violet" -> "Лаванда"
-    "light" to "blue" -> "Роза"
-    "light" to "mint" -> "Олива"
+    "graphite" to "default" -> "Медь"
+    "graphite" to "pink" -> "Полярный"
+    "graphite" to "violet" -> "Электрум"
+    "graphite" to "blue" -> "Лайм"
+    "graphite" to "mint" -> "Рубин"
+    "light" to "default" -> "Коралл"
+    "light" to "pink" -> "Морской"
+    "light" to "violet" -> "Ирис"
+    "light" to "blue" -> "Ягода"
+    "light" to "mint" -> "Шафран"
     else -> when (name) {
         "default" -> "По умолчанию"
         "pink" -> "Розовый"
@@ -282,16 +282,16 @@ private fun accentColorsFor(name: String, appearance: String): Pair<Color, Color
         return palette.primary to palette.secondary
     }
     return when (appearance to name) {
-        "graphite" to "default" -> Color(0xFFF6C177) to Color(0xFFE07A5F)
-        "graphite" to "pink" -> Color(0xFF7DD3FC) to Color(0xFF6366F1)
-        "graphite" to "violet" -> Color(0xFFD8A4FF) to Color(0xFF9B6BCE)
-        "graphite" to "blue" -> Color(0xFFC4D96C) to Color(0xFF4FA58A)
-        "graphite" to "mint" -> Color(0xFFFF8A8A) to Color(0xFFC45B72)
-        "light" to "default" -> Color(0xFFE76F51) to Color(0xFFF4A261)
-        "light" to "pink" -> Color(0xFF2A9D8F) to Color(0xFF52B7C5)
-        "light" to "violet" -> Color(0xFF8B7CF6) to Color(0xFFC084FC)
-        "light" to "blue" -> Color(0xFFE85D75) to Color(0xFFF4A6B7)
-        "light" to "mint" -> Color(0xFF718C45) to Color(0xFFB6A85A)
+        "graphite" to "default" -> Color(0xFFE9A15A) to Color(0xFFC65D3B)
+        "graphite" to "pink" -> Color(0xFF66D9E8) to Color(0xFF3D78C5)
+        "graphite" to "violet" -> Color(0xFFC69BFF) to Color(0xFF7548C8)
+        "graphite" to "blue" -> Color(0xFFD1E66B) to Color(0xFF7FA43C)
+        "graphite" to "mint" -> Color(0xFFF07878) to Color(0xFFB52F55)
+        "light" to "default" -> Color(0xFFC65B4A) to Color(0xFFE89B75)
+        "light" to "pink" -> Color(0xFF397F78) to Color(0xFF82B8A7)
+        "light" to "violet" -> Color(0xFF7661B5) to Color(0xFFB5A6D8)
+        "light" to "blue" -> Color(0xFFA84770) to Color(0xFFD88CA8)
+        "light" to "mint" -> Color(0xFFA47A2A) to Color(0xFFD7B85D)
         else -> Color(0xFFCC477B) to Color(0xFF6556C8)
     }
 }
