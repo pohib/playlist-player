@@ -78,6 +78,16 @@ pub struct MediaPlaylist {
     pub duration_seconds: f64,
 }
 
+/// Stable description of an HLS timeline seek. The producer starts at
+/// `segment_index`, resets transport/decryption state, and discards the
+/// `segment_offset` prefix from that segment before feeding the decoder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HlsSeekPlan {
+    pub segment_index: usize,
+    pub segment_offset: Duration,
+    pub segment_start: Duration,
+}
+
 impl MediaPlaylist {
     /// Resolve a media time to its segment and offset within that segment.
     /// The end of one segment belongs to the next segment, avoiding a seek
@@ -91,6 +101,19 @@ impl MediaPlaylist {
                 (position >= segment.start && position < end)
                     .then_some((index, position.saturating_sub(segment.start)))
             })
+    }
+
+    /// Build the producer-side plan needed to restart HLS at a media time.
+    /// Positions in playlist gaps or at/after the end are rejected rather than
+    /// silently snapping to unrelated media.
+    pub fn seek_plan(&self, position: Duration) -> Option<HlsSeekPlan> {
+        let (segment_index, segment_offset) = self.segment_at_time(position)?;
+        let segment = self.segments.get(segment_index)?;
+        Some(HlsSeekPlan {
+            segment_index,
+            segment_offset,
+            segment_start: segment.start,
+        })
     }
 }
 
@@ -500,6 +523,14 @@ impl TsAudioDemuxer {
         self.packet_remainder.clear();
     }
 
+    /// Reset every parser and output buffer when the HLS producer restarts at
+    /// a new timeline position. Unlike a discontinuity, a seek must not retain
+    /// audio extracted from the previous position.
+    fn reset_for_seek(&mut self) {
+        self.reset_transport_epoch();
+        self.output.clear();
+    }
+
     /// Move already-demuxed audio out of the parser so long playlists do not
     /// retain the complete decoded stream in RAM.
     pub fn drain_output(&mut self) -> Vec<u8> {
@@ -816,6 +847,46 @@ mod tests {
             Some((1, Duration::from_millis(1_500)))
         );
         assert_eq!(playlist.segment_at_time(Duration::from_millis(6_750)), None);
+    }
+
+    #[test]
+    fn hls_seek_plan_identifies_segment_and_intra_segment_offset() {
+        let playlist = parse_media_playlist(
+            "#EXTM3U\\n#EXTINF:2.5,\\none.ts\\n#EXTINF:3,\\ntwo.ts\\n#EXTINF:1.25,\\nthree.ts",
+            "https://cdn.example/list.m3u8",
+        )
+        .unwrap();
+
+        assert_eq!(
+            playlist.seek_plan(Duration::from_millis(4_000)),
+            Some(HlsSeekPlan {
+                segment_index: 1,
+                segment_offset: Duration::from_millis(1_500),
+                segment_start: Duration::from_millis(2_500),
+            })
+        );
+        assert_eq!(playlist.seek_plan(Duration::ZERO).unwrap().segment_index, 0);
+        assert_eq!(playlist.seek_plan(Duration::from_millis(6_750)), None);
+    }
+
+    #[test]
+    fn seek_reset_discards_old_audio_and_transport_state() {
+        let mut demuxer = TsAudioDemuxer::default();
+        demuxer.output.extend_from_slice(b"old-position-audio");
+        demuxer.pmt_pid = Some(100);
+        demuxer.audio_pid = Some(200);
+        demuxer.audio_stream_type = 0x0f;
+        demuxer.started = true;
+        demuxer.packet_remainder.extend_from_slice(&[0x47, 0x00]);
+
+        demuxer.reset_for_seek();
+
+        assert!(demuxer.output.is_empty());
+        assert_eq!(demuxer.pmt_pid, None);
+        assert_eq!(demuxer.audio_pid, None);
+        assert_eq!(demuxer.audio_stream_type, 0);
+        assert!(!demuxer.started);
+        assert!(demuxer.packet_remainder.is_empty());
     }
 
     #[test]
