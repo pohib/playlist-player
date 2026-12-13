@@ -149,11 +149,13 @@ impl LevelMeterAnalyzer {
                                     square_sum += (sample as f64) * (sample as f64);
                                     sample_peak = sample_peak.max(sample.abs());
                                     if index >= 6 && index + 6 < samples.len() {
-                                        for phase in 0..4 {
+                                        for phase_coefficients in &coefficients {
                                             let mut interpolated = 0.0_f32;
-                                            for tap in 0..12 {
-                                                interpolated += samples[index + tap - 5]
-                                                    * coefficients[phase][tap];
+                                            for (tap, coefficient) in
+                                                phase_coefficients.iter().enumerate()
+                                            {
+                                                interpolated +=
+                                                    samples[index + tap - 5] * coefficient;
                                             }
                                             true_peak = true_peak.max(interpolated.abs());
                                         }
