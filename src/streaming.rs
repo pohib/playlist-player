@@ -582,6 +582,32 @@ mod tests {
     }
 
     #[test]
+    fn pending_seek_silences_old_pcm_until_new_generation_arrives() {
+        let (sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
+        let mut source = StreamingSource::from_parts(receiver, 1, 44_100);
+        sender
+            .send(PcmChunk {
+                generation: 0,
+                samples: vec![0.1, 0.2],
+            })
+            .unwrap();
+
+        source.seek_pending.store(true, Ordering::Release);
+        assert_eq!(source.next(), Some(0.0));
+
+        source.shared_generation.store(1, Ordering::Release);
+        source.seek_pending.store(false, Ordering::Release);
+        sender
+            .send(PcmChunk {
+                generation: 1,
+                samples: vec![0.7],
+            })
+            .unwrap();
+
+        assert_eq!(source.next(), Some(0.7));
+    }
+
+    #[test]
     fn source_ends_only_after_sender_disconnects_and_queue_drains() {
         let (sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
         let mut source = StreamingSource::from_parts(receiver, 1, 44_100);
