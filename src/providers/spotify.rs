@@ -8,7 +8,9 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
+    fs,
     io::{Read, Write},
+    path::PathBuf,
     net::TcpListener,
     process::Command,
     thread,
@@ -31,6 +33,7 @@ pub struct SpotifyPlaylist {
     pub title: String,
     pub track_count: u64,
     pub cover_url: Option<String>,
+    pub cover_path: Option<String>,
 }
 
 fn unix_now() -> u64 {
@@ -310,9 +313,74 @@ impl SpotifyClient {
         Ok(all)
     }
 
+    fn cache_playlist_cover(&self, url: &str) -> Option<String> {
+        const MAX_COVER_BYTES: u64 = 8 * 1024 * 1024;
+        let parsed = Url::parse(url).ok()?;
+        if parsed.scheme() != "https" || parsed.host_str() != Some("i.scdn.co") {
+            return None;
+        }
+
+        let response = self.http.get(parsed).send().ok()?;
+        if !response.status().is_success()
+            || response
+                .content_length()
+                .is_some_and(|length| length > MAX_COVER_BYTES)
+        {
+            return None;
+        }
+        let mime = response
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)?
+            .to_str()
+            .ok()?
+            .split(';')
+            .next()?
+            .trim()
+            .to_ascii_lowercase();
+        let extension = match mime.as_str() {
+            "image/jpeg" => "jpg",
+            "image/png" => "png",
+            "image/webp" => "webp",
+            _ => return None,
+        };
+        let bytes = response.bytes().ok()?;
+        if bytes.is_empty() || bytes.len() as u64 > MAX_COVER_BYTES {
+            return None;
+        }
+        let valid_signature = match extension {
+            "jpg" => bytes.starts_with(&[0xff, 0xd8, 0xff]),
+            "png" => bytes.starts_with(b"\\x89PNG\\r\\n\\x1a\\n"),
+            "webp" => bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP",
+            _ => false,
+        };
+        if !valid_signature {
+            return None;
+        }
+
+        let digest = format!("{:x}", Sha256::digest(&bytes));
+        let directory = crate::storage::data_directory().ok()?.join("covers/spotify");
+        fs::create_dir_all(&directory).ok()?;
+        let destination = directory.join(format!("{digest}.{extension}"));
+        if !destination.is_file() {
+            let temporary = directory.join(format!(".{digest}.{}.tmp", uuid::Uuid::new_v4()));
+            if fs::write(&temporary, &bytes).is_err() {
+                return None;
+            }
+            if let Err(error) = fs::rename(&temporary, &destination) {
+                let _ = fs::remove_file(&temporary);
+                if !destination.is_file() {
+                    tracing::debug!(%error, "could not publish Spotify playlist artwork");
+                    return None;
+                }
+            }
+        }
+        Some(destination.to_string_lossy().into_owned())
+    }
+
     pub fn account_playlists(&mut self) -> Result<Vec<SpotifyPlaylist>> {
-        self.pages("/me/playlists?limit=50").map(|items| {
-            items
+        let items = self.pages("/me/playlists?limit=50")?;
+        let mut cover_index = 0usize;
+        Ok(items
                 .into_iter()
                 .filter_map(|item| {
                     let id = item.get("id")?.as_str()?.to_owned();
@@ -330,15 +398,25 @@ impl SpotifyClient {
                         .pointer("/images/0/url")
                         .and_then(Value::as_str)
                         .map(str::to_owned);
+                    // Cache only a bounded initial batch so opening the account
+                    // view never triggers an unbounded burst of image downloads.
+                    let cover_path = if cover_index < 24 {
+                        cover_url
+                            .as_deref()
+                            .and_then(|url| self.cache_playlist_cover(url))
+                    } else {
+                        None
+                    };
+                    cover_index += 1;
                     Some(SpotifyPlaylist {
                         id,
                         title,
                         track_count,
                         cover_url,
+                        cover_path,
                     })
                 })
-                .collect()
-        })
+                .collect())
     }
 
     pub fn saved_tracks(&mut self) -> Result<(String, Vec<Value>)> {
