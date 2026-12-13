@@ -1038,7 +1038,7 @@ fn run_app() -> anyhow::Result<()> {
             preferences["appearanceChoice"]
                 .as_i64()
                 .unwrap_or(0)
-                .clamp(0, 1) as i32,
+                .clamp(0, 2) as i32,
         );
         window.set_cover_animation(preferences["coverAnimation"].as_bool().unwrap_or(true));
         window.set_spectrum_list(preferences["spectrumList"].as_bool().unwrap_or(true));

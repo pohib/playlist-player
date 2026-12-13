@@ -65,8 +65,10 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("theme_surface:", SLINT)
         self.assertIn("theme_border:", SLINT)
         self.assertIn("appearance_choice", SLINT)
+        self.assertIn("Исходная", SLINT)
         self.assertIn("Graphite Dark", SLINT)
         self.assertIn("Soft Light", SLINT)
+        self.assertIn("appearance_choice == 0 ? #0a0a17", SLINT)
         self.assertIn('set_appearance_choice(preferences["appearanceChoice"]', (ROOT / "src" / "main.rs").read_text(encoding="utf-8"))
 
     def test_electron_geometry_contract_is_read_from_selectors(self):

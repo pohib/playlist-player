@@ -207,17 +207,17 @@ export component AppWindow inherits Window {
     in-out property <int> appearance_choice: 0;
     // Palette tokens mirror Electron's --bg-top/--bg-bottom, --a-rgb,
     // --glass and --stroke variables. Theme changes propagate immediately.
-    // Legacy Electron palette values retained for migration parity: #0a0a17 / #21123d.
-    out property <color> theme_bg: appearance_choice == 1 ? #f8f3ed : #17191d;
-    out property <color> theme_bg_bottom: appearance_choice == 1 ? #e9e5ee : #29252d;
+    // Preserve the original per-accent appearance alongside the two new modes.
+    out property <color> theme_bg: appearance_choice == 0 ? #0a0a17 : appearance_choice == 1 ? #17191d : #f8f3ed;
+    out property <color> theme_bg_bottom: appearance_choice == 0 ? #21123d : appearance_choice == 1 ? #29252d : #e9e5ee;
     out property <color> theme_accent: theme_choice == 0 ? #ff4d8f : theme_choice == 1 ? #ff3d8c : theme_choice == 2 ? #9e5cff : theme_choice == 3 ? #3894ff : #33d1a8;
     out property <color> theme_accent_secondary: theme_choice == 0 ? #7861ff : theme_choice == 1 ? #c240db : theme_choice == 2 ? #594feb : theme_choice == 3 ? #38d1eb : #3da8f0;
-    out property <color> theme_accent_soft: appearance_choice == 1 ? (theme_choice == 2 ? #e8def5 : #f1dce5) : (theme_choice == 0 ? #3b3038 : theme_choice == 1 ? #49303b : theme_choice == 2 ? #332d3d : theme_choice == 3 ? #343238 : #303a35);
-    out property <color> theme_surface: appearance_choice == 1 ? #f9f4f0f2 : #25242bea;
-    out property <color> theme_surface_raised: appearance_choice == 1 ? #fffaf7 : #302d34f5;
-    out property <color> theme_border: appearance_choice == 1 ? #b8aab788 : theme_choice == 2 ? #59407888 : theme_choice == 3 ? #69616a88 : theme_choice == 4 ? #5c766c88 : #80616f88;
-    out property <color> theme_text: appearance_choice == 1 ? #302b32 : #f4f0f2;
-    out property <color> theme_muted: appearance_choice == 1 ? #706773 : #b9b2bd;
+    out property <color> theme_accent_soft: appearance_choice == 2 ? (theme_choice == 2 ? #e8def5 : #f1dce5) : appearance_choice == 1 ? #3b3038 : (theme_choice == 0 ? #52243d : theme_choice == 1 ? #51243c : theme_choice == 2 ? #33224f : theme_choice == 3 ? #1d3550 : #1b4039);
+    out property <color> theme_surface: appearance_choice == 2 ? #f9f4f0f2 : appearance_choice == 1 ? #25242bea : #21182de8;
+    out property <color> theme_surface_raised: appearance_choice == 2 ? #fffaf7 : appearance_choice == 1 ? #302d34f5 : #30203af0;
+    out property <color> theme_border: appearance_choice == 2 ? #b8aab788 : appearance_choice == 1 ? #80616f88 : theme_choice == 2 ? #59407888 : theme_choice == 3 ? #355d7a88 : theme_choice == 4 ? #35695b88 : #67405f88;
+    out property <color> theme_text: appearance_choice == 2 ? #302b32 : #fffaff;
+    out property <color> theme_muted: appearance_choice == 2 ? #706773 : #aaa4b4;
     in-out property <bool> cover_animation: true;
     in-out property <bool> spectrum_list: true;
     in-out property <bool> spectrum_mini: true;
@@ -321,7 +321,7 @@ export component AppWindow inherits Window {
         height: 900px;
         image-fit: cover;
         opacity: 0.96;
-        source: root.appearance_choice == 1 ? @image-url("backgrounds/ambient-light.svg")
+        source: root.appearance_choice == 2 ? @image-url("backgrounds/ambient-light.svg")
             : root.theme_choice == 0 ? @image-url("backgrounds/ambient-pink.svg")
             : root.theme_choice == 1 ? @image-url("backgrounds/ambient-rose.svg")
             : root.theme_choice == 2 ? @image-url("backgrounds/ambient-violet.svg")
@@ -1093,28 +1093,39 @@ VerticalLayout {
                             padding: 14px; spacing: 10px;
                             Text { text: "ОФОРМЛЕНИЕ"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
                             Text { text: "СТИЛЬ ИНТЕРФЕЙСА"; color: root.theme_muted; font-size: 9px; font-weight: 750; }
-                            HorizontalLayout { spacing: 10px; alignment: center;
+                            HorizontalLayout { spacing: 8px; alignment: center;
                                 Rectangle {
                                     horizontal-stretch: 1; height: 58px; border-radius: 12px;
-                                    background: @linear-gradient(135deg, #17191d, #3b343d);
+                                    background: @linear-gradient(135deg, #0a0a17, #30203f);
                                     border-width: root.appearance_choice == 0 ? 2px : 1px;
                                     border-color: root.appearance_choice == 0 ? root.theme_accent : #ffffff28;
                                     VerticalLayout { alignment: center; spacing: 3px;
-                                        Text { text: "Graphite Dark"; color: #f4f0f2; font-size: 10px; font-weight: 700; horizontal-alignment: center; }
-                                        Text { text: "Графит"; color: #c9c1c9; font-size: 8px; horizontal-alignment: center; }
+                                        Text { text: "Исходная"; color: #fffaff; font-size: 9px; font-weight: 700; horizontal-alignment: center; }
+                                        Text { text: "Старая палитра"; color: #c9c1d1; font-size: 7px; horizontal-alignment: center; }
                                     }
                                     TouchArea { width: 100%; height: 100%; clicked => { root.appearance_choice = 0; root.preferences_changed(); } }
                                 }
                                 Rectangle {
                                     horizontal-stretch: 1; height: 58px; border-radius: 12px;
-                                    background: @linear-gradient(135deg, #fff8ef, #e6deeb);
+                                    background: @linear-gradient(135deg, #17191d, #3b343d);
                                     border-width: root.appearance_choice == 1 ? 2px : 1px;
-                                    border-color: root.appearance_choice == 1 ? root.theme_accent : #b8aab788;
+                                    border-color: root.appearance_choice == 1 ? root.theme_accent : #ffffff28;
                                     VerticalLayout { alignment: center; spacing: 3px;
-                                        Text { text: "Soft Light"; color: #302b32; font-size: 10px; font-weight: 700; horizontal-alignment: center; }
-                                        Text { text: "Мягкий свет"; color: #706773; font-size: 8px; horizontal-alignment: center; }
+                                        Text { text: "Graphite Dark"; color: #f4f0f2; font-size: 9px; font-weight: 700; horizontal-alignment: center; }
+                                        Text { text: "Графит"; color: #c9c1c9; font-size: 7px; horizontal-alignment: center; }
                                     }
                                     TouchArea { width: 100%; height: 100%; clicked => { root.appearance_choice = 1; root.preferences_changed(); } }
+                                }
+                                Rectangle {
+                                    horizontal-stretch: 1; height: 58px; border-radius: 12px;
+                                    background: @linear-gradient(135deg, #fff8ef, #e6deeb);
+                                    border-width: root.appearance_choice == 2 ? 2px : 1px;
+                                    border-color: root.appearance_choice == 2 ? root.theme_accent : #b8aab788;
+                                    VerticalLayout { alignment: center; spacing: 3px;
+                                        Text { text: "Soft Light"; color: #302b32; font-size: 9px; font-weight: 700; horizontal-alignment: center; }
+                                        Text { text: "Мягкий свет"; color: #706773; font-size: 7px; horizontal-alignment: center; }
+                                    }
+                                    TouchArea { width: 100%; height: 100%; clicked => { root.appearance_choice = 2; root.preferences_changed(); } }
                                 }
                             }
                             Text { text: "ЦВЕТ АКЦЕНТА"; color: root.theme_muted; font-size: 9px; font-weight: 750; }
