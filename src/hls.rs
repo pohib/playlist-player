@@ -7,6 +7,7 @@ use cbc::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
 use reqwest::blocking::Client;
 use std::{
     collections::HashMap,
+    time::Duration,
     fs::{self, File},
     io::{Read, Write},
     path::Path,
@@ -30,6 +31,10 @@ pub struct Segment {
     pub key: Option<EncryptionKey>,
     /// Optional byte range within the segment URL (HLS EXT-X-BYTERANGE).
     pub byte_range: Option<ByteRange>,
+    /// Start offset on the media timeline.
+    pub start: Duration,
+    /// Duration declared by EXTINF.
+    pub duration: Duration,
     /// The segment begins a new transport-stream continuity epoch.
     pub discontinuity: bool,
 }
@@ -71,6 +76,19 @@ fn parse_byte_range(value: &str) -> Result<(u64, Option<u64>)> {
 pub struct MediaPlaylist {
     pub segments: Vec<Segment>,
     pub duration_seconds: f64,
+}
+
+impl MediaPlaylist {
+    /// Resolve a media time to its segment and offset within that segment.
+    /// The end of one segment belongs to the next segment, avoiding a seek
+    /// landing on a completed boundary.
+    pub fn segment_at_time(&self, position: Duration) -> Option<(usize, Duration)> {
+        self.segments.iter().enumerate().find_map(|(index, segment)| {
+            let end = segment.start.checked_add(segment.duration)?;
+            (position >= segment.start && position < end)
+                .then_some((index, position.saturating_sub(segment.start)))
+        })
+    }
 }
 
 fn parse_attributes(input: &str) -> HashMap<String, String> {
@@ -119,6 +137,8 @@ pub fn parse_media_playlist(text: &str, base_url: &str) -> Result<MediaPlaylist>
     let mut sequence = 0_u64;
     let mut segments = Vec::new();
     let mut duration_seconds = 0.0;
+    let mut next_duration = Duration::ZERO;
+    let mut timeline_position = Duration::ZERO;
     let mut current_key: Option<EncryptionKey> = None;
     let mut next_discontinuity = false;
     let mut next_byte_range: Option<(u64, Option<u64>)> = None;
@@ -148,7 +168,15 @@ pub fn parse_media_playlist(text: &str, base_url: &str) -> Result<MediaPlaylist>
             next_byte_range = Some(parse_byte_range(value)?);
         } else if let Some(value) = line.strip_prefix("#EXTINF:") {
             let number = value.split(',').next().unwrap_or("").trim();
-            duration_seconds += number.parse::<f64>().unwrap_or(0.0);
+            let seconds = number
+                .parse::<f64>()
+                .context("invalid HLS EXTINF duration")?;
+            if !seconds.is_finite() || seconds < 0.0 {
+                bail!("HLS EXTINF duration must be finite and non-negative");
+            }
+            next_duration = Duration::try_from_secs_f64(seconds)
+                .context("HLS EXTINF duration is out of range")?;
+            duration_seconds += seconds;
         } else if !line.starts_with('#') {
             let segment_url = resolve(base_url, line)?;
             let byte_range = if let Some((length, explicit_offset)) = next_byte_range.take() {
@@ -170,8 +198,12 @@ pub fn parse_media_playlist(text: &str, base_url: &str) -> Result<MediaPlaylist>
                 sequence,
                 key: current_key.clone(),
                 byte_range,
+                start: timeline_position,
+                duration: next_duration,
                 discontinuity: std::mem::take(&mut next_discontinuity),
             });
+            timeline_position = timeline_position.saturating_add(next_duration);
+            next_duration = Duration::ZERO;
             sequence = sequence.saturating_add(1);
         }
     }
@@ -758,6 +790,44 @@ mod tests {
             "https://cdn.example/list.m3u8",
         )
         .is_err());
+    }
+
+    #[test]
+    fn media_timeline_resolves_segment_and_offset_at_boundaries() {
+        let playlist = parse_media_playlist(
+            "#EXTM3U\\n#EXTINF:2.5,\\none.ts\\n#EXTINF:3,\\ntwo.ts\\n#EXTINF:1.25,\\nthree.ts",
+            "https://cdn.example/list.m3u8",
+        )
+        .unwrap();
+
+        assert_eq!(
+            playlist.segment_at_time(Duration::from_millis(2_499)),
+            Some((0, Duration::from_millis(2_499)))
+        );
+        assert_eq!(
+            playlist.segment_at_time(Duration::from_millis(2_500)),
+            Some((1, Duration::ZERO))
+        );
+        assert_eq!(
+            playlist.segment_at_time(Duration::from_millis(4_000)),
+            Some((1, Duration::from_millis(1_500)))
+        );
+        assert_eq!(
+            playlist.segment_at_time(Duration::from_millis(6_750)),
+            None
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_hls_segment_durations() {
+        assert!(parse_media_playlist(
+            "#EXTINF:nan,\\none.ts",
+            "https://cdn.example/list.m3u8",
+        ).is_err());
+        assert!(parse_media_playlist(
+            "#EXTINF:-1,\\none.ts",
+            "https://cdn.example/list.m3u8",
+        ).is_err());
     }
 
     #[test]
