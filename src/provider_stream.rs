@@ -163,7 +163,10 @@ impl ProviderStreamSession {
             })
             .context("Не удалось запустить сетевой аудиопоток")?;
 
-        let mut source = match StreamingSource::from_reader(spool.reader()) {
+        let reader_spool = spool.clone();
+        let mut source = match StreamingSource::from_reader_with_wake(spool.reader(), move || {
+            let _ = reader_spool.wake_reader();
+        }) {
             Ok(source) => source,
             Err(error) => {
                 // Stop the spool producer without marking the user's operation
@@ -244,7 +247,10 @@ impl ProviderStreamSession {
             })
             .context("Не удалось запустить HLS-аудиопоток")?;
 
-        let mut source = match StreamingSource::from_reader(spool.reader()) {
+        let reader_spool = spool.clone();
+        let mut source = match StreamingSource::from_reader_with_wake(spool.reader(), move || {
+            let _ = reader_spool.wake_reader();
+        }) {
             Ok(source) => source,
             Err(error) => {
                 // A failed early probe is not a user cancellation: stop this
