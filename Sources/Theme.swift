@@ -108,6 +108,20 @@ enum Theme {
     }
     static var primaryText: Color { isLight ? Color(red: 0.17, green: 0.15, blue: 0.18) : Color(red: 0.96, green: 0.94, blue: 0.96) }
     static var secondaryText: Color { isLight ? Color(red: 0.39, green: 0.36, blue: 0.41) : Color(red: 0.72, green: 0.69, blue: 0.73) }
+    static var ambientGlowA: Color {
+        switch AppearanceTheme.selected {
+        case .classic: AccentTheme.selected.colors.1
+        case .graphite: Color(red: 0.55, green: 0.39, blue: 0.48)
+        case .softLight: Color(red: 0.88, green: 0.70, blue: 0.74)
+        }
+    }
+    static var ambientGlowB: Color {
+        switch AppearanceTheme.selected {
+        case .classic: AccentTheme.selected.colors.0
+        case .graphite: Color(red: 0.43, green: 0.37, blue: 0.50)
+        case .softLight: Color(red: 0.73, green: 0.69, blue: 0.82)
+        }
+    }
     static var accentA: Color { AccentTheme.selected.colors.0 }
     static var accentB: Color { AccentTheme.selected.colors.1 }
     static var spectrumColors: [Color] {
@@ -165,10 +179,10 @@ struct AppBackground: View {
     var body: some View {
         ZStack {
             LinearGradient(colors: [Theme.bgTop, Theme.bgBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Circle().fill(Theme.accentB.opacity(Theme.isLight ? 0.18 : 0.22))
+            Circle().fill(Theme.ambientGlowA.opacity(Theme.isLight ? 0.18 : 0.22))
                 .frame(width: 370, height: 370).blur(radius: 105)
                 .offset(x: glowPhase ? -85 : -145, y: glowPhase ? -235 : -285)
-            Circle().fill(Theme.accentA.opacity(Theme.isLight ? 0.13 : 0.16))
+            Circle().fill(Theme.ambientGlowB.opacity(Theme.isLight ? 0.13 : 0.16))
                 .frame(width: 350, height: 350).blur(radius: 110)
                 .offset(x: glowPhase ? 170 : 115, y: glowPhase ? 270 : 330)
             Circle().fill(Color(red: 0.72, green: 0.59, blue: 0.67).opacity(Theme.isLight ? 0.10 : 0.055))
