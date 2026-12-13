@@ -398,7 +398,49 @@ impl Source for StreamingSource {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::mpsc;
+    use std::{io::Cursor, sync::mpsc};
+
+    fn pcm_wave_fixture(seconds: u32) -> Vec<u8> {
+        let sample_rate = 8_000_u32;
+        let channels = 1_u16;
+        let bits_per_sample = 16_u16;
+        let frame_count = sample_rate * seconds;
+        let data_size = frame_count * u32::from(channels) * u32::from(bits_per_sample / 8);
+        let mut wav = Vec::with_capacity(44 + data_size as usize);
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36 + data_size).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16_u32.to_le_bytes());
+        wav.extend_from_slice(&1_u16.to_le_bytes());
+        wav.extend_from_slice(&channels.to_le_bytes());
+        wav.extend_from_slice(&sample_rate.to_le_bytes());
+        wav.extend_from_slice(&(sample_rate * 2).to_le_bytes());
+        wav.extend_from_slice(&2_u16.to_le_bytes());
+        wav.extend_from_slice(&bits_per_sample.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&data_size.to_le_bytes());
+        for frame in 0..frame_count {
+            let second = (frame / sample_rate) as i16;
+            let sample = second * 2_000;
+            wav.extend_from_slice(&sample.to_le_bytes());
+        }
+        wav
+    }
+
+    #[test]
+    fn decoder_worker_seeks_to_time_and_discards_pre_seek_pcm() {
+        let mut source = StreamingSource::from_reader(Cursor::new(pcm_wave_fixture(12)))
+            .expect("PCM WAV fixture must probe");
+        source
+            .try_seek(Duration::from_secs(8))
+            .expect("decoder worker must seek while PCM queue is full");
+
+        let first_sample = source.next().expect("seeked stream must produce PCM");
+        assert!(
+            (0.4..0.6).contains(&first_sample),
+            "expected the eight-second sample, got {first_sample}"
+        );
+    }
 
     #[test]
     fn duration_hint_fills_missing_container_duration_only() {
