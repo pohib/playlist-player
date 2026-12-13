@@ -182,7 +182,7 @@ impl Read for GrowingReader {
         if state.reader_interrupted {
             state.reader_interrupted = false;
             return Err(io::Error::new(
-                io::ErrorKind::Interrupted,
+                io::ErrorKind::WouldBlock,
                 "growing audio spool read was interrupted",
             ));
         }
