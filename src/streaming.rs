@@ -576,7 +576,7 @@ mod tests {
                 samples: vec![0.7, 0.8],
             })
             .unwrap();
-        source.generation = 1;
+        source.shared_generation.store(1, Ordering::Release);
 
         assert_eq!(source.next(), Some(0.7));
         assert_eq!(source.next(), Some(0.8));
