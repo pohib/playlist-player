@@ -553,6 +553,32 @@ mod tests {
     }
 
     #[test]
+    fn legacy_artwork_import_rejects_files_outside_user_data_root() {
+        let root = tempfile::tempdir().unwrap();
+        let legacy = root.path().join("legacy");
+        let native = root.path().join("native");
+        let external = root.path().join("external.png");
+        fs::create_dir_all(legacy.join("data")).unwrap();
+        fs::write(&external, b"private-external-artwork").unwrap();
+        fs::write(
+            legacy.join("data/library.json"),
+            serde_json::to_vec(&json!([{
+                "id": "playlist-1",
+                "customCover": external.to_string_lossy(),
+                "tracks": []
+            }]))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let imported = import_library_from(&legacy, &native).unwrap();
+
+        assert_eq!(imported[0]["customCover"], external.to_string_lossy().as_ref());
+        assert!(!native.join("covers").exists());
+        assert_eq!(fs::read(external).unwrap(), b"private-external-artwork");
+    }
+
+    #[test]
     fn imports_track_artwork_even_without_a_downloaded_playlist_directory() {
         let root = tempfile::tempdir().unwrap();
         let legacy = root.path().join("legacy");
