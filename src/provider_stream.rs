@@ -500,7 +500,7 @@ mod tests {
                     .unwrap();
                 let mut request = Vec::new();
                 let mut byte = [0_u8; 1];
-                while !request.ends_with(b"\\r\\n\\r\\n") {
+                while !request.ends_with(b"\r\n\r\n") {
                     if stream.read(&mut byte).unwrap_or(0) == 0 {
                         break;
                     }
@@ -516,8 +516,8 @@ mod tests {
     #[test]
     fn direct_stream_request_retries_transient_http_status() {
         let (url, server) = serve_direct_responses(vec![
-            b"HTTP/1.1 503 Service Unavailable\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n",
-            b"HTTP/1.1 200 OK\\r\\nContent-Length: 4\\r\\nConnection: close\\r\\n\\r\\ntest",
+            b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\ntest",
         ]);
         let response = send_direct_stream_request(
             &reqwest::blocking::Client::new(),
@@ -533,7 +533,7 @@ mod tests {
     #[test]
     fn direct_stream_request_does_not_retry_permanent_http_errors() {
         let (url, server) = serve_direct_responses(vec![
-            b"HTTP/1.1 404 Not Found\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n",
+            b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
         ]);
         let error = send_direct_stream_request(
             &reqwest::blocking::Client::new(),
