@@ -1641,8 +1641,16 @@ private fun IosAppBackground() {
         val firstCenter = Offset(size.width * (0.13f + phase * 0.10f), size.height * (0.10f + phase * 0.06f))
         val secondCenter = Offset(size.width * (0.90f - phase * 0.11f), size.height * (0.86f - phase * 0.08f))
         val glowRadius = size.width * 0.9f
-        val warmGlow = if (light) Color(0xFFE7B6BD) else AccentColor
-        val softGlow = if (light) Color(0xFFB9B0D1) else Violet
+        val warmGlow = when (appearanceThemeName) {
+            "light" -> Color(0xFFE7B6BD)
+            "graphite" -> Color(0xFF916A7B)
+            else -> AccentColor
+        }
+        val softGlow = when (appearanceThemeName) {
+            "light" -> Color(0xFFB9B0D1)
+            "graphite" -> Color(0xFF75667F)
+            else -> Violet
+        }
         drawRect(
             Brush.linearGradient(
                 listOf(Night, BackgroundBottom, if (light) Color(0xFFF3E8E4) else Color(0xFF242229)),
