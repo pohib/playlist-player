@@ -161,9 +161,8 @@ fn import_legacy_offline_assets(
                     }
                     let stem = path.file_stem()?.to_str()?;
                     let extension = path.extension()?.to_str()?.to_ascii_lowercase();
-                    (stem == track_id
-                        && LEGACY_AUDIO_EXTENSIONS.contains(&extension.as_str()))
-                    .then_some(path)
+                    (stem == track_id && LEGACY_AUDIO_EXTENSIONS.contains(&extension.as_str()))
+                        .then_some(path)
                 }),
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
                 Err(error) => {
@@ -185,11 +184,13 @@ fn import_legacy_offline_assets(
             if !destination.exists() {
                 let temporary = destination.with_extension(format!(
                     "{}.importing",
-                    destination.extension().and_then(|value| value.to_str()).unwrap_or("audio")
+                    destination
+                        .extension()
+                        .and_then(|value| value.to_str())
+                        .unwrap_or("audio")
                 ));
-                fs::copy(&source, &temporary).with_context(|| {
-                    format!("cannot copy legacy audio {}", source.display())
-                })?;
+                fs::copy(&source, &temporary)
+                    .with_context(|| format!("cannot copy legacy audio {}", source.display()))?;
                 if let Err(error) = fs::rename(&temporary, &destination) {
                     let _ = fs::remove_file(&temporary);
                     if !destination.is_file() {
@@ -389,7 +390,11 @@ mod tests {
         let native = root.path().join("native");
         let legacy_playlist = legacy.join("Playlists").join("playlist-1");
         fs::create_dir_all(&legacy_playlist).unwrap();
-        fs::write(legacy.join("data/library.json"), r#"[{"id":"playlist-1","tracks":[{"id":"track-1","source":"yandex"}]}]"#).unwrap();
+        fs::write(
+            legacy.join("data/library.json"),
+            r#"[{"id":"playlist-1","tracks":[{"id":"track-1","source":"yandex"}]}]"#,
+        )
+        .unwrap();
         let legacy_audio = legacy_playlist.join("track-1.mp3");
         fs::write(&legacy_audio, b"legacy-audio").unwrap();
 
@@ -397,7 +402,10 @@ mod tests {
         let imported = native.join("downloads/playlist-1/track-1.mp3");
 
         assert_eq!(fs::read(&imported).unwrap(), b"legacy-audio");
-        assert_eq!(library[0]["tracks"][0]["localPath"], imported.to_string_lossy().as_ref());
+        assert_eq!(
+            library[0]["tracks"][0]["localPath"],
+            imported.to_string_lossy().as_ref()
+        );
         assert_eq!(fs::read(&legacy_audio).unwrap(), b"legacy-audio");
         assert!(legacy_audio.is_file());
     }
@@ -411,7 +419,11 @@ mod tests {
         let native_playlist = native.join("downloads/playlist-1");
         fs::create_dir_all(&legacy_playlist).unwrap();
         fs::create_dir_all(&native_playlist).unwrap();
-        fs::write(legacy.join("data/library.json"), r#"[{"id":"playlist-1","tracks":[{"id":"track-1","localPath":"C:/old/track-1.mp3"}]}]"#).unwrap();
+        fs::write(
+            legacy.join("data/library.json"),
+            r#"[{"id":"playlist-1","tracks":[{"id":"track-1","localPath":"C:/old/track-1.mp3"}]}]"#,
+        )
+        .unwrap();
         fs::write(legacy_playlist.join("track-1.mp3"), b"legacy").unwrap();
         fs::write(native_playlist.join("track-1.mp3"), b"native").unwrap();
 
@@ -429,7 +441,11 @@ mod tests {
         let legacy = root.path().join("legacy");
         let native = root.path().join("native");
         fs::create_dir_all(legacy.join("Playlists")).unwrap();
-        fs::write(legacy.join("data/library.json"), r#"[{"id":"../outside","tracks":[{"id":"../../secret"}]}]"#).unwrap();
+        fs::write(
+            legacy.join("data/library.json"),
+            r#"[{"id":"../outside","tracks":[{"id":"../../secret"}]}]"#,
+        )
+        .unwrap();
 
         let library = import_library_from(&legacy, &native).unwrap();
 
