@@ -915,6 +915,8 @@ mod tests {
         settings.bands[15].gain_db = 6.0;
         controller.update(settings);
         assert_eq!(output.next(), Some(0.0));
+        assert_eq!(output.active_count, 1);
+        assert_eq!(output.active_indices[0], 15);
         assert_eq!(output.collect::<Vec<_>>().len(), 126);
     }
 
