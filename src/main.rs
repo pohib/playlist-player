@@ -919,7 +919,7 @@ fn eq_settings_from_preferences(preferences: &serde_json::Value) -> EqSettings {
         // Preserve existing user curves when expanding earlier native builds:
         // five-band maps to the original five center slots; eight-band maps
         // into alternating slots of the sixteen-band logarithmic layout.
-        const LEGACY_FIVE_MAP: [usize; 5] = [1, 2, 4, 5, 7];
+        const LEGACY_FIVE_MAP: [usize; 5] = [3, 5, 9, 11, 15];
         const LEGACY_EIGHT_MAP: [usize; 8] = [1, 3, 5, 7, 9, 11, 13, 15];
         for (index, band) in bands.iter().take(MAX_EQ_BANDS).enumerate() {
             let target = match bands.len() {
@@ -3990,6 +3990,28 @@ mod playback_queue_metadata_tests {
 #[cfg(test)]
 mod eq_preference_migration_tests {
     use super::eq_settings_from_preferences;
+
+
+    #[test]
+    fn five_band_preferences_expand_in_frequency_order() {
+        let preferences = serde_json::json!({
+            "eqBands": [
+                {"frequencyHz": 90.0, "gainDb": 1.0},
+                {"frequencyHz": 220.0, "gainDb": 2.0},
+                {"frequencyHz": 1200.0, "gainDb": 3.0},
+                {"frequencyHz": 3000.0, "gainDb": 4.0},
+                {"frequencyHz": 16000.0, "gainDb": 5.0}
+            ]
+        });
+        let settings = eq_settings_from_preferences(&preferences);
+        let expected_targets = [3, 5, 9, 11, 15];
+        for (gain, target) in (1..=5).zip(expected_targets) {
+            assert_eq!(settings.bands[target].gain_db, gain as f32);
+        }
+        assert!(settings.bands.windows(2).all(|pair| {
+            pair[0].frequency_hz <= pair[1].frequency_hz
+        }));
+    }
 
     #[test]
     fn eight_band_preferences_expand_into_ordered_sixteen_band_layout() {
