@@ -293,6 +293,19 @@ impl Library {
 
     /// Attach a completed provider download to the original library entry.
     /// Provider identity and all unknown metadata remain untouched.
+    /// Attach an offline copy to a provider track. Kept as a dedicated API
+    /// for download completion; relinking an existing file uses the broader
+    /// propagation behavior below.
+    pub fn set_downloaded_path(
+        &mut self,
+        playlist_id: &str,
+        track_id: &str,
+        local_path: &str,
+        cover_path: Option<&str>,
+    ) -> bool {
+        self.relink_local_file(playlist_id, track_id, local_path, cover_path)
+    }
+
     /// Relink a local file and propagate the new path to every reference that
     /// pointed at the same old file. This keeps duplicated playlist entries in
     /// sync while preserving provider IDs and all unrelated metadata.
