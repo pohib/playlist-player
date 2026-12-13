@@ -48,7 +48,7 @@ fn start_windows_listener(sender: Sender<MediaCommand>) {
             for (id, key, _) in bindings {
                 // A multimedia key may already be claimed by another application.
                 // Keep the remaining keys active rather than failing the whole listener.
-                if unsafe { RegisterHotKey(0, id, MOD_NOREPEAT, key as u32) } != 0 {
+                if unsafe { RegisterHotKey(std::ptr::null_mut(), id, MOD_NOREPEAT, key as u32) } != 0 {
                     registered.push(id);
                 } else {
                     tracing::debug!(hotkey = id, "Windows multimedia key is already registered");
@@ -60,8 +60,8 @@ fn start_windows_listener(sender: Sender<MediaCommand>) {
             }
             tracing::info!(registered = registered.len(), "Windows multimedia keys enabled");
 
-            let mut message = MSG::default();
-            while unsafe { GetMessageW(&mut message, 0, 0, 0) } > 0 {
+            let mut message: MSG = unsafe { std::mem::zeroed() };
+            while unsafe { GetMessageW(&mut message, std::ptr::null_mut(), 0, 0) } > 0 {
                 if message.message != WM_HOTKEY {
                     continue;
                 }
@@ -76,7 +76,7 @@ fn start_windows_listener(sender: Sender<MediaCommand>) {
                 }
             }
             for id in registered {
-                unsafe { UnregisterHotKey(0, id) };
+                unsafe { UnregisterHotKey(std::ptr::null_mut(), id) };
             }
         });
     if let Err(error) = spawn {
