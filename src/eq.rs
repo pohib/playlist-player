@@ -1078,7 +1078,7 @@ where
         self.source.try_seek(position)?;
         // A seek starts a new audio segment. Drop filter history and partial
         // meter frames so the old position cannot bleed into the new one.
-        self.states = [[FilterState::default(); MAX_EQ_BANDS]; MAX_CHANNELS];
+        self.states = [[[FilterState::default(); 4]; MAX_EQ_BANDS]; MAX_CHANNELS];
         self.frame_position = 0;
         self.spectrum_pre_sum = 0.0;
         self.spectrum_post_sum = 0.0;
@@ -1199,6 +1199,39 @@ mod tests {
         assert!(path.starts_with("M "));
         assert!(path.ends_with(" L 1000 150 L 0 150 Z"));
         assert!(path.len() > 1_000);
+    }
+
+    #[test]
+    fn butterworth_slopes_are_applied_by_the_realtime_dsp() {
+        let render_rms = |slope| {
+            let controller = EqController::default();
+            let mut settings = controller.settings();
+            settings.bands[0] = EqBand::with_options(
+                1_000.0,
+                0.0,
+                1.0,
+                EqFilterType::LowPass,
+                false,
+            )
+            .with_slope(slope);
+            controller.update(settings);
+            let input = (0..48_000)
+                .map(|index| {
+                    (std::f32::consts::TAU * 8_000.0 * index as f32 / 48_000.0).sin()
+                })
+                .collect::<Vec<_>>();
+            let output = render(&controller, input, 1, 48_000);
+            let tail = &output[24_000..];
+            (tail.iter().map(|sample| sample * sample).sum::<f32>() / tail.len() as f32).sqrt()
+        };
+
+        let twelve_db = render_rms(12);
+        let forty_eight_db = render_rms(48);
+        assert!(twelve_db > 0.001);
+        assert!(
+            forty_eight_db < twelve_db * 0.01,
+            "48 dB/oct must attenuate the stop-band tone substantially more"
+        );
     }
 
     #[test]
