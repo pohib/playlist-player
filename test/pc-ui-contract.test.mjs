@@ -383,15 +383,14 @@ assert.ok(css.includes('.group > .dbfs-range-note { padding: 0 16px;'), 'the dBF
 assert.ok(playback.includes('preFastAn.fftSize = 2048') && playback.includes('fastAn.fftSize = 2048') && playback.includes('attach(preAn, ctx.sampleRate, preFastAn)'), 'high-resolution FFT must be paired with short-window transient analyzers');
 
 
-test('appearance themes expose graphite dark and soft light independently from accent colors', async () => {
-  const prefs = await read('renderer/js/prefs.js');
-  const css = await read('renderer/style.css');
-  const sheets = await read('renderer/js/sheets.js');
-  assert.match(prefs, /app\.appearanceTheme/);
-  assert.match(prefs, /graphite:.*Graphite Dark/);
-  assert.match(prefs, /light:.*Soft Light/);
-  assert.match(prefs, /dataset\.appearance/);
-  assert.match(css, /data-appearance="graphite"/);
-  assert.match(css, /data-appearance="light"/);
-  assert.match(sheets, /appearanceSwatches/);
-});
+const appearancePrefs = read('renderer/js/prefs.js');
+const appearanceCss = read('renderer/style.css');
+const appearanceSheets = read('renderer/js/sheets.js');
+assert.match(appearancePrefs, /app\.appearanceTheme/);
+assert.match(appearancePrefs, /graphite:.*Graphite Dark/);
+assert.match(appearancePrefs, /light:.*Soft Light/);
+assert.match(appearancePrefs, /dataset\.appearance/);
+assert.match(appearanceCss, /data-appearance="graphite"/);
+assert.match(appearanceCss, /data-appearance="light"/);
+assert.match(appearanceSheets, /appearanceSwatches/);
+console.log('Appearance theme contract checks passed.');
