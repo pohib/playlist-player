@@ -1045,7 +1045,8 @@ fn run_app() -> anyhow::Result<()> {
                         Ok(updater::UpdateStatus::Available(info)) => {
                             window.set_update_available(true);
                             window.set_update_download_url(info.installer_url.into());
-                            window.set_update_status("Доступна новая сборка. Нажмите «Скачать», чтобы получить установщик.".into());
+                            window.set_update_sha256(info.installer_sha256.into());
+                            window.set_update_status("Доступна новая сборка. Нажмите «Скачать», чтобы загрузить и проверить установщик.".into());
                         }
                         Err(error) => {
                             window.set_update_available(false);
@@ -1061,18 +1062,46 @@ fn run_app() -> anyhow::Result<()> {
         window.on_open_update_download(move || {
             let Some(window) = weak.upgrade() else { return };
             let url = window.get_update_download_url().to_string();
-            if url.is_empty() {
+            let sha256 = window.get_update_sha256().to_string();
+            if url.is_empty() || sha256.len() != 64 {
+                window.set_update_status("Нет проверенной контрольной суммы установщика. Повторите проверку обновлений.".into());
                 return;
             }
-            #[cfg(windows)]
-            if let Err(error) = std::process::Command::new("cmd")
-                .args(["/C", "start", "", url.as_str()])
-                .spawn()
-            {
-                window.set_update_status(format!("Не удалось открыть установщик: {error}").into());
-            }
-            #[cfg(not(windows))]
-            window.set_update_status("Загрузка обновлений доступна в Windows-сборке".into());
+            window.set_update_available(false);
+            window.set_update_status("Загружаем установщик и проверяем SHA-256…".into());
+            let weak = weak.clone();
+            std::thread::Builder::new()
+                .name("native-updater-download".to_owned())
+                .spawn(move || {
+                    let info = updater::UpdateInfo {
+                        current_commit: String::new(),
+                        latest_commit: String::new(),
+                        release_url: String::new(),
+                        installer_url: url,
+                        installer_sha256: sha256,
+                    };
+                    let result = updater::download_installer(&info);
+                    let _ = slint::invoke_from_event_loop(move || {
+                        let Some(window) = weak.upgrade() else { return };
+                        match result {
+                            Ok(path) => {
+                                #[cfg(windows)]
+                                match std::process::Command::new(&path).spawn() {
+                                    Ok(_) => window.set_update_status("SHA-256 совпадает. Установщик запущен — подтвердите установку в Windows.".into()),
+                                    Err(error) => window.set_update_status(format!("Файл проверен и сохранён: {}. Не удалось запустить: {error}", path.display()).into()),
+                                }
+                                #[cfg(not(windows))]
+                                window.set_update_status(format!("Файл проверен и сохранён: {}", path.display()).into());
+                            }
+                            Err(error) => {
+                                window.set_update_status(format!("Загрузка или проверка установщика не удалась: {error:#}").into());
+                            }
+                        }
+                    });
+                })
+                .map_err(|error| {
+                    window.set_update_status(format!("Не удалось запустить загрузку: {error}").into());
+                }).ok();
         });
     }
     if credential_store::load_spotify_tokens()?.is_some() {
