@@ -1,11 +1,13 @@
 //! Global Windows multimedia-key integration.
 //!
 //! The native message pump is isolated from Slint and audio threads. Hotkey
-//! events are forwarded through an unbounded channel and consumed on Slint's
+//! events are forwarded through a bounded channel and consumed on Slint's
 //! event loop, where the existing playback callbacks remain the single source
 //! of truth for queue and player state.
 
-use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
+use std::sync::mpsc::{self, Receiver};
+#[cfg(windows)]
+use std::sync::mpsc::{SyncSender, TrySendError};
 
 const MEDIA_COMMAND_QUEUE_CAPACITY: usize = 16;
 
