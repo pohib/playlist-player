@@ -9,7 +9,7 @@ export const ACCENTS = {
   mint: { title: 'Мятный', a: [51, 209, 168], b: [61, 168, 240] },
 };
 const DEFAULTS = {
-  'app.accentTheme': 'default', 'app.appearanceTheme': 'graphite', 'app.coverAnimation.enabled': true,
+  'app.accentTheme': 'default', 'app.appearanceTheme': 'classic', 'app.coverAnimation.enabled': true,
   'app.spectrum.playlist.enabled': false, 'app.spectrum.mini.enabled': false, 'app.spectrum.full.enabled': true,
   'app.listening.recent.enabled': false, 'app.listening.stats.enabled': false, 'player.volume': 1,
 };
@@ -20,11 +20,12 @@ export const prefs = {
   on: ev.on,
 };
 export const APPEARANCES = {
+  classic: { title: 'Исходная', background: 'linear-gradient(145deg, #0a0a17 0%, #21123d 100%)', swatch: 'linear-gradient(135deg, #0a0a17 0%, #21123d 60%, #ff4d8f 100%)' },
   graphite: { title: 'Graphite Dark', background: 'linear-gradient(145deg, #17191d 0%, #202127 48%, #29232b 100%)', swatch: 'linear-gradient(135deg, #17191d 0%, #37313b 58%, #b17d91 100%)' },
   light: { title: 'Soft Light', background: 'linear-gradient(145deg, #f8f3ed 0%, #eee8e5 48%, #e8e4ef 100%)', swatch: 'linear-gradient(135deg, #fff8ef 0%, #e9d8d2 55%, #c9c2dc 100%)' },
 };
 export function applyAppearance() {
-  const appearance = APPEARANCES[prefs.get('app.appearanceTheme')] ? prefs.get('app.appearanceTheme') : 'graphite';
+  const appearance = APPEARANCES[prefs.get('app.appearanceTheme')] ? prefs.get('app.appearanceTheme') : 'classic';
   document.documentElement.dataset.appearance = appearance;
 }
 export function applyAccent() {
