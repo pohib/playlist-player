@@ -1028,7 +1028,7 @@ mod tests {
                     .unwrap();
                 let mut request = Vec::new();
                 let mut byte = [0_u8; 1];
-                while !request.ends_with(b"\\r\\n\\r\\n") {
+                while !request.ends_with(b"\r\n\r\n") {
                     if stream.read(&mut byte).unwrap_or(0) == 0 {
                         break;
                     }
@@ -1044,8 +1044,8 @@ mod tests {
     #[test]
     fn retries_transient_hls_http_status_before_returning_segment() {
         let (url, server) = local_http_server(vec![
-            b"HTTP/1.1 503 Service Unavailable\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n",
-            b"HTTP/1.1 200 OK\\r\\nContent-Length: 4\\r\\nConnection: close\\r\\n\\r\\ntest",
+            b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\ntest",
         ]);
         let bytes = get_bytes_with_range(
             &Client::new(),
@@ -1062,8 +1062,8 @@ mod tests {
     #[test]
     fn retries_hls_segment_when_response_body_is_truncated() {
         let (url, server) = local_http_server(vec![
-            b"HTTP/1.1 200 OK\\r\\nContent-Length: 10\\r\\nConnection: close\\r\\n\\r\\nabc",
-            b"HTTP/1.1 200 OK\\r\\nContent-Length: 4\\r\\nConnection: close\\r\\n\\r\\ntest",
+            b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nabc",
+            b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\ntest",
         ]);
         let bytes = get_bytes_with_range(
             &Client::new(),
