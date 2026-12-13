@@ -1978,6 +1978,10 @@ fn run_app() -> anyhow::Result<()> {
                                 id: playlist.id.into(),
                                 title: playlist.title.into(),
                                 track_count: format!("{} треков", playlist.track_count).into(),
+                                cover: playlist.cover_path
+                                    .as_deref()
+                                    .map(cached_cover_image)
+                                    .unwrap_or_default(),
                             }).collect::<Vec<_>>();
                             window.set_spotify_playlists(ModelRc::new(VecModel::from(rows)));
                             window.set_spotify_account_status("Аккаунт Spotify подключён".into());
