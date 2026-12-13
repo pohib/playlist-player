@@ -557,6 +557,15 @@ fn navigate_local_track(
     let Some(metadata) = queue_track_metadata(&model, &playlist_id, &track_id) else {
         return;
     };
+    if path.as_os_str().is_empty() {
+        // Provider queue entries are resolved through the same asynchronous
+        // selection pipeline as a click in the library, including cancellation,
+        // streaming-first playback, offline caching and stale-selection guards.
+        drop(model);
+        window.set_selected_track_id(track_id.clone().into());
+        window.invoke_select_track(track_id.into());
+        return;
+    }
     let Some(player) = audio_player else {
         window.set_library_status("Аудиоустройство вывода недоступно".into());
         return;
@@ -1719,15 +1728,25 @@ fn run_app() -> anyhow::Result<()> {
             let Some(track) = queue_track_metadata(&model, &playlist_id, &track_id) else {
                 return;
             };
-            let Some(path) = track.get("localPath").and_then(serde_json::Value::as_str) else {
+            let path = track
+                .get("localPath")
+                .and_then(serde_json::Value::as_str)
+                .filter(|path| Path::new(path).is_file());
+            let provider_track = matches!(
+                track.get("source").and_then(serde_json::Value::as_str),
+                Some("vk" | "yandex")
+            );
+            if path.is_none() && !provider_track {
                 window.set_library_status(
-                    "В очередь пока можно добавлять только локальные аудиофайлы".into(),
+                    "В очередь можно добавлять локальные треки и треки VK/Яндекс Музыки".into(),
                 );
                 return;
-            };
+            }
+            // An empty path marks a provider item. Its source metadata remains
+            // in the library; selecting it reuses the normal provider resolver.
             let item = QueueTrack {
                 id: track_id,
-                path: PathBuf::from(path),
+                path: path.map(PathBuf::from).unwrap_or_default(),
             };
             if play_next {
                 queue.borrow_mut().play_next(item);
@@ -1752,6 +1771,46 @@ fn run_app() -> anyhow::Result<()> {
                 return;
             };
             let model = library.borrow();
+            let metadata = model.all().iter().find_map(|playlist| {
+                playlist
+                    .get("tracks")
+                    .and_then(serde_json::Value::as_array)
+                    .and_then(|tracks| {
+                        tracks.iter().find(|item| {
+                            item.get("id").and_then(serde_json::Value::as_str)
+                                == Some(track.id.as_str())
+                        })
+                    })
+            });
+            let Some(metadata) = metadata else {
+                window.set_library_status("Трек очереди больше не найден в библиотеке".into());
+                return;
+            };
+            if track.path.as_os_str().is_empty() {
+                if !matches!(
+                    metadata.get("source").and_then(serde_json::Value::as_str),
+                    Some("vk" | "yandex")
+                ) {
+                    window.set_library_status("Источник трека больше недоступен".into());
+                    return;
+                }
+                window.set_selected_track_id(track.id.clone().into());
+                window.set_selected_track_title(
+                    metadata.get("title").and_then(serde_json::Value::as_str).unwrap_or("").into(),
+                );
+                window.set_selected_track_artist(
+                    metadata.get("artist").and_then(serde_json::Value::as_str).unwrap_or("").into(),
+                );
+                window.set_selected_track_cover(
+                    metadata.get("customCoverPath").or_else(|| metadata.get("coverPath"))
+                        .and_then(serde_json::Value::as_str)
+                        .map(cached_cover_image).unwrap_or_default(),
+                );
+                drop(model);
+                window.invoke_select_track(track.id.into());
+                refresh_queue_view(&window, &library.borrow(), &queue.borrow());
+                return;
+            }
             if let Some(audio) = &player {
                 match audio.borrow_mut().play(&track.path) {
                     Ok(()) => {
@@ -1770,7 +1829,7 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_library_status("Аудиоустройство вывода недоступно".into());
                 return;
             }
-            if let Some(metadata) = model.all().iter().find_map(|playlist| {
+            if let Some(metadata) = Some(metadata) {
                 playlist
                     .get("tracks")
                     .and_then(serde_json::Value::as_array)
