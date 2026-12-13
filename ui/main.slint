@@ -210,6 +210,7 @@ export component AppWindow inherits Window {
     in property <[float]> eq_band_frequencies: [20.0, 35.0, 55.0, 90.0, 140.0, 220.0, 350.0, 520.0, 800.0, 1200.0, 1800.0, 3000.0, 4500.0, 7200.0, 11000.0, 16000.0];
     in property <[float]> eq_band_qs: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
     in property <[bool]> eq_band_bypassed: [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false];
+    in property <[bool]> eq_band_active: [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
     in property <[int]> eq_band_types: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     in-out property <float> eq_output_gain: 0.0;
     in-out property <bool> eq_enabled: true;
@@ -303,6 +304,8 @@ export component AppWindow inherits Window {
     callback eq_drag_changed(int, float, float);
     callback eq_drag_finished();
     callback eq_q_changed(int, float);
+    callback eq_add_band();
+    callback eq_remove_band(int);
     callback eq_toggle_bypass(int);
     callback eq_toggle_solo(int);
     callback eq_cycle_type(int);
@@ -980,7 +983,7 @@ VerticalLayout {
                         stroke-width: 2px;
                     }
                     Rectangle { x: 0px; y: parent.height * 0.53; width: 100%; height: 2px; background: root.theme_accent; opacity: 0.8; }
-                    for band in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : Rectangle {
+                    for band in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : if root.eq_band_active[band] : Rectangle {
                         x: parent.width * root.eq_band_positions[band] - 9px;
                         y: parent.height * (0.53 - root.eq_band_gains[band] / root.eq_scale * 0.42) - 9px;
                         width: 18px; height: 18px;
@@ -1019,6 +1022,12 @@ VerticalLayout {
                         }
                     }
                     Text { text: "20             50             100             200             500             1k             2k             5k             10k             20k"; color: #8e879b; font-size: 9px; y: parent.height - 18px; }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text { text: "ПОЛОСЫ · " + root.eq_band_active.length; color: root.theme_muted; font-size: 9px; vertical-alignment: center; }
+                    GlassButton { accent: root.theme_accent; label: "＋ Добавить точку"; quiet: true; clicked => { root.eq_add_band(); } }
+                    GlassButton { accent: root.theme_accent; label: "Удалить выбранную"; danger: true; quiet: true; clicked => { root.eq_remove_band(root.eq_selected_band); } }
                 }
                 HorizontalLayout {
                     spacing: 8px;
@@ -1074,7 +1083,7 @@ VerticalLayout {
                 }
                 FlexboxLayout {
                     flex-wrap: wrap; spacing: 12px;
-                    for band in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : Rectangle {
+                    for band in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : if root.eq_band_active[band] : Rectangle {
                         preferred-width: 320px; min-width: 220px; max-width: 340px; height: 254px;
                         background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         opacity: root.eq_band_bypassed[band] ? 0.62 : 1.0;
