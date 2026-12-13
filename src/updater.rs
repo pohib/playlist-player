@@ -15,7 +15,7 @@ use std::{
     time::Duration,
 };
 
-const MAX_INSTALLER_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_INSTALLER_BYTES: u64 = 500 * 1024 * 1024;
 
 const RELEASE_API: &str =
     "https://api.github.com/repos/pohib/playlist-player/releases/tags/pc-rust-latest";
@@ -118,7 +118,7 @@ pub fn download_installer(installer_url: &str, expected_sha256: &str) -> Result<
         .content_length()
         .is_some_and(|length| length > MAX_INSTALLER_BYTES)
     {
-        bail!("installer exceeds the 64 MiB safety limit");
+        bail!("installer exceeds the 500 MiB safety limit");
     }
 
     let id = uuid::Uuid::new_v4();
