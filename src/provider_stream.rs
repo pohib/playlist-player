@@ -308,6 +308,13 @@ fn produce<R: Read>(
             last_reported = total;
         }
     }
+    if let Some(expected) = expected_bytes {
+        if total != expected {
+            bail!(
+                "Аудиопоток завершился с неверной длиной: получено {total} байт из {expected}"
+            );
+        }
+    }
     if total < MIN_AUDIO_BYTES {
         bail!("Источник вернул слишком маленький или пустой аудиофайл");
     }
@@ -502,6 +509,33 @@ mod tests {
         let mut streamed = Vec::new();
         reader.read_to_end(&mut streamed).unwrap();
         assert_eq!(streamed, payload);
+    }
+
+    #[test]
+    fn truncated_direct_stream_is_not_finalized_as_offline_audio() {
+        let directory = tempfile::tempdir().unwrap();
+        let temporary = directory.path().join("track.part");
+        let destination = directory.path().join("track.mp3");
+        let spool_path = directory.path().join("track.spool");
+        let spool = GrowingSpool::create(&spool_path).unwrap();
+        let cancellation = DownloadCancellation::default();
+        let payload = vec![0x5a; 600 * 1024];
+        fs::write(&destination, b"previous-complete-copy").unwrap();
+
+        let error = produce(
+            Cursor::new(payload.clone()),
+            &temporary,
+            &destination,
+            &spool,
+            &cancellation,
+            Some(payload.len() as u64 + 1),
+            &mut |_, _| {},
+        )
+        .unwrap_err();
+
+        assert!(error.to_string().contains("неверной длиной"));
+        assert_eq!(fs::read(&destination).unwrap(), b"previous-complete-copy");
+        assert!(!spool.is_finished().unwrap());
     }
 
     #[test]
