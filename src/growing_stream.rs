@@ -280,7 +280,7 @@ mod tests {
 
         thread::sleep(Duration::from_millis(20));
         reader_spool.wake_reader().unwrap();
-        assert_eq!(worker.join().unwrap(), io::ErrorKind::Interrupted);
+        assert_eq!(worker.join().unwrap(), io::ErrorKind::WouldBlock);
         spool.append(b"audio").unwrap();
         let mut reader = spool.reader();
         let mut bytes = [0_u8; 5];
