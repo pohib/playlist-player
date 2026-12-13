@@ -269,7 +269,7 @@ fn decode_packets(
 
         let packet = match format.next_packet() {
             Ok(packet) => packet,
-            Err(SymphoniaError::IoError(error)) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(SymphoniaError::IoError(error)) if error.kind() == io::ErrorKind::WouldBlock => continue,
             Err(SymphoniaError::IoError(error))
                 if error.kind() == io::ErrorKind::UnexpectedEof => break,
             Err(SymphoniaError::ResetRequired) => anyhow::bail!("Аудиопоток потребовал сброса декодера"),
