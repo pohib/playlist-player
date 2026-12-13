@@ -421,7 +421,7 @@ mod tests {
         wav.extend_from_slice(&data_size.to_le_bytes());
         for frame in 0..frame_count {
             let second = (frame / sample_rate) as i16;
-            let sample = second * 2_000;
+            let sample = second.saturating_mul(2_000);
             wav.extend_from_slice(&sample.to_le_bytes());
         }
         wav
