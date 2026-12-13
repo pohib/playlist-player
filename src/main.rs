@@ -505,16 +505,20 @@ fn parse_playback_clock(value: &str) -> Option<Duration> {
 }
 
 #[cfg(windows)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct MediaMetadataKey {
+    title: String,
+    artist: String,
+    album: Option<String>,
+    cover_url: Option<String>,
+    duration: Option<Duration>,
+}
+
+#[cfg(windows)]
 struct WindowsMediaSession {
     controls: souvlaki::MediaControls,
     events: mpsc::Receiver<souvlaki::MediaControlEvent>,
-    last_metadata: Option<(
-        String,
-        String,
-        Option<String>,
-        Option<String>,
-        Option<Duration>,
-    )>,
+    last_metadata: Option<MediaMetadataKey>,
     last_playback_update: std::time::Instant,
 }
 
@@ -605,13 +609,13 @@ impl WindowsMediaSession {
             .and_then(|path| url::Url::from_file_path(Path::new(path)).ok())
             .map(|url| url.to_string());
         let duration = parse_playback_clock(window.get_playback_duration_label().as_str());
-        let metadata_key = (
-            title.clone(),
-            artist.clone(),
-            album.clone(),
-            cover_url.clone(),
+        let metadata_key = MediaMetadataKey {
+            title: title.clone(),
+            artist: artist.clone(),
+            album: album.clone(),
+            cover_url: cover_url.clone(),
             duration,
-        );
+        };
 
         if self.last_metadata.as_ref() != Some(&metadata_key) {
             if let Err(error) = self.controls.set_metadata(MediaMetadata {
