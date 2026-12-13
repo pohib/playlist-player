@@ -24,8 +24,10 @@ button:disabled { opacity: .4; cursor: default; }
 /* ---- фон ---- */
 .bg { position: fixed; inset: 0; z-index: 0; background: linear-gradient(180deg, var(--bg-top), var(--bg-bottom)); overflow: hidden; pointer-events: none; }
 .bg::before, .bg::after { content: ""; position: absolute; border-radius: 50%; filter: blur(100px); transition: background .6s; }
-.bg::before { width: 520px; height: 520px; left: -140px; top: -200px; background: rgba(var(--b-rgb), .30); }
-.bg::after { width: 560px; height: 560px; right: -160px; bottom: -220px; background: rgba(var(--a-rgb), .18); }
+.bg::before { width: 520px; height: 520px; left: -140px; top: -200px; background: rgba(var(--b-rgb), .30); animation: ambientFloatA 28s ease-in-out infinite alternate; }
+.bg::after { width: 560px; height: 560px; right: -160px; bottom: -220px; background: rgba(var(--a-rgb), .18); animation: ambientFloatB 34s ease-in-out infinite alternate; }
+@keyframes ambientFloatA { 0% { transform: translate3d(0,0,0) scale(.96); } 100% { transform: translate3d(88px,62px,0) scale(1.13); } }
+@keyframes ambientFloatB { 0% { transform: translate3d(0,0,0) scale(1.04); } 100% { transform: translate3d(-76px,-58px,0) scale(.92); } }
 #app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
 
 /* ---- верхняя панель ---- */
