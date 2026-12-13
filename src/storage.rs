@@ -125,7 +125,9 @@ fn import_legacy_cover(
     if !canonical_source.starts_with(&root) {
         return Ok(None);
     }
-    let Some(extension) = canonical_source.extension().and_then(|value| value.to_str())
+    let Some(extension) = canonical_source
+        .extension()
+        .and_then(|value| value.to_str())
     else {
         return Ok(None);
     };
@@ -208,11 +210,7 @@ fn import_legacy_offline_assets(
         }
 
         for track in tracks {
-            let Some(track_id) = track
-                .get("id")
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-            else {
+            let Some(track_id) = track.get("id").and_then(Value::as_str).map(str::to_owned) else {
                 continue;
             };
             if !safe_path_component(&track_id) {
@@ -536,9 +534,13 @@ mod tests {
 
         let imported = import_library_from(&legacy, &native).unwrap();
         let playlist_cover_path = PathBuf::from(imported[0]["customCover"].as_str().unwrap());
-        let track_cover_path = PathBuf::from(imported[0]["tracks"][0]["coverPath"].as_str().unwrap());
-        let custom_track_cover_path =
-            PathBuf::from(imported[0]["tracks"][0]["customCoverPath"].as_str().unwrap());
+        let track_cover_path =
+            PathBuf::from(imported[0]["tracks"][0]["coverPath"].as_str().unwrap());
+        let custom_track_cover_path = PathBuf::from(
+            imported[0]["tracks"][0]["customCoverPath"]
+                .as_str()
+                .unwrap(),
+        );
 
         assert_eq!(fs::read(playlist_cover_path).unwrap(), b"playlist-cover");
         assert_eq!(fs::read(track_cover_path).unwrap(), b"track-cover");
