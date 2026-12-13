@@ -1001,6 +1001,9 @@ VerticalLayout {
                         pointer-event(event) => {
                             if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
                                 self.drag_band = root.nearest_eq_band(self.mouse-x / eq_graph.width);
+                                if !root.eq_band_active[self.drag_band] {
+                                    self.drag_band = root.eq_selected_band;
+                                }
                                 self.drag_frequency = root.eq_band_frequencies[self.drag_band];
                                 self.drag_gain = root.eq_band_gains[self.drag_band];
                                 self.drag_changed = false;
