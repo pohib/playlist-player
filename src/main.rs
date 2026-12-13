@@ -1552,6 +1552,7 @@ fn run_app() -> anyhow::Result<()> {
                 }
             }
             while let Ok(event) = spotify_playlist_rx.try_recv() {
+                *import_busy_for_timer.borrow_mut() = false;
                 if let Some(window) = import_window.upgrade() {
                     match event {
                         SpotifyPlaylistEvent::Loaded(playlists) => {
