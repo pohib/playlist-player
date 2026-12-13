@@ -508,7 +508,13 @@ fn parse_playback_clock(value: &str) -> Option<Duration> {
 struct WindowsMediaSession {
     controls: souvlaki::MediaControls,
     events: mpsc::Receiver<souvlaki::MediaControlEvent>,
-    last_metadata: Option<(String, String, Option<String>, Option<String>, Option<Duration>)>,
+    last_metadata: Option<(
+        String,
+        String,
+        Option<String>,
+        Option<String>,
+        Option<Duration>,
+    )>,
     last_playback_update: std::time::Instant,
 }
 
