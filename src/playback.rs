@@ -130,6 +130,24 @@ impl PlaybackQueue {
             .or_else(|| (!self.order.is_empty()).then_some(0));
     }
 
+    /// Replace the playlist-backed entries while retaining the user's
+    /// queue modes. Selecting another track or refreshing a newly cached
+    /// provider item must not silently turn Shuffle off.
+    pub fn replace_preserving_modes(
+        &mut self,
+        tracks: Vec<QueueTrack>,
+        selected_id: Option<&str>,
+        seed: u64,
+    ) {
+        let shuffle = self.shuffle;
+        let repeat = self.repeat;
+        self.replace(tracks, selected_id);
+        self.repeat = repeat;
+        if shuffle {
+            self.set_shuffle(true, seed);
+        }
+    }
+
     pub fn current(&self) -> Option<&QueueTrack> {
         let track_index = *self.order.get(self.current_order_index?)?;
         self.tracks.get(track_index)
@@ -780,6 +798,37 @@ mod tests {
         );
         queue.set_shuffle(false, 77);
         assert_eq!(visible(&queue), expected);
+    }
+
+    #[test]
+    fn replacing_tracks_preserves_shuffle_and_repeat_modes() {
+        let mut queue = PlaybackQueue::default();
+        queue.replace(tracks(), Some("b"));
+        queue.set_shuffle(true, 42);
+        queue.set_repeat(RepeatMode::All);
+
+        queue.replace_preserving_modes(tracks(), Some("c"), 77);
+
+        assert!(queue.is_shuffled());
+        assert_eq!(queue.repeat(), RepeatMode::All);
+        assert_eq!(queue.current().map(|track| track.id.as_str()), Some("c"));
+        assert_eq!(queue.order.len(), queue.tracks.len());
+        assert_eq!(queue.normal_order.len(), queue.tracks.len());
+    }
+
+    #[test]
+    fn replacing_with_empty_tracks_preserves_modes_without_invalid_selection() {
+        let mut queue = PlaybackQueue::default();
+        queue.replace(tracks(), Some("b"));
+        queue.set_shuffle(true, 42);
+        queue.set_repeat(RepeatMode::One);
+
+        queue.replace_preserving_modes(Vec::new(), None, 77);
+
+        assert!(queue.is_shuffled());
+        assert_eq!(queue.repeat(), RepeatMode::One);
+        assert_eq!(queue.current(), None);
+        assert_eq!(queue.current_index(), None);
     }
 
     #[test]
