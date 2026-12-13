@@ -11,7 +11,7 @@ use playlist_player_native::{
         self,
         yandex_oauth::{DevicePoll, YandexOAuth},
     },
-    storage, AppWindow, PlaylistInfo, QueueItemInfo, SpotifyPlaylistInfo, TrackInfo,
+    storage, AppWindow, PlaylistInfo, QueueItemInfo, RecentTrackInfo, SpotifyPlaylistInfo, TrackInfo,
     YandexPlaylistInfo,
 };
 use serde_json::json;
@@ -93,6 +93,72 @@ fn playlist_cover_image(playlist: &serde_json::Value) -> slint::Image {
         .into_iter()
         .find(|image| image.size().width > 0)
         .unwrap_or_default()
+}
+
+fn refresh_history_widgets(
+    window: &AppWindow,
+    history: &playlist_player_native::history::PlaybackHistory,
+    library: &Library,
+) {
+    let recent = history
+        .recent_tracks(8)
+        .into_iter()
+        .filter_map(|entry| {
+            let playlist_id = entry.get("playlistId")?.as_str()?;
+            let track_id = entry.get("trackId")?.as_str()?;
+            let track = library
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(playlist_id)
+                })
+                .and_then(|playlist| playlist.get("tracks"))
+                .and_then(serde_json::Value::as_array)
+                .and_then(|tracks| {
+                    tracks.iter().find(|track| {
+                        track.get("id").and_then(serde_json::Value::as_str)
+                            == Some(track_id)
+                    })
+                })?;
+            let cover = track
+                .get("customCoverPath")
+                .or_else(|| track.get("coverPath"))
+                .and_then(serde_json::Value::as_str)
+                .map(cached_cover_image)
+                .unwrap_or_default();
+            Some(RecentTrackInfo {
+                playlist_id: playlist_id.into(),
+                id: track_id.into(),
+                title: track.get("title").and_then(serde_json::Value::as_str)
+                    .or_else(|| entry.get("title").and_then(serde_json::Value::as_str))
+                    .unwrap_or("Без названия").into(),
+                artist: track.get("artist").and_then(serde_json::Value::as_str)
+                    .or_else(|| entry.get("artist").and_then(serde_json::Value::as_str))
+                    .unwrap_or("Неизвестный исполнитель").into(),
+                cover,
+            })
+        })
+        .collect::<Vec<_>>();
+    window.set_recent_tracks(ModelRc::new(VecModel::from(recent)));
+
+    let (seconds, count) = history.weekly_summary();
+    let minutes = seconds / 60;
+    let listening = if minutes < 60 {
+        format!("{minutes} мин")
+    } else {
+        format!("{} ч {} мин", minutes / 60, minutes % 60)
+    };
+    let unit = match count % 100 {
+        11..=14 => "запусков",
+        _ => match count % 10 {
+            1 => "запуск",
+            2..=4 => "запуска",
+            _ => "запусков",
+        },
+    };
+    window.set_weekly_listening_text(listening.into());
+    window.set_weekly_track_count_text(format!("{count} {unit}").into());
 }
 
 fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&str>) {
@@ -3581,6 +3647,7 @@ fn run_app() -> anyhow::Result<()> {
             "history.json",
         )?),
     ));
+    refresh_history_widgets(&window, &playback_history.borrow(), &library.borrow());
     let completion_timer = slint::Timer::default();
     if let Some(player) = audio_player.clone() {
         let sleep_timer_for_tick = Rc::clone(&sleep_timer);
@@ -3636,7 +3703,9 @@ fn run_app() -> anyhow::Result<()> {
                     let started = track.as_ref().is_some_and(|track| {
                         history.observe(&playlist_id, track, playing, position)
                     });
-                    if started || history.should_flush() {
+                    let flush = history.should_flush();
+                    if started || flush {
+                        refresh_history_widgets(&window, &history, &history_library.borrow());
                         if let Err(error) = storage::save_state(
                             &history_data_dir,
                             "history.json",

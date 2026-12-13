@@ -21,6 +21,14 @@ export struct TrackInfo {
     is_missing: bool,
 }
 
+export struct RecentTrackInfo {
+    playlist_id: string,
+    id: string,
+    title: string,
+    artist: string,
+    cover: image,
+}
+
 export struct YandexPlaylistInfo {
     id: string,
     title: string,
@@ -137,6 +145,9 @@ export component AppWindow inherits Window {
 
     in property <[PlaylistInfo]> playlists: [];
     in property <[TrackInfo]> tracks: [];
+    in property <[RecentTrackInfo]> recent_tracks: [];
+    in property <string> weekly_listening_text: "0 мин";
+    in property <string> weekly_track_count_text: "0 запусков";
     in-out property <[YandexPlaylistInfo]> yandex_playlists: [];
     in-out property <string> selected_playlist_title: "";
     in-out property <string> selected_playlist_id: "";
@@ -373,6 +384,81 @@ export component AppWindow inherits Window {
 
                     if selected_playlist_id == "" : VerticalLayout {
                         spacing: 16px;
+                        if search_query == "" && play_time_section : Rectangle {
+                            height: 88px;
+                            background: root.theme_surface;
+                            border-width: 1px;
+                            border-color: root.theme_border;
+                            border-radius: 18px;
+                            HorizontalLayout {
+                                padding-left: 18px; padding-right: 18px;
+                                spacing: 18px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Text { text: "ВРЕМЯ ПРОСЛУШИВАНИЯ · 7 ДНЕЙ"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
+                                    Text { text: root.weekly_listening_text; color: root.theme_text; font-size: 23px; font-weight: 750; }
+                                }
+                                Rectangle { width: 1px; height: 42px; background: root.theme_border; vertical-stretch: 0; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Text { text: "ЗАПУСКИ ТРЕКОВ · 7 ДНЕЙ"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
+                                    Text { text: root.weekly_track_count_text; color: root.theme_text; font-size: 23px; font-weight: 750; }
+                                }
+                            }
+                        }
+                        if search_query == "" && recent_section && recent_tracks.length > 0 : VerticalLayout {
+                            spacing: 10px;
+                            HorizontalLayout {
+                                Text { text: "Недавно прослушанное"; color: root.theme_text; font-size: 17px; font-weight: 700; }
+                                Rectangle { horizontal-stretch: 1; background: transparent; }
+                                Text { text: recent_tracks.length + " треков"; color: root.theme_muted; font-size: 11px; vertical-alignment: center; }
+                            }
+                            FlexboxLayout {
+                                width: 1280px;
+                                flex-direction: row;
+                                flex-wrap: wrap;
+                                spacing-horizontal: 12px;
+                                spacing-vertical: 10px;
+                                for recent in recent_tracks : Rectangle {
+                                    width: 218px;
+                                    height: 76px;
+                                    background: @linear-gradient(135deg, #ffffff10, #ffffff05);
+                                    border-width: 1px;
+                                    border-color: root.theme_border;
+                                    border-radius: 15px;
+                                    clip: true;
+                                    HorizontalLayout {
+                                        padding: 10px;
+                                        spacing: 10px;
+                                        if recent.cover.width > 0 : Image {
+                                            source: recent.cover;
+                                            width: 54px; height: 54px;
+                                            image-fit: cover;
+                                            border-radius: 10px;
+                                        }
+                                        if recent.cover.width == 0 : Rectangle {
+                                            width: 54px; height: 54px;
+                                            background: root.theme_surface_raised;
+                                            border-radius: 10px;
+                                            Image { source: @image-url("icons/music.svg"); width: 20px; height: 20px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
+                                        }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            spacing: 3px;
+                                            Text { text: recent.title; color: root.theme_text; font-size: 12px; font-weight: 700; overflow: elide; }
+                                            Text { text: recent.artist; color: root.theme_muted; font-size: 10px; overflow: elide; }
+                                        }
+                                    }
+                                    TouchArea {
+                                        width: 100%; height: 100%;
+                                        clicked => {
+                                            root.open_playlist(recent.playlist_id);
+                                            root.select_track(recent.id);
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         HorizontalLayout {
                             alignment: center;
                             Text {

@@ -59,19 +59,22 @@ impl PlaybackHistory {
             self.active_key = Some(key);
             self.last_position = Some(position);
             let now = unix_now();
-            let entry = self.entry_mut(playlist_id, track_id);
-            let count = entry.get("playCount").and_then(Value::as_u64).unwrap_or(0);
-            entry["playCount"] = json!(count.saturating_add(1));
-            entry["lastPlayedAt"] = json!(now);
-            entry["title"] = track.get("title").cloned().unwrap_or_else(|| json!(""));
-            entry["artist"] = track.get("artist").cloned().unwrap_or_else(|| json!(""));
-            entry["source"] = track
-                .get("source")
-                .cloned()
-                .unwrap_or_else(|| json!("local"));
-            if let Some(duration) = track_duration(track) {
-                entry["durationSeconds"] = json!(duration);
+            {
+                let entry = self.entry_mut(playlist_id, track_id);
+                let count = entry.get("playCount").and_then(Value::as_u64).unwrap_or(0);
+                entry["playCount"] = json!(count.saturating_add(1));
+                entry["lastPlayedAt"] = json!(now);
+                entry["title"] = track.get("title").cloned().unwrap_or_else(|| json!(""));
+                entry["artist"] = track.get("artist").cloned().unwrap_or_else(|| json!(""));
+                entry["source"] = track
+                    .get("source")
+                    .cloned()
+                    .unwrap_or_else(|| json!("local"));
+                if let Some(duration) = track_duration(track) {
+                    entry["durationSeconds"] = json!(duration);
+                }
             }
+            self.record_daily_start(now);
             self.dirty = true;
             return true;
         }
@@ -81,12 +84,15 @@ impl PlaybackHistory {
             // A large jump is a seek, not listening time. Timer cadence is 200 ms;
             // allow scheduling jitter but do not credit arbitrary seek distances.
             if listened > 0 && listened <= 2 {
-                let entry = self.entry_mut(playlist_id, track_id);
-                let total = entry
-                    .get("listenedSeconds")
-                    .and_then(Value::as_u64)
-                    .unwrap_or(0);
-                entry["listenedSeconds"] = json!(total.saturating_add(listened));
+                {
+                    let entry = self.entry_mut(playlist_id, track_id);
+                    let total = entry
+                        .get("listenedSeconds")
+                        .and_then(Value::as_u64)
+                        .unwrap_or(0);
+                    entry["listenedSeconds"] = json!(total.saturating_add(listened));
+                }
+                self.record_daily_listened(unix_now(), listened);
                 self.dirty = true;
             }
         }
@@ -102,6 +108,91 @@ impl PlaybackHistory {
         } else {
             false
         }
+    }
+
+    /// Most recently started tracks, ordered by their last playback timestamp.
+    pub fn recent_tracks(&self, limit: usize) -> Vec<Value> {
+        let Some(tracks) = self.document
+            .get(HISTORY_KEY)
+            .and_then(|history| history.get("tracks"))
+            .and_then(Value::as_array)
+        else {
+            return Vec::new();
+        };
+        let mut recent = tracks
+            .iter()
+            .filter(|entry| {
+                entry.get("playlistId").and_then(Value::as_str).is_some()
+                    && entry.get("trackId").and_then(Value::as_str).is_some()
+                    && entry.get("lastPlayedAt").and_then(Value::as_u64).is_some()
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        recent.sort_by(|left, right| {
+            right.get("lastPlayedAt").and_then(Value::as_u64)
+                .cmp(&left.get("lastPlayedAt").and_then(Value::as_u64))
+        });
+        recent.truncate(limit);
+        recent
+    }
+
+    /// Returns listened seconds and play starts for the current UTC day and
+    /// the six preceding days. Day buckets are persisted to avoid guessing
+    /// weekly totals from lifetime per-track counters.
+    pub fn weekly_summary(&self) -> (u64, u64) {
+        let Some(days) = self.document
+            .get(HISTORY_KEY)
+            .and_then(|history| history.get("days"))
+            .and_then(Value::as_object)
+        else {
+            return (0, 0);
+        };
+        let today = unix_now() / 86_400;
+        days.iter()
+            .filter_map(|(key, value)| {
+                let day = key.parse::<u64>().ok()?;
+                if day > today || today.saturating_sub(day) >= 7 {
+                    return None;
+                }
+                Some((
+                    value.get("listeningSeconds").and_then(Value::as_u64).unwrap_or(0),
+                    value.get("trackCount").and_then(Value::as_u64).unwrap_or(0),
+                ))
+            })
+            .fold((0, 0), |(seconds, count), (day_seconds, day_count)| {
+                (seconds.saturating_add(day_seconds), count.saturating_add(day_count))
+            })
+    }
+
+    fn record_daily_start(&mut self, now: u64) {
+        let day = self.daily_entry_mut(now);
+        let count = day.get("trackCount").and_then(Value::as_u64).unwrap_or(0);
+        day["trackCount"] = json!(count.saturating_add(1));
+    }
+
+    fn record_daily_listened(&mut self, now: u64, seconds: u64) {
+        let day = self.daily_entry_mut(now);
+        let total = day.get("listeningSeconds").and_then(Value::as_u64).unwrap_or(0);
+        day["listeningSeconds"] = json!(total.saturating_add(seconds));
+    }
+
+    fn daily_entry_mut(&mut self, now: u64) -> &mut Value {
+        if !self.document.is_object() {
+            let legacy = std::mem::replace(&mut self.document, json!({}));
+            self.document["legacyHistory"] = legacy;
+        }
+        if !self.document.get(HISTORY_KEY).is_some_and(Value::is_object) {
+            self.document[HISTORY_KEY] = json!({"tracks": []});
+        }
+        if !self.document[HISTORY_KEY].get("days").is_some_and(Value::is_object) {
+            self.document[HISTORY_KEY]["days"] = json!({});
+        }
+        let day_key = (now / 86_400).to_string();
+        let days = self.document[HISTORY_KEY]["days"]
+            .as_object_mut()
+            .expect("daily history was initialized");
+        days.entry(day_key)
+            .or_insert_with(|| json!({"trackCount": 0, "listeningSeconds": 0}))
     }
 
     fn entry_mut(&mut self, playlist_id: &str, track_id: &str) -> &mut Value {
@@ -187,6 +278,8 @@ mod tests {
         assert_eq!(entry["listenedSeconds"], 2);
         assert_eq!(entry["durationSeconds"], 180);
         assert_eq!(entry["title"], "Test track");
+        assert_eq!(history.weekly_summary(), (2, 1));
+        assert_eq!(history.recent_tracks(8)[0]["title"], "Test track");
     }
 
     #[test]
