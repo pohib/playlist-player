@@ -97,7 +97,7 @@ These captures are renderer references at a fixed 1240×820 viewport; they do no
 ## Матрица провайдеров (проверяемый статус)
 
 | Возможность | VK | Яндекс Музыка | Spotify |
-|---|---|---|
+|---|---|---|---|---|
 | Импорт ссылки на трек | Реализован metadata importer | Реализован metadata importer | Реализован metadata importer |
 | Импорт публичного плейлиста | Реализован metadata importer | Реализован metadata importer, включая UUID | Реализован metadata importer |
 | Импорт пользовательского списка плейлистов | Не входит в выбранный сценарий | API discovery, список в настройках и импорт отдельных плейлистов подключены | API discovery и импорт отдельных плейлистов подключены |
