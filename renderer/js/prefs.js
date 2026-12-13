@@ -11,18 +11,18 @@ export const ACCENTS = {
 export const ACCENT_VARIANTS = {
   classic: ACCENTS,
   graphite: {
-    default: { title: 'Янтарь', a: [246,193,119], b: [224,122,95] },
-    pink: { title: 'Лёд', a: [125,211,252], b: [99,102,241] },
-    violet: { title: 'Орхидея', a: [216,164,255], b: [155,107,206] },
-    blue: { title: 'Нефрит', a: [196,217,108], b: [79,165,138] },
-    mint: { title: 'Коралл', a: [255,138,138], b: [196,91,114] },
+    default: { title: 'Медь', a: [233,161,90], b: [198,93,59] },
+    pink: { title: 'Полярный', a: [102,217,232], b: [61,120,197] },
+    violet: { title: 'Электрум', a: [198,155,255], b: [117,72,200] },
+    blue: { title: 'Лайм', a: [209,230,107], b: [127,164,60] },
+    mint: { title: 'Рубин', a: [240,120,120], b: [181,47,85] },
   },
   light: {
-    default: { title: 'Терракота', a: [231,111,81], b: [244,162,97] },
-    pink: { title: 'Океан', a: [42,157,143], b: [82,183,197] },
-    violet: { title: 'Лаванда', a: [139,124,246], b: [192,132,252] },
-    blue: { title: 'Роза', a: [232,93,117], b: [244,166,183] },
-    mint: { title: 'Олива', a: [113,140,69], b: [182,168,90] },
+    default: { title: 'Коралл', a: [198,91,74], b: [232,155,117] },
+    pink: { title: 'Морской', a: [57,127,120], b: [130,184,167] },
+    violet: { title: 'Ирис', a: [118,97,181], b: [181,166,216] },
+    blue: { title: 'Ягода', a: [168,71,112], b: [216,140,168] },
+    mint: { title: 'Шафран', a: [164,122,42], b: [215,184,93] },
   },
 };
 export function getAccentPalette(appearance = prefs.get('app.appearanceTheme'), accent = prefs.get('app.accentTheme')) {
