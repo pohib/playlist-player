@@ -562,7 +562,10 @@ export function eqSheet(ctx) {
   // the observer can run before the final layout frame. clientWidth/Height also exclude borders.
   const graphValues = (event) => {
     const rect = canvas.getBoundingClientRect();
-    const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight);
+    // Keep fractional CSS pixels: clientWidth/clientHeight are integer-rounded and
+    // can otherwise leave a sub-pixel error at the first/last graph sample.
+    const width = Math.max(1, rect.width - (canvas.offsetWidth - canvas.clientWidth));
+    const height = Math.max(1, rect.height - (canvas.offsetHeight - canvas.clientHeight));
     return {
       x: clamp((event.clientX - rect.left - canvas.clientLeft) / width, 0, 1),
       y: clamp((event.clientY - rect.top - canvas.clientTop) / height, 0, 1)
