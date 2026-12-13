@@ -710,7 +710,7 @@ private struct ResetSettingsCard: View {
     @AppStorage("app.keepScreenAwake") private var keepScreenAwake = false
     @AppStorage("app.coverAnimation.enabled") private var coverAnimationEnabled = true
     @AppStorage("app.accentTheme") private var accentTheme = AccentTheme.systemDefault.rawValue
-    @AppStorage("app.appearanceTheme") private var appearanceTheme = AppearanceTheme.graphite.rawValue
+    @AppStorage("app.appearanceTheme") private var appearanceTheme = AppearanceTheme.classic.rawValue
     @AppStorage("app.spectrum.mini.enabled") private var miniSpectrumEnabled = false
     @AppStorage("app.spectrum.playlist.enabled") private var playlistSpectrumEnabled = false
     @AppStorage("app.spectrum.full.enabled") private var fullSpectrumEnabled = true
@@ -724,7 +724,7 @@ private struct ResetSettingsCard: View {
                 keepScreenAwake = false
                 coverAnimationEnabled = true
                 accentTheme = AccentTheme.systemDefault.rawValue
-                appearanceTheme = AppearanceTheme.graphite.rawValue
+                appearanceTheme = AppearanceTheme.classic.rawValue
                 miniSpectrumEnabled = false
                 playlistSpectrumEnabled = false
                 fullSpectrumEnabled = true
@@ -1058,14 +1058,16 @@ struct AppSettingsView: View {
                                 .fill(LinearGradient(
                                     colors: option == .graphite
                                         ? [Color(red: 0.09, green: 0.10, blue: 0.11), Color(red: 0.34, green: 0.29, blue: 0.34)]
-                                        : [Color(red: 0.99, green: 0.96, blue: 0.91), Color(red: 0.78, green: 0.74, blue: 0.84)],
+                                        : option == .softLight
+                                            ? [Color(red: 0.99, green: 0.96, blue: 0.91), Color(red: 0.78, green: 0.74, blue: 0.84)]
+                                            : [AccentTheme.selected.backgroundColors.0, AccentTheme.selected.backgroundColors.1],
                                     startPoint: .topLeading, endPoint: .bottomTrailing
                                 ))
                                 .frame(width: 48, height: 34)
                                 .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.accentA.opacity(0.25), lineWidth: 0.8))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(option.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.primaryText)
-                                Text(option == .graphite ? "Графитовые поверхности и мягкие цветовые свечения" : "Молочные поверхности и пастельные градиенты")
+                                Text(option == .graphite ? "Графитовые поверхности и мягкие цветовые свечения" : option == .softLight ? "Молочные поверхности и пастельные градиенты" : "Исходная палитра выбранного цвета акцента")
                                     .font(.caption).foregroundStyle(Theme.secondaryText)
                             }
                             Spacer()

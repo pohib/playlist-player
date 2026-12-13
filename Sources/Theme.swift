@@ -65,27 +65,46 @@ enum AccentTheme: String, CaseIterable, Identifiable {
 }
 
 enum AppearanceTheme: String, CaseIterable, Identifiable {
+    case classic = "classic"
     case graphite = "graphite"
     case softLight = "light"
 
     var id: String { rawValue }
-    var title: String { self == .graphite ? "Graphite Dark" : "Soft Light" }
-    var colorScheme: ColorScheme { self == .graphite ? .dark : .light }
+    var title: String {
+        switch self {
+        case .classic: "Исходная"
+        case .graphite: "Graphite Dark"
+        case .softLight: "Soft Light"
+        }
+    }
+    var colorScheme: ColorScheme { self == .softLight ? .light : .dark }
     static var selected: AppearanceTheme {
-        AppearanceTheme(rawValue: UserDefaults.standard.string(forKey: "app.appearanceTheme") ?? "") ?? .graphite
+        AppearanceTheme(rawValue: UserDefaults.standard.string(forKey: "app.appearanceTheme") ?? "") ?? .classic
     }
 }
 
 enum Theme {
     static var isLight: Bool { AppearanceTheme.selected == .softLight }
     static var bgTop: Color {
-        isLight ? Color(red: 0.975, green: 0.953, blue: 0.929) : Color(red: 0.090, green: 0.098, blue: 0.110)
+        switch AppearanceTheme.selected {
+        case .classic: AccentTheme.selected.backgroundColors.0
+        case .graphite: Color(red: 0.090, green: 0.098, blue: 0.110)
+        case .softLight: Color(red: 0.975, green: 0.953, blue: 0.929)
+        }
     }
     static var bgBottom: Color {
-        isLight ? Color(red: 0.902, green: 0.886, blue: 0.929) : Color(red: 0.155, green: 0.145, blue: 0.165)
+        switch AppearanceTheme.selected {
+        case .classic: AccentTheme.selected.backgroundColors.1
+        case .graphite: Color(red: 0.155, green: 0.145, blue: 0.165)
+        case .softLight: Color(red: 0.902, green: 0.886, blue: 0.929)
+        }
     }
     static var surface: Color {
-        isLight ? Color(red: 0.985, green: 0.968, blue: 0.949) : Color(red: 0.145, green: 0.145, blue: 0.160)
+        switch AppearanceTheme.selected {
+        case .classic: AccentTheme.selected.surfaceColor
+        case .graphite: Color(red: 0.145, green: 0.145, blue: 0.160)
+        case .softLight: Color(red: 0.985, green: 0.968, blue: 0.949)
+        }
     }
     static var primaryText: Color { isLight ? Color(red: 0.17, green: 0.15, blue: 0.18) : Color(red: 0.96, green: 0.94, blue: 0.96) }
     static var secondaryText: Color { isLight ? Color(red: 0.39, green: 0.36, blue: 0.41) : Color(red: 0.72, green: 0.69, blue: 0.73) }

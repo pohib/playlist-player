@@ -166,7 +166,7 @@ struct RootView: View {
     @EnvironmentObject var library: LibraryStore
     @AppStorage("app.keepScreenAwake") private var keepScreenAwake = false
     @AppStorage("app.accentTheme") private var accentTheme = AccentTheme.systemDefault.rawValue
-    @AppStorage("app.appearanceTheme") private var appearanceTheme = AppearanceTheme.graphite.rawValue
+    @AppStorage("app.appearanceTheme") private var appearanceTheme = AppearanceTheme.classic.rawValue
     @State private var showPlayer = false
 
     var body: some View {
