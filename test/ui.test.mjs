@@ -1,6 +1,7 @@
 // Дымовой UI-тест в headless Chromium с моком window.api (Electron для него не нужен).
 import { createRequire } from 'module';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+import { ACCENT_VARIANTS, APPEARANCES } from '../renderer/js/prefs.js';
 let chromium; try { chromium = createRequire(import.meta.url)('playwright').chromium; } catch { chromium = createRequire('/opt/npm-tools/node_modules/')('playwright').chromium; }
 const root = path.dirname(fileURLToPath(import.meta.url)); const shots = process.env.SHOTS || '/tmp/shots'; fs.mkdirSync(shots, { recursive: true });
 
@@ -37,7 +38,22 @@ const accentThemes = {
   blue: { a: [56, 148, 255], b: [56, 209, 235] },
   mint: { a: [51, 209, 168], b: [61, 168, 240] },
 };
-const screenshotManifest = { source: 'pc-port', viewport: { width: 1240, height: 820 }, themes: Object.keys(accentThemes), states: [], files: [] };
+const screenshotManifest = { source: 'pc-port', viewport: { width: 1240, height: 820 }, appearances: Object.keys(APPEARANCES), themes: Object.keys(accentThemes), states: [], files: [], appearanceStates: [], appearanceFiles: [] };
+async function captureAppearanceMatrix(state) {
+  screenshotManifest.appearanceStates.push(state);
+  for (const [appearance, accents] of Object.entries(ACCENT_VARIANTS)) {
+    for (const [accent, colors] of Object.entries(accents)) {
+      await page.evaluate(async ({ appearance, accent }) => {
+        const { prefs } = await import('./js/prefs.js');
+        prefs.set('app.appearanceTheme', appearance);
+        prefs.set('app.accentTheme', accent);
+      }, { appearance, accent });
+      const file = state + '-' + appearance + '-' + accent + '.png';
+      await page.screenshot({ path: path.join(shots, file), animations: 'disabled' });
+      screenshotManifest.appearanceFiles.push(file);
+    }
+  }
+}
 async function captureThemeMatrix(state) {
   screenshotManifest.states.push(state);
   for (const [theme, colors] of Object.entries(accentThemes)) {
@@ -116,7 +132,8 @@ await page.click('.presets .chip:nth-child(2)'); ok((await page.evaluate(() => w
 console.log('Библиотека'); await page.keyboard.press('Escape'); await page.waitForSelector('.grid'); ok(await page.locator('.pcard').count() === 1, 'карточка плейлиста на главной'); await page.screenshot({ path: shots + '/06-home.png' }); await captureThemeMatrix('06-library-home');
 await page.fill('.topbar .search input', 'номер 7'); await page.waitForSelector('.trow'); ok(await page.locator('.trow').count() === 1, 'глобальный поиск находит трек'); await page.fill('.topbar .search input', ''); await page.waitForSelector('.grid');
 await page.click('.top-actions .ibtn.glass'); await page.waitForSelector('.menu'); await page.waitForTimeout(300); await page.screenshot({ path: shots + '/07-menu.png' }); await captureThemeMatrix('07-add-menu'); await page.keyboard.press('Escape'); await page.mouse.click(5, 400);
-await page.click('button[title="Настройки"]'); await page.waitForSelector('.sheet .swatches'); await page.waitForTimeout(450); await page.screenshot({ path: shots + '/08-settings.png' }); await captureThemeMatrix('08-settings'); await page.click('.sheet .swatches .sw:nth-child(4)'); ok((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--a-rgb'))).includes('56') && await page.evaluate(() => JSON.parse(localStorage.getItem('app.accentTheme')) === 'blue'), 'смена акцентной темы сохраняется в настройках'); await page.keyboard.press('Escape');
+await page.click('button[title="Настройки"]'); await page.waitForSelector('.sheet .swatches'); await page.waitForTimeout(450); await page.screenshot({ path: shots + '/08-settings.png' }); await captureThemeMatrix('08-settings'); await captureAppearanceMatrix('08-settings'); await page.click('.sheet .swatches .sw:nth-child(4)'); ok((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--a-rgb'))).includes('56') && await page.evaluate(() => JSON.parse(localStorage.getItem('app.accentTheme')) === 'blue'), 'смена акцентной темы сохраняется в настройках'); await page.keyboard.press('Escape');
+console.log('Очередь воспроизведения'); await page.locator('.mini button[title="Очередь"]').click(); await page.waitForSelector('.sheet .listrow'); ok(await page.locator('.sheet .listrow').count() >= 2, 'очередь отображает текущий и следующие треки'); await page.screenshot({ path: shots + '/12-queue.png' }); await captureAppearanceMatrix('12-queue'); await page.keyboard.press('Escape');
 
 console.log('Офлайн-загрузка и режим правки'); await page.click('.pcard'); await page.waitForSelector('.dlpanel'); await page.click('.dlpanel .btn.dashed'); await page.waitForSelector('.dlpanel .dl-failures'); await page.waitForFunction(() => document.querySelectorAll('.dlpanel .dl-failure').length === 2, null, { timeout: 8000 }); ok(await page.locator('.dlpanel .dl-failure').count() === 2, 'панель перечисляет оба трека с ошибкой загрузки'); ok((await page.locator('.dlpanel .dl-failure-reason').first().textContent()).includes('Сервер временно недоступен'), 'для неудачной загрузки показана причина'); ok(await page.locator('.dlpanel .dl-failure-name').count() === 2 && await page.locator('.dlpanel .dl-failure-artist').count() === 2, 'для каждого сбоя показаны название и исполнитель'); await page.screenshot({ path: shots + '/10-offline-panel-failed.png' }); await page.click('.dlpanel .dl-retry'); await page.waitForFunction(() => window.__app.lib.playlists[0].tracks.every((t) => t.localPath), null, { timeout: 8000 }); ok(true, 'повторная загрузка только неудачных треков завершилась'); await page.waitForTimeout(300); ok((await page.locator('.dlpanel .dl-complete').textContent()).includes('Всё скачано'), 'панель показывает «Всё скачано» после повтора'); await page.screenshot({ path: shots + '/10-offline-panel.png' }); await captureThemeMatrix('10-offline-panel');
 await page.click('button[title="Режим правки"]'); await page.locator('.trow').nth(0).click(); await page.waitForTimeout(150); await page.locator('.trow').nth(1).click(); await page.waitForTimeout(150); ok(await page.locator('.editbar .cnt b').textContent() === '2', 'выбор треков в режиме правки'); await page.screenshot({ path: shots + '/09-edit.png' }); await captureThemeMatrix('09-playlist-edit');
@@ -126,6 +143,6 @@ console.log('Контекстное меню трека'); await page.click('but
 
 console.log('Консоль браузера'); ok(errors.length === 0, 'нет ошибок JS (' + errors.join(' | ') + ')');
 fs.writeFileSync(path.join(shots, 'manifest.json'), JSON.stringify(screenshotManifest, null, 2));
-const gallery = ['<!doctype html><meta charset="utf-8"><title>Electron UI reference</title>', '<style>body{margin:24px;background:#111;color:#eee;font:14px system-ui}h1{font-size:22px}h2{margin-top:32px}section{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}figure{margin:0;padding:8px;background:#222;border-radius:8px}img{display:block;width:100%;height:auto}figcaption{padding:8px 2px;color:#ccc}</style>', '<h1>Playlist Player — Electron UI reference</h1>', ...screenshotManifest.states.map((state) => '<h2>' + state + '</h2><section>' + Object.keys(accentThemes).map((theme) => '<figure><img loading="lazy" src="' + state + '-' + theme + '.png"><figcaption>' + theme + '</figcaption></figure>').join('') + '</section>')].join('\n');
+const gallery = ['<!doctype html><meta charset="utf-8"><title>Electron UI reference</title>', '<style>body{margin:24px;background:#111;color:#eee;font:14px system-ui}h1{font-size:22px}h2{margin-top:32px}section{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}figure{margin:0;padding:8px;background:#222;border-radius:8px}img{display:block;width:100%;height:auto}figcaption{padding:8px 2px;color:#ccc}</style>', '<h1>Playlist Player — Electron UI reference</h1>', ...screenshotManifest.states.map((state) => '<h2>' + state + '</h2><section>' + Object.keys(accentThemes).map((theme) => '<figure><img loading="lazy" src="' + state + '-' + theme + '.png"><figcaption>Classic · ' + theme + '</figcaption></figure>').join('') + '</section>'), ...screenshotManifest.appearanceStates.map((state) => '<h2>' + state + ' · appearance × accent</h2><section>' + screenshotManifest.appearanceFiles.filter((file) => file.startsWith(state + '-')).map((file) => '<figure><img loading="lazy" src="' + file + '"><figcaption>' + file.replace(state + '-', '').replace('.png', '') + '</figcaption></figure>').join('') + '</section>')].join('\n');
 fs.writeFileSync(path.join(shots, 'index.html'), gallery);
 await browser.close(); media.close(); console.log(`\nСнимков состояний: ${screenshotManifest.states.length}; тем: ${screenshotManifest.themes.length}; файлов: ${screenshotManifest.files.length}`); console.log(failed ? `\nПровалено: ${failed}` : '\nВсе UI-проверки пройдены'); process.exit(failed ? 1 : 0);
