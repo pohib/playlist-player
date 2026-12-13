@@ -480,7 +480,6 @@ fn append_startup_log(path: &Path, contents: &str) {
     }
 }
 
-
 #[cfg(windows)]
 fn native_window_handle(window: &AppWindow) -> Option<*mut std::ffi::c_void> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -599,12 +598,15 @@ impl WindowsMediaSession {
             .and_then(serde_json::Value::as_str)
             .and_then(|path| url::Url::from_file_path(Path::new(path)).ok())
             .map(|url| url.to_string());
-        let metadata_key = (title.clone(), artist.clone(), album.clone(), cover_url.clone());
+        let metadata_key = (
+            title.clone(),
+            artist.clone(),
+            album.clone(),
+            cover_url.clone(),
+        );
 
         if self.last_metadata.as_ref() != Some(&metadata_key) {
-            let duration = parse_playback_clock(
-                window.get_playback_duration_label().as_str(),
-            );
+            let duration = parse_playback_clock(window.get_playback_duration_label().as_str());
             if let Err(error) = self.controls.set_metadata(MediaMetadata {
                 title: (!title.is_empty()).then_some(title.as_str()),
                 artist: (!artist.is_empty()).then_some(artist.as_str()),
@@ -619,10 +621,8 @@ impl WindowsMediaSession {
         }
 
         if self.last_playback_update.elapsed() >= Duration::from_secs(1) {
-            let position = parse_playback_clock(
-                window.get_playback_position_label().as_str(),
-            )
-            .unwrap_or_default();
+            let position = parse_playback_clock(window.get_playback_position_label().as_str())
+                .unwrap_or_default();
             let progress = Some(MediaPosition(position));
             let playback = if title.is_empty() && artist.is_empty() {
                 MediaPlayback::Stopped
@@ -641,8 +641,7 @@ impl WindowsMediaSession {
 
 #[cfg(windows)]
 fn seek_media_session_to(window: &AppWindow, position: Duration) {
-    let Some(duration) = parse_playback_clock(window.get_playback_duration_label().as_str())
-    else {
+    let Some(duration) = parse_playback_clock(window.get_playback_duration_label().as_str()) else {
         return;
     };
     if duration.is_zero() {
@@ -658,8 +657,8 @@ fn seek_from_media_session(
     direction: souvlaki::SeekDirection,
     amount: Duration,
 ) {
-    let current = parse_playback_clock(window.get_playback_position_label().as_str())
-        .unwrap_or_default();
+    let current =
+        parse_playback_clock(window.get_playback_position_label().as_str()).unwrap_or_default();
     let target = match direction {
         souvlaki::SeekDirection::Forward => current.saturating_add(amount),
         souvlaki::SeekDirection::Backward => current.saturating_sub(amount),
@@ -3160,7 +3159,9 @@ fn run_app() -> anyhow::Result<()> {
     #[cfg(windows)]
     {
         let session = Rc::new(RefCell::new(None::<WindowsMediaSession>));
-        let fallback = Rc::new(RefCell::new(None::<mpsc::Receiver<media_keys::MediaCommand>>));
+        let fallback = Rc::new(RefCell::new(
+            None::<mpsc::Receiver<media_keys::MediaCommand>>,
+        ));
         let fallback_attempted = Rc::new(RefCell::new(false));
         let library_for_media = Rc::clone(&library);
         let weak = window.as_weak();
