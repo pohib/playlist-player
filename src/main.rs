@@ -353,6 +353,20 @@ fn build_playback_queue(
     queue
 }
 
+fn rebuild_playback_queue(
+    queue: &mut PlaybackQueue,
+    library: &Library,
+    playlist_id: &str,
+    selected_id: Option<&str>,
+) {
+    let replacement = build_playback_queue(library, playlist_id, selected_id);
+    let seed = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos() as u64;
+    queue.replace_preserving_modes(replacement.tracks().to_vec(), selected_id, seed);
+}
+
 fn queue_track_metadata(
     library: &Library,
     playlist_id: &str,
@@ -1149,10 +1163,9 @@ fn run_app() -> anyhow::Result<()> {
                                     let still_selected = window.get_selected_playlist_id().as_str() == playlist_id
                                         && track_id == window.get_selected_track_id().as_str();
                                     if still_selected {
-                                        let next_queue = build_playback_queue(&model, &playlist_id, Some(&track_id));
-                                        let queue_for_view = next_queue.clone();
-                                        *provider_playback_queue.borrow_mut() = next_queue;
-                                        refresh_queue_view(&window, &model, &queue_for_view);
+                                        let mut queue = provider_playback_queue.borrow_mut();
+                                        rebuild_playback_queue(&mut queue, &model, &playlist_id, Some(&track_id));
+                                        refresh_queue_view(&window, &model, &queue);
                                         if let Some(player) = &provider_audio_player {
                                             match player.borrow_mut().play(&path) {
                                                 Ok(()) => {
@@ -1468,7 +1481,10 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         window.on_open_playlist(move |id| {
             let model = library.borrow();
-            *queue.borrow_mut() = build_playback_queue(&model, id.as_str(), None);
+            {
+                let mut playback_queue = queue.borrow_mut();
+                rebuild_playback_queue(&mut playback_queue, &model, id.as_str(), None);
+            }
             if let Some(window) = weak.upgrade() {
                 refresh_queue_view(&window, &model, &queue.borrow());
                 window.set_selected_track_id("".into());
@@ -1920,10 +1936,9 @@ fn run_app() -> anyhow::Result<()> {
                         }
                     }
                 }
-                let queue_tracks =
-                    build_playback_queue(&model, &playlist_id, Some(track_id.as_str()));
-                *queue_for_selection.borrow_mut() = queue_tracks;
-                refresh_queue_view(&window, &model, &queue_for_selection.borrow());
+                let mut queue = queue_for_selection.borrow_mut();
+                rebuild_playback_queue(&mut queue, &model, &playlist_id, Some(track_id.as_str()));
+                refresh_queue_view(&window, &model, &queue);
                 if let Some(path) = track
                     .get("localPath")
                     .and_then(serde_json::Value::as_str)
