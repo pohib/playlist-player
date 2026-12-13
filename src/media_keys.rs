@@ -26,10 +26,11 @@ pub fn start() -> Receiver<MediaCommand> {
 #[cfg(windows)]
 fn start_windows_listener(sender: Sender<MediaCommand>) {
     use windows_sys::Win32::UI::{
-        Input::KeyboardAndMouse::{VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK},
-        WindowsAndMessaging::{
-            GetMessageW, RegisterHotKey, UnregisterHotKey, MOD_NOREPEAT, MSG, WM_HOTKEY,
+        Input::KeyboardAndMouse::{
+            RegisterHotKey, UnregisterHotKey, MOD_NOREPEAT, VK_MEDIA_NEXT_TRACK,
+            VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK,
         },
+        WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY},
     };
 
     let spawn = std::thread::Builder::new()
