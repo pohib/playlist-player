@@ -801,6 +801,18 @@ mod tests {
     }
 
     #[test]
+    fn selecting_an_existing_track_does_not_regenerate_shuffle_order() {
+        let mut queue = PlaybackQueue::default();
+        queue.replace(tracks(), Some("a"));
+        queue.set_shuffle(true, 42);
+        let shuffled_order = queue.order.clone();
+
+        assert_eq!(queue.select("c").map(|track| track.id.as_str()), Some("c"));
+        assert_eq!(queue.order, shuffled_order);
+        assert!(queue.is_shuffled());
+    }
+
+    #[test]
     fn replacing_tracks_preserves_shuffle_and_repeat_modes() {
         let mut queue = PlaybackQueue::default();
         queue.replace(tracks(), Some("b"));
