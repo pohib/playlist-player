@@ -40,16 +40,16 @@ enum AccentTheme: String, CaseIterable, Identifiable {
     func colors(for appearance: AppearanceTheme) -> (Color, Color) {
         guard appearance != .classic else { return colors }
         return switch (appearance, self) {
-        case (.graphite, .systemDefault): (Color(red: 0.95, green: 0.47, blue: 0.66), Color(red: 0.71, green: 0.55, blue: 0.87))
-        case (.graphite, .pink): (Color(red: 1.00, green: 0.47, blue: 0.68), Color(red: 0.85, green: 0.54, blue: 0.78))
-        case (.graphite, .violet): (Color(red: 0.71, green: 0.60, blue: 1.00), Color(red: 0.56, green: 0.55, blue: 0.95))
-        case (.graphite, .blue): (Color(red: 0.47, green: 0.72, blue: 1.00), Color(red: 0.45, green: 0.85, blue: 0.91))
-        case (.graphite, .mint): (Color(red: 0.41, green: 0.84, blue: 0.71), Color(red: 0.51, green: 0.75, blue: 0.91))
-        case (.softLight, .systemDefault): (Color(red: 0.80, green: 0.28, blue: 0.48), Color(red: 0.40, green: 0.34, blue: 0.78))
-        case (.softLight, .pink): (Color(red: 0.78, green: 0.20, blue: 0.44), Color(red: 0.61, green: 0.25, blue: 0.62))
-        case (.softLight, .violet): (Color(red: 0.44, green: 0.26, blue: 0.78), Color(red: 0.30, green: 0.34, blue: 0.74))
-        case (.softLight, .blue): (Color(red: 0.16, green: 0.44, blue: 0.79), Color(red: 0.09, green: 0.54, blue: 0.69))
-        case (.softLight, .mint): (Color(red: 0.09, green: 0.53, blue: 0.42), Color(red: 0.15, green: 0.49, blue: 0.66))
+        case (.graphite, .systemDefault): (Color(red: 0.949, green: 0.651, blue: 0.353), Color(red: 0.941, green: 0.424, blue: 0.424))
+        case (.graphite, .pink): (Color(red: 0.941, green: 0.353, blue: 0.616), Color(red: 0.784, green: 0.294, blue: 0.561))
+        case (.graphite, .violet): (Color(red: 0.655, green: 0.545, blue: 0.980), Color(red: 0.486, green: 0.424, blue: 0.906))
+        case (.graphite, .blue): (Color(red: 0.337, green: 0.706, blue: 0.914), Color(red: 0.239, green: 0.514, blue: 0.847))
+        case (.graphite, .mint): (Color(red: 0.333, green: 0.812, blue: 0.639), Color(red: 0.169, green: 0.616, blue: 0.561))
+        case (.softLight, .systemDefault): (Color(red: 0.851, green: 0.467, blue: 0.024), Color(red: 0.918, green: 0.345, blue: 0.047))
+        case (.softLight, .pink): (Color(red: 0.859, green: 0.153, blue: 0.467), Color(red: 0.745, green: 0.094, blue: 0.365))
+        case (.softLight, .violet): (Color(red: 0.486, green: 0.227, blue: 0.929), Color(red: 0.357, green: 0.129, blue: 0.714))
+        case (.softLight, .blue): (Color(red: 0.145, green: 0.388, blue: 0.922), Color(red: 0.055, green: 0.647, blue: 0.914))
+        case (.softLight, .mint): (Color(red: 0.020, green: 0.588, blue: 0.412), Color(red: 0.059, green: 0.463, blue: 0.431))
         case (.classic, _): colors
         }
     }
