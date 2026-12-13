@@ -28,6 +28,8 @@ pub struct Segment {
     pub url: String,
     pub sequence: u64,
     pub key: Option<EncryptionKey>,
+    /// The segment begins a new transport-stream continuity epoch.
+    pub discontinuity: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,6 +91,7 @@ pub fn parse_media_playlist(text: &str, base_url: &str) -> Result<MediaPlaylist>
     let mut segments = Vec::new();
     let mut duration_seconds = 0.0;
     let mut current_key: Option<EncryptionKey> = None;
+    let mut next_discontinuity = false;
 
     for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
         if let Some(value) = line.strip_prefix("#EXT-X-MEDIA-SEQUENCE:") {
@@ -108,6 +111,8 @@ pub fn parse_media_playlist(text: &str, base_url: &str) -> Result<MediaPlaylist>
             } else {
                 bail!("Unsupported HLS encryption method: {method}");
             }
+        } else if line == "#EXT-X-DISCONTINUITY" {
+            next_discontinuity = true;
         } else if let Some(value) = line.strip_prefix("#EXTINF:") {
             let number = value.split(',').next().unwrap_or("").trim();
             duration_seconds += number.parse::<f64>().unwrap_or(0.0);
@@ -116,6 +121,7 @@ pub fn parse_media_playlist(text: &str, base_url: &str) -> Result<MediaPlaylist>
                 url: resolve(base_url, line)?,
                 sequence,
                 key: current_key.clone(),
+                discontinuity: std::mem::take(&mut next_discontinuity),
             });
             sequence = sequence.saturating_add(1);
         }
@@ -350,6 +356,16 @@ impl TsAudioDemuxer {
         }
     }
 
+    /// Reset transport discovery at an HLS discontinuity while preserving
+    /// already-extracted audio and the accumulated output stream.
+    fn reset_transport_epoch(&mut self) {
+        self.pmt_pid = None;
+        self.audio_pid = None;
+        self.audio_stream_type = 0;
+        self.started = false;
+        self.packet_remainder.clear();
+    }
+
     /// Move already-demuxed audio out of the parser so long playlists do not
     /// retain the complete decoded stream in RAM.
     pub fn drain_output(&mut self) -> Vec<u8> {
@@ -485,6 +501,9 @@ where
             if cancelled.load(Ordering::Acquire) {
                 bail!("Загрузка отменена");
             }
+            if segment.discontinuity {
+                demuxer.reset_transport_epoch();
+            }
             let mut bytes = get_bytes(client, &segment.url, headers, MAX_HLS_SEGMENT_BYTES)?;
             total_network_bytes = total_network_bytes.saturating_add(bytes.len() as u64);
             if bytes.len() > MAX_HLS_SEGMENT_BYTES {
@@ -589,6 +608,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn discontinuity_is_attached_to_the_following_segment_only() {
+        let playlist = parse_media_playlist(
+            "#EXTM3U\n#EXTINF:2,\none.ts\n#EXT-X-DISCONTINUITY\n#EXTINF:3,\ntwo.ts\n#EXTINF:4,\nthree.ts",
+            "https://cdn.example/path/list.m3u8",
+        ).unwrap();
+        assert_eq!(playlist.segments.len(), 3);
+        assert!(!playlist.segments[0].discontinuity);
+        assert!(playlist.segments[1].discontinuity);
+        assert!(!playlist.segments[2].discontinuity);
+    }
+
+    #[test]
     fn failed_hls_cache_replacement_preserves_previous_offline_copy() {
         let directory = tempfile::tempdir().unwrap();
         let destination = directory.path().join("track.mp3");
@@ -667,6 +698,8 @@ mod tests {
         assert_eq!(playlist.segments.len(), 2);
         assert_eq!(playlist.segments[0].sequence, 9);
         assert_eq!(playlist.segments[1].sequence, 10);
+        assert!(!playlist.segments[0].discontinuity);
+        assert!(!playlist.segments[1].discontinuity);
         assert_eq!(playlist.duration_seconds, 7.5);
         let key = playlist.segments[0].key.as_ref().unwrap();
         assert_eq!(key.url, "https://cdn.example/path/keys/key.bin");
