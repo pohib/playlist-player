@@ -85,6 +85,7 @@ await page.addInitScript((mport) => {
     ym: { status: () => ok({ connected: false }), login: () => new Promise(() => {}), cancelLogin: () => ok(1), logout: () => ok(1), accountPlaylists: () => fail('нет входа'),
       fetchPlaylist: () => ok({ title: 'Яндекс мок', tracks: [mk(0, 'yandex'), mk(1, 'yandex')] }), fetchTrack: () => ok(mk(5, 'yandex')) },
     sp: { status: () => ok({ connected: false, clientId: '', redirect: 'http://127.0.0.1:8888/callback' }), setClientId: () => ok(1), login: () => fail('x'), logout: () => ok(1), accountPlaylists: () => ok([]), fetchPlaylist: () => ok([]), savedTracks: () => ok([]) },
+    updates: { status: () => ok({ ready: false }), check: () => ok({ hasUpdate: false, latestVersion: '1.7.0' }), download: () => ok(1), install: () => ok(1) },
     resolve: (t) => ok({ url: `http://127.0.0.1:${mport}/${(+(t.vkAudioId || '0_0').split('_')[1] || 0) % 2 ? 'b' : 'a'}.wav` }),
     download: ({ track }) => new Promise((r) => setTimeout(() => r({ ok: true, v: { path: '/tmp/fake/' + track.id + '.mp3' } }), 60)), cancelDownload: () => ok(1), removeFiles: () => ok(1),
     pickFiles: () => ok([]), pickFolders: () => ok([]), pickImage: () => ok(null), scanFolder: () => ok([]), readMetadata: (p) => ok(p.map((x) => ({ path: x, title: x, artist: 'A', duration: 10 }))),
