@@ -121,9 +121,8 @@ impl DirectResponseReader {
     fn reconnect(&mut self) -> io::Result<()> {
         let mut last_error = None;
         while self.attempts < DIRECT_REQUEST_ATTEMPTS {
-            let delay = Duration::from_millis(
-                150_u64.saturating_mul(1_u64 << self.attempts.min(3)),
-            );
+            let delay =
+                Duration::from_millis(150_u64.saturating_mul(1_u64 << self.attempts.min(3)));
             let mut remaining = delay;
             while !remaining.is_zero() {
                 if self.cancellation.is_cancelled() {
@@ -184,7 +183,9 @@ impl DirectResponseReader {
                 )
             })?;
             if start != self.offset
-                || self.expected_bytes.is_some_and(|expected| expected != total)
+                || self
+                    .expected_bytes
+                    .is_some_and(|expected| expected != total)
                 || response
                     .content_length()
                     .is_some_and(|length| length != end - start + 1)
@@ -741,21 +742,30 @@ mod tests {
             let (mut second, _) = listener.accept().unwrap();
             let mut request = Vec::new();
             while !request.ends_with(b"\r\n\r\n") {
-                if second.read(&mut byte).unwrap_or(0) == 0 { break; }
+                if second.read(&mut byte).unwrap_or(0) == 0 {
+                    break;
+                }
                 request.push(byte[0]);
             }
-            assert!(String::from_utf8_lossy(&request).to_ascii_lowercase().contains("range: bytes=5-"));
+            assert!(String::from_utf8_lossy(&request)
+                .to_ascii_lowercase()
+                .contains("range: bytes=5-"));
             second.write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
             let _ = second.flush();
 
             let (mut third, _) = listener.accept().unwrap();
             let mut request = Vec::new();
             while !request.ends_with(b"\r\n\r\n") {
-                if third.read(&mut byte).unwrap_or(0) == 0 { break; }
+                if third.read(&mut byte).unwrap_or(0) == 0 {
+                    break;
+                }
                 request.push(byte[0]);
             }
             let request = String::from_utf8_lossy(&request).to_ascii_lowercase();
-            assert!(request.contains("range: bytes=5-"), "unexpected request: {request}");
+            assert!(
+                request.contains("range: bytes=5-"),
+                "unexpected request: {request}"
+            );
             third.write_all(b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 5-9/10\r\nContent-Length: 5\r\nConnection: close\r\n\r\nfghij").unwrap();
             let _ = third.flush();
         });
