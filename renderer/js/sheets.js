@@ -2,7 +2,7 @@
 import { h, formatTime, clamp, uuid, unwrap } from './util.js';
 import { icon } from './icons.js';
 import { sheet, toast, toggle, confirmDialog, promptDialog, popMenu } from './ui-core.js';
-import { prefs, ACCENTS, APPEARANCES } from './prefs.js';
+import { prefs, ACCENTS, APPEARANCES, ACCENT_VARIANTS } from './prefs.js';
 import { EQ, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateHeadroom, spectrumLevelToDbfs, spectrumDbfsToY } from './eq.js';
 import { playlistCover, trackCover, spectrumCanvas } from './components.js';
 import { FAVORITES_ID, isPlayable } from './store.js';
@@ -101,7 +101,9 @@ export function settingsSheet(ctx) {
     render();
   }
   function render() {
-    const swatches = h('div.swatches', Object.entries(ACCENTS).map(([k, t]) => h('button.sw' + (prefs.get('app.accentTheme') === k ? '.on' : ''), { onclick: () => { prefs.set('app.accentTheme', k); render(); } },
+    const activeAppearance = prefs.get('app.appearanceTheme');
+    const visibleAccents = ACCENT_VARIANTS[activeAppearance] || ACCENT_VARIANTS.classic;
+    const swatches = h('div.swatches', Object.entries(visibleAccents).map(([k, t]) => h('button.sw' + (prefs.get('app.accentTheme') === k ? '.on' : ''), { onclick: () => { prefs.set('app.accentTheme', k); render(); } },
       h('i', { style: { background: `linear-gradient(135deg, rgb(${t.a}), rgb(${t.b}))` } }, prefs.get('app.accentTheme') === k ? icon('check', 20) : null), t.title)));
     const appearanceSwatches = h('div.appearance-swatches', Object.entries(APPEARANCES).map(([key, theme]) =>
       h('button.appearance-swatch' + (prefs.get('app.appearanceTheme') === key ? '.on' : ''), {
