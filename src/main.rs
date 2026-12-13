@@ -4303,7 +4303,8 @@ mod eq_preference_migration_tests {
             output_gain_db: -2.5,
             ..EqSettings::default()
         };
-        settings.bands[4] = EqBand::with_options(330.0, 5.5, 0.72, EqFilterType::Notch, true);
+        settings.bands[4] = EqBand::with_options(330.0, 5.5, 0.72, EqFilterType::Notch, true)
+            .with_active(false);
         let serialized = eq_settings_to_preferences(settings);
         let restored = eq_settings_from_preferences(&serialized);
         assert_eq!(restored, settings);
