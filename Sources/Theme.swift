@@ -25,16 +25,16 @@ enum AccentTheme: String, CaseIterable, Identifiable {
     func title(for appearance: AppearanceTheme) -> String {
         guard appearance != .classic else { return title }
         return switch (appearance, self) {
-        case (.graphite, .systemDefault): "Янтарь"
-        case (.graphite, .pink): "Лёд"
-        case (.graphite, .violet): "Орхидея"
-        case (.graphite, .blue): "Нефрит"
-        case (.graphite, .mint): "Коралл"
-        case (.softLight, .systemDefault): "Терракота"
-        case (.softLight, .pink): "Океан"
-        case (.softLight, .violet): "Лаванда"
-        case (.softLight, .blue): "Роза"
-        case (.softLight, .mint): "Олива"
+        case (.graphite, .systemDefault): "Медь"
+        case (.graphite, .pink): "Полярный"
+        case (.graphite, .violet): "Электрум"
+        case (.graphite, .blue): "Лайм"
+        case (.graphite, .mint): "Рубин"
+        case (.softLight, .systemDefault): "Коралл"
+        case (.softLight, .pink): "Морской"
+        case (.softLight, .violet): "Ирис"
+        case (.softLight, .blue): "Ягода"
+        case (.softLight, .mint): "Шафран"
         case (.classic, _): title
         }
     }
@@ -57,16 +57,16 @@ enum AccentTheme: String, CaseIterable, Identifiable {
     func colors(for appearance: AppearanceTheme) -> (Color, Color) {
         guard appearance != .classic else { return colors }
         return switch (appearance, self) {
-        case (.graphite, .systemDefault): (Color(red: 0.965, green: 0.757, blue: 0.467), Color(red: 0.878, green: 0.478, blue: 0.373))
-        case (.graphite, .pink): (Color(red: 0.490, green: 0.827, blue: 0.988), Color(red: 0.388, green: 0.400, blue: 0.945))
-        case (.graphite, .violet): (Color(red: 0.847, green: 0.643, blue: 1.000), Color(red: 0.608, green: 0.420, blue: 0.808))
-        case (.graphite, .blue): (Color(red: 0.769, green: 0.851, blue: 0.424), Color(red: 0.310, green: 0.647, blue: 0.541))
-        case (.graphite, .mint): (Color(red: 1.000, green: 0.541, blue: 0.541), Color(red: 0.769, green: 0.357, blue: 0.447))
-        case (.softLight, .systemDefault): (Color(red: 0.906, green: 0.435, blue: 0.318), Color(red: 0.957, green: 0.635, blue: 0.380))
-        case (.softLight, .pink): (Color(red: 0.165, green: 0.616, blue: 0.561), Color(red: 0.322, green: 0.718, blue: 0.773))
-        case (.softLight, .violet): (Color(red: 0.545, green: 0.486, blue: 0.965), Color(red: 0.753, green: 0.518, blue: 0.988))
-        case (.softLight, .blue): (Color(red: 0.910, green: 0.365, blue: 0.459), Color(red: 0.957, green: 0.651, blue: 0.718))
-        case (.softLight, .mint): (Color(red: 0.443, green: 0.549, blue: 0.271), Color(red: 0.714, green: 0.659, blue: 0.353))
+        case (.graphite, .systemDefault): (Color(red: 0.914, green: 0.631, blue: 0.353), Color(red: 0.776, green: 0.365, blue: 0.231))
+        case (.graphite, .pink): (Color(red: 0.400, green: 0.851, blue: 0.910), Color(red: 0.239, green: 0.471, blue: 0.773))
+        case (.graphite, .violet): (Color(red: 0.776, green: 0.608, blue: 1.000), Color(red: 0.459, green: 0.282, blue: 0.784))
+        case (.graphite, .blue): (Color(red: 0.820, green: 0.902, blue: 0.420), Color(red: 0.498, green: 0.643, blue: 0.235))
+        case (.graphite, .mint): (Color(red: 0.941, green: 0.471, blue: 0.471), Color(red: 0.710, green: 0.184, blue: 0.333))
+        case (.softLight, .systemDefault): (Color(red: 0.776, green: 0.357, blue: 0.290), Color(red: 0.910, green: 0.608, blue: 0.459))
+        case (.softLight, .pink): (Color(red: 0.224, green: 0.498, blue: 0.471), Color(red: 0.510, green: 0.722, blue: 0.655))
+        case (.softLight, .violet): (Color(red: 0.463, green: 0.380, blue: 0.710), Color(red: 0.710, green: 0.651, blue: 0.847))
+        case (.softLight, .blue): (Color(red: 0.659, green: 0.278, blue: 0.439), Color(red: 0.847, green: 0.549, blue: 0.659))
+        case (.softLight, .mint): (Color(red: 0.643, green: 0.478, blue: 0.165), Color(red: 0.843, green: 0.722, blue: 0.365))
         case (.classic, _): colors
         }
     }
