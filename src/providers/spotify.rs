@@ -227,6 +227,14 @@ impl SpotifyClient {
         Ok(("Мне нравится · Spotify".into(), tracks))
     }
 
+    pub fn fetch_track(&mut self, id: &str) -> Result<Value> {
+        if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            bail!("Некорректный ID трека Spotify");
+        }
+        let raw = self.get(&format!("/tracks/{id}"))?;
+        normalize_track(Some(&raw)).context("Spotify не вернул метаданные трека")
+    }
+
     pub fn fetch_playlist(&mut self, id: &str) -> Result<(String, Vec<Value>)> {
         if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric()) { bail!("Некорректный ID плейлиста Spotify"); }
         let playlist = self.get(&format!("/playlists/{id}"))?;

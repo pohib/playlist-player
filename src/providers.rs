@@ -33,6 +33,8 @@ pub enum ProviderLink {
     YandexUuidPlaylist {
         uuid: String,
     },
+    SpotifyTrack { id: String },
+    SpotifyPlaylist { id: String },
 }
 
 /// Fetch metadata for a supported public VK/Yandex link.
@@ -83,6 +85,13 @@ pub fn import_link(input: &str) -> anyhow::Result<(String, Vec<serde_json::Value
         ProviderLink::YandexUuidPlaylist { uuid } => {
             yandex::YandexClient::new("")?.fetch_uuid_playlist(&uuid)
         }
+        ProviderLink::SpotifyTrack { id } => {
+            let track = spotify::SpotifyClient::new()?.fetch_track(&id)?;
+            let title = track.get("title").and_then(serde_json::Value::as_str)
+                .unwrap_or("Трек Spotify").to_owned();
+            Ok((title, vec![track]))
+        }
+        ProviderLink::SpotifyPlaylist { id } => spotify::SpotifyClient::new()?.fetch_playlist(&id),
     }
 }
 
@@ -90,6 +99,7 @@ pub fn import_link(input: &str) -> anyhow::Result<(String, Vec<serde_json::Value
 pub enum Provider {
     Vk,
     Yandex,
+    Spotify,
 }
 
 impl ProviderLink {
@@ -99,6 +109,7 @@ impl ProviderLink {
             Self::YandexTrack { .. }
             | Self::YandexPlaylist { .. }
             | Self::YandexUuidPlaylist { .. } => Provider::Yandex,
+            Self::SpotifyTrack { .. } | Self::SpotifyPlaylist { .. } => Provider::Spotify,
         }
     }
 
@@ -148,6 +159,19 @@ impl ProviderLink {
             return Err(
                 "VK: поддерживаются только ссылки на отдельный трек или публичный плейлист".into(),
             );
+        }
+
+        if matches!(host.as_str(), "open.spotify.com" | "spotify.com") {
+            let kind = segments.first().copied().unwrap_or_default();
+            let id = segments.get(1).copied().unwrap_or_default();
+            if id.len() >= 10 && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+                return match kind {
+                    "track" => Ok(Self::SpotifyTrack { id: id.to_owned() }),
+                    "playlist" => Ok(Self::SpotifyPlaylist { id: id.to_owned() }),
+                    _ => Err("Spotify: поддерживаются ссылки на отдельный трек или плейлист".into()),
+                };
+            }
+            return Err("Spotify: некорректная ссылка на трек или плейлист".into());
         }
 
         if matches!(
@@ -299,6 +323,15 @@ mod tests {
                 uuid: "abc-123".into()
             }
         );
+    }
+
+    #[test]
+    fn parses_spotify_track_and_playlist_links_only() {
+        assert_eq!(ProviderLink::parse("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC").unwrap(),
+            ProviderLink::SpotifyTrack { id: "4uLU6hMCjMI75M1A2tKUQC".into() });
+        assert_eq!(ProviderLink::parse("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc").unwrap(),
+            ProviderLink::SpotifyPlaylist { id: "37i9dQZF1DXcBWIGoYBM5M".into() });
+        assert!(ProviderLink::parse("https://open.spotify.com/artist/12345678901234567890").is_err());
     }
 
     #[test]
