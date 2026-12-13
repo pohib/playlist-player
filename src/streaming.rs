@@ -8,9 +8,10 @@ use anyhow::{Context, Result};
 use rodio::Source;
 use std::{
     collections::VecDeque,
+    io,
     sync::{
         atomic::{AtomicBool, Ordering},
-        mpsc::{self, Receiver, SyncSender, TryRecvError},
+        mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError},
         Arc, Mutex,
     },
     thread,
@@ -20,10 +21,11 @@ use symphonia::core::{
     audio::SampleBuffer,
     codecs::DecoderOptions,
     errors::Error as SymphoniaError,
-    formats::FormatOptions,
+    formats::{FormatOptions, SeekMode, SeekTo},
     io::{MediaSource, MediaSourceStream, MediaSourceStreamOptions},
     meta::MetadataOptions,
     probe::Hint,
+    units::Time,
 };
 
 const PCM_QUEUE_CHUNKS: usize = 8;
@@ -34,8 +36,21 @@ const PCM_CHUNK_SAMPLES: usize = 8 * 1024;
 /// Each message is capped at PCM_CHUNK_SAMPLES, so queued PCM is at most 256 KiB.
 pub const PCM_QUEUE_CAPACITY_CHUNKS: usize = PCM_QUEUE_CHUNKS;
 
+struct PcmChunk {
+    generation: u64,
+    samples: Vec<f32>,
+}
+
+struct SeekRequest {
+    position: Duration,
+    response: SyncSender<Result<u64, String>>,
+}
+
 pub struct StreamingSource {
-    receiver: Receiver<Vec<f32>>,
+    receiver: Receiver<PcmChunk>,
+    commands: SyncSender<SeekRequest>,
+    generation: u64,
+    wake_reader: Option<Arc<dyn Fn() + Send + Sync>>,
     current: VecDeque<f32>,
     channels: u16,
     sample_rate: u32,
@@ -52,6 +67,18 @@ impl StreamingSource {
     /// backed by a network download worker. It must not perform network I/O
     /// from Rodio's callback thread.
     pub fn from_reader<R>(reader: R) -> Result<Self>
+    where
+        R: MediaSource + 'static,
+    {
+        Self::from_reader_with_wake(reader, || {})
+    }
+
+    /// Start a decoder that can be interrupted while blocked at a growing
+    /// stream's edge. The callback only wakes the reader; it never performs I/O.
+    pub fn from_reader_with_wake<R>(
+        reader: R,
+        wake_reader: impl Fn() + Send + Sync + 'static,
+    ) -> Result<Self>
     where
         R: MediaSource + 'static,
     {
@@ -87,6 +114,8 @@ impl StreamingSource {
             .context("Не удалось создать аудиодекодер")?;
 
         let (sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
+        let (command_sender, command_receiver) = mpsc::sync_channel(1);
+        let wake_reader: Arc<dyn Fn() + Send + Sync> = Arc::new(wake_reader);
         let decoder_error = Arc::new(Mutex::new(None));
         let worker_error = Arc::clone(&decoder_error);
         let buffering = Arc::new(AtomicBool::new(true));
@@ -100,6 +129,7 @@ impl StreamingSource {
                     &mut *decoder,
                     track_id,
                     sender,
+                    command_receiver,
                     worker_buffering,
                 );
                 if let Err(error) = decode_result {
@@ -112,6 +142,9 @@ impl StreamingSource {
 
         Ok(Self {
             receiver,
+            commands: command_sender,
+            generation: 0,
+            wake_reader: Some(wake_reader),
             current: VecDeque::new(),
             channels,
             sample_rate,
@@ -153,30 +186,34 @@ impl StreamingSource {
         if self.finished {
             return false;
         }
-        match self.receiver.try_recv() {
-            Ok(samples) => {
-                self.buffering.store(false, Ordering::Relaxed);
-                self.current.extend(samples);
-                true
-            }
-            Err(TryRecvError::Empty) => {
-                self.buffering.store(true, Ordering::Relaxed);
-                // A zero sample is emitted by next(); never wait on the
-                // decoder or network worker from the real-time audio thread.
-                true
-            }
-            Err(TryRecvError::Disconnected) => {
-                self.buffering.store(false, Ordering::Relaxed);
-                self.finished = true;
-                false
+        loop {
+            match self.receiver.try_recv() {
+                Ok(chunk) if chunk.generation == self.generation => {
+                    self.buffering.store(false, Ordering::Relaxed);
+                    self.current.extend(chunk.samples);
+                    return true;
+                }
+                Ok(_) => continue,
+                Err(TryRecvError::Empty) => {
+                    self.buffering.store(true, Ordering::Relaxed);
+                    return true;
+                }
+                Err(TryRecvError::Disconnected) => {
+                    self.buffering.store(false, Ordering::Relaxed);
+                    self.finished = true;
+                    return false;
+                }
             }
         }
     }
 
     #[cfg(test)]
-    fn from_parts(receiver: Receiver<Vec<f32>>, channels: u16, sample_rate: u32) -> Self {
+    fn from_parts(receiver: Receiver<PcmChunk>, channels: u16, sample_rate: u32) -> Self {
         Self {
             receiver,
+            commands: mpsc::sync_channel(1).0,
+            generation: 0,
+            wake_reader: None,
             current: VecDeque::new(),
             channels,
             sample_rate,
@@ -188,24 +225,54 @@ impl StreamingSource {
     }
 }
 
+fn apply_seek(
+    format: &mut dyn symphonia::core::formats::FormatReader,
+    decoder: &mut dyn symphonia::core::codecs::Decoder,
+    track_id: u32,
+    request: SeekRequest,
+    generation: &mut u64,
+    buffering: &AtomicBool,
+) {
+    let result = format
+        .seek(
+            SeekMode::Accurate,
+            SeekTo::Time {
+                time: Time::from(request.position),
+                track_id: Some(track_id),
+            },
+        )
+        .map(|_| {
+            decoder.reset();
+            *generation = generation.wrapping_add(1);
+            buffering.store(true, Ordering::Relaxed);
+            *generation
+        })
+        .map_err(|error| format!("Не удалось перемотать поток в загруженной области: {error}"));
+    let _ = request.response.send(result);
+}
+
 fn decode_packets(
     format: &mut dyn symphonia::core::formats::FormatReader,
     decoder: &mut dyn symphonia::core::codecs::Decoder,
     track_id: u32,
-    sender: SyncSender<Vec<f32>>,
+    sender: SyncSender<PcmChunk>,
+    commands: Receiver<SeekRequest>,
     buffering: Arc<AtomicBool>,
 ) -> Result<()> {
+    let mut generation = 0_u64;
     loop {
+        match commands.try_recv() {
+            Ok(request) => apply_seek(format, decoder, track_id, request, &mut generation, &buffering),
+            Err(TryRecvError::Disconnected) => return Ok(()),
+            Err(TryRecvError::Empty) => {}
+        }
+
         let packet = match format.next_packet() {
             Ok(packet) => packet,
+            Err(SymphoniaError::IoError(error)) if error.kind() == io::ErrorKind::Interrupted => continue,
             Err(SymphoniaError::IoError(error))
-                if error.kind() == std::io::ErrorKind::UnexpectedEof =>
-            {
-                break;
-            }
-            Err(SymphoniaError::ResetRequired) => {
-                anyhow::bail!("Аудиопоток потребовал сброса декодера");
-            }
+                if error.kind() == io::ErrorKind::UnexpectedEof => break,
+            Err(SymphoniaError::ResetRequired) => anyhow::bail!("Аудиопоток потребовал сброса декодера"),
             Err(error) => return Err(error).context("Ошибка чтения аудиопакета"),
         };
         if packet.track_id() != track_id {
@@ -218,13 +285,31 @@ fn decode_packets(
         };
         let mut samples = SampleBuffer::<f32>::new(decoded.capacity() as u64, *decoded.spec());
         samples.copy_interleaved_ref(decoded);
+        let packet_generation = generation;
+        let mut seek_applied = false;
         for chunk in samples.samples().chunks(PCM_CHUNK_SAMPLES) {
-            if sender.send(chunk.to_vec()).is_err() {
-                // The player has switched tracks or stopped. Do not keep decoding
-                // data that can no longer be consumed.
-                return Ok(());
+            let mut pending = Some(PcmChunk { generation, samples: chunk.to_vec() });
+            while let Some(chunk) = pending.take() {
+                match sender.try_send(chunk) {
+                    Ok(()) => buffering.store(false, Ordering::Relaxed),
+                    Err(TrySendError::Disconnected(_)) => return Ok(()),
+                    Err(TrySendError::Full(chunk)) => {
+                        pending = Some(chunk);
+                        match commands.recv_timeout(Duration::from_millis(5)) {
+                            Ok(request) => {
+                                apply_seek(format, decoder, track_id, request, &mut generation, &buffering);
+                                seek_applied = true;
+                                break;
+                            }
+                            Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(()),
+                            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                        }
+                    }
+                }
             }
-            buffering.store(false, Ordering::Relaxed);
+            if seek_applied || generation != packet_generation {
+                break;
+            }
         }
     }
     Ok(())
@@ -259,6 +344,24 @@ impl Source for StreamingSource {
 
     fn total_duration(&self) -> Option<Duration> {
         self.duration
+    }
+
+    fn try_seek(&mut self, position: Duration) -> Result<(), rodio::source::SeekError> {
+        let (response, result) = mpsc::sync_channel(1);
+        self.commands
+            .send(SeekRequest { position, response })
+            .map_err(|_| rodio::source::SeekError::Other(Box::new(io::Error::other("decoder worker stopped"))))?;
+        if let Some(wake) = &self.wake_reader {
+            wake();
+        }
+        let generation = result
+            .recv_timeout(Duration::from_secs(10))
+            .map_err(|error| rodio::source::SeekError::Other(Box::new(io::Error::other(format!("seek request timed out: {error}")))))?
+            .map_err(|error| rodio::source::SeekError::Other(Box::new(io::Error::other(error))))?;
+        self.generation = generation;
+        self.current.clear();
+        self.buffering.store(true, Ordering::Relaxed);
+        Ok(())
     }
 }
 
@@ -298,7 +401,7 @@ mod tests {
         let mut source = StreamingSource::from_parts(receiver, 2, 44_100);
         assert_eq!(source.next(), Some(0.0));
         assert!(source.is_buffering());
-        sender.send(vec![0.25, -0.25]).unwrap();
+        sender.send(PcmChunk { generation: 0, samples: vec![0.25, -0.25] }).unwrap();
         assert_eq!(source.next(), Some(0.25));
         assert!(!source.is_buffering());
         assert_eq!(source.next(), Some(-0.25));
@@ -309,7 +412,7 @@ mod tests {
     fn source_ends_only_after_sender_disconnects_and_queue_drains() {
         let (sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
         let mut source = StreamingSource::from_parts(receiver, 1, 44_100);
-        sender.send(vec![0.5, 0.75]).unwrap();
+        sender.send(PcmChunk { generation: 0, samples: vec![0.5, 0.75] }).unwrap();
         drop(sender);
         assert_eq!(source.next(), Some(0.5));
         assert_eq!(source.next(), Some(0.75));
