@@ -1572,3 +1572,90 @@ body.has-mini .editbar { bottom: clamp(150px, calc(14px + var(--mini-h, 50px) + 
 }
 :root[data-appearance="light"] .sw,
 :root[data-appearance="graphite"] .sw { color: var(--text) !important; }
+
+
+/* Appearance-specific surfaces for settings, dialogs and the playback queue. */
+:root[data-appearance="graphite"] .sheet {
+  background: linear-gradient(148deg,
+    color-mix(in srgb, #292a31 88%, var(--a) 12%),
+    color-mix(in srgb, #1d1e25 90%, var(--b) 10%)) !important;
+  border-color: color-mix(in srgb, var(--a) 25%, #77717d) !important;
+}
+:root[data-appearance="graphite"] .group,
+:root[data-appearance="graphite"] .glasscard,
+:root[data-appearance="graphite"] .metric,
+:root[data-appearance="graphite"] .rtile,
+:root[data-appearance="graphite"] .band,
+:root[data-appearance="graphite"] .dlpanel {
+  background: linear-gradient(135deg,
+    color-mix(in srgb, #34343d 86%, var(--a) 14%),
+    color-mix(in srgb, #262730 88%, var(--b) 12%)) !important;
+  border-color: color-mix(in srgb, var(--a) 23%, rgba(226,220,232,.16)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.075), 0 12px 30px rgba(0,0,0,.19) !important;
+}
+:root[data-appearance="graphite"] .rowi {
+  border-top-color: color-mix(in srgb, var(--a) 13%, rgba(255,255,255,.075)) !important;
+}
+:root[data-appearance="graphite"] .listrow {
+  background: linear-gradient(120deg,
+    color-mix(in srgb, #34343d 86%, var(--a) 14%),
+    color-mix(in srgb, #272831 88%, var(--b) 12%)) !important;
+  border: 1px solid color-mix(in srgb, var(--a) 20%, rgba(255,255,255,.10));
+  color: var(--text) !important;
+}
+:root[data-appearance="graphite"] .listrow:hover {
+  background: linear-gradient(120deg,
+    color-mix(in srgb, #3b3943 78%, var(--a) 22%),
+    color-mix(in srgb, #2c2d38 82%, var(--b) 18%)) !important;
+}
+:root[data-appearance="graphite"] .listrow.sel {
+  background: linear-gradient(120deg,
+    color-mix(in srgb, #34343d 65%, var(--a) 35%),
+    color-mix(in srgb, #272831 72%, var(--b) 28%)) !important;
+  border-color: color-mix(in srgb, var(--a) 58%, rgba(255,255,255,.14)) !important;
+}
+:root[data-appearance="light"] .sheet {
+  background: linear-gradient(148deg,
+    color-mix(in srgb, #fffaf5 91%, var(--a) 9%),
+    color-mix(in srgb, #eee9ed 91%, var(--b) 9%)) !important;
+  border-color: color-mix(in srgb, var(--a) 26%, rgba(91,70,88,.20)) !important;
+}
+:root[data-appearance="light"] .group,
+:root[data-appearance="light"] .glasscard,
+:root[data-appearance="light"] .metric,
+:root[data-appearance="light"] .rtile,
+:root[data-appearance="light"] .band,
+:root[data-appearance="light"] .dlpanel {
+  background: linear-gradient(135deg,
+    color-mix(in srgb, #fffdfa 86%, var(--a) 14%),
+    color-mix(in srgb, #f1edf0 88%, var(--b) 12%)) !important;
+  border-color: color-mix(in srgb, var(--a) 23%, rgba(91,70,88,.16)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.88), 0 10px 26px rgba(74,54,76,.09) !important;
+}
+:root[data-appearance="light"] .rowi {
+  border-top-color: color-mix(in srgb, var(--a) 14%, rgba(80,61,83,.12)) !important;
+}
+:root[data-appearance="light"] .listrow {
+  background: linear-gradient(120deg,
+    color-mix(in srgb, #fffdfa 88%, var(--a) 12%),
+    color-mix(in srgb, #f1edf0 88%, var(--b) 12%)) !important;
+  border: 1px solid color-mix(in srgb, var(--a) 18%, rgba(91,70,88,.13));
+  color: var(--text) !important;
+  box-shadow: 0 3px 12px rgba(74,54,76,.045);
+}
+:root[data-appearance="light"] .listrow:hover {
+  background: linear-gradient(120deg,
+    color-mix(in srgb, #fffdfa 70%, var(--a) 30%),
+    color-mix(in srgb, #f1edf0 75%, var(--b) 25%)) !important;
+}
+:root[data-appearance="light"] .listrow.sel {
+  background: linear-gradient(120deg,
+    color-mix(in srgb, #fffdfa 62%, var(--a) 38%),
+    color-mix(in srgb, #f1edf0 68%, var(--b) 32%)) !important;
+  border-color: color-mix(in srgb, var(--a) 55%, rgba(91,70,88,.16)) !important;
+}
+:root[data-appearance="light"] .sw.on { color: var(--text) !important; }
+.appearance-label { padding: 0 16px; margin: 14px 0 9px; }
+.appearance-swatches { padding: 0 16px; margin: 0 0 15px; box-sizing: border-box; }
+.swatches { padding: 12px 18px 18px; gap: 14px; }
+:root[data-appearance="light"] .appearance-swatch i { color: #fff; }
