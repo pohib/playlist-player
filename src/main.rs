@@ -2,10 +2,10 @@
 
 use anyhow::Context;
 use playlist_player_native::{
-    media_keys,
     credential_store::{self, YandexTokens},
     eq::{EqBand, EqFilterType, EqSettings, MAX_EQ_BANDS},
     library::{Library, FAVORITES_ID},
+    media_keys,
     playback::{AudioPlayer, PlaybackQueue, QueueTrack, RepeatMode, SleepTimer, SleepTimerMode},
     providers::{
         self,
