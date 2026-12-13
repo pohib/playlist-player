@@ -111,6 +111,8 @@ These captures are renderer references at a fixed 1240×820 viewport; they do no
 
 VK profile/audio-wall import intentionally remains unsupported to match the product's link-only scope: individual tracks and public playlists only.
 
+Playback queue accepts both local files and uncached VK/Yandex provider tracks. Provider queue entries retain library identity and route through the same asynchronous selection pipeline as the library: the previous request is cancelled, streaming is attempted first, an offline copy is written concurrently, and the complete-download fallback remains available. Next/previous navigation uses this provider path as well.
+
 Playlist downloads run sequentially in a background worker, expose progress and cancellation, skip existing local files, persist each completed item immediately (rather than waiting for the whole batch), even if the remaining queue is cancelled, reuse provider sessions across tracks, refresh Yandex credentials before expiry without rebuilding the HTTP client, and reconcile finalized cache files after an interrupted process, including when a track is selected for playback. Direct audio and HLS playback now consume the growing spool before the transfer completes while the same worker writes a durable offline copy. Direct audio transfers emit throttled byte-progress events (every 256 KiB); HLS reports cumulative media-segment payload bytes after each processed segment. All UI updates are delivered through event channels without blocking the UI thread.
 
 
