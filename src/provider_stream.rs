@@ -6,7 +6,7 @@
 use anyhow::{bail, Context, Result};
 use std::{
     fs::{self, File},
-    io::{Cursor, Read, Write},
+    io::{self, Cursor, Read, Write},
     path::{Path, PathBuf},
     sync::mpsc::{self, Receiver},
     thread,
@@ -71,6 +71,87 @@ fn send_direct_stream_request(
         }
     }
     bail!("Не удалось получить аудиопоток после {DIRECT_REQUEST_ATTEMPTS} попыток")
+}
+
+
+struct DirectResponseReader {
+    client: reqwest::blocking::Client,
+    url: String,
+    headers: std::collections::HashMap<String, String>,
+    response: reqwest::blocking::Response,
+    cancellation: DownloadCancellation,
+    offset: u64,
+    expected_bytes: Option<u64>,
+    attempts: usize,
+}
+
+impl DirectResponseReader {
+    fn new(client: reqwest::blocking::Client, url: String,
+        headers: std::collections::HashMap<String, String>,
+        response: reqwest::blocking::Response, expected_bytes: Option<u64>,
+        cancellation: DownloadCancellation) -> Self {
+        Self { client, url, headers, response, cancellation, offset: 0, expected_bytes, attempts: 0 }
+    }
+
+    fn reconnect(&mut self) -> io::Result<()> {
+        if self.attempts >= DIRECT_REQUEST_ATTEMPTS {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "Исчерпаны попытки восстановления аудиопотока"));
+        }
+        let delay = Duration::from_millis(150_u64.saturating_mul(1_u64 << self.attempts.min(3)));
+        let mut remaining = delay;
+        while !remaining.is_zero() {
+            if self.cancellation.is_cancelled() {
+                return Err(io::Error::new(io::ErrorKind::Interrupted, "Загрузка отменена"));
+            }
+            let slice = remaining.min(Duration::from_millis(25));
+            thread::sleep(slice);
+            remaining = remaining.saturating_sub(slice);
+        }
+        self.attempts += 1;
+        let mut request = self.client.get(&self.url)
+            .header(reqwest::header::RANGE, format!("bytes={}-", self.offset))
+            .header(reqwest::header::ACCEPT_ENCODING, "identity");
+        for (name, value) in &self.headers { request = request.header(name, value); }
+        let response = request.send().map_err(|error|
+            io::Error::new(io::ErrorKind::Other, format!("Не удалось восстановить аудиопоток: {error}")))?;
+        if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
+            return Err(io::Error::new(io::ErrorKind::InvalidData,
+                format!("Сервер не поддерживает безопасное продолжение Range (HTTP {})", response.status())));
+        }
+        let expected_prefix = format!("bytes {}-", self.offset);
+        let content_range = response.headers().get(reqwest::header::CONTENT_RANGE)
+            .and_then(|value| value.to_str().ok()).unwrap_or("");
+        if !content_range.starts_with(&expected_prefix) {
+            return Err(io::Error::new(io::ErrorKind::InvalidData,
+                format!("Некорректный Content-Range: ожидался {expected_prefix}, получен {content_range}")));
+        }
+        self.response = response;
+        Ok(())
+    }
+}
+
+impl Read for DirectResponseReader {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        if buffer.is_empty() { return Ok(0); }
+        loop {
+            if self.cancellation.is_cancelled() {
+                return Err(io::Error::new(io::ErrorKind::Interrupted, "Загрузка отменена"));
+            }
+            match self.response.read(buffer) {
+                Ok(0) if self.expected_bytes.is_some_and(|expected| self.offset < expected) => self.reconnect()?,
+                Ok(read) => {
+                    self.offset = self.offset.saturating_add(read as u64);
+                    if read > 0 { self.attempts = 0; }
+                    return Ok(read);
+                }
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => return Err(error),
+                Err(error) => {
+                    tracing::debug!(%error, offset = self.offset, "direct stream body interrupted; reconnecting with Range");
+                    self.reconnect()?;
+                }
+            }
+        }
+    }
 }
 
 /// A stream can start playing while its durable offline copy is still being
@@ -147,12 +228,15 @@ impl ProviderStreamSession {
         if expected_bytes.is_some_and(|size| size > MAX_AUDIO_BYTES) {
             bail!("Аудиофайл превышает ограничение 512 МБ");
         }
+        let mut response = DirectResponseReader::new(
+            client, resolved.url.clone(), resolved.headers.clone(), response,
+            expected_bytes, cancellation.clone(),
+        );
 
         // Providers/CDNs frequently label valid audio as
         // application/octet-stream. Read only a tiny prefix, identify the
         // container from its signature, then replay those bytes into the
         // normal producer so neither decoder nor offline cache loses data.
-        let mut response = response;
         let mut prefix = Vec::with_capacity(16);
         let mut probe = [0_u8; 16];
         while prefix.len() < probe.len() {
