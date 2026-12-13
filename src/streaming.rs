@@ -449,10 +449,10 @@ impl Source for StreamingSource {
         if let Some(wake) = &self.wake_reader {
             wake();
         }
-        self.buffering.store(true, Ordering::Relaxed);
         // The worker performs the actual format seek. Never wait here: Rodio
         // may call try_seek from the UI thread, and the target bytes may not
-        // have arrived from the network yet.
+        // have arrived from the network yet. The callback reports buffering
+        // while seek_pending is set; the worker owns the final buffering state.
         Ok(())
     }
 }
@@ -497,10 +497,9 @@ mod tests {
             .try_seek(Duration::from_secs(8))
             .expect("decoder worker must seek while PCM queue is full");
 
-        // The decoder is asynchronous: a successful seek acknowledges the
-        // format-reader repositioning, not that the first post-seek PCM chunk
-        // has already reached the bounded queue. Ignore temporary silence
-        // while the worker resumes decoding, but keep the wait deterministic.
+        // The request is accepted without waiting for the worker. Ignore
+        // temporary silence while it repositions the reader and resumes
+        // decoding, but keep the wait deterministic.
         let mut first_sample = None;
         for _ in 0..1_000 {
             let sample = source.next().expect("seeked stream must remain active");
