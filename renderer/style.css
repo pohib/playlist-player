@@ -1456,8 +1456,8 @@ body.has-mini .editbar { bottom: clamp(150px, calc(14px + var(--mini-h, 50px) + 
   --glass:rgba(255,255,255,.065); --stroke:rgba(238,226,234,.105);
 }
 :root[data-appearance="graphite"] .bg { background:linear-gradient(148deg,#17191d 0%,#202127 48%,#29232b 100%); }
-:root[data-appearance="graphite"] .bg::before { background:rgba(var(--b-rgb),.20); }
-:root[data-appearance="graphite"] .bg::after { background:rgba(191,133,151,.15); }
+:root[data-appearance="graphite"] .bg::before { background:rgba(145,104,126,.25); }
+:root[data-appearance="graphite"] .bg::after { background:rgba(116,96,134,.20); }
 :root[data-appearance="light"] {
   color-scheme:light;
   --bg-top:#f7f2ed; --bg-bottom:#e9e5ee;
