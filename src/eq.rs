@@ -197,6 +197,7 @@ impl EqSettings {
                 x,
                 y
             );
+            path.push(' ');
             frequency *= frequency_step;
         }
         path.push_str(" L 1000 150 L 0 150 Z");
