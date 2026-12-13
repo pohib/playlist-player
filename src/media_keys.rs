@@ -25,14 +25,10 @@ pub fn start() -> Receiver<MediaCommand> {
 
 #[cfg(windows)]
 fn start_windows_listener(sender: Sender<MediaCommand>) {
-    use windows_sys::Win32::{
-        UI::{
-            Input::KeyboardAndMouse::{
-                VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK,
-            },
-            WindowsAndMessaging::{
-                GetMessageW, RegisterHotKey, UnregisterHotKey, MSG, MOD_NOREPEAT, WM_HOTKEY,
-            },
+    use windows_sys::Win32::UI::{
+        Input::KeyboardAndMouse::{VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK},
+        WindowsAndMessaging::{
+            GetMessageW, RegisterHotKey, UnregisterHotKey, MOD_NOREPEAT, MSG, WM_HOTKEY,
         },
     };
 
@@ -48,7 +44,9 @@ fn start_windows_listener(sender: Sender<MediaCommand>) {
             for (id, key, _) in bindings {
                 // A multimedia key may already be claimed by another application.
                 // Keep the remaining keys active rather than failing the whole listener.
-                if unsafe { RegisterHotKey(std::ptr::null_mut(), id, MOD_NOREPEAT, key as u32) } != 0 {
+                if unsafe { RegisterHotKey(std::ptr::null_mut(), id, MOD_NOREPEAT, key as u32) }
+                    != 0
+                {
                     registered.push(id);
                 } else {
                     tracing::debug!(hotkey = id, "Windows multimedia key is already registered");
@@ -58,7 +56,10 @@ fn start_windows_listener(sender: Sender<MediaCommand>) {
                 tracing::warn!("Windows did not grant any global multimedia-key registrations");
                 return;
             }
-            tracing::info!(registered = registered.len(), "Windows multimedia keys enabled");
+            tracing::info!(
+                registered = registered.len(),
+                "Windows multimedia keys enabled"
+            );
 
             let mut message: MSG = unsafe { std::mem::zeroed() };
             while unsafe { GetMessageW(&mut message, std::ptr::null_mut(), 0, 0) } > 0 {
