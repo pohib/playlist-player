@@ -3005,7 +3005,9 @@ fn run_app() -> anyhow::Result<()> {
                 if let Some(error) = seek_error {
                     tracing::warn!(%error, "asynchronous audio seek failed");
                     if let Some(window) = weak.upgrade() {
-                        window.set_library_status(format!("Не удалось перемотать трек: {error}").into());
+                        window.set_library_status(
+                            format!("Не удалось перемотать трек: {error}").into(),
+                        );
                     }
                 }
                 let expired = sleep_timer_for_tick
