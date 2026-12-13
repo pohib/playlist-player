@@ -8,7 +8,12 @@ use anyhow::{bail, Context, Result};
 use reqwest::blocking::Client;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::{fs::{self, OpenOptions}, io::{Read, Write}, path::PathBuf, time::Duration};
+use std::{
+    fs::{self, OpenOptions},
+    io::{Read, Write},
+    path::PathBuf,
+    time::Duration,
+};
 
 const MAX_INSTALLER_BYTES: u64 = 64 * 1024 * 1024;
 
@@ -59,14 +64,17 @@ fn parse_release(document: &Value) -> Result<(String, String, String)> {
                 let url = asset.get("browser_download_url").and_then(Value::as_str)?;
                 let digest = asset.get("digest").and_then(Value::as_str)?;
                 (name == INSTALLER_ASSET
-                    && url.starts_with("https://github.com/pohib/playlist-player/releases/download/")
+                    && url
+                        .starts_with("https://github.com/pohib/playlist-player/releases/download/")
                     && digest.strip_prefix("sha256:").is_some_and(|value| {
                         value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
                     }))
                 .then(|| (url.to_owned(), digest[7..].to_ascii_lowercase()))
             })
         })
-        .context("The latest native release does not contain a SHA-256 verified Windows installer")?;
+        .context(
+            "The latest native release does not contain a SHA-256 verified Windows installer",
+        )?;
     Ok((release_url, installer_url.0, installer_url.1))
 }
 
@@ -76,8 +84,7 @@ pub fn download_installer(installer_url: &str, expected_sha256: &str) -> Result<
     if !installer_url.starts_with("https://github.com/pohib/playlist-player/releases/download/") {
         bail!("installer URL is outside the official repository");
     }
-    if expected_sha256.len() != 64
-        || !expected_sha256.bytes().all(|byte| byte.is_ascii_hexdigit())
+    if expected_sha256.len() != 64 || !expected_sha256.bytes().all(|byte| byte.is_ascii_hexdigit())
     {
         bail!("installer SHA-256 digest is malformed");
     }
@@ -97,11 +104,20 @@ pub fn download_installer(installer_url: &str, expected_sha256: &str) -> Result<
     let final_url = response.url();
     let host = final_url.host_str().unwrap_or_default();
     if final_url.scheme() != "https"
-        || !matches!(host, "github.com" | "release-assets.githubusercontent.com" | "objects.githubusercontent.com" | "github-releases.githubusercontent.com")
+        || !matches!(
+            host,
+            "github.com"
+                | "release-assets.githubusercontent.com"
+                | "objects.githubusercontent.com"
+                | "github-releases.githubusercontent.com"
+        )
     {
         bail!("installer download redirected to an untrusted host");
     }
-    if response.content_length().is_some_and(|length| length > MAX_INSTALLER_BYTES) {
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_INSTALLER_BYTES)
+    {
         bail!("installer exceeds the 64 MiB safety limit");
     }
 
@@ -110,22 +126,31 @@ pub fn download_installer(installer_url: &str, expected_sha256: &str) -> Result<
     let partial_path = directory.join(format!("playlist-player-update-{id}.part"));
     let installer_path = directory.join(format!("playlist-player-update-{id}.exe"));
     let result = (|| -> Result<()> {
-        let mut file = OpenOptions::new().write(true).create_new(true).open(&partial_path)
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&partial_path)
             .context("could not create temporary installer file")?;
         let mut hasher = Sha256::new();
         let mut total = 0_u64;
         let mut buffer = [0_u8; 64 * 1024];
         loop {
-            let count = response.read(&mut buffer).context("installer download was interrupted")?;
-            if count == 0 { break; }
+            let count = response
+                .read(&mut buffer)
+                .context("installer download was interrupted")?;
+            if count == 0 {
+                break;
+            }
             total += count as u64;
             if total > MAX_INSTALLER_BYTES {
                 bail!("installer exceeds the 64 MiB safety limit");
             }
             hasher.update(&buffer[..count]);
-            file.write_all(&buffer[..count]).context("could not write installer data")?;
+            file.write_all(&buffer[..count])
+                .context("could not write installer data")?;
         }
-        file.sync_all().context("could not flush downloaded installer")?;
+        file.sync_all()
+            .context("could not flush downloaded installer")?;
         let actual = format!("{:x}", hasher.finalize());
         if actual != expected_sha256.to_ascii_lowercase() {
             bail!("installer SHA-256 mismatch; the file was not launched");
@@ -224,7 +249,10 @@ mod tests {
         let (page, installer, digest) = parse_release(&release).unwrap();
         assert!(page.ends_with("pc-rust-latest"));
         assert!(installer.ends_with(INSTALLER_ASSET));
-        assert_eq!(digest, "4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7");
+        assert_eq!(
+            digest,
+            "4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7"
+        );
 
         let missing = serde_json::json!({
             "html_url": "https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest",
