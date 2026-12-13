@@ -374,7 +374,10 @@ mod tests {
         );
 
         spool.append(b"34567").unwrap();
-        assert_eq!(seek_rx.recv_timeout(Duration::from_secs(1)).unwrap(), (5, *b"56"));
+        assert_eq!(
+            seek_rx.recv_timeout(Duration::from_secs(1)).unwrap(),
+            (5, *b"56")
+        );
         worker.join().unwrap();
     }
 
