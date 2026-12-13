@@ -92,7 +92,8 @@ fn safe_path_component(value: &str) -> bool {
     !value.is_empty()
         && value != "."
         && value != ".."
-        && !value.contains(['/', '\\\\'])
+        && !value.contains('/')
+        && !value.contains('\\\\')
         && value.chars().all(|character| {
             character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.')
         })
@@ -143,13 +144,10 @@ fn import_legacy_offline_assets(
                 .get("localPath")
                 .and_then(Value::as_str)
                 .map(PathBuf::from);
-            if current_path.as_ref().is_some_and(|path| path.is_file()) {
-                // A valid native path is already authoritative. A valid legacy
-                // path is copied below so the native install becomes independent.
-                if current_path
-                    .as_ref()
-                    .is_some_and(|path| path.starts_with(native_dir))
-                {
+            if let Some(path) = current_path.as_ref().filter(|path| path.is_file()) {
+                // Never replace a valid external/local music file. Only copy a
+                // file from Electron's own playlist cache into native storage.
+                if path.starts_with(native_dir) || !path.starts_with(&legacy_playlists) {
                     continue;
                 }
             }
@@ -436,7 +434,7 @@ mod tests {
         let library = import_library_from(&legacy, &native).unwrap();
 
         assert_eq!(library[0]["id"], "../outside");
-        assert!(native.join("downloads").exists() == false);
+        assert!(!native.join("downloads").exists());
     }
 
     #[test]
