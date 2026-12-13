@@ -4,6 +4,21 @@ import http from 'http'; import fs from 'fs'; import path from 'path'; import { 
 let chromium; try { chromium = createRequire(import.meta.url)('playwright').chromium; } catch { chromium = createRequire('/opt/npm-tools/node_modules/')('playwright').chromium; }
 const root = path.dirname(fileURLToPath(import.meta.url)); const shots = process.env.SHOTS || '/tmp/shots'; fs.mkdirSync(shots, { recursive: true });
 
+// Self-contained deterministic audio fixtures; CI must not depend on files left
+// behind by a developer machine or another test job.
+fs.mkdirSync('/tmp/media', { recursive: true });
+function writeWave(file, frequency) {
+  const sampleRate = 16000, seconds = 40, samples = sampleRate * seconds, dataBytes = samples * 2;
+  const wav = Buffer.alloc(44 + dataBytes);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + dataBytes, 4); wav.write('WAVE', 8);
+  wav.write('fmt ', 12); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22); wav.writeUInt32LE(sampleRate, 24); wav.writeUInt32LE(sampleRate * 2, 28);
+  wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(dataBytes, 40);
+  for (let i = 0; i < samples; i++) wav.writeInt16LE(Math.round(Math.sin(2 * Math.PI * frequency * i / sampleRate) * 9000), 44 + i * 2);
+  fs.writeFileSync(file, wav);
+}
+writeWave('/tmp/media/a.wav', 440); writeWave('/tmp/media/b.wav', 660);
+
 const media = http.createServer((q, r) => { const f = '/tmp/media/' + path.basename(q.url); r.setHeader('Access-Control-Allow-Origin', '*'); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); }
   const s = fs.statSync(f); const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''); r.setHeader('Accept-Ranges', 'bytes'); r.setHeader('Content-Type', 'audio/wav');
   if (m) { const a = +m[1], b = m[2] ? +m[2] : s.size - 1; r.statusCode = 206; r.setHeader('Content-Range', `bytes ${a}-${b}/${s.size}`); r.setHeader('Content-Length', b - a + 1); fs.createReadStream(f, { start: a, end: b }).pipe(r); }
