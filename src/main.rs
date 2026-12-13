@@ -3017,6 +3017,13 @@ fn run_app() -> anyhow::Result<()> {
                         .map(|value| (position.as_secs_f32() / value.as_secs_f32()).clamp(0.0, 1.0))
                         .unwrap_or(0.0);
                     window.set_playback_progress(progress);
+                    window.set_playback_position_label(format_duration(position.as_secs()).into());
+                    window.set_playback_duration_label(
+                        duration
+                            .map(|value| format_duration(value.as_secs()))
+                            .unwrap_or_else(|| "—:—".to_owned())
+                            .into(),
+                    );
                     window.set_is_playing(playing);
                 }
                 if completed
