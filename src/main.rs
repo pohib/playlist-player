@@ -1067,7 +1067,11 @@ fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
             .collect::<Vec<_>>(),
     )));
     window.set_eq_band_slopes(ModelRc::new(VecModel::from(
-        settings.bands.iter().map(|band| band.slope as i32).collect::<Vec<_>>(),
+        settings
+            .bands
+            .iter()
+            .map(|band| band.slope as i32)
+            .collect::<Vec<_>>(),
     )));
     window.set_eq_band_positions(ModelRc::new(VecModel::from(
         settings.band_positions().to_vec(),
@@ -1496,7 +1500,10 @@ fn run_app() -> anyhow::Result<()> {
             let controller = player.borrow().eq_controller();
             let mut settings = controller.settings();
             if let Some(band) = settings.bands.get_mut(index as usize) {
-                if matches!(band.filter_type, EqFilterType::LowPass | EqFilterType::HighPass) {
+                if matches!(
+                    band.filter_type,
+                    EqFilterType::LowPass | EqFilterType::HighPass
+                ) {
                     band.slope = match band.slope {
                         12 => 24,
                         24 => 36,
@@ -4372,15 +4379,9 @@ mod eq_preference_migration_tests {
             output_gain_db: -2.5,
             ..EqSettings::default()
         };
-        settings.bands[4] = EqBand::with_options(
-            330.0,
-            5.5,
-            0.72,
-            EqFilterType::Notch,
-            true,
-        )
-        .with_slope(36)
-        .with_active(false);
+        settings.bands[4] = EqBand::with_options(330.0, 5.5, 0.72, EqFilterType::Notch, true)
+            .with_slope(36)
+            .with_active(false);
         let serialized = eq_settings_to_preferences(settings);
         let restored = eq_settings_from_preferences(&serialized);
         assert_eq!(restored, settings);

@@ -73,7 +73,11 @@ pub struct EqBand {
 }
 
 fn normalize_slope(slope: u8) -> u8 {
-    if matches!(slope, 12 | 24 | 36 | 48) { slope } else { 12 }
+    if matches!(slope, 12 | 24 | 36 | 48) {
+        slope
+    } else {
+        12
+    }
 }
 
 fn butterworth_stage_q(slope: u8) -> &'static [f32] {
@@ -221,7 +225,10 @@ impl EqSettings {
                     coefficients[index][0] =
                         biquad_coefficients(sample_rate, *band, EqFilterType::BandPass);
                     stage_counts[index] = 1;
-                } else if matches!(band.filter_type, EqFilterType::LowPass | EqFilterType::HighPass) {
+                } else if matches!(
+                    band.filter_type,
+                    EqFilterType::LowPass | EqFilterType::HighPass
+                ) {
                     let stages = butterworth_stage_q(band.slope);
                     stage_counts[index] = stages.len();
                     band_gains[index] = 10.0_f32.powf(band.gain_db / 20.0);
@@ -233,7 +240,8 @@ impl EqSettings {
                         );
                     }
                 } else {
-                    coefficients[index][0] = biquad_coefficients(sample_rate, *band, band.filter_type);
+                    coefficients[index][0] =
+                        biquad_coefficients(sample_rate, *band, band.filter_type);
                     stage_counts[index] = 1;
                 }
             }
@@ -298,19 +306,22 @@ impl EqSettings {
         }
 
         let mut coefficients = [IDENTITY; 4];
-        let stages = if matches!(band.filter_type, EqFilterType::LowPass | EqFilterType::HighPass) {
+        let stages = if matches!(
+            band.filter_type,
+            EqFilterType::LowPass | EqFilterType::HighPass
+        ) {
             butterworth_stage_q(band.slope)
         } else {
             &[band.q][..]
         };
         for (stage, q) in stages.iter().enumerate() {
-            coefficients[stage] = biquad_coefficients(
-                sample_rate,
-                EqBand { q: *q, ..band },
-                band.filter_type,
-            );
+            coefficients[stage] =
+                biquad_coefficients(sample_rate, EqBand { q: *q, ..band }, band.filter_type);
         }
-        let gain_db = if matches!(band.filter_type, EqFilterType::LowPass | EqFilterType::HighPass) {
+        let gain_db = if matches!(
+            band.filter_type,
+            EqFilterType::LowPass | EqFilterType::HighPass
+        ) {
             band.gain_db
         } else {
             0.0
@@ -374,7 +385,10 @@ impl EqSettings {
                     coefficients[index][0] =
                         biquad_coefficients(sample_rate, *band, EqFilterType::BandPass);
                     stage_counts[index] = 1;
-                } else if matches!(band.filter_type, EqFilterType::LowPass | EqFilterType::HighPass) {
+                } else if matches!(
+                    band.filter_type,
+                    EqFilterType::LowPass | EqFilterType::HighPass
+                ) {
                     let stages = butterworth_stage_q(band.slope);
                     stage_counts[index] = stages.len();
                     for (stage, q) in stages.iter().enumerate() {
@@ -385,7 +399,8 @@ impl EqSettings {
                         );
                     }
                 } else {
-                    coefficients[index][0] = biquad_coefficients(sample_rate, *band, band.filter_type);
+                    coefficients[index][0] =
+                        biquad_coefficients(sample_rate, *band, band.filter_type);
                     stage_counts[index] = 1;
                 }
             }
@@ -923,7 +938,10 @@ where
                     )
                     || band.gain_db.abs() >= 0.0001);
             let was_active = previous_active[..previous_count].contains(&index);
-            let slope_filter = matches!(band.filter_type, EqFilterType::LowPass | EqFilterType::HighPass);
+            let slope_filter = matches!(
+                band.filter_type,
+                EqFilterType::LowPass | EqFilterType::HighPass
+            );
             let is_solo = self.solo_band == Some(index);
             let stages = if !active {
                 0
