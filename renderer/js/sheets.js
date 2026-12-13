@@ -770,9 +770,13 @@ export function eqSheet(ctx) {
   let spectrumWidth = 0, spectrumHeight = 0, spectrumDpr = 0, spectrumGradient = null;
   let spectrumThemeA = '#ffffff', spectrumThemeB = '#ffffff';
   const refreshSpectrumSize = () => {
-    const rect = spectrumOverlay.getBoundingClientRect();
-    const d = devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect(), stackRect = graphCanvasStack.getBoundingClientRect();
+    const stackStyle = getComputedStyle(graphCanvasStack), d = devicePixelRatio || 1;
     if (!rect.width || !rect.height) { spectrumWidth = spectrumHeight = 0; return; }
+    spectrumOverlay.style.left = (rect.left - stackRect.left - (parseFloat(stackStyle.borderLeftWidth) || 0)) + 'px';
+    spectrumOverlay.style.top = (rect.top - stackRect.top - (parseFloat(stackStyle.borderTopWidth) || 0)) + 'px';
+    spectrumOverlay.style.right = 'auto'; spectrumOverlay.style.bottom = 'auto';
+    spectrumOverlay.style.width = rect.width + 'px'; spectrumOverlay.style.height = rect.height + 'px';
     spectrumDpr = d;
     spectrumWidth = Math.max(1, Math.round(rect.width * d));
     spectrumHeight = Math.max(1, Math.round(rect.height * d));
@@ -838,10 +842,15 @@ export function eqSheet(ctx) {
   const hoverContext = hoverOverlay.getContext('2d');
   let hoverWidth = 0, hoverHeight = 0, hoverDpr = 0;
   const refreshHoverOverlaySize = () => {
-    const rect = hoverOverlay.getBoundingClientRect(), graphRect = canvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
-    if (!rect.width || !rect.height || !graphRect.width || !graphRect.height) return;
-    hoverWidth = Math.max(1, Math.round(rect.width * dpr));
-    hoverHeight = Math.max(1, Math.round(rect.height * dpr));
+    const graphRect = canvas.getBoundingClientRect(), stackRect = graphCanvasStack.getBoundingClientRect();
+    const stackStyle = getComputedStyle(graphCanvasStack), dpr = devicePixelRatio || 1;
+    if (!graphRect.width || !graphRect.height) return;
+    hoverOverlay.style.left = (graphRect.left - stackRect.left - (parseFloat(stackStyle.borderLeftWidth) || 0)) + 'px';
+    hoverOverlay.style.top = (graphRect.top - stackRect.top - (parseFloat(stackStyle.borderTopWidth) || 0)) + 'px';
+    hoverOverlay.style.right = 'auto'; hoverOverlay.style.bottom = 'auto';
+    hoverOverlay.style.width = graphRect.width + 'px'; hoverOverlay.style.height = graphRect.height + 'px';
+    hoverWidth = Math.max(1, Math.round(graphRect.width * dpr));
+    hoverHeight = Math.max(1, Math.round(graphRect.height * dpr));
     hoverDpr = dpr;
     if (hoverOverlay.width !== hoverWidth || hoverOverlay.height !== hoverHeight) {
       hoverOverlay.width = hoverWidth; hoverOverlay.height = hoverHeight;
