@@ -266,7 +266,7 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("ambient_phase", SLINT)
         self.assertIn('appearance_choice == 1 ? @image-url("backgrounds/ambient-graphite.svg")', SLINT)
         graphite = (ROOT / "ui" / "backgrounds" / "ambient-graphite.svg").read_text(encoding="utf-8")
-        self.assertIn("#28252b", graphite.lower())
+        self.assertIn("#29252d", graphite.lower())
         self.assertIn("#98717f", graphite.lower())
 
 
