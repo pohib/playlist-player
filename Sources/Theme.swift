@@ -37,6 +37,23 @@ enum AccentTheme: String, CaseIterable, Identifiable {
         }
     }
 
+    func colors(for appearance: AppearanceTheme) -> (Color, Color) {
+        guard appearance != .classic else { return colors }
+        switch (appearance, self) {
+        case (.graphite, .systemDefault): (Color(red: 0.95, green: 0.47, blue: 0.66), Color(red: 0.71, green: 0.55, blue: 0.87))
+        case (.graphite, .pink): (Color(red: 1.00, green: 0.47, blue: 0.68), Color(red: 0.85, green: 0.54, blue: 0.78))
+        case (.graphite, .violet): (Color(red: 0.71, green: 0.60, blue: 1.00), Color(red: 0.56, green: 0.55, blue: 0.95))
+        case (.graphite, .blue): (Color(red: 0.47, green: 0.72, blue: 1.00), Color(red: 0.45, green: 0.85, blue: 0.91))
+        case (.graphite, .mint): (Color(red: 0.41, green: 0.84, blue: 0.71), Color(red: 0.51, green: 0.75, blue: 0.91))
+        case (.softLight, .systemDefault): (Color(red: 0.80, green: 0.28, blue: 0.48), Color(red: 0.40, green: 0.34, blue: 0.78))
+        case (.softLight, .pink): (Color(red: 0.78, green: 0.20, blue: 0.44), Color(red: 0.61, green: 0.25, blue: 0.62))
+        case (.softLight, .violet): (Color(red: 0.44, green: 0.26, blue: 0.78), Color(red: 0.30, green: 0.34, blue: 0.74))
+        case (.softLight, .blue): (Color(red: 0.16, green: 0.44, blue: 0.79), Color(red: 0.09, green: 0.54, blue: 0.69))
+        case (.softLight, .mint): (Color(red: 0.09, green: 0.53, blue: 0.42), Color(red: 0.15, green: 0.49, blue: 0.66))
+        case (.classic, _): colors
+        }
+    }
+
     var backgroundColors: (Color, Color) {
         switch self {
         case .systemDefault, .pink:
@@ -122,8 +139,8 @@ enum Theme {
         case .softLight: Color(red: 0.73, green: 0.69, blue: 0.82)
         }
     }
-    static var accentA: Color { AccentTheme.selected.colors.0 }
-    static var accentB: Color { AccentTheme.selected.colors.1 }
+    static var accentA: Color { AccentTheme.selected.colors(for: AppearanceTheme.selected).0 }
+    static var accentB: Color { AccentTheme.selected.colors(for: AppearanceTheme.selected).1 }
     static var spectrumColors: [Color] {
         [accentA.opacity(0.42), accentB.opacity(0.88), accentA]
     }

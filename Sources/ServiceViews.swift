@@ -1288,7 +1288,7 @@ struct AppSettingsView: View {
     }
 
     private func accentThemeButton(for option: AccentTheme) -> some View {
-        let colors = option.colors
+        let colors = option.colors(for: AppearanceTheme.selected)
         let isSelected = accentTheme == option.rawValue
         let swatch = LinearGradient(
             colors: [colors.0, colors.1],
