@@ -1,0 +1,160 @@
+//! Lightweight updater discovery for the rolling native Windows preview.
+//!
+//! The CI workflow moves the `pc-rust-latest` tag only after publishing both
+//! verified EXE assets. The build embeds its source commit as
+//! `RUST_BUILD_SHA`, allowing the app to compare exact source revisions.
+
+use anyhow::{bail, Context, Result};
+use reqwest::blocking::Client;
+use serde_json::Value;
+use std::time::Duration;
+
+const RELEASE_API: &str =
+    "https://api.github.com/repos/pohib/playlist-player/releases/tags/pc-rust-latest";
+const TAG_API: &str =
+    "https://api.github.com/repos/pohib/playlist-player/git/ref/tags/pc-rust-latest";
+const INSTALLER_ASSET: &str = "Playlist.Player.PC.Rust.Setup.exe";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UpdateInfo {
+    pub current_commit: String,
+    pub latest_commit: String,
+    pub release_url: String,
+    pub installer_url: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UpdateStatus {
+    UpToDate,
+    Available(UpdateInfo),
+}
+
+fn parse_tag_commit(document: &Value) -> Result<String> {
+    let sha = document
+        .get("object")
+        .and_then(|object| object.get("sha"))
+        .and_then(Value::as_str)
+        .filter(|sha| sha.len() == 40 && sha.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        .context("GitHub returned an invalid native release tag")?;
+    Ok(sha.to_ascii_lowercase())
+}
+
+fn parse_release(document: &Value) -> Result<(String, String)> {
+    let release_url = document
+        .get("html_url")
+        .and_then(Value::as_str)
+        .filter(|url| url.starts_with("https://github.com/pohib/playlist-player/releases/"))
+        .context("GitHub returned an invalid native release URL")?
+        .to_owned();
+    let installer_url = document
+        .get("assets")
+        .and_then(Value::as_array)
+        .and_then(|assets| {
+            assets.iter().find_map(|asset| {
+                let name = asset.get("name").and_then(Value::as_str)?;
+                let url = asset.get("browser_download_url").and_then(Value::as_str)?;
+                (name == INSTALLER_ASSET
+                    && url.starts_with("https://github.com/pohib/playlist-player/releases/download/"))
+                    .then(|| url.to_owned())
+            })
+        })
+        .context("The latest native release does not contain its Windows installer")?;
+    Ok((release_url, installer_url))
+}
+
+/// Compare this executable's embedded source revision with the rolling
+/// release. Network access is performed by the caller's background worker.
+pub fn check_for_updates() -> Result<UpdateStatus> {
+    let current_commit = option_env!("RUST_BUILD_SHA")
+        .filter(|sha| sha.len() == 40)
+        .map(str::to_ascii_lowercase)
+        .context("This executable has no embedded build revision; update checks require a CI build")?;
+
+    let client = Client::builder()
+        .connect_timeout(Duration::from_secs(8))
+        .timeout(Duration::from_secs(15))
+        .user_agent(concat!("PlaylistPlayerNative/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .context("could not initialize update client")?;
+
+    let tag: Value = client
+        .get(TAG_API)
+        .send()
+        .context("could not reach the native release tag")?
+        .error_for_status()
+        .context("could not read the native release tag")?
+        .json()
+        .context("native release tag response was invalid")?;
+    let latest_commit = parse_tag_commit(&tag)?;
+
+    if current_commit == latest_commit {
+        return Ok(UpdateStatus::UpToDate);
+    }
+
+    let release: Value = client
+        .get(RELEASE_API)
+        .send()
+        .context("could not reach the native release metadata")?
+        .error_for_status()
+        .context("could not read the native release metadata")?
+        .json()
+        .context("native release metadata was invalid")?;
+    let (release_url, installer_url) = parse_release(&release)?;
+    if release_url.is_empty() || installer_url.is_empty() {
+        bail!("native release is missing a verified installer asset");
+    }
+
+    Ok(UpdateStatus::Available(UpdateInfo {
+        current_commit,
+        latest_commit,
+        release_url,
+        installer_url,
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_only_a_full_git_commit_sha() {
+        let valid = serde_json::json!({"object": {"sha": "0123456789abcdef0123456789abcdef01234567"}});
+        assert_eq!(
+            parse_tag_commit(&valid).unwrap(),
+            "0123456789abcdef0123456789abcdef01234567"
+        );
+        assert!(parse_tag_commit(&serde_json::json!({"object":{"sha":"main"}})).is_err());
+    }
+
+    #[test]
+    fn release_requires_the_expected_setup_asset_and_trusted_urls() {
+        let release = serde_json::json!({
+            "html_url": "https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest",
+            "assets": [{
+                "name": INSTALLER_ASSET,
+                "browser_download_url": "https://github.com/pohib/playlist-player/releases/download/pc-rust-latest/Playlist.Player.PC.Rust.Setup.exe"
+            }]
+        });
+        let (page, installer) = parse_release(&release).unwrap();
+        assert!(page.ends_with("pc-rust-latest"));
+        assert!(installer.ends_with(INSTALLER_ASSET));
+
+        let missing = serde_json::json!({
+            "html_url": "https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest",
+            "assets": []
+        });
+        assert!(parse_release(&missing).is_err());
+    }
+
+    #[test]
+    fn rejects_release_urls_outside_the_official_repository() {
+        let release = serde_json::json!({
+            "html_url": "https://example.com/release",
+            "assets": [{
+                "name": INSTALLER_ASSET,
+                "browser_download_url": "https://example.com/setup.exe"
+            }]
+        });
+        assert!(parse_release(&release).is_err());
+    }
+}
