@@ -175,7 +175,11 @@ fn spotify_playlist_rows(
             id: playlist.id.clone().into(),
             title: playlist.title.clone().into(),
             track_count: format!("{} треков", playlist.track_count).into(),
-            cover: playlist.cover_path.as_deref().map(cached_cover_image).unwrap_or_default(),
+            cover: playlist
+                .cover_path
+                .as_deref()
+                .map(cached_cover_image)
+                .unwrap_or_default(),
             is_selected: selected.contains(&playlist.id),
         })
         .collect()
@@ -1794,7 +1798,9 @@ fn run_app() -> anyhow::Result<()> {
     });
     let pending_import = Rc::new(RefCell::new(None::<PendingImport>));
     let import_busy = Rc::new(RefCell::new(false));
-    let spotify_playlists_state = Rc::new(RefCell::new(Vec::<providers::spotify::SpotifyPlaylist>::new()));
+    let spotify_playlists_state = Rc::new(RefCell::new(
+        Vec::<providers::spotify::SpotifyPlaylist>::new(),
+    ));
     let spotify_selected_ids = Rc::new(RefCell::new(std::collections::HashSet::<String>::new()));
     let (import_tx, import_rx) =
         mpsc::channel::<(String, String, Vec<serde_json::Value>, Vec<String>)>();
@@ -3645,7 +3651,11 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         window.on_spotify_toggle_playlist(move |playlist_id| {
             let mut selected = selected.borrow_mut();
-            if !playlists.borrow().iter().any(|playlist| playlist.id == playlist_id.as_str()) {
+            if !playlists
+                .borrow()
+                .iter()
+                .any(|playlist| playlist.id == playlist_id.as_str())
+            {
                 return;
             }
             if !selected.insert(playlist_id.to_string()) {
@@ -3682,13 +3692,17 @@ fn run_app() -> anyhow::Result<()> {
             let ids = selected.borrow().iter().cloned().collect::<Vec<_>>();
             if ids.is_empty() {
                 if let Some(window) = weak.upgrade() {
-                    window.set_library_status("Выбери плейлисты Spotify для пакетного импорта".into());
+                    window.set_library_status(
+                        "Выбери плейлисты Spotify для пакетного импорта".into(),
+                    );
                 }
                 return;
             }
             *busy.borrow_mut() = true;
             if let Some(window) = weak.upgrade() {
-                window.set_library_status(format!("Импортируем {} плейлистов Spotify…", ids.len()).into());
+                window.set_library_status(
+                    format!("Импортируем {} плейлистов Spotify…", ids.len()).into(),
+                );
             }
             let tx = tx.clone();
             let spawn_result = std::thread::Builder::new()
@@ -3702,7 +3716,9 @@ fn run_app() -> anyhow::Result<()> {
             if let Err(error) = spawn_result {
                 *busy.borrow_mut() = false;
                 if let Some(window) = weak.upgrade() {
-                    window.set_library_status(format!("Не удалось запустить пакетный импорт: {error}").into());
+                    window.set_library_status(
+                        format!("Не удалось запустить пакетный импорт: {error}").into(),
+                    );
                 }
             }
         });

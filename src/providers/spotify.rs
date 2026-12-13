@@ -477,13 +477,14 @@ impl SpotifyClient {
         if tracks.is_empty() {
             bail!("В выбранных плейлистах Spotify нет доступных композиций");
         }
-        Ok((format!("Spotify · подборка ({} плейлистов)", ids.len()), tracks))
+        Ok((
+            format!("Spotify · подборка ({} плейлистов)", ids.len()),
+            tracks,
+        ))
     }
 }
 
-fn deduplicate_playlist_tracks(
-    playlists: impl IntoIterator<Item = Vec<Value>>,
-) -> Vec<Value> {
+fn deduplicate_playlist_tracks(playlists: impl IntoIterator<Item = Vec<Value>>) -> Vec<Value> {
     let mut seen = std::collections::HashSet::new();
     playlists
         .into_iter()
