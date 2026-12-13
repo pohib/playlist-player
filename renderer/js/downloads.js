@@ -13,7 +13,8 @@ export class DownloadManager {
     const selected = trackIds ? new Set(trackIds) : null;
     const todo = downloadable(p).filter((t) => !t.localPath && (!selected || selected.has(t.id))).map((t) => t.id);
     if (!todo.length) return;
-    const job = { total: todo.length, done: 0, failed: 0, current: null, cancelled: false, jobId: null, lastError: null };
+    this.lastResult = this.lastResult?.pid === pid ? null : this.lastResult;
+    const job = { total: todo.length, done: 0, failed: 0, failures: [], current: null, cancelled: false, jobId: null, lastError: null };
     this.jobs.set(pid, job); this.ev.emit('change', pid);
     (async () => {
       for (const id of todo) {
@@ -21,10 +22,14 @@ export class DownloadManager {
         const t = this.lib.playlist(pid)?.tracks.find((x) => x.id === id); if (!t) { job.done++; continue; }
         job.current = t; job.jobId = uuid(); this.ev.emit('change', pid);
         try { const r = await unwrap(window.api.download({ track: t, playlistId: pid, jobId: job.jobId })); this.lib.markDownloaded(id, pid, r.path, r.coverPath || null); }
-        catch (e) { if (!job.cancelled) { job.failed++; job.lastError = e.message; } }
+        catch (e) { if (!job.cancelled) {
+          const message = (e && e.message) || String(e);
+          job.failed++; job.lastError = message;
+          job.failures.push({ trackId: id, title: t.title || 'Без названия', artist: t.artist || 'Неизвестный исполнитель', error: message });
+        } }
         job.done++; this.ev.emit('change', pid);
       }
-      this.lastResult = { pid, failed: job.failed, error: job.lastError };
+      this.lastResult = { pid, failed: job.failed, error: job.lastError, failures: job.failures };
       this.jobs.delete(pid); this.ev.emit('change', pid); this.ev.emit('finish', pid, job);
     })();
   }
