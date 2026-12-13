@@ -11,6 +11,7 @@ use std::{
     io::{Read, Write},
     path::Path,
     sync::atomic::{AtomicBool, Ordering},
+    thread,
     time::Duration,
 };
 use uuid::Uuid;
@@ -280,6 +281,78 @@ fn get_bytes(
     get_bytes_with_range(client, url, headers, limit, None)
 }
 
+const HLS_REQUEST_ATTEMPTS: usize = 4;
+
+fn retryable_http_status(status: reqwest::StatusCode) -> bool {
+    status == reqwest::StatusCode::REQUEST_TIMEOUT
+        || status == reqwest::StatusCode::TOO_MANY_REQUESTS
+        || status.is_server_error()
+}
+
+fn retry_delay(attempt: usize) -> Duration {
+    Duration::from_millis(150_u64.saturating_mul(1_u64 << attempt.min(3)))
+}
+
+fn wait_before_retry(delay: Duration, cancelled: Option<&AtomicBool>) -> Result<()> {
+    let slice = Duration::from_millis(50);
+    let mut remaining = delay;
+    while !remaining.is_zero() {
+        if cancelled.is_some_and(|flag| flag.load(Ordering::Acquire)) {
+            bail!("Загрузка отменена");
+        }
+        let wait = remaining.min(slice);
+        thread::sleep(wait);
+        remaining = remaining.saturating_sub(wait);
+    }
+    Ok(())
+}
+
+fn send_hls_request(
+    client: &Client,
+    url: &str,
+    headers: &HashMap<String, String>,
+    byte_range: Option<ByteRange>,
+    cancelled: Option<&AtomicBool>,
+) -> Result<reqwest::blocking::Response> {
+    for attempt in 0..HLS_REQUEST_ATTEMPTS {
+        if cancelled.is_some_and(|flag| flag.load(Ordering::Acquire)) {
+            bail!("Загрузка отменена");
+        }
+        let mut request = client.get(url);
+        for (name, value) in headers {
+            request = request.header(name, value);
+        }
+        if let Some(range) = byte_range {
+            let end = range
+                .offset
+                .checked_add(range.length - 1)
+                .context("HLS byte-range end overflow")?;
+            request = request.header(
+                reqwest::header::RANGE,
+                format!("bytes={}-{}", range.offset, end),
+            );
+        }
+        match request.send() {
+            Ok(response)
+                if retryable_http_status(response.status())
+                    && attempt + 1 < HLS_REQUEST_ATTEMPTS =>
+            {
+                drop(response);
+                wait_before_retry(retry_delay(attempt), cancelled)?;
+            }
+            Ok(response) => return Ok(response),
+            Err(error)
+                if (error.is_timeout() || error.is_connect())
+                    && attempt + 1 < HLS_REQUEST_ATTEMPTS =>
+            {
+                wait_before_retry(retry_delay(attempt), cancelled)?;
+            }
+            Err(error) => return Err(error).with_context(|| format!("HLS request failed: {url}")),
+        }
+    }
+    bail!("HLS request exhausted retry attempts: {url}")
+}
+
 fn get_bytes_with_range(
     client: &Client,
     url: &str,
@@ -287,23 +360,18 @@ fn get_bytes_with_range(
     limit: usize,
     byte_range: Option<ByteRange>,
 ) -> Result<Vec<u8>> {
-    let mut request = client.get(url);
-    for (name, value) in headers {
-        request = request.header(name, value);
-    }
-    if let Some(range) = byte_range {
-        let end = range
-            .offset
-            .checked_add(range.length - 1)
-            .context("HLS byte-range end overflow")?;
-        request = request.header(
-            reqwest::header::RANGE,
-            format!("bytes={}-{}", range.offset, end),
-        );
-    }
-    let response = request
-        .send()
-        .with_context(|| format!("HLS request failed: {url}"))?;
+    get_bytes_with_range_cancellable(client, url, headers, limit, byte_range, None)
+}
+
+fn get_bytes_with_range_cancellable(
+    client: &Client,
+    url: &str,
+    headers: &HashMap<String, String>,
+    limit: usize,
+    byte_range: Option<ByteRange>,
+    cancelled: Option<&AtomicBool>,
+) -> Result<Vec<u8>> {
+    let response = send_hls_request(client, url, headers, byte_range, cancelled)?;
     if let Some(range) = byte_range {
         if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
             bail!(
@@ -669,12 +737,13 @@ where
             if segment.discontinuity {
                 demuxer.reset_transport_epoch();
             }
-            let mut bytes = get_bytes_with_range(
+            let mut bytes = get_bytes_with_range_cancellable(
                 client,
                 &segment.url,
                 headers,
                 MAX_HLS_SEGMENT_BYTES,
                 segment.byte_range,
+                Some(cancelled),
             )?;
             total_network_bytes = total_network_bytes.saturating_add(bytes.len() as u64);
             if bytes.len() > MAX_HLS_SEGMENT_BYTES {
@@ -682,7 +751,14 @@ where
             }
             if let Some(key_ref) = &segment.key {
                 if !key_cache.contains_key(&key_ref.url) {
-                    let key = get_bytes(client, &key_ref.url, headers, MAX_HLS_KEY_BYTES)?;
+                    let key = get_bytes_with_range_cancellable(
+                        client,
+                        &key_ref.url,
+                        headers,
+                        MAX_HLS_KEY_BYTES,
+                        None,
+                        Some(cancelled),
+                    )?;
                     if key.len() != 16 {
                         bail!("HLS AES-128 key must contain exactly 16 bytes");
                     }
@@ -919,6 +995,32 @@ mod tests {
         let missing_temporary = directory.path().join("missing.part");
         assert!(replace_hls_file(&missing_temporary, &destination).is_err());
         assert_eq!(fs::read(&destination).unwrap(), b"previous-complete-copy");
+    }
+
+    #[test]
+    fn hls_request_retry_policy_only_retries_transient_http_statuses() {
+        assert!(retryable_http_status(reqwest::StatusCode::REQUEST_TIMEOUT));
+        assert!(retryable_http_status(reqwest::StatusCode::TOO_MANY_REQUESTS));
+        assert!(retryable_http_status(reqwest::StatusCode::BAD_GATEWAY));
+        assert!(retryable_http_status(reqwest::StatusCode::SERVICE_UNAVAILABLE));
+        assert!(!retryable_http_status(reqwest::StatusCode::BAD_REQUEST));
+        assert!(!retryable_http_status(reqwest::StatusCode::NOT_FOUND));
+        assert!(!retryable_http_status(reqwest::StatusCode::OK));
+    }
+
+    #[test]
+    fn hls_request_retry_backoff_is_bounded_and_exponential() {
+        assert_eq!(retry_delay(0), Duration::from_millis(150));
+        assert_eq!(retry_delay(1), Duration::from_millis(300));
+        assert_eq!(retry_delay(2), Duration::from_millis(600));
+        assert_eq!(retry_delay(3), Duration::from_millis(1_200));
+        assert_eq!(retry_delay(20), Duration::from_millis(1_200));
+    }
+
+    #[test]
+    fn cancelled_hls_retry_wait_stops_without_waiting_for_full_backoff() {
+        let cancelled = AtomicBool::new(true);
+        assert!(wait_before_retry(Duration::from_secs(2), Some(&cancelled)).is_err());
     }
 
     #[test]
