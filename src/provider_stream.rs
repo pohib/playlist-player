@@ -485,6 +485,67 @@ mod tests {
     use super::*;
     use std::io::Cursor;
 
+    fn serve_direct_responses(
+        responses: Vec<&'static [u8]>,
+    ) -> (String, thread::JoinHandle<()>) {
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let handle = thread::spawn(move || {
+            for response in responses {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(2)))
+                    .unwrap();
+                let mut request = Vec::new();
+                let mut byte = [0_u8; 1];
+                while !request.ends_with(b"\\r\\n\\r\\n") {
+                    if stream.read(&mut byte).unwrap_or(0) == 0 {
+                        break;
+                    }
+                    request.push(byte[0]);
+                }
+                stream.write_all(response).unwrap();
+                let _ = stream.flush();
+            }
+        });
+        (format!("http://{address}/audio.mp3"), handle)
+    }
+
+    #[test]
+    fn direct_stream_request_retries_transient_http_status() {
+        let (url, server) = serve_direct_responses(vec![
+            b"HTTP/1.1 503 Service Unavailable\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n",
+            b"HTTP/1.1 200 OK\\r\\nContent-Length: 4\\r\\nConnection: close\\r\\n\\r\\ntest",
+        ]);
+        let response = send_direct_stream_request(
+            &reqwest::blocking::Client::new(),
+            &url,
+            &std::collections::HashMap::new(),
+            &DownloadCancellation::default(),
+        )
+        .unwrap();
+        assert_eq!(response.bytes().unwrap().as_ref(), b"test");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn direct_stream_request_does_not_retry_permanent_http_errors() {
+        let (url, server) = serve_direct_responses(vec![
+            b"HTTP/1.1 404 Not Found\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n",
+        ]);
+        let error = send_direct_stream_request(
+            &reqwest::blocking::Client::new(),
+            &url,
+            &std::collections::HashMap::new(),
+            &DownloadCancellation::default(),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("404"));
+        server.join().unwrap();
+    }
+
     #[test]
     fn detects_supported_audio_formats_from_container_signatures() {
         assert_eq!(extension_from_signature(b"ID3\x04\x00\x00"), Some("mp3"));
