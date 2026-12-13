@@ -2012,7 +2012,7 @@ private fun PlaylistPlayerApp(
                     ) {
                         if (selected != 0 || selectedPlaylistId != null) {
                             IconButton(onClick = { if (selected != 0) selected = 0 else onBackToLibrary() }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Default.ArrowBack, contentDescription = "Назад", tint = Color.White)
+                                Icon(Icons.Default.ArrowBack, contentDescription = "Назад", tint = MaterialTheme.colorScheme.onBackground)
                             }
                         } else {
                             IconButton(
@@ -2022,7 +2022,7 @@ private fun PlaylistPlayerApp(
                                     .border(1.dp, AccentColor.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
                             ) { Icon(Icons.Default.Settings, contentDescription = "Настройки", tint = AccentColor, modifier = Modifier.size(19.dp)) }
                             IconButton(onClick = { showEqualizer = true; onEqualizerVisibilityChange(true) }, modifier = Modifier.padding(vertical = 5.dp).size(36.dp)) {
-                                Icon(Icons.Default.Tune, contentDescription = "Эквалайзер", tint = Color.White, modifier = Modifier.size(21.dp))
+                                Icon(Icons.Default.Tune, contentDescription = "Эквалайзер", tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(21.dp))
                             }
                         }
                         Text(
@@ -4654,7 +4654,7 @@ private fun MiniPlayer(
                     Text(artist.ifBlank { "Локальная библиотека" }, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.62f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 }
                 HapticIconButton(hapticsEnabled = hapticsEnabled, onClick = onPrevious, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.SkipPrevious, "Предыдущий трек", tint = Color.White, modifier = Modifier.size(23.dp))
+                    Icon(Icons.Default.SkipPrevious, "Предыдущий трек", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(23.dp))
                 }
                 HapticIconButton(hapticsEnabled = hapticsEnabled, onClick = onToggle, modifier = Modifier.size(36.dp)) {
                     Box(
@@ -4666,7 +4666,7 @@ private fun MiniPlayer(
                     }
                 }
                 HapticIconButton(hapticsEnabled = hapticsEnabled, onClick = onNext, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.SkipNext, "Следующий трек", tint = Color.White, modifier = Modifier.size(23.dp))
+                    Icon(Icons.Default.SkipNext, "Следующий трек", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(23.dp))
                 }
             }
             if (spectrumEnabled) {
