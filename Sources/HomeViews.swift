@@ -43,10 +43,10 @@ struct NoticeToast: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(notice.title)
                     .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.primaryText)
                 Text(notice.text)
                     .font(.footnote)
-                    .foregroundStyle(Color.white.opacity(0.82))
+                    .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                     .lineLimit(4)
             }
@@ -166,6 +166,7 @@ struct RootView: View {
     @EnvironmentObject var library: LibraryStore
     @AppStorage("app.keepScreenAwake") private var keepScreenAwake = false
     @AppStorage("app.accentTheme") private var accentTheme = AccentTheme.systemDefault.rawValue
+    @AppStorage("app.appearanceTheme") private var appearanceTheme = AppearanceTheme.graphite.rawValue
     @State private var showPlayer = false
 
     var body: some View {
@@ -174,7 +175,9 @@ struct RootView: View {
         }
         .tint(Theme.accentA)
         .fontDesign(.rounded)
-        .animation(.easeInOut(duration: 0.24), value: accentTheme)
+         .animation(.easeInOut(duration: 0.24), value: accentTheme)
+        .animation(.easeInOut(duration: 0.34), value: appearanceTheme)
+        .preferredColorScheme(appearanceTheme == AppearanceTheme.softLight.rawValue ? .light : .dark)
         .overlay(alignment: .bottom) {
             if player.currentTrack != nil {
                 MiniPlayer { showPlayer = true }
@@ -303,12 +306,12 @@ private struct ListeningMetric: View {
             Label(title, systemImage: symbol)
                 .font(.system(size: 9, weight: .bold, design: .rounded))
                 .tracking(0.55)
-                .foregroundStyle(Color.white.opacity(0.58))
+                .foregroundStyle(Theme.secondaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(value)
                 .font(.system(size: 18, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.primaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }
@@ -357,12 +360,12 @@ private struct RecentTrackTile: View {
                     .stroke(Color.white.opacity(0.13), lineWidth: 1))
                 Text(track.title)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.primaryText)
                     .lineLimit(1)
                     .frame(width: 68, alignment: .leading)
                 Text(track.artist)
                     .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.58))
+                    .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
                     .frame(width: 68, alignment: .leading)
             }
@@ -647,7 +650,7 @@ struct PlaylistsView: View {
                 HStack {
                     Label("Недавно прослушанное", systemImage: "clock.arrow.circlepath")
                         .font(.system(.subheadline, design: .rounded, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.primaryText)
                     Spacer()
                     Text("ПОСЛЕДНИЕ 8")
                         .font(.system(size: 9, weight: .bold, design: .rounded))

@@ -64,10 +64,31 @@ enum AccentTheme: String, CaseIterable, Identifiable {
     }
 }
 
+enum AppearanceTheme: String, CaseIterable, Identifiable {
+    case graphite = "graphite"
+    case softLight = "light"
+
+    var id: String { rawValue }
+    var title: String { self == .graphite ? "Graphite Dark" : "Soft Light" }
+    var colorScheme: ColorScheme { self == .graphite ? .dark : .light }
+    static var selected: AppearanceTheme {
+        AppearanceTheme(rawValue: UserDefaults.standard.string(forKey: "app.appearanceTheme") ?? "") ?? .graphite
+    }
+}
+
 enum Theme {
-    static var bgTop: Color { AccentTheme.selected.backgroundColors.0 }
-    static var bgBottom: Color { AccentTheme.selected.backgroundColors.1 }
-    static var surface: Color { AccentTheme.selected.surfaceColor }
+    static var isLight: Bool { AppearanceTheme.selected == .softLight }
+    static var bgTop: Color {
+        isLight ? Color(red: 0.975, green: 0.953, blue: 0.929) : Color(red: 0.090, green: 0.098, blue: 0.110)
+    }
+    static var bgBottom: Color {
+        isLight ? Color(red: 0.902, green: 0.886, blue: 0.929) : Color(red: 0.155, green: 0.145, blue: 0.165)
+    }
+    static var surface: Color {
+        isLight ? Color(red: 0.985, green: 0.968, blue: 0.949) : Color(red: 0.145, green: 0.145, blue: 0.160)
+    }
+    static var primaryText: Color { isLight ? Color(red: 0.17, green: 0.15, blue: 0.18) : Color(red: 0.96, green: 0.94, blue: 0.96) }
+    static var secondaryText: Color { isLight ? Color(red: 0.39, green: 0.36, blue: 0.41) : Color(red: 0.72, green: 0.69, blue: 0.73) }
     static var accentA: Color { AccentTheme.selected.colors.0 }
     static var accentB: Color { AccentTheme.selected.colors.1 }
     static var spectrumColors: [Color] {
@@ -118,16 +139,29 @@ struct AppBackground: View {
     // Observe the persisted theme directly so the background redraws when
     // the palette changes, including when this view is used as a background.
     @AppStorage("app.accentTheme") private var accentTheme = AccentTheme.systemDefault.rawValue
+    @AppStorage("app.appearanceTheme") private var appearanceTheme = AppearanceTheme.graphite.rawValue
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var glowPhase = false
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Theme.bgTop, Theme.bgBottom], startPoint: .top, endPoint: .bottom)
-            Circle().fill(Theme.accentB.opacity(0.30))
-                .frame(width: 340, height: 340).blur(radius: 90).offset(x: -130, y: -280)
-            Circle().fill(Theme.accentA.opacity(0.18))
-                .frame(width: 320, height: 320).blur(radius: 100).offset(x: 150, y: 320)
+            LinearGradient(colors: [Theme.bgTop, Theme.bgBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Circle().fill(Theme.accentB.opacity(Theme.isLight ? 0.18 : 0.22))
+                .frame(width: 370, height: 370).blur(radius: 105)
+                .offset(x: glowPhase ? -85 : -145, y: glowPhase ? -235 : -285)
+            Circle().fill(Theme.accentA.opacity(Theme.isLight ? 0.13 : 0.16))
+                .frame(width: 350, height: 350).blur(radius: 110)
+                .offset(x: glowPhase ? 170 : 115, y: glowPhase ? 270 : 330)
+            Circle().fill(Color(red: 0.72, green: 0.59, blue: 0.67).opacity(Theme.isLight ? 0.10 : 0.055))
+                .frame(width: 260, height: 260).blur(radius: 90)
+                .offset(x: glowPhase ? 20 : -30, y: glowPhase ? 20 : -20)
         }
         .ignoresSafeArea()
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 19).repeatForever(autoreverses: true)) { glowPhase = true }
+        }
+        .animation(.easeInOut(duration: 0.42), value: appearanceTheme)
     }
 }
 
