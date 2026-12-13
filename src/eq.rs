@@ -1135,6 +1135,44 @@ mod tests {
     }
 
     #[test]
+    fn dynamic_band_slots_can_be_added_removed_and_reused() {
+        let mut settings = EqSettings::default();
+        assert_eq!(settings.active_band_count(), MAX_EQ_BANDS);
+        assert!(settings.remove_band(5));
+        assert_eq!(settings.active_band_count(), MAX_EQ_BANDS - 1);
+        assert!(!settings.bands[5].active);
+        let added = settings.add_band().unwrap();
+        assert_eq!(added, 5);
+        assert!(settings.bands[added].active);
+        assert_eq!(settings.bands[added].frequency_hz, CENTER_FREQUENCIES[5]);
+        assert_eq!(settings.bands[added].gain_db, 0.0);
+    }
+
+    #[test]
+    fn dynamic_bands_cannot_remove_the_last_active_filter() {
+        let mut settings = EqSettings::default();
+        for index in 1..MAX_EQ_BANDS {
+            assert!(settings.remove_band(index));
+        }
+        assert_eq!(settings.active_band_count(), 1);
+        assert!(!settings.remove_band(0));
+        assert_eq!(settings.active_band_count(), 1);
+        assert!(settings.add_band().is_some());
+        assert_eq!(settings.active_band_count(), 2);
+    }
+
+    #[test]
+    fn inactive_band_does_not_contribute_to_dsp_response() {
+        let mut settings = EqSettings::default();
+        settings.bands[4].gain_db = 12.0;
+        let active_response = settings.response_path(18.0);
+        settings.bands[4].active = false;
+        assert_ne!(settings.response_path(18.0), active_response);
+        settings.bands[4].active = true;
+        assert_eq!(settings.response_path(18.0), active_response);
+    }
+
+    #[test]
     fn presets_and_ab_snapshots_restore_complete_state() {
         let controller = EqController::default();
         controller.apply_preset(1);
