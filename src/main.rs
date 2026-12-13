@@ -960,7 +960,10 @@ fn eq_settings_to_preferences(settings: EqSettings) -> serde_json::Value {
 }
 
 fn eq_user_preset_names(presets: &serde_json::Value) -> Vec<String> {
-    presets.as_array().into_iter().flatten()
+    presets
+        .as_array()
+        .into_iter()
+        .flatten()
         .filter_map(|preset| preset.get("name").and_then(serde_json::Value::as_str))
         .map(str::trim)
         .filter(|name| !name.is_empty())
@@ -985,7 +988,9 @@ fn upsert_eq_user_preset(
     }
     let entries = presets.as_array_mut().expect("preset list is an array");
     let existing = entries.iter().position(|preset| {
-        preset.get("name").and_then(serde_json::Value::as_str)
+        preset
+            .get("name")
+            .and_then(serde_json::Value::as_str)
             .is_some_and(|stored| stored.eq_ignore_ascii_case(name))
     });
     if existing.is_none() && entries.len() >= 32 {
@@ -1002,11 +1007,17 @@ fn upsert_eq_user_preset(
 }
 
 fn remove_eq_user_preset(presets: &mut serde_json::Value, name: &str) -> bool {
-    let Some(entries) = presets.as_array_mut() else { return false };
+    let Some(entries) = presets.as_array_mut() else {
+        return false;
+    };
     let Some(index) = entries.iter().position(|preset| {
-        preset.get("name").and_then(serde_json::Value::as_str)
+        preset
+            .get("name")
+            .and_then(serde_json::Value::as_str)
             .is_some_and(|stored| stored.eq_ignore_ascii_case(name.trim()))
-    }) else { return false };
+    }) else {
+        return false;
+    };
     entries.remove(index);
     true
 }
@@ -1212,10 +1223,15 @@ fn run_app() -> anyhow::Result<()> {
         );
         window.set_recent_section(preferences["recentSection"].as_bool().unwrap_or(false));
         window.set_play_time_section(preferences["playTimeSection"].as_bool().unwrap_or(false));
-        let user_presets = preferences.get("eqUserPresets")
-            .filter(|value| value.is_array()).cloned().unwrap_or_else(|| json!([]));
+        let user_presets = preferences
+            .get("eqUserPresets")
+            .filter(|value| value.is_array())
+            .cloned()
+            .unwrap_or_else(|| json!([]));
         window.set_eq_user_presets_json(user_presets.to_string().into());
-        window.set_eq_user_preset_names(ModelRc::new(VecModel::from(eq_user_preset_names(&user_presets))));
+        window.set_eq_user_preset_names(ModelRc::new(VecModel::from(eq_user_preset_names(
+            &user_presets,
+        ))));
         if let Some(player) = &audio_player {
             player
                 .borrow()
@@ -1408,15 +1424,20 @@ fn run_app() -> anyhow::Result<()> {
                     return;
                 };
                 let mut presets = serde_json::from_str::<serde_json::Value>(
-                    window.get_eq_user_presets_json().as_str()
-                ).unwrap_or_else(|_| json!([]));
+                    window.get_eq_user_presets_json().as_str(),
+                )
+                .unwrap_or_else(|_| json!([]));
                 let settings = player.borrow().eq_controller().settings();
                 match upsert_eq_user_preset(&mut presets, name.as_str(), settings) {
                     Ok(()) => {
                         window.set_eq_user_presets_json(presets.to_string().into());
-                        window.set_eq_user_preset_names(ModelRc::new(VecModel::from(eq_user_preset_names(&presets))));
+                        window.set_eq_user_preset_names(ModelRc::new(VecModel::from(
+                            eq_user_preset_names(&presets),
+                        )));
                         window.invoke_preferences_changed();
-                        window.set_library_status(format!("Пресет «{}» сохранён", name.trim()).into());
+                        window.set_library_status(
+                            format!("Пресет «{}» сохранён", name.trim()).into(),
+                        );
                     }
                     Err(error) => window.set_library_status(error.into()),
                 }
@@ -1428,12 +1449,17 @@ fn run_app() -> anyhow::Result<()> {
             window.on_eq_apply_user_preset(move |name| {
                 let Some(window) = weak.upgrade() else { return };
                 let presets = serde_json::from_str::<serde_json::Value>(
-                    window.get_eq_user_presets_json().as_str()
-                ).unwrap_or_else(|_| json!([]));
-                let Some(preset) = presets.as_array().and_then(|entries| entries.iter().find(|preset| {
-                    preset.get("name").and_then(serde_json::Value::as_str)
-                        .is_some_and(|stored| stored.eq_ignore_ascii_case(name.as_str()))
-                })) else {
+                    window.get_eq_user_presets_json().as_str(),
+                )
+                .unwrap_or_else(|_| json!([]));
+                let Some(preset) = presets.as_array().and_then(|entries| {
+                    entries.iter().find(|preset| {
+                        preset
+                            .get("name")
+                            .and_then(serde_json::Value::as_str)
+                            .is_some_and(|stored| stored.eq_ignore_ascii_case(name.as_str()))
+                    })
+                }) else {
                     window.set_library_status("Пользовательский пресет не найден".into());
                     return;
                 };
@@ -1451,11 +1477,14 @@ fn run_app() -> anyhow::Result<()> {
             window.on_eq_delete_user_preset(move |name| {
                 let Some(window) = weak.upgrade() else { return };
                 let mut presets = serde_json::from_str::<serde_json::Value>(
-                    window.get_eq_user_presets_json().as_str()
-                ).unwrap_or_else(|_| json!([]));
+                    window.get_eq_user_presets_json().as_str(),
+                )
+                .unwrap_or_else(|_| json!([]));
                 if remove_eq_user_preset(&mut presets, name.as_str()) {
                     window.set_eq_user_presets_json(presets.to_string().into());
-                    window.set_eq_user_preset_names(ModelRc::new(VecModel::from(eq_user_preset_names(&presets))));
+                    window.set_eq_user_preset_names(ModelRc::new(VecModel::from(
+                        eq_user_preset_names(&presets),
+                    )));
                     window.invoke_preferences_changed();
                     window.set_library_status(format!("Пресет «{}» удалён", name).into());
                 }
@@ -4228,7 +4257,10 @@ mod eq_preference_migration_tests {
         upsert_eq_user_preset(&mut presets, "night", settings).unwrap();
         assert_eq!(presets.as_array().unwrap().len(), 1);
         assert_eq!(eq_user_preset_names(&presets), vec!["night"]);
-        assert_eq!(eq_settings_from_preferences(&presets[0]).bands[8].gain_db, -3.0);
+        assert_eq!(
+            eq_settings_from_preferences(&presets[0]).bands[8].gain_db,
+            -3.0
+        );
         assert!(remove_eq_user_preset(&mut presets, "NIGHT"));
         assert!(presets.as_array().unwrap().is_empty());
         assert!(!remove_eq_user_preset(&mut presets, "missing"));
