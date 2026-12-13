@@ -42,6 +42,9 @@ fn send_direct_stream_request(
         for (name, value) in headers {
             request = request.header(name, value);
         }
+        // Byte offsets must refer to the exact representation written to the
+        // spool; transparent content encoding would invalidate Range offsets.
+        request = request.header(reqwest::header::ACCEPT_ENCODING, "identity");
         match request.send() {
             Ok(response) if matches!(response.status().as_u16(), 408 | 429 | 500..=599) => {
                 let status = response.status();
@@ -71,6 +74,16 @@ fn send_direct_stream_request(
         }
     }
     bail!("Не удалось получить аудиопоток после {DIRECT_REQUEST_ATTEMPTS} попыток")
+}
+
+fn parse_content_range(value: &str) -> Option<(u64, u64, u64)> {
+    let value = value.strip_prefix("bytes ")?;
+    let (range, total) = value.split_once('/')?;
+    let (start, end) = range.split_once('-')?;
+    let start = start.parse().ok()?;
+    let end = end.parse().ok()?;
+    let total = total.parse().ok()?;
+    (start <= end && end < total).then_some((start, end, total))
 }
 
 struct DirectResponseReader {
@@ -152,10 +165,26 @@ impl DirectResponseReader {
             .get(reqwest::header::CONTENT_RANGE)
             .and_then(|value| value.to_str().ok())
             .unwrap_or("");
-        if !content_range.starts_with(&expected_prefix) {
-            return Err(io::Error::new(io::ErrorKind::InvalidData,
-                format!("Некорректный Content-Range: ожидался {expected_prefix}, получен {content_range}")));
+        let (start, end, total) = parse_content_range(content_range).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("Некорректный Content-Range: {content_range}"),
+            )
+        })?;
+        if start != self.offset
+            || self.expected_bytes.is_some_and(|expected| expected != total)
+            || response.content_length().is_some_and(|length| length != end - start + 1)
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "Несовпадение диапазона: offset={}, Content-Range={content_range}, Content-Length={:?}",
+                    self.offset,
+                    response.content_length()
+                ),
+            ));
         }
+        self.expected_bytes = Some(total);
         self.response = response;
         Ok(())
     }
@@ -183,9 +212,6 @@ impl Read for DirectResponseReader {
                 }
                 Ok(read) => {
                     self.offset = self.offset.saturating_add(read as u64);
-                    if read > 0 {
-                        self.attempts = 0;
-                    }
                     return Ok(read);
                 }
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => return Err(error),
@@ -637,6 +663,17 @@ mod tests {
             }
         });
         (format!("http://{address}/audio.mp3"), handle)
+    }
+
+    #[test]
+    fn parses_content_range_without_accepting_malformed_or_inconsistent_values() {
+        assert_eq!(parse_content_range("bytes 5-9/10"), Some((5, 9, 10)));
+        assert_eq!(parse_content_range("bytes 0-0/1"), Some((0, 0, 1)));
+        assert_eq!(parse_content_range("bytes 5-4/10"), None);
+        assert_eq!(parse_content_range("bytes 5-10/10"), None);
+        assert_eq!(parse_content_range("bytes 5-/10"), None);
+        assert_eq!(parse_content_range("items 5-9/10"), None);
+        assert_eq!(parse_content_range("bytes */10"), None);
     }
 
     #[test]
