@@ -349,6 +349,67 @@ mod tests {
     }
 
     #[test]
+    fn forward_seek_waits_for_the_producer_to_append_the_requested_bytes() {
+        let directory = tempfile::tempdir().unwrap();
+        let spool = GrowingSpool::create(&directory.path().join("forward-seek.part")).unwrap();
+        spool.append(b"012").unwrap();
+        let reader = spool.reader();
+        let (started_tx, started_rx) = mpsc::channel();
+        let (seek_tx, seek_rx) = mpsc::channel();
+
+        let worker = thread::spawn(move || {
+            let mut reader = reader;
+            started_tx.send(()).unwrap();
+            let position = reader.seek(SeekFrom::Start(5)).unwrap();
+            let mut bytes = [0_u8; 2];
+            reader.read_exact(&mut bytes).unwrap();
+            seek_tx.send((position, bytes)).unwrap();
+        });
+
+        started_rx.recv().unwrap();
+        thread::sleep(Duration::from_millis(20));
+        assert!(
+            seek_rx.try_recv().is_err(),
+            "forward seek must wait while the requested bytes are not available"
+        );
+
+        spool.append(b"34567").unwrap();
+        assert_eq!(seek_rx.recv_timeout(Duration::from_secs(1)).unwrap(), (5, *b"56"));
+        worker.join().unwrap();
+    }
+
+    #[test]
+    fn forward_seek_past_completed_stream_returns_instead_of_waiting_forever() {
+        let directory = tempfile::tempdir().unwrap();
+        let spool = GrowingSpool::create(&directory.path().join("completed-seek.part")).unwrap();
+        spool.append(b"audio").unwrap();
+        spool.finish().unwrap();
+
+        let mut reader = spool.reader();
+        let error = reader.seek(SeekFrom::Start(6)).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn cancellation_wakes_a_forward_seek_waiting_for_future_bytes() {
+        let directory = tempfile::tempdir().unwrap();
+        let spool = GrowingSpool::create(&directory.path().join("cancel-seek.part")).unwrap();
+        spool.append(b"abc").unwrap();
+        let reader = spool.reader();
+        let (started_tx, started_rx) = mpsc::channel();
+        let worker = thread::spawn(move || {
+            let mut reader = reader;
+            started_tx.send(()).unwrap();
+            reader.seek(SeekFrom::Start(10)).unwrap_err().kind()
+        });
+
+        started_rx.recv().unwrap();
+        thread::sleep(Duration::from_millis(20));
+        spool.cancel().unwrap();
+        assert_eq!(worker.join().unwrap(), io::ErrorKind::Interrupted);
+    }
+
+    #[test]
     fn cancellation_wakes_reader_and_prevents_further_appends() {
         let directory = tempfile::tempdir().unwrap();
         let spool = GrowingSpool::create(&directory.path().join("track.part")).unwrap();
