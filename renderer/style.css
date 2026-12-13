@@ -1501,3 +1501,24 @@ body.has-mini .editbar { bottom: clamp(150px, calc(14px + var(--mini-h, 50px) + 
 @media (prefers-reduced-motion: reduce) {
   :root[data-appearance] *, :root[data-appearance] *::before, :root[data-appearance] *::after { transition-duration:.01ms !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; }
 }
+
+
+/* Soft Light text contrast for secondary surfaces and boot/error states. */
+:root[data-appearance="light"] .metric .label { color:var(--text2); }
+:root[data-appearance="light"] .metric .v { color:var(--text); }
+:root[data-appearance="light"] .trow .ta,
+:root[data-appearance="light"] .trow.cur .ta { color:var(--text); }
+:root[data-appearance="light"] .trow.cur .dur { color:var(--text2); }
+:root[data-appearance="light"] .toast .tb span { color:var(--text2); }
+:root[data-appearance="light"] .boot-loading {
+  color:var(--text);
+  background:linear-gradient(145deg,#faf5ef,#e9e5ee);
+}
+:root[data-appearance="light"] .boot-loading strong { color:var(--text); }
+:root[data-appearance="light"] .boot-error {
+  color:var(--text);
+  background:linear-gradient(145deg,rgba(250,245,239,.97),rgba(233,229,238,.97));
+  border-color:var(--stroke);
+}
+:root[data-appearance="light"] .boot-error-message,
+:root[data-appearance="light"] .boot-error details { color:var(--text2); }
