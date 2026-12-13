@@ -1220,6 +1220,32 @@ fn run_app() -> anyhow::Result<()> {
         });
         let weak = window.as_weak();
         let eq_player = audio_player.clone();
+        window.on_eq_drag_changed(move |index, frequency, gain_db| {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            if let Some(band) = settings.bands.get_mut(index as usize) {
+                *band = EqBand::with_options(
+                    frequency,
+                    gain_db,
+                    band.q,
+                    band.filter_type,
+                    band.bypassed,
+                );
+                controller.update(settings);
+                if let Some(window) = weak.upgrade() {
+                    sync_eq_controls(&window, controller.settings());
+                }
+            }
+        });
+        let weak = window.as_weak();
+        window.on_eq_drag_finished(move || {
+            if let Some(window) = weak.upgrade() {
+                window.invoke_preferences_changed();
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
         window.on_eq_q_changed(move |index, q| {
             let Some(player) = &eq_player else { return };
             let controller = player.borrow().eq_controller();
