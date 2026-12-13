@@ -300,13 +300,17 @@ impl EqSettings {
         let Some(band) = self.bands.get(index).copied() else {
             return flat;
         };
-        if !self.enabled || !band.active || band.bypassed {
+        if !self.enabled || !band.active || band.bypassed
+            || self.solo_band.is_some_and(|solo| solo != index)
+        {
             return flat;
         }
 
         let mut coefficients = [IDENTITY; 4];
-        let stages = if matches!(
-            band.filter_type,
+        let solo = self.solo_band == Some(index);
+        let response_type = if solo { EqFilterType::BandPass } else { band.filter_type };
+        let stages = if !solo && matches!(
+            response_type,
             EqFilterType::LowPass | EqFilterType::HighPass
         ) {
             butterworth_stage_q(band.slope)
@@ -317,8 +321,8 @@ impl EqSettings {
             coefficients[stage] =
                 biquad_coefficients(sample_rate, EqBand { q: *q, ..band }, response_type);
         }
-        let gain_db = if matches!(
-            band.filter_type,
+        let gain_db = if !solo && matches!(
+            response_type,
             EqFilterType::LowPass | EqFilterType::HighPass
         ) {
             band.gain_db
@@ -1379,6 +1383,33 @@ mod tests {
         let response = settings.band_response_path(2, 18.0);
         assert_ne!(response, "M 0 150 L 1000 150");
         assert!(response.contains("L "));
+    }
+
+    #[test]
+    fn interaction_diagnostic_detects_boost_cut_cancellation_and_ignores_bypass() {
+        let mut settings = EqSettings::default();
+        settings.bands[6] = EqBand::new(800.0, 9.0, 1.0);
+        settings.bands[7] = EqBand::new(800.0, -9.0, 1.0);
+        let diagnostic = settings.interaction_diagnostic();
+        assert!(diagnostic.contains("Компенсация полос"), "{diagnostic}");
+        assert!(diagnostic.contains("dB"), "{diagnostic}");
+
+        settings.bands[7].bypassed = true;
+        let without_cut = settings.interaction_diagnostic();
+        assert!(without_cut.contains("нет") || without_cut.contains("нет заметной") || without_cut.contains("компенсации нет"), "{without_cut}");
+        assert!(without_cut.is_ascii() || without_cut.contains("Взаимодействие"));
+    }
+
+    #[test]
+    fn selected_band_response_obeys_solo_selection() {
+        let mut settings = EqSettings::default();
+        settings.bands[3] = EqBand::new(520.0, 8.0, 1.0);
+        settings.bands[8] = EqBand::new(1_200.0, -6.0, 1.0);
+        settings.solo_band = Some(3);
+        assert_ne!(settings.band_response_path(3, 18.0), "M 0 150 L 1000 150");
+        assert_eq!(settings.band_response_path(8, 18.0), "M 0 150 L 1000 150");
+        settings.enabled = false;
+        assert!(settings.interaction_diagnostic().contains("нет"));
     }
 
     #[test]
