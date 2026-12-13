@@ -2538,18 +2538,61 @@ fn run_app() -> anyhow::Result<()> {
     {
         let library = Rc::clone(&library);
         let weak = window.as_weak();
+        let data_dir = data_dir.clone();
+        let covers_dir = data_dir.join("covers");
         window.on_check_local_files(move || {
             let Some(window) = weak.upgrade() else { return };
             let report = library.borrow().local_file_report();
-            let message = if report.tracked == 0 {
-                "В библиотеке нет привязанных локальных файлов".to_owned()
-            } else {
-                format!(
-                    "Локальные файлы: {} · отсутствуют: {} · повторные ссылки: {}",
-                    report.tracked, report.missing, report.duplicate_references
-                )
+            if report.tracked == 0 || report.missing == 0 {
+                let message = if report.tracked == 0 {
+                    "В библиотеке нет привязанных локальных файлов".to_owned()
+                } else {
+                    format!(
+                        "Локальные файлы в порядке: {} · повторные ссылки: {}",
+                        report.tracked, report.duplicate_references
+                    )
+                };
+                window.set_library_status(message.into());
+                return;
+            }
+
+            let Some(folder) = rfd::FileDialog::new().set_title("Папка с восстановленными аудиофайлами").pick_folder() else {
+                window.set_library_status(
+                    format!("Отсутствуют файлы: {} · восстановление отменено", report.missing).into()
+                );
+                return;
             };
-            window.set_library_status(message.into());
+            let groups = match playlist_player_native::media::scan_folder(&folder) {
+                Ok(groups) => groups,
+                Err(error) => {
+                    window.set_library_status(format!("Не удалось просканировать папку: {error:#}").into());
+                    return;
+                }
+            };
+            let mut candidates = Vec::new();
+            let mut scan_errors = 0usize;
+            for path in groups.into_iter().flat_map(|group| group.files) {
+                match playlist_player_native::media::read_metadata(&path, &covers_dir) {
+                    Ok(meta) => candidates.push((meta.title, meta.artist, meta.path, meta.cover_path)),
+                    Err(error) => {
+                        scan_errors += 1;
+                        tracing::debug!(path = %path.display(), %error, "skipping unreadable recovery candidate");
+                    }
+                }
+            }
+            let mut model = library.borrow_mut();
+            let repaired = model.relink_missing_local_files(&candidates);
+            let remaining = model.local_file_report().missing;
+            if repaired > 0 {
+                persist(&model, &data_dir);
+                refresh_window(&window, &model, None);
+            }
+            window.set_library_status(
+                format!(
+                    "Восстановлено: {} · осталось отсутствующих: {} · неоднозначные совпадения пропущены · ошибок чтения: {}",
+                    repaired, remaining, scan_errors
+                ).into()
+            );
         });
     }
     {

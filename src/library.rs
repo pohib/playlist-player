@@ -621,6 +621,49 @@ impl Library {
         report
     }
 
+    /// Repair missing local references by exact title/artist metadata matches.
+    /// Ambiguous matches are deliberately skipped; no files are moved or deleted.
+    pub fn relink_missing_local_files(
+        &mut self,
+        candidates: &[(String, String, String, Option<String>)],
+    ) -> usize {
+        let mut by_metadata: std::collections::HashMap<String, Vec<(String, Option<String>)>> =
+            std::collections::HashMap::new();
+        for (title, artist, path, cover) in candidates {
+            let key = format!("{}|{}", title.trim().to_lowercase(), artist.trim().to_lowercase());
+            by_metadata.entry(key).or_default().push((path.clone(), cover.clone()));
+        }
+
+        let mut repaired = 0;
+        for playlist in &mut self.playlists {
+            let Some(tracks) = playlist.get_mut("tracks").and_then(Value::as_array_mut) else {
+                continue;
+            };
+            for track in tracks {
+                let Some(old_path) = track.get("localPath").and_then(Value::as_str) else {
+                    continue;
+                };
+                if old_path.trim().is_empty() || std::path::Path::new(old_path).is_file() {
+                    continue;
+                }
+                let key = format!(
+                    "{}|{}",
+                    text(track, "title").trim().to_lowercase(),
+                    text(track, "artist").trim().to_lowercase()
+                );
+                let Some(matches) = by_metadata.get(&key).filter(|matches| matches.len() == 1) else {
+                    continue;
+                };
+                track["localPath"] = json!(matches[0].0);
+                if let Some(cover) = matches[0].1.as_deref().filter(|value| !value.trim().is_empty()) {
+                    track["coverPath"] = json!(cover);
+                }
+                repaired += 1;
+            }
+        }
+        repaired
+    }
+
     pub fn create_folder_playlist(&mut self, title: &str, tracks: Vec<Value>) -> Option<String> {
         if tracks.is_empty() {
             return None;
@@ -718,6 +761,30 @@ mod tests {
         assert_eq!(report.tracked, 3);
         assert_eq!(report.missing, 1);
         assert_eq!(report.duplicate_references, 1);
+    }
+
+    #[test]
+    fn missing_local_files_are_repaired_only_when_metadata_match_is_unique() {
+        let directory = tempfile::tempdir().unwrap();
+        let recovered = directory.path().join("recovered.mp3");
+        std::fs::write(&recovered, b"audio").unwrap();
+        let mut lib = Library::new(vec![json!({
+            "id":"p1","title":"Local","tracks":[
+                {"id":"a","title":"Song","artist":"Artist","localPath":"Z:/old/song.mp3","providerId":"keep"},
+                {"id":"b","title":"Ambiguous","artist":"Artist","localPath":"Z:/old/ambiguous.mp3"}
+            ]
+        })]);
+        let candidates = vec![
+            ("Song".to_owned(), "Artist".to_owned(), recovered.to_string_lossy().into_owned(), Some("cover.jpg".to_owned())),
+            ("Ambiguous".to_owned(), "Artist".to_owned(), "one.mp3".to_owned(), None),
+            ("Ambiguous".to_owned(), "Artist".to_owned(), "two.mp3".to_owned(), None),
+        ];
+        assert_eq!(lib.relink_missing_local_files(&candidates), 1);
+        let tracks = lib.all()[0]["tracks"].as_array().unwrap();
+        assert_eq!(tracks[0]["localPath"], json!(recovered.to_string_lossy().to_string()));
+        assert_eq!(tracks[0]["coverPath"], json!("cover.jpg"));
+        assert_eq!(tracks[0]["providerId"], json!("keep"));
+        assert_eq!(tracks[1]["localPath"], json!("Z:/old/ambiguous.mp3"));
     }
 
     #[test]
