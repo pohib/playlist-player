@@ -87,9 +87,12 @@ jobs:
           }
           if (manifest.states.length < 10) throw new Error('Expected at least 10 primary UI states');
           if (manifest.files.length !== manifest.states.length * manifest.themes.length) {
-            throw new Error('Screenshot matrix has missing or duplicate captures');
+            throw new Error('Classic accent screenshot matrix has missing or duplicate captures');
           }
-          for (const file of manifest.files) {
+          if (manifest.appearances?.length !== 3 || manifest.appearanceFiles?.length !== manifest.appearanceStates?.length * manifest.appearances.length * manifest.themes.length) {
+            throw new Error('Appearance × accent screenshot matrix is incomplete');
+          }
+          for (const file of [...manifest.files, ...manifest.appearanceFiles]) {
             if (!fs.existsSync(dir + '/' + file) || fs.statSync(dir + '/' + file).size < 10_000) {
               throw new Error('Missing or suspiciously small screenshot: ' + file);
             }
@@ -98,8 +101,9 @@ jobs:
             electronSource: manifest.source,
             viewport: manifest.viewport,
             states: manifest.states,
+            appearances: manifest.appearances,
             themes: manifest.themes,
-            screenshots: manifest.files.length
+            screenshots: manifest.files.length + manifest.appearanceFiles.length
           }, null, 2));
           NODE
 
