@@ -203,6 +203,68 @@ impl EqSettings {
         path
     }
 
+    /// Build an unwrapped phase-response SVG path for the active filter chain.
+    /// Like the magnitude curve, this is evaluated only after a control change.
+    pub fn phase_response_path(&self) -> String {
+        const POINTS: usize = 192;
+        const WIDTH: f32 = 1_000.0;
+        const HEIGHT: f32 = 300.0;
+        const PI: f32 = std::f32::consts::PI;
+        let sample_rate = 48_000.0_f32;
+        let max_frequency = 20_000.0_f32.min(sample_rate * 0.49);
+        let mut coefficients = [IDENTITY; MAX_EQ_BANDS];
+        let mut active = [false; MAX_EQ_BANDS];
+        if self.enabled {
+            for (index, band) in self.bands.iter().enumerate() {
+                if band.bypassed || self.solo_band.is_some_and(|solo| solo != index) {
+                    continue;
+                }
+                if self.solo_band.is_none()
+                    && matches!(band.filter_type, EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf)
+                    && band.gain_db.abs() < 0.0001
+                {
+                    continue;
+                }
+                let filter_type = if self.solo_band == Some(index) { EqFilterType::BandPass } else { band.filter_type };
+                coefficients[index] = biquad_coefficients(sample_rate, *band, filter_type);
+                active[index] = true;
+            }
+        }
+
+        let mut path = String::with_capacity(POINTS * 22);
+        use std::fmt::Write as _;
+        let frequency_step = (max_frequency / 20.0).powf(1.0 / (POINTS - 1) as f32);
+        let mut frequency = 20.0_f32;
+        let mut previous_phase = 0.0_f32;
+        let mut unwrapped_phase = 0.0_f32;
+        for point in 0..POINTS {
+            let omega = std::f32::consts::TAU * frequency / sample_rate;
+            let (sin, cos) = omega.sin_cos();
+            let cos2 = cos * cos - sin * sin;
+            let sin2 = 2.0 * cos * sin;
+            let mut phase = 0.0_f32;
+            for index in 0..MAX_EQ_BANDS {
+                if active[index] {
+                    phase += biquad_phase(coefficients[index], cos, sin, cos2, sin2);
+                }
+            }
+            if point == 0 {
+                unwrapped_phase = phase;
+            } else {
+                let mut delta = phase - previous_phase;
+                while delta > PI { delta -= 2.0 * PI; }
+                while delta < -PI { delta += 2.0 * PI; }
+                unwrapped_phase += delta;
+            }
+            previous_phase = phase;
+            let x = point as f32 / (POINTS - 1) as f32 * WIDTH;
+            let y = HEIGHT * 0.5 - unwrapped_phase.clamp(-PI, PI) / PI * (HEIGHT * 0.43);
+            let _ = write!(path, "{} {:.2} {:.2}", if point == 0 { "M" } else { "L" }, x, y);
+            frequency *= frequency_step;
+        }
+        path
+    }
+
     pub fn reset(&mut self) {
         *self = Self::default();
     }
@@ -556,6 +618,20 @@ fn biquad_coefficients(sample_rate: f32, band: EqBand, filter_type: EqFilterType
     }
 }
 
+fn biquad_phase(
+    coefficients: Coefficients,
+    cos: f32,
+    sin: f32,
+    cos2: f32,
+    sin2: f32,
+) -> f32 {
+    let nr = coefficients.b0 + coefficients.b1 * cos + coefficients.b2 * cos2;
+    let ni = -coefficients.b1 * sin - coefficients.b2 * sin2;
+    let dr = 1.0 + coefficients.a1 * cos + coefficients.a2 * cos2;
+    let di = -coefficients.a1 * sin - coefficients.a2 * sin2;
+    ni.atan2(nr) - di.atan2(dr)
+}
+
 fn biquad_magnitude_db(
     coefficients: Coefficients,
     cos: f32,
@@ -886,6 +962,20 @@ mod tests {
         assert!(path.starts_with("M "));
         assert!(path.ends_with(" L 1000 150 L 0 150 Z"));
         assert!(path.len() > 1_000);
+    }
+
+    #[test]
+    fn phase_response_path_is_unwrapped_and_tracks_active_filters() {
+        let mut settings = EqSettings::default();
+        let flat = settings.phase_response_path();
+        assert!(flat.starts_with("M "));
+        assert!(flat.len() > 1_000);
+        settings.bands[9] = EqBand::with_options(1_200.0, 6.0, 1.2, EqFilterType::Peaking, false);
+        let shaped = settings.phase_response_path();
+        assert_ne!(flat, shaped);
+        assert!(shaped.split_whitespace().filter_map(|value| value.parse::<f32>().ok()).all(f32::is_finite));
+        settings.bands[9].bypassed = true;
+        assert_eq!(settings.phase_response_path(), flat);
     }
 
     #[test]
