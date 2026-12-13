@@ -526,7 +526,7 @@ impl TsAudioDemuxer {
     /// Reset every parser and output buffer when the HLS producer restarts at
     /// a new timeline position. Unlike a discontinuity, a seek must not retain
     /// audio extracted from the previous position.
-    fn reset_for_seek(&mut self) {
+    pub fn reset_for_seek(&mut self) {
         self.reset_transport_epoch();
         self.output.clear();
     }
