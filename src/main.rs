@@ -200,14 +200,14 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                             .and_then(serde_json::Value::as_str)
                             .map(cached_cover_image)
                             .unwrap_or_default(),
-                        is_missing: track
-                            .get("source")
-                            .and_then(serde_json::Value::as_str)
+                        is_missing: track.get("source").and_then(serde_json::Value::as_str)
                             == Some("local")
                             && track
                                 .get("localPath")
                                 .and_then(serde_json::Value::as_str)
-                                .is_some_and(|path| !path.trim().is_empty() && !Path::new(path).is_file()),
+                                .is_some_and(|path| {
+                                    !path.trim().is_empty() && !Path::new(path).is_file()
+                                }),
                     }
                 })
                 .collect::<Vec<_>>();
