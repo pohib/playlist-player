@@ -187,6 +187,8 @@ export component AppWindow inherits Window {
     in property <[float]> eq_band_gains: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
     in property <[float]> eq_band_positions: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
     in property <string> eq_response_path: "M 0 150 L 1000 150 L 0 150 Z";
+    in property <string> eq_phase_path: ""; 
+    in-out property <bool> eq_phase_visible: false;
     in property <[float]> spectrum_levels: [0.0];
     in property <[float]> spectrum_peaks: [0.0];
     in property <float> meter_pre_l: 0.0;
@@ -949,7 +951,7 @@ VerticalLayout {
                         height: 28px; spacing: 8px;
                         Rectangle { horizontal-stretch: 1; background: transparent; }
                         GlassButton { accent: root.theme_accent; label: "Спектр: после EQ"; quiet: true; }
-                        GlassButton { accent: root.theme_accent; label: "Фаза: выкл"; quiet: true; }
+                        GlassButton { accent: root.theme_accent; label: root.eq_phase_visible ? "Фаза: вкл" : "Фаза: выкл"; quiet: !root.eq_phase_visible; clicked => { root.eq_phase_visible = !root.eq_phase_visible; } }
                     }
                 }
                 eq_graph := Rectangle { height: 320px; background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 12px; clip: true;
@@ -961,6 +963,14 @@ VerticalLayout {
                         commands: root.eq_response_path;
                         fill: root.theme_accent_soft;
                         stroke: root.theme_accent;
+                        stroke-width: 2px;
+                    }
+                    if root.eq_phase_visible : Path {
+                        width: 100%; height: 100%;
+                        viewbox-width: 1000; viewbox-height: 300;
+                        commands: root.eq_phase_path;
+                        fill: transparent;
+                        stroke: #f0c779;
                         stroke-width: 2px;
                     }
                     Rectangle { x: 0px; y: parent.height * 0.53; width: 100%; height: 2px; background: root.theme_accent; opacity: 0.8; }
