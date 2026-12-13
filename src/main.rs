@@ -1085,7 +1085,7 @@ fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
             )
             .into(),
     );
-    window.set_eq_phase_path(settings.phase_response_path().into());
+    window.set_eq_phase_path(settings.phase_response_path().into());\n    window.set_eq_diagnostic_text(settings.interaction_diagnostic().into());
     window.set_eq_enabled(settings.enabled);
     window.set_eq_output_gain(settings.output_gain_db);
 }

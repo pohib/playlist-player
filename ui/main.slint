@@ -192,7 +192,7 @@ export component AppWindow inherits Window {
     in property <[float]> eq_band_positions: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
     in property <string> eq_response_path: "M 0 150 L 1000 150 L 0 150 Z";
     in property <string> eq_band_response_path: "M 0 150 L 1000 150";
-    in property <string> eq_phase_path: ""; 
+    in property <string> eq_phase_path: ""; \n    in property <string> eq_diagnostic_text: "Взаимодействие полос анализируется";
     in-out property <bool> eq_phase_visible: false;
     in property <[float]> spectrum_levels: [0.0];
     in property <[float]> spectrum_peaks: [0.0];
@@ -969,7 +969,7 @@ VerticalLayout {
                         GlassButton { accent: root.theme_accent; label: root.eq_phase_visible ? "Фаза: вкл" : "Фаза: выкл"; quiet: !root.eq_phase_visible; clicked => { root.eq_phase_visible = !root.eq_phase_visible; } }
                     }
                 }
-                eq_graph := Rectangle { height: 320px; background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 12px; clip: true;
+                Text { text: root.eq_diagnostic_text; color: root.theme_muted; font-size: 10px; wrap: word-wrap; }\n                eq_graph := Rectangle { height: 320px; background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 12px; clip: true;
                     for row in [0, 1, 2, 3, 4, 5] : Rectangle { y: row * parent.height / 6; width: 100%; height: 1px; background: #ffffff28; }
                     for col in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : Rectangle { x: col * parent.width / 10; width: 1px; height: 100%; background: #ffffff18; }
                     Path {

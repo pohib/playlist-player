@@ -315,7 +315,7 @@ impl EqSettings {
         };
         for (stage, q) in stages.iter().enumerate() {
             coefficients[stage] =
-                biquad_coefficients(sample_rate, EqBand { q: *q, ..band }, band.filter_type);
+                biquad_coefficients(sample_rate, EqBand { q: *q, ..band }, response_type);
         }
         let gain_db = if matches!(
             band.filter_type,
@@ -352,6 +352,100 @@ impl EqSettings {
             frequency *= frequency_step;
         }
         path
+    }
+
+    /// Summarize opposing EQ moves across the audible spectrum.
+    /// This diagnostic runs on the UI thread, never in the real-time audio callback.
+    pub fn interaction_diagnostic(&self) -> String {
+        const POINTS: usize = 96;
+        let sample_rate = 48_000.0_f32;
+        let max_frequency = 20_000.0_f32.min(sample_rate * 0.49);
+        let mut coefficients = [[IDENTITY; 4]; MAX_EQ_BANDS];
+        let mut stage_counts = [0_usize; MAX_EQ_BANDS];
+        let mut gains = [1.0_f32; MAX_EQ_BANDS];
+
+        if self.enabled {
+            for (index, band) in self.bands.iter().enumerate() {
+                if !band.active || band.bypassed
+                    || self.solo_band.is_some_and(|solo| solo != index) {
+                    continue;
+                }
+                if self.solo_band.is_none()
+                    && matches!(band.filter_type, EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf)
+                    && band.gain_db.abs() < 0.0001 {
+                    continue;
+                }
+                if self.solo_band == Some(index) {
+                    coefficients[index][0] = biquad_coefficients(sample_rate, *band, EqFilterType::BandPass);
+                    stage_counts[index] = 1;
+                } else if matches!(band.filter_type, EqFilterType::LowPass | EqFilterType::HighPass) {
+                    let stages = butterworth_stage_q(band.slope);
+                    stage_counts[index] = stages.len();
+                    gains[index] = 10.0_f32.powf(band.gain_db / 20.0);
+                    for (stage, q) in stages.iter().enumerate() {
+                        coefficients[index][stage] = biquad_coefficients(
+                            sample_rate, EqBand { q: *q, ..*band }, band.filter_type,
+                        );
+                    }
+                } else {
+                    coefficients[index][0] = biquad_coefficients(sample_rate, *band, band.filter_type);
+                    stage_counts[index] = 1;
+                }
+            }
+        }
+
+        let frequency_step = (max_frequency / 20.0_f32).powf(1.0 / (POINTS - 1) as f32);
+        let mut frequency = 20.0_f32;
+        let mut max_cancellation = 0.0_f32;
+        let mut cancellation_frequency = frequency;
+        let mut peak_boost = 0.0_f32;
+        let mut peak_cut = 0.0_f32;
+        let mut max_contributors = 0_usize;
+
+        for _ in 0..POINTS {
+            let omega = std::f32::consts::TAU * frequency / sample_rate;
+            let (sin, cos) = omega.sin_cos();
+            let cos2 = cos * cos - sin * sin;
+            let sin2 = 2.0 * cos * sin;
+            let mut positive = 0.0_f32;
+            let mut negative = 0.0_f32;
+            let mut contributors = 0_usize;
+            for index in 0..MAX_EQ_BANDS {
+                if stage_counts[index] == 0 { continue; }
+                let mut contribution = 0.0_f32;
+                for coefficient in coefficients[index].iter().take(stage_counts[index]) {
+                    contribution += biquad_magnitude_db(*coefficient, cos, sin, cos2, sin2);
+                }
+                contribution += 20.0 * gains[index].log10();
+                if contribution > 0.05 {
+                    positive += contribution;
+                    contributors += 1;
+                } else if contribution < -0.05 {
+                    negative += contribution;
+                    contributors += 1;
+                }
+            }
+            peak_boost = peak_boost.max(positive);
+            peak_cut = peak_cut.min(negative);
+            let cancellation = positive.min(-negative);
+            if contributors >= 2 && cancellation > max_cancellation {
+                max_cancellation = cancellation;
+                cancellation_frequency = frequency;
+            }
+            max_contributors = max_contributors.max(contributors);
+            frequency *= frequency_step;
+        }
+
+        let frequency_label = if cancellation_frequency >= 1_000.0 {
+            format!("{:.1} kHz", cancellation_frequency / 1_000.0)
+        } else {
+            format!("{:.0} Hz", cancellation_frequency)
+        };
+        if max_cancellation < 0.1 {
+            format!("Взаимодействие полос: усиление до +{peak_boost:.1} dB · срез до {peak_cut:.1} dB · заметной компенсации нет")
+        } else {
+            format!("Компенсация полос до {max_cancellation:.1} dB около {frequency_label} · одновременно влияют до {max_contributors} полос")
+        }
     }
 
     /// Build an unwrapped phase-response SVG path for the active filter chain.
