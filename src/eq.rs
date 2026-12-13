@@ -240,6 +240,54 @@ impl EqSettings {
         path
     }
 
+    /// Build the isolated magnitude response for one selected band.
+    ///
+    /// The curve uses the same coefficients as the real-time DSP, but excludes
+    /// every other band and output gain so the selected filter's contribution
+    /// can be inspected without changing the audible signal.
+    pub fn band_response_path(&self, index: usize, scale_db: f32) -> String {
+        const POINTS: usize = 192;
+        const WIDTH: f32 = 1_000.0;
+        const HEIGHT: f32 = 300.0;
+        let scale = finite_or(scale_db, 18.0).clamp(6.0, 24.0);
+        let sample_rate = 48_000.0_f32;
+        let max_frequency = 20_000.0_f32.min(sample_rate * 0.49);
+        let flat = "M 0 150 L 1000 150".to_owned();
+        let Some(band) = self.bands.get(index).copied() else {
+            return flat;
+        };
+        if !self.enabled || !band.active || band.bypassed {
+            return flat;
+        }
+
+        let coefficients = biquad_coefficients(sample_rate, band, band.filter_type);
+        let frequency_step = (max_frequency / 20.0).powf(1.0 / (POINTS - 1) as f32);
+        let mut frequency = 20.0_f32;
+        let mut path = String::with_capacity(POINTS * 24);
+        use std::fmt::Write as _;
+        for point in 0..POINTS {
+            let progress = point as f32 / (POINTS - 1) as f32;
+            let omega = std::f32::consts::TAU * frequency / sample_rate;
+            let (sin, cos) = omega.sin_cos();
+            let cos2 = cos * cos - sin * sin;
+            let sin2 = 2.0 * cos * sin;
+            let response_db =
+                biquad_magnitude_db(coefficients, cos, sin, cos2, sin2);
+            let x = progress * WIDTH;
+            let y = HEIGHT * 0.5 - response_db.clamp(-scale, scale) / scale * (HEIGHT * 0.43);
+            let _ = write!(
+                path,
+                "{} {:.2} {:.2}",
+                if point == 0 { "M" } else { "L" },
+                x,
+                y
+            );
+            path.push(' ');
+            frequency *= frequency_step;
+        }
+        path
+    }
+
     /// Build an unwrapped phase-response SVG path for the active filter chain.
     /// Like the magnitude curve, this is evaluated only after a control change.
     pub fn phase_response_path(&self) -> String {
@@ -1030,6 +1078,42 @@ mod tests {
         assert!(path.starts_with("M "));
         assert!(path.ends_with(" L 1000 150 L 0 150 Z"));
         assert!(path.len() > 1_000);
+    }
+
+    #[test]
+    fn selected_band_response_isolated_and_respects_bypass_and_master_state() {
+        let mut settings = EqSettings::default();
+        settings.bands[4] = EqBand::with_options(
+            1_200.0,
+            9.0,
+            1.1,
+            EqFilterType::Peaking,
+            false,
+        );
+        let flat = settings.band_response_path(4, 18.0);
+        assert!(flat.starts_with("M "));
+        assert!(flat.len() > 1_000);
+        assert!(flat.split_whitespace().filter_map(|v| v.parse::<f32>().ok()).all(f32::is_finite));
+
+        settings.bands[4].bypassed = true;
+        assert_eq!(settings.band_response_path(4, 18.0), "M 0 150 L 1000 150");
+        settings.bands[4].bypassed = false;
+        settings.enabled = false;
+        assert_eq!(settings.band_response_path(4, 18.0), "M 0 150 L 1000 150");
+        settings.enabled = true;
+        settings.bands[4].active = false;
+        assert_eq!(settings.band_response_path(4, 18.0), "M 0 150 L 1000 150");
+        assert_eq!(settings.band_response_path(MAX_EQ_BANDS, 18.0), "M 0 150 L 1000 150");
+    }
+
+    #[test]
+    fn selected_low_pass_band_response_is_not_hidden_by_zero_gain() {
+        let mut settings = EqSettings::default();
+        settings.bands[2] =
+            EqBand::with_options(1_000.0, 0.0, 0.707, EqFilterType::LowPass, false);
+        let response = settings.band_response_path(2, 18.0);
+        assert_ne!(response, "M 0 150 L 1000 150");
+        assert!(response.contains("L "));
     }
 
     #[test]

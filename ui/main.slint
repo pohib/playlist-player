@@ -191,6 +191,7 @@ export component AppWindow inherits Window {
     in property <[float]> eq_band_gains: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
     in property <[float]> eq_band_positions: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
     in property <string> eq_response_path: "M 0 150 L 1000 150 L 0 150 Z";
+    in property <string> eq_band_response_path: "M 0 150 L 1000 150";
     in property <string> eq_phase_path: ""; 
     in-out property <bool> eq_phase_visible: false;
     in property <[float]> spectrum_levels: [0.0];
@@ -305,6 +306,7 @@ export component AppWindow inherits Window {
     callback eq_frequency_changed(int, float);
     callback eq_drag_changed(int, float, float);
     callback eq_drag_finished();
+    callback eq_select_band(int);
     callback eq_q_changed(int, float);
     callback eq_add_band();
     callback eq_remove_band(int);
@@ -976,6 +978,15 @@ VerticalLayout {
                         stroke: root.theme_accent;
                         stroke-width: 2px;
                     }
+                    Path {
+                        width: 100%; height: 100%;
+                        viewbox-width: 1000; viewbox-height: 300;
+                        commands: root.eq_band_response_path;
+                        fill: transparent;
+                        stroke: #f0c779;
+                        stroke-width: 1.5px;
+                        opacity: 0.9;
+                    }
                     if root.eq_phase_visible : Path {
                         width: 100%; height: 100%;
                         viewbox-width: 1000; viewbox-height: 300;
@@ -1010,6 +1021,7 @@ VerticalLayout {
                                 self.drag_gain = root.eq_band_gains[self.drag_band];
                                 self.drag_changed = false;
                                 root.eq_selected_band = self.drag_band;
+                                root.eq_select_band(self.drag_band);
                             }
                             if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up && self.drag_changed) {
                                 root.eq_drag_finished();

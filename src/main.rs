@@ -1068,6 +1068,11 @@ fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
         settings.band_positions().to_vec(),
     )));
     window.set_eq_response_path(settings.response_path(window.get_eq_scale() as f32).into());
+    window.set_eq_band_response_path(
+        settings
+            .band_response_path(window.get_eq_selected_band().max(0) as usize, window.get_eq_scale() as f32)
+            .into(),
+    );
     window.set_eq_phase_path(settings.phase_response_path().into());
     window.set_eq_enabled(settings.enabled);
     window.set_eq_output_gain(settings.output_gain_db);
@@ -1316,6 +1321,19 @@ fn run_app() -> anyhow::Result<()> {
                     sync_eq_controls(&window, controller.settings());
                     window.invoke_preferences_changed();
                 }
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_select_band(move |index| {
+            let Some(player) = &eq_player else { return };
+            let settings = player.borrow().eq_controller().settings();
+            if let Some(window) = weak.upgrade() {
+                window.set_eq_band_response_path(
+                    settings
+                        .band_response_path(index.max(0) as usize, window.get_eq_scale() as f32)
+                        .into(),
+                );
             }
         });
         let weak = window.as_weak();
@@ -1611,6 +1629,11 @@ fn run_app() -> anyhow::Result<()> {
                 let scale = scale.clamp(6, 24);
                 window.set_eq_scale(scale);
                 window.set_eq_response_path(settings.response_path(scale as f32).into());
+                window.set_eq_band_response_path(
+                    settings
+                        .band_response_path(window.get_eq_selected_band().max(0) as usize, scale as f32)
+                        .into(),
+                );
             }
         });
     }
