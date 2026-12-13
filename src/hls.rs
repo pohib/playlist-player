@@ -307,50 +307,33 @@ fn wait_before_retry(delay: Duration, cancelled: Option<&AtomicBool>) -> Result<
     Ok(())
 }
 
-fn send_hls_request(
+fn send_hls_request_once(
     client: &Client,
     url: &str,
     headers: &HashMap<String, String>,
     byte_range: Option<ByteRange>,
     cancelled: Option<&AtomicBool>,
 ) -> Result<reqwest::blocking::Response> {
-    for attempt in 0..HLS_REQUEST_ATTEMPTS {
-        if cancelled.is_some_and(|flag| flag.load(Ordering::Acquire)) {
-            bail!("Загрузка отменена");
-        }
-        let mut request = client.get(url);
-        for (name, value) in headers {
-            request = request.header(name, value);
-        }
-        if let Some(range) = byte_range {
-            let end = range
-                .offset
-                .checked_add(range.length - 1)
-                .context("HLS byte-range end overflow")?;
-            request = request.header(
-                reqwest::header::RANGE,
-                format!("bytes={}-{}", range.offset, end),
-            );
-        }
-        match request.send() {
-            Ok(response)
-                if retryable_http_status(response.status())
-                    && attempt + 1 < HLS_REQUEST_ATTEMPTS =>
-            {
-                drop(response);
-                wait_before_retry(retry_delay(attempt), cancelled)?;
-            }
-            Ok(response) => return Ok(response),
-            Err(error)
-                if (error.is_timeout() || error.is_connect())
-                    && attempt + 1 < HLS_REQUEST_ATTEMPTS =>
-            {
-                wait_before_retry(retry_delay(attempt), cancelled)?;
-            }
-            Err(error) => return Err(error).with_context(|| format!("HLS request failed: {url}")),
-        }
+    if cancelled.is_some_and(|flag| flag.load(Ordering::Acquire)) {
+        bail!("Загрузка отменена");
     }
-    bail!("HLS request exhausted retry attempts: {url}")
+    let mut request = client.get(url);
+    for (name, value) in headers {
+        request = request.header(name, value);
+    }
+    if let Some(range) = byte_range {
+        let end = range
+            .offset
+            .checked_add(range.length - 1)
+            .context("HLS byte-range end overflow")?;
+        request = request.header(
+            reqwest::header::RANGE,
+            format!("bytes={}-{}", range.offset, end),
+        );
+    }
+    request
+        .send()
+        .with_context(|| format!("HLS request failed: {url}"))
 }
 
 fn get_bytes_with_range(
@@ -371,47 +354,82 @@ fn get_bytes_with_range_cancellable(
     byte_range: Option<ByteRange>,
     cancelled: Option<&AtomicBool>,
 ) -> Result<Vec<u8>> {
-    let response = send_hls_request(client, url, headers, byte_range, cancelled)?;
-    if let Some(range) = byte_range {
-        if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
-            bail!(
-                "HLS byte-range request returned HTTP {}; expected 206 Partial Content",
-                response.status()
-            );
+    for attempt in 0..HLS_REQUEST_ATTEMPTS {
+        if cancelled.is_some_and(|flag| flag.load(Ordering::Acquire)) {
+            bail!("Загрузка отменена");
         }
-        let end = range
-            .offset
-            .checked_add(range.length - 1)
-            .context("HLS byte-range end overflow")?;
-        let expected_prefix = format!("bytes {}-{}/", range.offset, end);
-        let content_range = response
-            .headers()
-            .get(reqwest::header::CONTENT_RANGE)
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or_default();
-        if !content_range.starts_with(&expected_prefix) {
-            bail!("HLS byte-range response has an unexpected Content-Range: {content_range}");
+        let response = match send_hls_request_once(client, url, headers, byte_range, cancelled) {
+            Ok(response) if retryable_http_status(response.status()) => {
+                if attempt + 1 == HLS_REQUEST_ATTEMPTS {
+                    bail!("HLS HTTP {} after {} attempts", response.status(), HLS_REQUEST_ATTEMPTS);
+                }
+                drop(response);
+                wait_before_retry(retry_delay(attempt), cancelled)?;
+                continue;
+            }
+            Ok(response) => response,
+            Err(error) if attempt + 1 < HLS_REQUEST_ATTEMPTS => {
+                wait_before_retry(retry_delay(attempt), cancelled)?;
+                tracing::debug!(%error, attempt = attempt + 1, "retrying HLS request");
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+
+        if let Some(range) = byte_range {
+            if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
+                bail!(
+                    "HLS byte-range request returned HTTP {}; expected 206 Partial Content",
+                    response.status()
+                );
+            }
+            let end = range
+                .offset
+                .checked_add(range.length - 1)
+                .context("HLS byte-range end overflow")?;
+            let expected_prefix = format!("bytes {}-{}/", range.offset, end);
+            let content_range = response
+                .headers()
+                .get(reqwest::header::CONTENT_RANGE)
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or_default();
+            if !content_range.starts_with(&expected_prefix) {
+                bail!("HLS byte-range response has an unexpected Content-Range: {content_range}");
+            }
+        } else if !response.status().is_success() {
+            bail!("HLS HTTP {}", response.status());
         }
-    } else if !response.status().is_success() {
-        bail!("HLS HTTP {}", response.status());
-    }
-    if response
-        .content_length()
-        .is_some_and(|length| length > limit as u64)
-    {
-        bail!("HLS resource exceeds its {limit}-byte safety limit");
-    }
-    let bytes = read_limited(response, limit)?;
-    if let Some(range) = byte_range {
-        if bytes.len() as u64 != range.length {
-            bail!(
-                "HLS byte-range response length mismatch: expected {}, received {}",
-                range.length,
-                bytes.len()
-            );
+        if response
+            .content_length()
+            .is_some_and(|length| length > limit as u64)
+        {
+            bail!("HLS resource exceeds its {limit}-byte safety limit");
+        }
+
+        match read_limited(response, limit) {
+            Ok(bytes) => {
+                if let Some(range) = byte_range {
+                    if bytes.len() as u64 != range.length {
+                        bail!(
+                            "HLS byte-range response length mismatch: expected {}, received {}",
+                            range.length,
+                            bytes.len()
+                        );
+                    }
+                }
+                return Ok(bytes);
+            }
+            Err(error)
+                if attempt + 1 < HLS_REQUEST_ATTEMPTS
+                    && !error.to_string().contains("exceeds its") =>
+            {
+                tracing::debug!(%error, attempt = attempt + 1, "retrying interrupted HLS response body");
+                wait_before_retry(retry_delay(attempt), cancelled)?;
+            }
+            Err(error) => return Err(error),
         }
     }
-    Ok(bytes)
+    bail!("HLS request exhausted retry attempts: {url}")
 }
 
 fn load_media(
