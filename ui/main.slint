@@ -1342,7 +1342,12 @@ VerticalLayout {
                         HorizontalLayout { alignment: center; spacing: 18px;
                             IconButton { icon_image: @image-url("icons/back.svg"); quiet: true; clicked => { root.previous_track(); } }
                             Rectangle { width: 58px; height: 58px; background: root.theme_accent; border-width: 1px; border-color: #ffffff55; border-radius: 99px;
-                                Image { source: @image-url("icons/play.svg"); width: 22px; height: 22px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
+                                if !root.is_playing : Image { source: @image-url("icons/play.svg"); width: 22px; height: 22px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
+                                if root.is_playing : HorizontalLayout {
+                                    alignment: center; spacing: 5px;
+                                    Rectangle { width: 5px; height: 20px; background: #fffaff; border-radius: 2px; }
+                                    Rectangle { width: 5px; height: 20px; background: #fffaff; border-radius: 2px; }
+                                }
                                 TouchArea { width: 100%; height: 100%; clicked => { root.toggle_playback(); } }
                             }
                             IconButton { icon_image: @image-url("icons/up.svg"); quiet: true; clicked => { root.next_track(); } }
