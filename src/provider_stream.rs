@@ -119,74 +119,94 @@ impl DirectResponseReader {
     }
 
     fn reconnect(&mut self) -> io::Result<()> {
-        if self.attempts >= DIRECT_REQUEST_ATTEMPTS {
-            return Err(io::Error::new(
-                io::ErrorKind::UnexpectedEof,
-                "Исчерпаны попытки восстановления аудиопотока",
-            ));
-        }
-        let delay = Duration::from_millis(150_u64.saturating_mul(1_u64 << self.attempts.min(3)));
-        let mut remaining = delay;
-        while !remaining.is_zero() {
-            if self.cancellation.is_cancelled() {
+        let mut last_error = None;
+        while self.attempts < DIRECT_REQUEST_ATTEMPTS {
+            let delay = Duration::from_millis(
+                150_u64.saturating_mul(1_u64 << self.attempts.min(3)),
+            );
+            let mut remaining = delay;
+            while !remaining.is_zero() {
+                if self.cancellation.is_cancelled() {
+                    return Err(io::Error::new(
+                        io::ErrorKind::Interrupted,
+                        "Загрузка отменена",
+                    ));
+                }
+                let slice = remaining.min(Duration::from_millis(25));
+                thread::sleep(slice);
+                remaining = remaining.saturating_sub(slice);
+            }
+            self.attempts += 1;
+            let mut request = self
+                .client
+                .get(&self.url)
+                .header(reqwest::header::RANGE, format!("bytes={}-", self.offset))
+                .header(reqwest::header::ACCEPT_ENCODING, "identity");
+            for (name, value) in &self.headers {
+                request = request.header(name, value);
+            }
+            let response = match request.send() {
+                Ok(response) => response,
+                Err(error) => {
+                    tracing::debug!(%error, attempt = self.attempts, "direct range recovery request failed");
+                    last_error = Some(io::Error::other(format!(
+                        "Не удалось восстановить аудиопоток: {error}"
+                    )));
+                    continue;
+                }
+            };
+            if matches!(response.status().as_u16(), 408 | 429 | 500..=599) {
+                last_error = Some(io::Error::other(format!(
+                    "Источник временно недоступен при восстановлении потока (HTTP {})",
+                    response.status()
+                )));
+                continue;
+            }
+            if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
                 return Err(io::Error::new(
-                    io::ErrorKind::Interrupted,
-                    "Загрузка отменена",
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "Сервер не поддерживает безопасное продолжение Range (HTTP {})",
+                        response.status()
+                    ),
                 ));
             }
-            let slice = remaining.min(Duration::from_millis(25));
-            thread::sleep(slice);
-            remaining = remaining.saturating_sub(slice);
+            let content_range = response
+                .headers()
+                .get(reqwest::header::CONTENT_RANGE)
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or("");
+            let (start, end, total) = parse_content_range(content_range).ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("Некорректный Content-Range: {content_range}"),
+                )
+            })?;
+            if start != self.offset
+                || self.expected_bytes.is_some_and(|expected| expected != total)
+                || response
+                    .content_length()
+                    .is_some_and(|length| length != end - start + 1)
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "Несовпадение диапазона: offset={}, Content-Range={content_range}, Content-Length={:?}",
+                        self.offset,
+                        response.content_length()
+                    ),
+                ));
+            }
+            self.expected_bytes = Some(total);
+            self.response = response;
+            return Ok(());
         }
-        self.attempts += 1;
-        let mut request = self
-            .client
-            .get(&self.url)
-            .header(reqwest::header::RANGE, format!("bytes={}-", self.offset))
-            .header(reqwest::header::ACCEPT_ENCODING, "identity");
-        for (name, value) in &self.headers {
-            request = request.header(name, value);
-        }
-        let response = request.send().map_err(|error| {
-            io::Error::other(format!("Не удалось восстановить аудиопоток: {error}"))
-        })?;
-        if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "Сервер не поддерживает безопасное продолжение Range (HTTP {})",
-                    response.status()
-                ),
-            ));
-        }
-        let expected_prefix = format!("bytes {}-", self.offset);
-        let content_range = response
-            .headers()
-            .get(reqwest::header::CONTENT_RANGE)
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or("");
-        let (start, end, total) = parse_content_range(content_range).ok_or_else(|| {
+        Err(last_error.unwrap_or_else(|| {
             io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("Некорректный Content-Range: {content_range}"),
+                io::ErrorKind::UnexpectedEof,
+                "Исчерпаны попытки восстановления аудиопотока",
             )
-        })?;
-        if start != self.offset
-            || self.expected_bytes.is_some_and(|expected| expected != total)
-            || response.content_length().is_some_and(|length| length != end - start + 1)
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "Несовпадение диапазона: offset={}, Content-Range={content_range}, Content-Length={:?}",
-                    self.offset,
-                    response.content_length()
-                ),
-            ));
-        }
-        self.expected_bytes = Some(total);
-        self.response = response;
-        Ok(())
+        }))
     }
 }
 
@@ -720,18 +740,23 @@ mod tests {
             let (mut second, _) = listener.accept().unwrap();
             let mut request = Vec::new();
             while !request.ends_with(b"\r\n\r\n") {
-                if second.read(&mut byte).unwrap_or(0) == 0 {
-                    break;
-                }
+                if second.read(&mut byte).unwrap_or(0) == 0 { break; }
+                request.push(byte[0]);
+            }
+            assert!(String::from_utf8_lossy(&request).to_ascii_lowercase().contains("range: bytes=5-"));
+            second.write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+            let _ = second.flush();
+
+            let (mut third, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            while !request.ends_with(b"\r\n\r\n") {
+                if third.read(&mut byte).unwrap_or(0) == 0 { break; }
                 request.push(byte[0]);
             }
             let request = String::from_utf8_lossy(&request).to_ascii_lowercase();
-            assert!(
-                request.contains("range: bytes=5-"),
-                "unexpected request: {request}"
-            );
-            second.write_all(b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 5-9/10\r\nContent-Length: 5\r\nConnection: close\r\n\r\nfghij").unwrap();
-            let _ = second.flush();
+            assert!(request.contains("range: bytes=5-"), "unexpected request: {request}");
+            third.write_all(b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 5-9/10\r\nContent-Length: 5\r\nConnection: close\r\n\r\nfghij").unwrap();
+            let _ = third.flush();
         });
         let url = format!("http://{address}/audio.mp3");
         let client = reqwest::blocking::Client::new();
