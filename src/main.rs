@@ -1056,6 +1056,7 @@ fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
             .map(|band| band.active)
             .collect::<Vec<_>>(),
     )));
+    window.set_eq_active_band_count(settings.active_band_count() as i32);
     window.set_eq_band_types(ModelRc::new(VecModel::from(
         settings
             .bands
