@@ -7,7 +7,10 @@
 use anyhow::{bail, Context, Result};
 use reqwest::blocking::Client;
 use serde_json::Value;
-use std::time::Duration;
+use sha2::{Digest, Sha256};
+use std::{fs::{self, OpenOptions}, io::{Read, Write}, path::PathBuf, time::Duration};
+
+const MAX_INSTALLER_BYTES: u64 = 64 * 1024 * 1024;
 
 const RELEASE_API: &str =
     "https://api.github.com/repos/pohib/playlist-player/releases/tags/pc-rust-latest";
@@ -21,6 +24,7 @@ pub struct UpdateInfo {
     pub latest_commit: String,
     pub release_url: String,
     pub installer_url: String,
+    pub installer_sha256: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,7 +43,7 @@ fn parse_tag_commit(document: &Value) -> Result<String> {
     Ok(sha.to_ascii_lowercase())
 }
 
-fn parse_release(document: &Value) -> Result<(String, String)> {
+fn parse_release(document: &Value) -> Result<(String, String, String)> {
     let release_url = document
         .get("html_url")
         .and_then(Value::as_str)
@@ -53,14 +57,82 @@ fn parse_release(document: &Value) -> Result<(String, String)> {
             assets.iter().find_map(|asset| {
                 let name = asset.get("name").and_then(Value::as_str)?;
                 let url = asset.get("browser_download_url").and_then(Value::as_str)?;
+                let digest = asset.get("digest").and_then(Value::as_str)?;
                 (name == INSTALLER_ASSET
-                    && url
-                        .starts_with("https://github.com/pohib/playlist-player/releases/download/"))
-                .then(|| url.to_owned())
+                    && url.starts_with("https://github.com/pohib/playlist-player/releases/download/")
+                    && digest.strip_prefix("sha256:").is_some_and(|value| {
+                        value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+                    }))
+                .then(|| (url.to_owned(), digest[7..].to_ascii_lowercase()))
             })
         })
-        .context("The latest native release does not contain its Windows installer")?;
-    Ok((release_url, installer_url))
+        .context("The latest native release does not contain a SHA-256 verified Windows installer")?;
+    Ok((release_url, installer_url.0, installer_url.1))
+}
+
+/// Download the installer to a unique temporary file and verify GitHub's
+/// release-asset SHA-256 digest before making it executable.
+pub fn download_installer(info: &UpdateInfo) -> Result<PathBuf> {
+    let client = Client::builder()
+        .connect_timeout(Duration::from_secs(8))
+        .timeout(Duration::from_secs(180))
+        .user_agent(concat!("PlaylistPlayerNative/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .context("could not initialize installer download client")?;
+    let mut response = client
+        .get(&info.installer_url)
+        .send()
+        .context("could not download the native installer")?
+        .error_for_status()
+        .context("native installer download failed")?;
+
+    let final_url = response.url();
+    let host = final_url.host_str().unwrap_or_default();
+    if final_url.scheme() != "https"
+        || !matches!(host, "github.com" | "release-assets.githubusercontent.com")
+    {
+        bail!("installer download redirected to an untrusted host");
+    }
+    if response.content_length().is_some_and(|length| length > MAX_INSTALLER_BYTES) {
+        bail!("installer exceeds the 64 MiB safety limit");
+    }
+
+    let id = uuid::Uuid::new_v4();
+    let directory = std::env::temp_dir();
+    let partial_path = directory.join(format!("playlist-player-update-{id}.part"));
+    let installer_path = directory.join(format!("playlist-player-update-{id}.exe"));
+    let result = (|| -> Result<()> {
+        let mut file = OpenOptions::new().write(true).create_new(true).open(&partial_path)
+            .context("could not create temporary installer file")?;
+        let mut hasher = Sha256::new();
+        let mut total = 0_u64;
+        let mut buffer = [0_u8; 64 * 1024];
+        loop {
+            let count = response.read(&mut buffer).context("installer download was interrupted")?;
+            if count == 0 { break; }
+            total += count as u64;
+            if total > MAX_INSTALLER_BYTES {
+                bail!("installer exceeds the 64 MiB safety limit");
+            }
+            hasher.update(&buffer[..count]);
+            file.write_all(&buffer[..count]).context("could not write installer data")?;
+        }
+        file.sync_all().context("could not flush downloaded installer")?;
+        let actual = format!("{:x}", hasher.finalize());
+        if actual != info.installer_sha256.to_ascii_lowercase() {
+            bail!("installer SHA-256 mismatch; the file was not launched");
+        }
+        drop(file);
+        fs::rename(&partial_path, &installer_path)
+            .context("could not finalize verified installer file")?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&partial_path);
+        let _ = fs::remove_file(&installer_path);
+    }
+    result?;
+    Ok(installer_path)
 }
 
 /// Compare this executable's embedded source revision with the rolling
@@ -102,7 +174,7 @@ pub fn check_for_updates() -> Result<UpdateStatus> {
         .context("could not read the native release metadata")?
         .json()
         .context("native release metadata was invalid")?;
-    let (release_url, installer_url) = parse_release(&release)?;
+    let (release_url, installer_url, installer_sha256) = parse_release(&release)?;
     if release_url.is_empty() || installer_url.is_empty() {
         bail!("native release is missing a verified installer asset");
     }
@@ -112,6 +184,7 @@ pub fn check_for_updates() -> Result<UpdateStatus> {
         latest_commit,
         release_url,
         installer_url,
+        installer_sha256,
     }))
 }
 
@@ -136,7 +209,8 @@ mod tests {
             "html_url": "https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest",
             "assets": [{
                 "name": INSTALLER_ASSET,
-                "browser_download_url": "https://github.com/pohib/playlist-player/releases/download/pc-rust-latest/Playlist.Player.PC.Rust.Setup.exe"
+                "browser_download_url": "https://github.com/pohib/playlist-player/releases/download/pc-rust-latest/Playlist.Player.PC.Rust.Setup.exe",
+                "digest": "sha256:4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7"
             }]
         });
         let (page, installer) = parse_release(&release).unwrap();
@@ -156,7 +230,8 @@ mod tests {
             "html_url": "https://example.com/release",
             "assets": [{
                 "name": INSTALLER_ASSET,
-                "browser_download_url": "https://example.com/setup.exe"
+                "browser_download_url": "https://example.com/setup.exe",
+                "digest": "sha256:4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7"
             }]
         });
         assert!(parse_release(&release).is_err());
