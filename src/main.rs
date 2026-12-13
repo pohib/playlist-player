@@ -538,7 +538,7 @@ impl WindowsMediaSession {
     }
 
     fn dispatch_events(&self, window: &AppWindow) {
-        use souvlaki::{MediaControlEvent, SeekDirection};
+        use souvlaki::MediaControlEvent;
 
         while let Ok(event) = self.events.try_recv() {
             match event {
@@ -3188,7 +3188,7 @@ fn run_app() -> anyhow::Result<()> {
                     }
                 }
 
-                if let Some(media_session) = session.borrow().as_ref() {
+                if let Some(media_session) = session.borrow_mut().as_mut() {
                     media_session.dispatch_events(&window);
                     media_session.update(&window, &library_for_media.borrow());
                 } else if let Some(receiver) = fallback.borrow().as_ref() {
