@@ -26,6 +26,53 @@ const MAX_AUDIO_BYTES: u64 = 512 * 1024 * 1024;
 const MIN_AUDIO_BYTES: u64 = 4 * 1024;
 const CHUNK_BYTES: usize = 64 * 1024;
 
+const DIRECT_REQUEST_ATTEMPTS: usize = 4;
+
+fn send_direct_stream_request(
+    client: &reqwest::blocking::Client,
+    url: &str,
+    headers: &std::collections::HashMap<String, String>,
+    cancellation: &DownloadCancellation,
+) -> Result<reqwest::blocking::Response> {
+    for attempt in 0..DIRECT_REQUEST_ATTEMPTS {
+        if cancellation.is_cancelled() {
+            bail!("Загрузка отменена");
+        }
+        let mut request = client.get(url);
+        for (name, value) in headers {
+            request = request.header(name, value);
+        }
+        match request.send() {
+            Ok(response) if matches!(response.status().as_u16(), 408 | 429 | 500..=599) => {
+                let status = response.status();
+                drop(response);
+                if attempt + 1 == DIRECT_REQUEST_ATTEMPTS {
+                    bail!("Источник вернул HTTP {status} после {DIRECT_REQUEST_ATTEMPTS} попыток");
+                }
+            }
+            Ok(response) if response.status().is_success() => return Ok(response),
+            Ok(response) => bail!("Источник вернул HTTP {}", response.status()),
+            Err(error) if attempt + 1 == DIRECT_REQUEST_ATTEMPTS => {
+                return Err(error).context("Не удалось получить аудиопоток");
+            }
+            Err(error) => {
+                tracing::debug!(%error, attempt = attempt + 1, "retrying direct audio request");
+            }
+        }
+        let delay = Duration::from_millis(150_u64.saturating_mul(1_u64 << attempt.min(3)));
+        let mut remaining = delay;
+        while !remaining.is_zero() {
+            if cancellation.is_cancelled() {
+                bail!("Загрузка отменена");
+            }
+            let slice = remaining.min(Duration::from_millis(25));
+            thread::sleep(slice);
+            remaining = remaining.saturating_sub(slice);
+        }
+    }
+    bail!("Не удалось получить аудиопоток после {DIRECT_REQUEST_ATTEMPTS} попыток")
+}
+
 /// A stream can start playing while its durable offline copy is still being
 /// written. Completion is reported independently from the audio source.
 pub struct ProviderStreamSession {
@@ -84,14 +131,12 @@ impl ProviderStreamSession {
         }
 
         let client = download::http_client()?;
-        let mut request = client.get(&resolved.url);
-        for (name, value) in &resolved.headers {
-            request = request.header(name, value);
-        }
-        let response = request.send().context("Не удалось получить аудиопоток")?;
-        if !response.status().is_success() {
-            bail!("Источник вернул HTTP {}", response.status());
-        }
+        let response = send_direct_stream_request(
+            &client,
+            &resolved.url,
+            &resolved.headers,
+            &cancellation,
+        )?;
         let content_type = response
             .headers()
             .get(reqwest::header::CONTENT_TYPE)
