@@ -71,6 +71,8 @@ const page = await browser.newPage({ viewport: { width: 1240, height: 820 } });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
 await page.addInitScript((mport) => {
+  localStorage.setItem('app.spectrum.playlist.enabled', 'true');
+  localStorage.setItem('app.spectrum.mini.enabled', 'true');
   const kv = {}; const ok = (v) => Promise.resolve({ ok: true, v }); const fail = (e) => Promise.resolve({ ok: false, error: e });
   const mk = (i, src) => ({ source: src, artist: ['Zivert', 'Басты', 'Anna Asti', 'Мот'][i % 4], title: `Трек номер ${i + 1}`, duration: 200 + i, vkAudioId: src === 'vk' ? `-1_${i}_aa_bb` : undefined, ymId: src === 'yandex' ? String(i) : undefined });
   window.__calls = [];
@@ -92,7 +94,7 @@ await page.goto('file://' + path.join(root, '../renderer/index.html')); await pa
 console.log('Пустое состояние'); ok(await page.locator('.empty h2').count() === 1, 'экран приветствия показан'); await page.screenshot({ path: shots + '/01-empty.png' }); await captureThemeMatrix('01-empty');
 
 console.log('Импорт по ссылке (Ctrl+L)'); await page.keyboard.press('Control+l'); await page.waitForSelector('.sheet textarea'); ok((await page.inputValue('.sheet textarea')).includes('vk.ru'), 'ссылка подставлена из буфера');
-await page.click('.sheet .btn.grad'); await page.waitForSelector('.pl-head h1'); ok(await page.textContent('.pl-head h1') === 'Тестовый VK', 'открылся импортированный плейлист'); ok(await page.locator('.trow').count() === 12, '12 треков в списке'); ok(await page.locator('.trow canvas.spec').count() === 0, 'спектр не создаётся в строках, пока нет текущего трека'); ok(await page.evaluate(() => getComputedStyle(document.querySelector('.pl-head')).justifyContent) === 'center', 'заголовок плейлиста центрирован');
+await page.click('.sheet .btn.grad'); await page.waitForSelector('.pl-head h1'); ok(await page.textContent('.pl-head h1') === 'Тестовый VK', 'открылся импортированный плейлист'); ok(await page.locator('.trow').count() === 12, '12 треков в списке'); ok(await page.locator('.trow canvas.spec').count() === 0, 'спектр не создаётся в строках, пока нет текущего трека'); ok(await page.evaluate(() => getComputedStyle(document.querySelector('.pl-head')).display) === 'grid', 'шапка плейлиста использует адаптивную двухколоночную сетку');
 await page.waitForTimeout(400); await page.screenshot({ path: shots + '/02-playlist.png' }); await captureThemeMatrix('02-playlist');
 
 console.log('Воспроизведение'); await page.locator('.trow').nth(2).click(); await page.waitForSelector('.mini', { timeout: 5000 });
@@ -100,7 +102,7 @@ await page.waitForFunction(() => window.__app.player.isPlaying && window.__app.p
 ok(await page.locator('.trow.cur.pl').count() === 1, 'играющий трек подсвечен'); ok(await page.locator('.trow.cur canvas.spec').count() === 1 && await page.locator('.trow:not(.cur) canvas.spec').count() === 0, 'спектр присутствует только фоном у текущего трека'); ok(await page.evaluate(() => !!window.__app.player.ctx && window.__app.player.spectrum.analyser != null), 'Web Audio: эквалайзер и анализатор подключены'); ok(await page.locator('.mini .vol input').evaluate((el) => el.style.background.includes('linear-gradient')), 'у громкости есть цветная заполненная часть');
 await page.screenshot({ path: shots + '/03-mini.png' }); await captureThemeMatrix('03-mini-player');
 await page.keyboard.press('Space'); await page.waitForTimeout(200); ok(!(await page.evaluate(() => window.__app.player.isPlaying)), 'Пробел ставит на паузу'); await page.keyboard.press('Space'); await page.waitForTimeout(300);
-await page.click('.mini .ctl button[title="Следующий"]'); await page.waitForFunction(() => window.__app.player.position === 3); ok(true, '«Следующий» переключает трек');
+await page.click('.mini .transport-center button[title="Следующий"]'); await page.waitForFunction(() => window.__app.player.position === 3); ok(true, '«Следующий» переключает трек');
 
 console.log('Полный плеер'); await page.click('.mini .info'); await page.waitForSelector('.full'); await page.waitForTimeout(700); ok(await page.locator('.full h2').textContent() === 'Трек номер 4', 'название в полном плеере');
 await page.waitForTimeout(600); const lvl = await page.evaluate(() => Math.max(...window.__app.player.spectrum.bars)); ok(lvl > 0.05, `спектр реагирует на звук (макс. полоса ${lvl.toFixed(2)})`);
