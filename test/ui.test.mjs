@@ -31,6 +31,10 @@ async function captureThemeMatrix(state) {
       style.setProperty('--a-rgb', a.join(',')); style.setProperty('--b-rgb', b.join(','));
       style.setProperty('--a', 'rgb(' + a.join(' ') + ')'); style.setProperty('--b', 'rgb(' + b.join(' ') + ')');
     }, colors);
+    if (state === '08-settings') {
+      await page.locator('.sheet .swatches .sw').nth(Object.keys(accentThemes).indexOf(theme)).click();
+      await page.waitForTimeout(80);
+    }
     const file = state + '-' + theme + '.png';
     await page.screenshot({ path: path.join(shots, file), animations: 'disabled' });
     screenshotManifest.files.push(file);
@@ -94,4 +98,6 @@ console.log('Контекстное меню трека'); await page.click('but
 
 console.log('Консоль браузера'); ok(errors.length === 0, 'нет ошибок JS (' + errors.join(' | ') + ')');
 fs.writeFileSync(path.join(shots, 'manifest.json'), JSON.stringify(screenshotManifest, null, 2));
+const gallery = ['<!doctype html><meta charset="utf-8"><title>Electron UI reference</title>', '<style>body{margin:24px;background:#111;color:#eee;font:14px system-ui}h1{font-size:22px}h2{margin-top:32px}section{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}figure{margin:0;padding:8px;background:#222;border-radius:8px}img{display:block;width:100%;height:auto}figcaption{padding:8px 2px;color:#ccc}</style>', '<h1>Playlist Player — Electron UI reference</h1>', ...screenshotManifest.states.map((state) => '<h2>' + state + '</h2><section>' + Object.keys(accentThemes).map((theme) => '<figure><img loading="lazy" src="' + state + '-' + theme + '.png"><figcaption>' + theme + '</figcaption></figure>').join('') + '</section>')].join('\\n');
+fs.writeFileSync(path.join(shots, 'index.html'), gallery);
 await browser.close(); media.close(); console.log(`\nСнимков состояний: ${screenshotManifest.states.length}; тем: ${screenshotManifest.themes.length}; файлов: ${screenshotManifest.files.length}`); console.log(failed ? `\nПровалено: ${failed}` : '\nВсе UI-проверки пройдены'); process.exit(failed ? 1 : 0);
