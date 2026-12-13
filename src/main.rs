@@ -4247,9 +4247,11 @@ mod eq_preference_migration_tests {
 
     #[test]
     fn user_eq_preset_round_trips_all_band_parameters() {
-        let mut settings = EqSettings::default();
-        settings.enabled = false;
-        settings.output_gain_db = -2.5;
+        let mut settings = EqSettings {
+            enabled: false,
+            output_gain_db: -2.5,
+            ..EqSettings::default()
+        };
         settings.bands[4] = EqBand::with_options(330.0, 5.5, 0.72, EqFilterType::Notch, true);
         let serialized = eq_settings_to_preferences(settings);
         let restored = eq_settings_from_preferences(&serialized);
