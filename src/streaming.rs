@@ -10,7 +10,7 @@ use std::{
     collections::VecDeque,
     io,
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError},
         Arc, Mutex,
     },
@@ -43,13 +43,15 @@ struct PcmChunk {
 
 struct SeekRequest {
     position: Duration,
-    response: SyncSender<Result<u64, String>>,
 }
 
 pub struct StreamingSource {
     receiver: Receiver<PcmChunk>,
     commands: SyncSender<SeekRequest>,
     generation: u64,
+    shared_generation: Arc<AtomicU64>,
+    seek_pending: Arc<AtomicBool>,
+    seek_error: Arc<Mutex<Option<String>>>,
     wake_reader: Option<Arc<dyn Fn() + Send + Sync>>,
     current: VecDeque<f32>,
     channels: u16,
@@ -118,6 +120,12 @@ impl StreamingSource {
         let wake_reader: Arc<dyn Fn() + Send + Sync> = Arc::new(wake_reader);
         let decoder_error = Arc::new(Mutex::new(None));
         let worker_error = Arc::clone(&decoder_error);
+        let seek_error = Arc::new(Mutex::new(None));
+        let worker_seek_error = Arc::clone(&seek_error);
+        let shared_generation = Arc::new(AtomicU64::new(0));
+        let worker_generation = Arc::clone(&shared_generation);
+        let seek_pending = Arc::new(AtomicBool::new(false));
+        let worker_seek_pending = Arc::clone(&seek_pending);
         let buffering = Arc::new(AtomicBool::new(true));
         let worker_buffering = Arc::clone(&buffering);
 
@@ -131,6 +139,9 @@ impl StreamingSource {
                     sender,
                     command_receiver,
                     worker_buffering,
+                    worker_generation,
+                    worker_seek_pending,
+                    worker_seek_error,
                 );
                 if let Err(error) = decode_result {
                     if let Ok(mut slot) = worker_error.lock() {
@@ -144,6 +155,9 @@ impl StreamingSource {
             receiver,
             commands: command_sender,
             generation: 0,
+            shared_generation,
+            seek_pending,
+            seek_error,
             wake_reader: Some(wake_reader),
             current: VecDeque::new(),
             channels,
@@ -182,7 +196,26 @@ impl StreamingSource {
         self.decoder_error.lock().ok()?.take()
     }
 
+    /// Share asynchronous seek failures with the player lifecycle monitor.
+    pub fn seek_error_handle(&self) -> Arc<Mutex<Option<String>>> {
+        Arc::clone(&self.seek_error)
+    }
+
+    fn sync_generation(&mut self) {
+        let generation = self.shared_generation.load(Ordering::Acquire);
+        if generation != self.generation {
+            self.generation = generation;
+            self.current.clear();
+        }
+    }
+
     fn refill(&mut self) -> bool {
+        self.sync_generation();
+        if self.seek_pending.load(Ordering::Acquire) {
+            self.current.clear();
+            self.buffering.store(true, Ordering::Relaxed);
+            return true;
+        }
         if self.finished {
             return false;
         }
@@ -213,6 +246,9 @@ impl StreamingSource {
             receiver,
             commands: mpsc::sync_channel(1).0,
             generation: 0,
+            shared_generation: Arc::new(AtomicU64::new(0)),
+            seek_pending: Arc::new(AtomicBool::new(false)),
+            seek_error: Arc::new(Mutex::new(None)),
             wake_reader: None,
             current: VecDeque::new(),
             channels,
@@ -232,6 +268,9 @@ fn apply_seek(
     request: SeekRequest,
     generation: &mut u64,
     buffering: &AtomicBool,
+    shared_generation: &AtomicU64,
+    seek_pending: &AtomicBool,
+    seek_error: &Mutex<Option<String>>,
 ) {
     let result = format
         .seek(
@@ -244,11 +283,16 @@ fn apply_seek(
         .map(|_| {
             decoder.reset();
             *generation = generation.wrapping_add(1);
+            shared_generation.store(*generation, Ordering::Release);
             buffering.store(true, Ordering::Relaxed);
-            *generation
         })
         .map_err(|error| format!("Не удалось перемотать поток в загруженной области: {error}"));
-    let _ = request.response.send(result);
+    if let Err(error) = result {
+        if let Ok(mut slot) = seek_error.lock() {
+            *slot = Some(error);
+        }
+    }
+    seek_pending.store(false, Ordering::Release);
 }
 
 fn decode_packets(
@@ -258,6 +302,9 @@ fn decode_packets(
     sender: SyncSender<PcmChunk>,
     commands: Receiver<SeekRequest>,
     buffering: Arc<AtomicBool>,
+    shared_generation: Arc<AtomicU64>,
+    seek_pending: Arc<AtomicBool>,
+    seek_error: Arc<Mutex<Option<String>>>,
 ) -> Result<()> {
     let mut generation = 0_u64;
     loop {
@@ -269,6 +316,9 @@ fn decode_packets(
                 request,
                 &mut generation,
                 &buffering,
+                &shared_generation,
+                &seek_pending,
+                &seek_error,
             ),
             Err(TryRecvError::Disconnected) => return Ok(()),
             Err(TryRecvError::Empty) => {}
@@ -319,6 +369,9 @@ fn decode_packets(
                                     request,
                                     &mut generation,
                                     &buffering,
+                                    &shared_generation,
+                                    &seek_pending,
+                                    &seek_error,
                                 );
                                 seek_applied = true;
                                 break;
@@ -341,6 +394,12 @@ impl Iterator for StreamingSource {
     type Item = f32;
 
     fn next(&mut self) -> Option<Self::Item> {
+        self.sync_generation();
+        if self.seek_pending.load(Ordering::Acquire) {
+            self.current.clear();
+            self.buffering.store(true, Ordering::Relaxed);
+            return Some(0.0);
+        }
         if let Some(sample) = self.current.pop_front() {
             return Some(sample);
         }
@@ -369,28 +428,31 @@ impl Source for StreamingSource {
     }
 
     fn try_seek(&mut self, position: Duration) -> Result<(), rodio::source::SeekError> {
-        let (response, result) = mpsc::sync_channel(1);
-        self.commands
-            .send(SeekRequest { position, response })
-            .map_err(|_| {
-                rodio::source::SeekError::Other(Box::new(io::Error::other(
+        self.seek_pending.store(true, Ordering::Release);
+        self.current.clear();
+        match self.commands.try_send(SeekRequest { position }) {
+            Ok(()) => {}
+            Err(TrySendError::Full(_)) => {
+                self.seek_pending.store(false, Ordering::Release);
+                return Err(rodio::source::SeekError::Other(Box::new(io::Error::new(
+                    io::ErrorKind::WouldBlock,
+                    "another seek request is still pending",
+                ))));
+            }
+            Err(TrySendError::Disconnected(_)) => {
+                self.seek_pending.store(false, Ordering::Release);
+                return Err(rodio::source::SeekError::Other(Box::new(io::Error::other(
                     "decoder worker stopped",
-                )))
-            })?;
+                ))));
+            }
+        }
         if let Some(wake) = &self.wake_reader {
             wake();
         }
-        let generation = result
-            .recv_timeout(Duration::from_secs(10))
-            .map_err(|error| {
-                rodio::source::SeekError::Other(Box::new(io::Error::other(format!(
-                    "seek request timed out: {error}"
-                ))))
-            })?
-            .map_err(|error| rodio::source::SeekError::Other(Box::new(io::Error::other(error))))?;
-        self.generation = generation;
-        self.current.clear();
         self.buffering.store(true, Ordering::Relaxed);
+        // The worker performs the actual format seek. Never wait here: Rodio
+        // may call try_seek from the UI thread, and the target bytes may not
+        // have arrived from the network yet.
         Ok(())
     }
 }
