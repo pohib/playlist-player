@@ -86,6 +86,42 @@ fn parse_content_range(value: &str) -> Option<(u64, u64, u64)> {
     (start <= end && end < total).then_some((start, end, total))
 }
 
+/// Determine the complete representation length before streaming it into the
+/// offline cache. An unsolicited partial response must never be mistaken for
+/// a complete track merely because its own Content-Length matches its body.
+fn direct_representation_length(response: &reqwest::blocking::Response) -> io::Result<Option<u64>> {
+    if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
+        return Ok(response.content_length());
+    }
+
+    let content_range = response
+        .headers()
+        .get(reqwest::header::CONTENT_RANGE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    let (start, end, total) = parse_content_range(content_range).ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("Некорректный Content-Range начального ответа: {content_range}"),
+        )
+    })?;
+    if start != 0
+        || end.saturating_add(1) != total
+        || response
+            .content_length()
+            .is_some_and(|length| length != end - start + 1)
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!(
+                "Начальный HTTP 206 не содержит полное аудио: Content-Range={content_range}, Content-Length={:?}",
+                response.content_length()
+            ),
+        ));
+    }
+    Ok(Some(total))
+}
+
 struct DirectResponseReader {
     client: reqwest::blocking::Client,
     url: String,
@@ -316,7 +352,8 @@ impl ProviderStreamSession {
             .unwrap_or("")
             .trim()
             .to_ascii_lowercase();
-        let expected_bytes = response.content_length();
+        let expected_bytes = direct_representation_length(&response)
+            .context("Источник вернул неполный начальный диапазон аудио")?;
         if expected_bytes.is_some_and(|size| size > MAX_AUDIO_BYTES) {
             bail!("Аудиофайл превышает ограничение 512 МБ");
         }
@@ -696,6 +733,39 @@ mod tests {
         assert_eq!(parse_content_range("bytes 5-/10"), None);
         assert_eq!(parse_content_range("items 5-9/10"), None);
         assert_eq!(parse_content_range("bytes */10"), None);
+    }
+
+    #[test]
+    fn rejects_unsolicited_partial_response_that_does_not_cover_the_full_track() {
+        let (url, server) = serve_direct_responses(vec![
+            b"HTTP/1.1 206 Partial Content\\r\\nContent-Range: bytes 0-3/10\\r\\nContent-Length: 4\\r\\nConnection: close\\r\\n\\r\\ntest",
+        ]);
+        let response = send_direct_stream_request(
+            &reqwest::blocking::Client::new(),
+            &url,
+            &std::collections::HashMap::new(),
+            &DownloadCancellation::default(),
+        )
+        .unwrap();
+        let error = direct_representation_length(&response).unwrap_err();
+        assert!(error.to_string().contains("не содержит полное аудио"));
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn accepts_initial_partial_status_only_when_it_covers_the_complete_representation() {
+        let (url, server) = serve_direct_responses(vec![
+            b"HTTP/1.1 206 Partial Content\\r\\nContent-Range: bytes 0-3/4\\r\\nContent-Length: 4\\r\\nConnection: close\\r\\n\\r\\ntest",
+        ]);
+        let response = send_direct_stream_request(
+            &reqwest::blocking::Client::new(),
+            &url,
+            &std::collections::HashMap::new(),
+            &DownloadCancellation::default(),
+        )
+        .unwrap();
+        assert_eq!(direct_representation_length(&response).unwrap(), Some(4));
+        server.join().unwrap();
     }
 
     #[test]
