@@ -12,10 +12,11 @@ use std::sync::{
 };
 use std::time::Duration;
 
-pub const MAX_EQ_BANDS: usize = 8;
+pub const MAX_EQ_BANDS: usize = 16;
 const MAX_CHANNELS: usize = 8;
 const CENTER_FREQUENCIES: [f32; MAX_EQ_BANDS] = [
-    32.0, 90.0, 220.0, 520.0, 1_200.0, 3_000.0, 7_200.0, 16_000.0,
+    20.0, 35.0, 55.0, 90.0, 140.0, 220.0, 350.0, 520.0,
+    800.0, 1_200.0, 1_800.0, 3_000.0, 4_500.0, 7_200.0, 11_000.0, 16_000.0,
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -556,7 +557,7 @@ const IDENTITY: Coefficients = Coefficients {
     a2: 0.0,
 };
 
-/// Source adapter applying an eight-band parametric EQ to interleaved PCM.
+/// Source adapter applying a sixteen-band parametric EQ to interleaved PCM.
 pub struct EqSource<S> {
     source: S,
     controller: EqController,
@@ -898,14 +899,14 @@ mod tests {
     }
 
     #[test]
-    fn all_eight_bands_are_independent_and_live_updates_do_not_restart_source() {
+    fn all_sixteen_bands_are_independent_and_live_updates_do_not_restart_source() {
         let controller = EqController::default();
         let source = SamplesBuffer::new(1, 48_000, vec![0.0; 128]);
         let mut output = controller.process(source);
         assert_eq!(output.next(), Some(0.0));
         let mut settings = controller.settings();
-        settings.bands[7].frequency_hz = 16_000.0;
-        settings.bands[7].gain_db = 6.0;
+        settings.bands[15].frequency_hz = 16_000.0;
+        settings.bands[15].gain_db = 6.0;
         controller.update(settings);
         assert_eq!(output.next(), Some(0.0));
         assert_eq!(output.collect::<Vec<_>>().len(), 126);
