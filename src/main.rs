@@ -3986,3 +3986,34 @@ mod playback_queue_metadata_tests {
         assert!(queue_track_from_metadata(&track).is_none());
     }
 }
+
+#[cfg(test)]
+mod eq_preference_migration_tests {
+    use super::eq_settings_from_preferences;
+
+    #[test]
+    fn eight_band_preferences_expand_into_ordered_sixteen_band_layout() {
+        let preferences = serde_json::json!({
+            "eqBands": [
+                {"frequencyHz": 32.0, "gainDb": 1.0},
+                {"frequencyHz": 90.0, "gainDb": 2.0},
+                {"frequencyHz": 220.0, "gainDb": 3.0},
+                {"frequencyHz": 520.0, "gainDb": 4.0},
+                {"frequencyHz": 1200.0, "gainDb": 5.0},
+                {"frequencyHz": 3000.0, "gainDb": 6.0},
+                {"frequencyHz": 7200.0, "gainDb": 7.0},
+                {"frequencyHz": 16000.0, "gainDb": 8.0}
+            ]
+        });
+        let settings = eq_settings_from_preferences(&preferences);
+        let expected_targets = [1, 3, 5, 7, 9, 11, 13, 15];
+        for (gain, target) in (1..=8).zip(expected_targets) {
+            assert_eq!(settings.bands[target].gain_db, gain as f32);
+        }
+        assert_eq!(settings.bands[0].frequency_hz, 20.0);
+        assert_eq!(settings.bands[15].gain_db, 8.0);
+        assert!(settings.bands.windows(2).all(|pair| {
+            pair[0].frequency_hz <= pair[1].frequency_hz
+        }));
+    }
+}
