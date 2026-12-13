@@ -22,7 +22,7 @@ use crate::credential_store::{self, SpotifyTokens};
 const REDIRECT_URI: &str = "http://127.0.0.1:8888/callback";
 const AUTHORIZE_URL: &str = "https://accounts.spotify.com/authorize";
 const TOKEN_URL: &str = "https://accounts.spotify.com/api/token";
-const API_URL: &str = "https://api.spotify.com/v1";
+const API_URL: &str = "https://api.spotify.com/v1/";
 const SCOPES: &str =
     "playlist-read-private playlist-read-collaborative user-library-read user-read-private";
 
@@ -236,6 +236,7 @@ fn refresh_if_needed(tokens: &mut SpotifyTokens) -> Result<()> {
 pub struct SpotifyClient {
     http: reqwest::blocking::Client,
     tokens: SpotifyTokens,
+    api_base: Url,
 }
 
 impl SpotifyClient {
@@ -243,23 +244,43 @@ impl SpotifyClient {
         let mut tokens = credential_store::load_spotify_tokens()?
             .context("Сначала подключи Spotify в настройках")?;
         refresh_if_needed(&mut tokens)?;
+        Self::with_api_base(tokens, Url::parse(API_URL)?)
+    }
+
+    fn with_api_base(tokens: SpotifyTokens, api_base: Url) -> Result<Self> {
+        if !matches!(api_base.scheme(), "https" | "http")
+            || api_base.host_str().is_none()
+            || !api_base.path().ends_with('/')
+        {
+            bail!("Недопустимый адрес Spotify API");
+        }
         Ok(Self {
             http: reqwest::blocking::Client::builder()
                 .timeout(Duration::from_secs(35))
                 .build()?,
             tokens,
+            api_base,
         })
     }
 
-    fn get(&mut self, path: &str) -> Result<Value> {
-        let url = if path.starts_with("https://api.spotify.com/v1/") {
-            path.to_owned()
+    fn resolve_api_url(&self, path: &str) -> Result<Url> {
+        let candidate = if path.starts_with("https://") || path.starts_with("http://") {
+            Url::parse(path)?
         } else {
-            format!("{API_URL}{path}")
+            self.api_base.join(path.trim_start_matches('/'))?
         };
-        if !url.starts_with(API_URL) {
+        if candidate.scheme() != self.api_base.scheme()
+            || candidate.host_str() != self.api_base.host_str()
+            || candidate.port_or_known_default() != self.api_base.port_or_known_default()
+            || !candidate.path().starts_with(self.api_base.path())
+        {
             bail!("Недопустимый адрес Spotify API");
         }
+        Ok(candidate)
+    }
+
+    fn get(&mut self, path: &str) -> Result<Value> {
+        let url = self.resolve_api_url(path)?;
         let response = self
             .http
             .get(url)
@@ -302,11 +323,13 @@ impl SpotifyClient {
                     .cloned()
                     .unwrap_or_default(),
             );
-            next = page.get("next").and_then(Value::as_str).map(str::to_owned);
+            next = page
+                .get("next")
+                .and_then(Value::as_str)
+                .map(str::to_owned);
             if let Some(url) = next.as_deref() {
-                if !url.starts_with("https://api.spotify.com/v1/") {
-                    bail!("Spotify вернул небезопасную ссылку пагинации");
-                }
+                self.resolve_api_url(url)
+                    .context("Spotify вернул небезопасную ссылку пагинации")?;
             }
         }
         Ok(all)
@@ -544,6 +567,67 @@ fn normalize_track(raw: Option<&Value>) -> Option<Value> {
 mod tests {
     use super::*;
 
+    fn mock_spotify_api(
+        responses: std::collections::HashMap<String, String>,
+        request_count: usize,
+    ) -> (Url, thread::JoinHandle<Vec<String>>) {
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = thread::spawn(move || {
+            let mut requests = Vec::new();
+            for _ in 0..request_count {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(3)))
+                    .unwrap();
+                let mut request = Vec::new();
+                let mut byte = [0_u8; 1];
+                while !request.ends_with(b"\r\n\r\n") {
+                    if stream.read(&mut byte).unwrap_or(0) == 0 {
+                        break;
+                    }
+                    request.push(byte[0]);
+                }
+                let request = String::from_utf8_lossy(&request).into_owned();
+                let path = request
+                    .lines()
+                    .next()
+                    .and_then(|line| line.split_whitespace().nth(1))
+                    .unwrap_or("/")
+                    .to_owned();
+                requests.push(format!("{path}\n{}", request.lines().find(|line| line.to_ascii_lowercase().starts_with("authorization:")).unwrap_or("")));
+                let body = responses
+                    .get(&path)
+                    .cloned()
+                    .unwrap_or_else(|| r#"{"error":{"message":"unexpected request"}}"#.into());
+                let status = if responses.contains_key(&path) { "200 OK" } else { "404 Not Found" };
+                let response = format!(
+                    "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                stream.write_all(response.as_bytes()).unwrap();
+                let _ = stream.flush();
+            }
+            requests
+        });
+        (Url::parse(&format!("http://{address}/v1/")).unwrap(), server)
+    }
+
+    fn test_spotify_client(api_base: Url) -> SpotifyClient {
+        SpotifyClient::with_api_base(
+            SpotifyTokens {
+                access_token: "test-access-token".into(),
+                refresh_token: None,
+                expires_at: Some(u64::MAX),
+                client_id: "test-client".into(),
+            },
+            api_base,
+        )
+        .unwrap()
+    }
+
     #[test]
     fn pkce_challenge_is_sha256_base64url_without_padding() {
         let (verifier, challenge) = pkce_pair();
@@ -553,6 +637,66 @@ mod tests {
             challenge,
             URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
         );
+    }
+
+    #[test]
+    fn bulk_playlist_import_uses_authenticated_api_and_deduplicates_across_playlists() {
+        let responses = [
+            (
+                "/v1/playlists/first".into(),
+                r#"{"name":"First playlist"}"#.into(),
+            ),
+            (
+                "/v1/playlists/first/items?limit=50".into(),
+                r#"{"items":[{"item":{"id":"trackA","name":"Song A","artists":[{"name":"Artist"}],"duration_ms":100000}},{"item":{"id":"trackB","name":"Song B","artists":[{"name":"Artist"}],"duration_ms":200000}}],"next":null}"#.into(),
+            ),
+            (
+                "/v1/playlists/second".into(),
+                r#"{"name":"Second playlist"}"#.into(),
+            ),
+            (
+                "/v1/playlists/second/items?limit=50".into(),
+                r#"{"items":[{"item":{"id":"trackB","name":"Duplicate B","artists":[{"name":"Other"}],"duration_ms":200000}},{"item":{"id":"trackC","name":"Song C","artists":[{"name":"Artist"}],"duration_ms":300000}}],"next":null}"#.into(),
+            ),
+        ]
+        .into_iter()
+        .collect();
+        let (api_base, server) = mock_spotify_api(responses, 4);
+        let mut client = test_spotify_client(api_base);
+
+        let (title, tracks) = client
+            .fetch_playlists(&["first".into(), "second".into()])
+            .unwrap();
+        let requests = server.join().unwrap();
+
+        assert_eq!(title, "Spotify · подборка (2 плейлистов)");
+        assert_eq!(
+            tracks
+                .iter()
+                .filter_map(|track| track.get("spotifyID").and_then(Value::as_str))
+                .collect::<Vec<_>>(),
+            vec!["trackA", "trackB", "trackC"]
+        );
+        assert_eq!(requests.len(), 4);
+        assert!(requests.iter().all(|request| request.contains("Bearer test-access-token")));
+    }
+
+    #[test]
+    fn spotify_pagination_rejects_urls_outside_the_configured_api_origin() {
+        let responses = [(
+            "/v1/me/playlists?limit=50".into(),
+            r#"{"items":[],"next":"https://attacker.example/steal-token"}"#.into(),
+        )]
+        .into_iter()
+        .collect();
+        let (api_base, server) = mock_spotify_api(responses, 1);
+        let mut client = test_spotify_client(api_base);
+
+        let error = client.pages("/me/playlists?limit=50").unwrap_err();
+        let requests = server.join().unwrap();
+
+        assert!(format!("{error:#}").contains("небезопасную ссылку пагинации"));
+        assert_eq!(requests.len(), 1);
     }
 
     #[test]
