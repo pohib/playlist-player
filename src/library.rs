@@ -16,7 +16,11 @@ fn local_path_identity(path: &str) -> String {
         .unwrap_or_else(|_| PathBuf::from(path))
         .to_string_lossy()
         .replace('\\', "/");
-    if cfg!(windows) { path.to_lowercase() } else { path }
+    if cfg!(windows) {
+        path.to_lowercase()
+    } else {
+        path
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -550,7 +554,11 @@ impl Library {
         let mut report = LocalFileReport::default();
         let mut seen = std::collections::HashSet::new();
         for track in self.playlists.iter().flat_map(|playlist| {
-            playlist.get("tracks").and_then(Value::as_array).into_iter().flatten()
+            playlist
+                .get("tracks")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
         }) {
             let Some(path) = track.get("localPath").and_then(Value::as_str) else {
                 continue;
@@ -643,9 +651,7 @@ mod tests {
         std::fs::write(&audio, b"audio").unwrap();
         let alias = directory.path().join(".").join("song.mp3");
         let mut lib = sample();
-        let make_track = |path: &std::path::Path, id: &str| {
-            json!({"id":id,"source":"local","title":"Song","artist":"Artist","localPath":path})
-        };
+        let make_track = |path: &std::path::Path, id: &str| json!({"id":id,"source":"local","title":"Song","artist":"Artist","localPath":path});
         assert_eq!(
             lib.add_local_tracks("p1", vec![make_track(&audio, "a"), make_track(&alias, "b")]),
             1
