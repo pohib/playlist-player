@@ -480,6 +480,193 @@ fn append_startup_log(path: &Path, contents: &str) {
     }
 }
 
+
+#[cfg(windows)]
+fn native_window_handle(window: &AppWindow) -> Option<*mut std::ffi::c_void> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+    let persistent_handle = window.window().window_handle();
+    let handle = persistent_handle.window_handle().ok()?;
+    match handle.as_raw() {
+        RawWindowHandle::Win32(handle) => Some(handle.hwnd.get() as *mut std::ffi::c_void),
+        _ => None,
+    }
+}
+
+fn parse_playback_clock(value: &str) -> Option<Duration> {
+    let (minutes, seconds) = value.trim().split_once(':')?;
+    let minutes = minutes.parse::<u64>().ok()?;
+    let seconds = seconds.parse::<u64>().ok()?;
+    if seconds >= 60 {
+        return None;
+    }
+    Some(Duration::from_secs(
+        minutes.saturating_mul(60).saturating_add(seconds),
+    ))
+}
+
+#[cfg(windows)]
+struct WindowsMediaSession {
+    controls: souvlaki::MediaControls,
+    events: mpsc::Receiver<souvlaki::MediaControlEvent>,
+    last_metadata: Option<(String, String, Option<String>, Option<String>)>,
+    last_playback_update: std::time::Instant,
+}
+
+#[cfg(windows)]
+impl WindowsMediaSession {
+    fn new(hwnd: *mut std::ffi::c_void) -> anyhow::Result<Self> {
+        use souvlaki::{MediaControlEvent, MediaControls, PlatformConfig};
+
+        let mut controls = MediaControls::new(PlatformConfig {
+            dbus_name: "ru.pohib.playlistplayer",
+            display_name: "Playlist Player",
+            hwnd: Some(hwnd),
+        })?;
+        let (sender, events) = mpsc::channel();
+        controls.attach(move |event: MediaControlEvent| {
+            let _ = sender.send(event);
+        })?;
+
+        Ok(Self {
+            controls,
+            events,
+            last_metadata: None,
+            last_playback_update: std::time::Instant::now()
+                .checked_sub(Duration::from_secs(2))
+                .unwrap_or_else(std::time::Instant::now),
+        })
+    }
+
+    fn dispatch_events(&self, window: &AppWindow) {
+        use souvlaki::{MediaControlEvent, SeekDirection};
+
+        while let Ok(event) = self.events.try_recv() {
+            match event {
+                MediaControlEvent::Play => {
+                    if !window.get_is_playing() {
+                        window.invoke_toggle_playback();
+                    }
+                }
+                MediaControlEvent::Pause | MediaControlEvent::Stop => {
+                    if window.get_is_playing() {
+                        window.invoke_toggle_playback();
+                    }
+                }
+                MediaControlEvent::Toggle => window.invoke_toggle_playback(),
+                MediaControlEvent::Next => window.invoke_next_track(),
+                MediaControlEvent::Previous => window.invoke_previous_track(),
+                MediaControlEvent::Seek(direction) => {
+                    seek_from_media_session(window, direction, Duration::from_secs(10));
+                }
+                MediaControlEvent::SeekBy(direction, amount) => {
+                    seek_from_media_session(window, direction, amount);
+                }
+                MediaControlEvent::SetPosition(position) => {
+                    seek_media_session_to(window, position.0);
+                }
+                MediaControlEvent::SetVolume(volume) => {
+                    if volume.is_finite() {
+                        window.invoke_volume_changed(volume.clamp(0.0, 1.0) as f32);
+                    }
+                }
+                MediaControlEvent::Raise => window.window().set_minimized(false),
+                MediaControlEvent::OpenUri(_) | MediaControlEvent::Quit => {}
+            }
+        }
+    }
+
+    fn update(&mut self, window: &AppWindow, library: &Library) {
+        use souvlaki::{MediaMetadata, MediaPlayback, MediaPosition};
+
+        let title = window.get_selected_track_title().to_string();
+        let artist = window.get_selected_track_artist().to_string();
+        let playlist_id = window.get_selected_playlist_id().to_string();
+        let track_id = window.get_selected_track_id().to_string();
+        let metadata = queue_track_metadata(library, &playlist_id, &track_id);
+        let album = metadata
+            .as_ref()
+            .and_then(|track| track.get("album"))
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned);
+        let cover_url = metadata
+            .as_ref()
+            .and_then(|track| {
+                track
+                    .get("customCoverPath")
+                    .or_else(|| track.get("coverPath"))
+            })
+            .and_then(serde_json::Value::as_str)
+            .and_then(|path| url::Url::from_file_path(Path::new(path)).ok())
+            .map(|url| url.to_string());
+        let metadata_key = (title.clone(), artist.clone(), album.clone(), cover_url.clone());
+
+        if self.last_metadata.as_ref() != Some(&metadata_key) {
+            let duration = parse_playback_clock(
+                window.get_playback_duration_label().as_str(),
+            );
+            if let Err(error) = self.controls.set_metadata(MediaMetadata {
+                title: (!title.is_empty()).then_some(title.as_str()),
+                artist: (!artist.is_empty()).then_some(artist.as_str()),
+                album: album.as_deref(),
+                cover_url: cover_url.as_deref(),
+                duration,
+            }) {
+                tracing::debug!(%error, "could not update Windows media metadata");
+            } else {
+                self.last_metadata = Some(metadata_key);
+            }
+        }
+
+        if self.last_playback_update.elapsed() >= Duration::from_secs(1) {
+            let position = parse_playback_clock(
+                window.get_playback_position_label().as_str(),
+            )
+            .unwrap_or_default();
+            let progress = Some(MediaPosition(position));
+            let playback = if title.is_empty() && artist.is_empty() {
+                MediaPlayback::Stopped
+            } else if window.get_is_playing() {
+                MediaPlayback::Playing { progress }
+            } else {
+                MediaPlayback::Paused { progress }
+            };
+            if let Err(error) = self.controls.set_playback(playback) {
+                tracing::debug!(%error, "could not update Windows media playback state");
+            }
+            self.last_playback_update = std::time::Instant::now();
+        }
+    }
+}
+
+#[cfg(windows)]
+fn seek_media_session_to(window: &AppWindow, position: Duration) {
+    let Some(duration) = parse_playback_clock(window.get_playback_duration_label().as_str())
+    else {
+        return;
+    };
+    if duration.is_zero() {
+        return;
+    }
+    let progress = (position.as_secs_f64() / duration.as_secs_f64()).clamp(0.0, 1.0) as f32;
+    window.invoke_seek_to(progress);
+}
+
+#[cfg(windows)]
+fn seek_from_media_session(
+    window: &AppWindow,
+    direction: souvlaki::SeekDirection,
+    amount: Duration,
+) {
+    let current = parse_playback_clock(window.get_playback_position_label().as_str())
+        .unwrap_or_default();
+    let target = match direction {
+        souvlaki::SeekDirection::Forward => current.saturating_add(amount),
+        souvlaki::SeekDirection::Backward => current.saturating_sub(amount),
+    };
+    seek_media_session_to(window, target);
+}
+
 fn main() {
     let log_path = startup_log_path();
     let panic_log_path = log_path.clone();
@@ -2968,25 +3155,48 @@ fn run_app() -> anyhow::Result<()> {
         });
     }
 
-    // Poll audio completion on Slint's event loop. Rodio's audio thread remains
-    // independent; this timer only performs a cheap EOF check every 200 ms.
-    // The player latches completion, so a finished queue cannot repeatedly skip.
-    // Windows media keys are handled on a dedicated message-pump thread.
-    // The Slint event loop only drains a bounded in-process channel.
-    let media_key_receiver = media_keys::start();
-    let media_key_timer = slint::Timer::default();
+    // Publish Windows Now Playing metadata and receive native transport controls.
+    // The Win32 hotkey listener is started only if SMTC cannot attach.
+    #[cfg(windows)]
     {
+        let session = Rc::new(RefCell::new(None::<WindowsMediaSession>));
+        let fallback = Rc::new(RefCell::new(None::<mpsc::Receiver<media_keys::MediaCommand>>));
+        let fallback_attempted = Rc::new(RefCell::new(false));
+        let library_for_media = Rc::clone(&library);
         let weak = window.as_weak();
-        media_key_timer.start(
+        let media_session_timer = slint::Timer::default();
+        media_session_timer.start(
             slint::TimerMode::Repeated,
-            Duration::from_millis(40),
+            Duration::from_millis(250),
             move || {
                 let Some(window) = weak.upgrade() else { return };
-                while let Ok(command) = media_key_receiver.try_recv() {
-                    match command {
-                        media_keys::MediaCommand::TogglePlayback => window.invoke_toggle_playback(),
-                        media_keys::MediaCommand::Previous => window.invoke_previous_track(),
-                        media_keys::MediaCommand::Next => window.invoke_next_track(),
+
+                if session.borrow().is_none() && !*fallback_attempted.borrow() {
+                    if let Some(hwnd) = native_window_handle(&window) {
+                        match WindowsMediaSession::new(hwnd) {
+                            Ok(media_session) => {
+                                *session.borrow_mut() = Some(media_session);
+                                tracing::info!("Windows System Media Transport Controls enabled");
+                            }
+                            Err(error) => {
+                                tracing::warn!(%error, "Windows media session unavailable; using multimedia-key fallback");
+                                *fallback.borrow_mut() = Some(media_keys::start());
+                                *fallback_attempted.borrow_mut() = true;
+                            }
+                        }
+                    }
+                }
+
+                if let Some(media_session) = session.borrow().as_ref() {
+                    media_session.dispatch_events(&window);
+                    media_session.update(&window, &library_for_media.borrow());
+                } else if let Some(receiver) = fallback.borrow().as_ref() {
+                    while let Ok(command) = receiver.try_recv() {
+                        match command {
+                            media_keys::MediaCommand::TogglePlayback => window.invoke_toggle_playback(),
+                            media_keys::MediaCommand::Previous => window.invoke_previous_track(),
+                            media_keys::MediaCommand::Next => window.invoke_next_track(),
+                        }
                     }
                 }
             },
