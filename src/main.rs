@@ -11,7 +11,8 @@ use playlist_player_native::{
         self,
         yandex_oauth::{DevicePoll, YandexOAuth},
     },
-    storage, AppWindow, PlaylistInfo, QueueItemInfo, SpotifyPlaylistInfo, TrackInfo, YandexPlaylistInfo,
+    storage, AppWindow, PlaylistInfo, QueueItemInfo, SpotifyPlaylistInfo, TrackInfo,
+    YandexPlaylistInfo,
 };
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -2951,7 +2952,9 @@ fn run_app() -> anyhow::Result<()> {
             if let Err(error) = spawn_result {
                 *busy.borrow_mut() = false;
                 if let Some(window) = weak.upgrade() {
-                    window.set_spotify_account_status(format!("Не удалось запустить загрузку: {error}").into());
+                    window.set_spotify_account_status(
+                        format!("Не удалось запустить загрузку: {error}").into(),
+                    );
                 }
             }
         });
@@ -2981,7 +2984,9 @@ fn run_app() -> anyhow::Result<()> {
             if let Err(error) = spawn_result {
                 *busy.borrow_mut() = false;
                 if let Some(window) = weak.upgrade() {
-                    window.set_library_status(format!("Не удалось запустить импорт Spotify: {error}").into());
+                    window.set_library_status(
+                        format!("Не удалось запустить импорт Spotify: {error}").into(),
+                    );
                 }
             }
         });
