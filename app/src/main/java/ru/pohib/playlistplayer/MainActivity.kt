@@ -248,6 +248,34 @@ private val AccentPalettes = mapOf(
         Color(0xFF091812), Color(0xFF2B4B40)
     )
 )
+private fun blendColor(base: Color, tint: Color, amount: Float): Color = Color(
+    red = base.red + (tint.red - base.red) * amount,
+    green = base.green + (tint.green - base.green) * amount,
+    blue = base.blue + (tint.blue - base.blue) * amount,
+    alpha = base.alpha
+)
+
+private fun accentTitleFor(name: String, appearance: String): String = when (appearance to name) {
+    "graphite" to "default" -> "Янтарь"
+    "graphite" to "pink" -> "Лёд"
+    "graphite" to "violet" -> "Орхидея"
+    "graphite" to "blue" -> "Нефрит"
+    "graphite" to "mint" -> "Коралл"
+    "light" to "default" -> "Терракота"
+    "light" to "pink" -> "Океан"
+    "light" to "violet" -> "Лаванда"
+    "light" to "blue" -> "Роза"
+    "light" to "mint" -> "Олива"
+    else -> when (name) {
+        "default" -> "По умолчанию"
+        "pink" -> "Розовый"
+        "violet" -> "Фиолетовый"
+        "blue" -> "Синий"
+        "mint" -> "Мятный"
+        else -> "По умолчанию"
+    }
+}
+
 private fun accentColorsFor(name: String, appearance: String): Pair<Color, Color> {
     if (appearance == "classic") {
         val palette = AccentPalettes[name] ?: AccentPalettes.getValue("pink")
@@ -305,20 +333,20 @@ private fun applyAppearanceTheme(name: String) {
     Violet = secondaryAccent
     when (appearanceThemeName) {
         "light" -> {
-            Night = Color(0xFFF8F3ED)
-            BackgroundBottom = Color(0xFFE9E5EE)
-            Panel = Color(0xEFFFFFFF)
-            PanelVariant = Color(0xFFF0E9EF)
-            SurfaceDim = Color(0xFFF0EAE5)
-            SurfaceBright = Color(0xFFFFFCF8)
+            Night = blendColor(Color(0xFFF8F3ED), primaryAccent, 0.045f)
+            BackgroundBottom = blendColor(Color(0xFFE9E5EE), secondaryAccent, 0.065f)
+            Panel = blendColor(Color(0xEFFFFFFF), primaryAccent, 0.055f)
+            PanelVariant = blendColor(Color(0xFFF0E9EF), secondaryAccent, 0.075f)
+            SurfaceDim = blendColor(Color(0xFFF0EAE5), primaryAccent, 0.035f)
+            SurfaceBright = blendColor(Color(0xFFFFFCF8), secondaryAccent, 0.035f)
         }
         "graphite" -> {
-            Night = Color(0xFF17191D)
-            BackgroundBottom = Color(0xFF29252D)
-            Panel = Color(0xE625252B)
-            PanelVariant = Color(0xFF35323A)
-            SurfaceDim = Color(0xFF202025)
-            SurfaceBright = Color(0xFF403A43)
+            Night = blendColor(Color(0xFF17191D), primaryAccent, 0.055f)
+            BackgroundBottom = blendColor(Color(0xFF29252D), secondaryAccent, 0.075f)
+            Panel = blendColor(Color(0xE625252B), primaryAccent, 0.075f)
+            PanelVariant = blendColor(Color(0xFF35323A), secondaryAccent, 0.085f)
+            SurfaceDim = blendColor(Color(0xFF202025), primaryAccent, 0.045f)
+            SurfaceBright = blendColor(Color(0xFF403A43), secondaryAccent, 0.055f)
         }
         else -> {
             Night = currentPalette.backgroundTop
@@ -3587,18 +3615,27 @@ private fun SettingsScreen(
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("Цвет акцента", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                 Text("Цветовая палитра акцентных градиентов и элементов управления", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
                     AccentPalettes.forEach { (name, _) ->
                         val swatchColors = accentColorsFor(name, appearanceThemeName)
-                        Box(
-                            Modifier.size(36.dp).clip(CircleShape).background(swatchColors.first).hapticClickable(hapticsEnabled = hapticsEnabled) { onAccentColorChange(name) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (accentColorName == name) {
-                                Box(Modifier.fillMaxSize().border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                                    Text("✓", color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold)
+                        Column(Modifier.width(58.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Box(
+                                Modifier.size(36.dp).clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(swatchColors.first, swatchColors.second)))
+                                    .hapticClickable(hapticsEnabled = hapticsEnabled) { onAccentColorChange(name) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (accentColorName == name) {
+                                    Box(Modifier.fillMaxSize().border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                                        Text("✓", color = if (appearanceThemeName == "light") Color(0xFF302B32) else Color.White, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
+                            Text(accentTitleFor(name, appearanceThemeName), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall, maxLines = 1, textAlign = TextAlign.Center)
                         }
                     }
                 }
