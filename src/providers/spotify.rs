@@ -315,12 +315,15 @@ impl SpotifyClient {
 
     fn cache_playlist_cover(&self, url: &str) -> Option<String> {
         const MAX_COVER_BYTES: u64 = 8 * 1024 * 1024;
-        let parsed = Url::parse(url).ok()?;
-        if parsed.scheme() != "https" || parsed.host_str() != Some("i.scdn.co") {
+        if !is_allowed_cover_url(url) {
             return None;
         }
-
-        let response = self.http.get(parsed).send().ok()?;
+        let http = reqwest::blocking::Client::builder()
+            .connect_timeout(Duration::from_secs(2))
+            .timeout(Duration::from_secs(4))
+            .build()
+            .ok()?;
+        let response = http.get(url).send().ok()?;
         if response.url().scheme() != "https"
             || response.url().host_str() != Some("i.scdn.co")
             || !response.status().is_success()
@@ -402,7 +405,7 @@ impl SpotifyClient {
                         .map(str::to_owned);
                     // Cache only a bounded initial batch so opening the account
                     // view never triggers an unbounded burst of image downloads.
-                    let cover_path = if cover_index < 24 {
+                    let cover_path = if cover_index < 8 {
                         cover_url
                             .as_deref()
                             .and_then(|url| self.cache_playlist_cover(url))
@@ -460,6 +463,12 @@ impl SpotifyClient {
     }
 }
 
+fn is_allowed_cover_url(url: &str) -> bool {
+    Url::parse(url).is_ok_and(|parsed| {
+        parsed.scheme() == "https" && parsed.host_str() == Some("i.scdn.co")
+    })
+}
+
 fn normalize_track(raw: Option<&Value>) -> Option<Value> {
     let raw = raw?;
     let id = raw.get("id")?.as_str()?;
@@ -503,6 +512,15 @@ mod tests {
             challenge,
             URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
         );
+    }
+
+    #[test]
+    fn playlist_artwork_accepts_only_https_spotify_cdn_urls() {
+        assert!(is_allowed_cover_url("https://i.scdn.co/image/abc"));
+        assert!(!is_allowed_cover_url("http://i.scdn.co/image/abc"));
+        assert!(!is_allowed_cover_url("https://example.com/image.jpg"));
+        assert!(!is_allowed_cover_url("https://i.scdn.co.example.com/image.jpg"));
+        assert!(!is_allowed_cover_url("file:///C:/private/image.jpg"));
     }
 
     #[test]
