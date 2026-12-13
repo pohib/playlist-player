@@ -183,6 +183,9 @@ export component AppWindow inherits Window {
     in-out property <int> sleep_timer_mode: 0;
     in-out property <int> eq_point_count: 16;
     in-out property <int> eq_selected_band: 0;
+    in-out property <string> eq_user_preset_name: "";
+    in-out property <string> eq_user_presets_json: "[]";
+    in property <[string]> eq_user_preset_names: [];
     in-out property <int> eq_scale: 18;
     in property <[float]> eq_band_gains: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
     in property <[float]> eq_band_positions: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
@@ -304,6 +307,9 @@ export component AppWindow inherits Window {
     callback eq_toggle_solo(int);
     callback eq_cycle_type(int);
     callback eq_apply_preset(int);
+    callback eq_save_user_preset(string);
+    callback eq_apply_user_preset(string);
+    callback eq_delete_user_preset(string);
     callback eq_reset();
     callback eq_capture_ab(int);
     callback eq_select_ab(int);
@@ -1025,6 +1031,34 @@ VerticalLayout {
                     GlassButton { accent: root.theme_accent; label: "Поп"; quiet: true; clicked => { root.eq_apply_preset(5); } }
                     GlassButton { accent: root.theme_accent; label: "Электроника"; quiet: true; clicked => { root.eq_apply_preset(6); } }
                     GlassButton { accent: root.theme_accent; label: "Классика"; quiet: true; clicked => { root.eq_apply_preset(7); } }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    LineEdit {
+                        text <=> root.eq_user_preset_name;
+                        placeholder-text: "Название моего пресета";
+                        font-size: 10px;
+                        horizontal-stretch: 1;
+                    }
+                    GlassButton {
+                        accent: root.theme_accent;
+                        label: "Сохранить пресет";
+                        clicked => { root.eq_save_user_preset(root.eq_user_preset_name); }
+                    }
+                }
+                if root.eq_user_preset_names.length > 0 : Rectangle {
+                    background: root.theme_surface_raised;
+                    border-width: 1px; border-color: root.theme_border; border-radius: 10px;
+                    VerticalLayout {
+                        padding: 8px; spacing: 5px;
+                        Text { text: "МОИ ПРЕСЕТЫ"; color: root.theme_muted; font-size: 9px; font-weight: 750; }
+                        for preset in root.eq_user_preset_names : HorizontalLayout {
+                            height: 28px; spacing: 6px;
+                            Text { text: preset; color: root.theme_text; font-size: 10px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                            GlassButton { accent: root.theme_accent; label: "Применить"; quiet: true; clicked => { root.eq_apply_user_preset(preset); } }
+                            GlassButton { accent: root.theme_accent; label: "Удалить"; danger: true; quiet: true; clicked => { root.eq_delete_user_preset(preset); } }
+                        }
+                    }
                 }
                 HorizontalLayout {
                     spacing: 8px;
