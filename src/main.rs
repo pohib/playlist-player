@@ -2980,7 +2980,7 @@ fn run_app() -> anyhow::Result<()> {
             slint::TimerMode::Repeated,
             Duration::from_millis(200),
             move || {
-                let (position, duration, completed, playing, decoder_error) = {
+                let (position, duration, completed, playing, decoder_error, seek_error) = {
                     let mut player = player.borrow_mut();
                     player.update_buffering();
                     let duration = player.duration();
@@ -2988,7 +2988,8 @@ fn run_app() -> anyhow::Result<()> {
                     let playing = player.is_playing();
                     let completed = player.take_completion();
                     let decoder_error = player.take_streaming_error();
-                    (position, duration, completed, playing, decoder_error)
+                    let seek_error = player.take_streaming_seek_error();
+                    (position, duration, completed, playing, decoder_error, seek_error)
                 };
                 if let Some(error) = decoder_error {
                     player.borrow_mut().stop();
@@ -3000,6 +3001,12 @@ fn run_app() -> anyhow::Result<()> {
                         );
                     }
                     return;
+                }
+                if let Some(error) = seek_error {
+                    tracing::warn!(%error, "asynchronous audio seek failed");
+                    if let Some(window) = weak.upgrade() {
+                        window.set_library_status(format!("Не удалось перемотать трек: {error}").into());
+                    }
                 }
                 let expired = sleep_timer_for_tick
                     .borrow_mut()
