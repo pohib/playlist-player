@@ -557,7 +557,12 @@ fn navigate_local_track(
     let Some(metadata) = queue_track_metadata(&model, &playlist_id, &track_id) else {
         return;
     };
-    if path.as_os_str().is_empty() {
+    if path.as_os_str().is_empty()
+        || (matches!(
+            metadata.get("source").and_then(serde_json::Value::as_str),
+            Some("vk" | "yandex")
+        ) && !path.is_file())
+    {
         // Provider queue entries are resolved through the same asynchronous
         // selection pipeline as a click in the library, including cancellation,
         // streaming-first playback, offline caching and stale-selection guards.
@@ -1786,7 +1791,12 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_library_status("Трек очереди больше не найден в библиотеке".into());
                 return;
             };
-            if track.path.as_os_str().is_empty() {
+            if track.path.as_os_str().is_empty()
+                || (matches!(
+                    metadata.get("source").and_then(serde_json::Value::as_str),
+                    Some("vk" | "yandex")
+                ) && !track.path.is_file())
+            {
                 if !matches!(
                     metadata.get("source").and_then(serde_json::Value::as_str),
                     Some("vk" | "yandex")
