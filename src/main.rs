@@ -3576,9 +3576,10 @@ fn run_app() -> anyhow::Result<()> {
     }
 
     let playback_history = Rc::new(RefCell::new(
-        playlist_player_native::history::PlaybackHistory::new(
-            storage::load_state(&data_dir, "history.json")?,
-        ),
+        playlist_player_native::history::PlaybackHistory::new(storage::load_state(
+            &data_dir,
+            "history.json",
+        )?),
     ));
     let completion_timer = slint::Timer::default();
     if let Some(player) = audio_player.clone() {

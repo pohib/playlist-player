@@ -65,7 +65,10 @@ impl PlaybackHistory {
             entry["lastPlayedAt"] = json!(now);
             entry["title"] = track.get("title").cloned().unwrap_or_else(|| json!(""));
             entry["artist"] = track.get("artist").cloned().unwrap_or_else(|| json!(""));
-            entry["source"] = track.get("source").cloned().unwrap_or_else(|| json!("local"));
+            entry["source"] = track
+                .get("source")
+                .cloned()
+                .unwrap_or_else(|| json!("local"));
             if let Some(duration) = track_duration(track) {
                 entry["durationSeconds"] = json!(duration);
             }
@@ -195,7 +198,10 @@ mod tests {
         history.observe("playlist-1", &track(), true, Duration::ZERO);
         assert_eq!(history.document()["legacyEntries"][0]["track"], "old");
         assert_eq!(history.document()["futureField"]["keep"], true);
-        assert_eq!(history.document()[HISTORY_KEY]["tracks"][0]["trackId"], "track-1");
+        assert_eq!(
+            history.document()[HISTORY_KEY]["tracks"][0]["trackId"],
+            "track-1"
+        );
     }
 
     #[test]
