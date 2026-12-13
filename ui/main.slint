@@ -430,11 +430,15 @@ export component AppWindow inherits Window {
                                     HorizontalLayout {
                                         padding: 10px;
                                         spacing: 10px;
-                                        if recent.cover.width > 0 : Image {
-                                            source: recent.cover;
+                                        if recent.cover.width > 0 : Rectangle {
                                             width: 54px; height: 54px;
-                                            image-fit: cover;
                                             border-radius: 10px;
+                                            clip: true;
+                                            Image {
+                                                source: recent.cover;
+                                                width: 54px; height: 54px;
+                                                image-fit: cover;
+                                            }
                                         }
                                         if recent.cover.width == 0 : Rectangle {
                                             width: 54px; height: 54px;
