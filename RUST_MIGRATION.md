@@ -73,7 +73,7 @@ Local file/folder import and embedded cover management have a native implementat
 
 - Native multi-file and folder pickers; recursive folder scan without following symlinks.
 - Metadata extraction from embedded tags with filename fallback; duration and first embedded artwork extraction.
-- Artwork is copied into the native data directory; original audio files remain untouched.
+- Artwork is copied into the native data directory using a SHA-256 content-addressed cache; repeated imports reuse identical images instead of accumulating UUID-named duplicates. Cache files are published atomically from temporary files; original audio files remain untouched.
 - Folder structure is represented by playlists grouped by the directory containing each audio file.
 - Re-importing an identical canonical file path into the same playlist is idempotent.
 - Import failures are counted and logged while successfully parsed files are retained.
