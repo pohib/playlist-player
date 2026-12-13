@@ -3991,7 +3991,6 @@ mod playback_queue_metadata_tests {
 mod eq_preference_migration_tests {
     use super::eq_settings_from_preferences;
 
-
     #[test]
     fn five_band_preferences_expand_in_frequency_order() {
         let preferences = serde_json::json!({
@@ -4008,9 +4007,10 @@ mod eq_preference_migration_tests {
         for (gain, target) in (1..=5).zip(expected_targets) {
             assert_eq!(settings.bands[target].gain_db, gain as f32);
         }
-        assert!(settings.bands.windows(2).all(|pair| {
-            pair[0].frequency_hz <= pair[1].frequency_hz
-        }));
+        assert!(settings
+            .bands
+            .windows(2)
+            .all(|pair| { pair[0].frequency_hz <= pair[1].frequency_hz }));
     }
 
     #[test]
@@ -4034,8 +4034,9 @@ mod eq_preference_migration_tests {
         }
         assert_eq!(settings.bands[0].frequency_hz, 20.0);
         assert_eq!(settings.bands[15].gain_db, 8.0);
-        assert!(settings.bands.windows(2).all(|pair| {
-            pair[0].frequency_hz <= pair[1].frequency_hz
-        }));
+        assert!(settings
+            .bands
+            .windows(2)
+            .all(|pair| { pair[0].frequency_hz <= pair[1].frequency_hz }));
     }
 }
