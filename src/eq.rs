@@ -300,7 +300,9 @@ impl EqSettings {
         let Some(band) = self.bands.get(index).copied() else {
             return flat;
         };
-        if !self.enabled || !band.active || band.bypassed
+        if !self.enabled
+            || !band.active
+            || band.bypassed
             || self.solo_band.is_some_and(|solo| solo != index)
         {
             return flat;
@@ -308,11 +310,16 @@ impl EqSettings {
 
         let mut coefficients = [IDENTITY; 4];
         let solo = self.solo_band == Some(index);
-        let response_type = if solo { EqFilterType::BandPass } else { band.filter_type };
-        let stages = if !solo && matches!(
-            response_type,
-            EqFilterType::LowPass | EqFilterType::HighPass
-        ) {
+        let response_type = if solo {
+            EqFilterType::BandPass
+        } else {
+            band.filter_type
+        };
+        let stages = if !solo
+            && matches!(
+                response_type,
+                EqFilterType::LowPass | EqFilterType::HighPass
+            ) {
             butterworth_stage_q(band.slope)
         } else {
             &[band.q][..]
@@ -321,10 +328,11 @@ impl EqSettings {
             coefficients[stage] =
                 biquad_coefficients(sample_rate, EqBand { q: *q, ..band }, response_type);
         }
-        let gain_db = if !solo && matches!(
-            response_type,
-            EqFilterType::LowPass | EqFilterType::HighPass
-        ) {
+        let gain_db = if !solo
+            && matches!(
+                response_type,
+                EqFilterType::LowPass | EqFilterType::HighPass
+            ) {
             band.gain_db
         } else {
             0.0
@@ -370,29 +378,40 @@ impl EqSettings {
 
         if self.enabled {
             for (index, band) in self.bands.iter().enumerate() {
-                if !band.active || band.bypassed
-                    || self.solo_band.is_some_and(|solo| solo != index) {
+                if !band.active || band.bypassed || self.solo_band.is_some_and(|solo| solo != index)
+                {
                     continue;
                 }
                 if self.solo_band.is_none()
-                    && matches!(band.filter_type, EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf)
-                    && band.gain_db.abs() < 0.0001 {
+                    && matches!(
+                        band.filter_type,
+                        EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf
+                    )
+                    && band.gain_db.abs() < 0.0001
+                {
                     continue;
                 }
                 if self.solo_band == Some(index) {
-                    coefficients[index][0] = biquad_coefficients(sample_rate, *band, EqFilterType::BandPass);
+                    coefficients[index][0] =
+                        biquad_coefficients(sample_rate, *band, EqFilterType::BandPass);
                     stage_counts[index] = 1;
-                } else if matches!(band.filter_type, EqFilterType::LowPass | EqFilterType::HighPass) {
+                } else if matches!(
+                    band.filter_type,
+                    EqFilterType::LowPass | EqFilterType::HighPass
+                ) {
                     let stages = butterworth_stage_q(band.slope);
                     stage_counts[index] = stages.len();
                     gains[index] = 10.0_f32.powf(band.gain_db / 20.0);
                     for (stage, q) in stages.iter().enumerate() {
                         coefficients[index][stage] = biquad_coefficients(
-                            sample_rate, EqBand { q: *q, ..*band }, band.filter_type,
+                            sample_rate,
+                            EqBand { q: *q, ..*band },
+                            band.filter_type,
                         );
                     }
                 } else {
-                    coefficients[index][0] = biquad_coefficients(sample_rate, *band, band.filter_type);
+                    coefficients[index][0] =
+                        biquad_coefficients(sample_rate, *band, band.filter_type);
                     stage_counts[index] = 1;
                 }
             }
@@ -415,7 +434,9 @@ impl EqSettings {
             let mut negative = 0.0_f32;
             let mut contributors = 0_usize;
             for index in 0..MAX_EQ_BANDS {
-                if stage_counts[index] == 0 { continue; }
+                if stage_counts[index] == 0 {
+                    continue;
+                }
                 let mut contribution = 0.0_f32;
                 for coefficient in coefficients[index].iter().take(stage_counts[index]) {
                     contribution += biquad_magnitude_db(*coefficient, cos, sin, cos2, sin2);
@@ -1396,7 +1417,12 @@ mod tests {
 
         settings.bands[7].bypassed = true;
         let without_cut = settings.interaction_diagnostic();
-        assert!(without_cut.contains("нет") || without_cut.contains("нет заметной") || without_cut.contains("компенсации нет"), "{without_cut}");
+        assert!(
+            without_cut.contains("нет")
+                || without_cut.contains("нет заметной")
+                || without_cut.contains("компенсации нет"),
+            "{without_cut}"
+        );
         assert!(without_cut.is_ascii() || without_cut.contains("Взаимодействие"));
     }
 
