@@ -39,13 +39,13 @@ branch remains the stable Electron release and is not modified by this work.
 4. [x] Import library and settings/EQ/history JSON independently while
    preserving unknown fields and never modifying legacy source files.
 5. [x] Add CI checks and Windows x64 portable/installer packaging workflow.
-6. [~] Перенести локальное воспроизведение: выбор трека, play/pause, переходы, автоматический переход, очередь плейлиста, seek, volume, repeat, shuffle, скорость и таймер сна имеют базовую реализацию; остаются дополнительные состояния очереди, история и полный аудит поведения.
-7. [~] Windows System Media Transport Controls подключены через souvlaki: публикация Now Playing (название, исполнитель, альбом, обложка, длительность и позиция), системные Play/Pause/Stop/Next/Previous, seek, SetPosition и SetVolume; при недоступности SMTC используется Win32 multimedia-key fallback. Остаются проверка на реальных версиях Windows, корректное завершение listener-потоков и аудит остальных системных интеграций.
+6. [~] Локальное воспроизведение, очередь, play/pause, переходы, seek, volume, repeat, shuffle, скорость и таймер сна имеют базовую нативную реализацию. Сохранение счётчиков запусков и прослушанного времени уже добавлено в `history.json`; остаются сверка крайних состояний очереди, пользовательская история/недельная статистика в UI и полный аудит поведения.
+7. [~] Windows System Media Transport Controls подключены через `souvlaki`: публикация Now Playing (название, исполнитель, альбом, локальная обложка, длительность и позиция), системные Play/Pause/Stop/Next/Previous, seek, SetPosition и SetVolume; при недоступности SMTC используется Win32 multimedia-key fallback. Кодовая интеграция есть, но runtime-проверка на реальных версиях Windows и проверка завершения listener-потоков ещё не выполнены.
 8. [~] Базовые CRUD-операции библиотеки и плейлистов, сортировка, избранное и импорт локальных файлов реализованы; остаются полный набор действий и синхронизация.
-9. [~] Перенести provider metadata/import: VK public track/playlist links и Yandex public track/playlist/UUID links работают через общий importer; Yandex Device Flow, Credential Manager, token refresh, liked-tracks import, authenticated account-playlist discovery и импорт отдельных аккаунтных плейлистов подключены к native settings UI. Порядок плейлистов сохраняется по ответу API; остаются синхронизация изменений/удалений и проверка на реальных аккаунтных fixtures.
+9. [~] Provider metadata/import: VK public track/playlist links, Yandex public track/playlist/UUID links и Spotify track/playlist links обрабатываются общим importer. Yandex Device Flow, Credential Manager, token refresh, liked-tracks import, authenticated account-playlist discovery и импорт аккаунтных плейлистов подключены к native settings UI. Spotify OAuth Authorization Code + PKCE, проверка state, loopback callback, refresh, Windows Credential Manager, disconnect, импорт сохранённых треков и account playlists также подключены к UI. Остаются синхронизация изменений/удалений, визуальный паритет Spotify account sheet и проверка на реальных аккаунтных fixtures.
 10. [~] Provider resolver и воспроизведение VK/Yandex подключены к native audio engine. Direct audio и HLS начинают воспроизводиться из growing disk spool до завершения загрузки; Symphonia декодирует PCM в фоне, Rodio получает bounded queue, а offline-копия сохраняется параллельно. Формат direct-потока определяется по сигнатуре при generic MIME; HLS поддерживает AES-128-CBC, MPEG-TS audio demux, transport discontinuity reset и byte-range media segments с проверкой HTTP 206, Content-Range и длины ответа. Запросы сегментов и AES-ключей повторяются при временных сетевых ошибках/таймаутах и HTTP 408/429/5xx: максимум четыре попытки с ограниченной экспоненциальной задержкой; начальный запрос direct-аудиопотока также повторяется при сетевых ошибках и HTTP 408/429/5xx, но постоянные 4xx сразу возвращаются пользователю; отмена проверяется между попытками и во время ожидания. Если тело сегмента обрывается после успешного HTTP-ответа, клиент повторно запрашивает весь сегмент (с сохранением byte-range); oversized-ответы и некорректные Content-Range не маскируются повторами. UI получает байтовый прогресс, отмена останавливает сетевой worker, starvation ставит sink на паузу до появления PCM, decoder errors показываются пользователю, длительность берётся из контейнера или provider metadata. Замена cache-файла сохраняет предыдущую offline-копию при ошибке rename. При невозможности подготовить поток сохраняется fallback на полную загрузку. Реализован seek direct/HLS-потока через команды декодеру, прерывание блокирующего чтения growing spool и отбрасывание устаревших PCM-чанков. Если декодер запрашивает позицию за текущим краем буфера, GrowingReader ожидает, пока последовательный producer допишет нужные байты, вместо немедленного отказа; отмена и ошибка producer разблокируют ожидание. Это обеспечивает forward-seek с догрузкой, но пока не является мгновенным seek: HTTP Range/reconnect для direct-потоков и переход producer к нужному HLS-сегменту ещё не реализованы. Для HLS уже добавлен индекс временной шкалы EXTINF → сегмент/смещение внутри сегмента, но он пока не управляет producer; playback speed переключается циклом 1.00× → 1.25× → 1.50× → 2.00× → 0.75×.
-11. [~] DSP/EQ, FFT spectrum analyzer и level meters реализованы в нативном аудиотракте: EQ работает на аудиопотоке, spectrum FFT и true-peak analysis выполняются вне UI-потока, визуализация получает pre/post-EQ данные. Осталось сверить все расширенные возможности Electron EQ (динамическое число полос, полный набор пользовательских состояний и настроек), откалибровать визуальные диапазоны и провести performance parity на Windows.
-12. [~] Перенос Windows media session и мультимедийных клавиш начат; остаются системные интеграции, остальные функции/настройки Electron и полный функциональный аудит.
+11. [~] Нативный DSP/EQ, FFT spectrum analyzer и level meters подключены к аудиотракту: фильтры работают на аудиопотоке, FFT и измерения уровня выполняются вне UI-потока, UI получает pre/post-EQ данные. Текущий Rust EQ ограничен 8 полосами; Electron поддерживает до 16. В Electron также есть фазовый анализ/развёртка фазы, анализ взаимодействия полос, пользовательские пресеты и полный CRUD пресетов; эти функции ещё не подтверждены в Rust. Требуются перенос недостающих возможностей, сверка типов/наклонов фильтров и A/B, калибровка диапазонов и performance parity на Windows.
+12. [~] Остальные системные и пользовательские функции: Windows SMTC уже интегрирован (см. этап 7), но native updater, полный набор горячих клавиш, drag-and-drop и ряд настроек/экранов Electron ещё требуют отдельной реализации или подтверждения. Не считать их перенесёнными без проверки кода и сценария.
 
 The current native shell is a migration foundation, not a feature-complete
 replacement. Release assets are previews until parity and performance are
@@ -96,18 +96,18 @@ These captures are renderer references at a fixed 1240×820 viewport; they do no
 
 ## Матрица провайдеров (проверяемый статус)
 
-| Возможность | VK | Яндекс Музыка |
+| Возможность | VK | Яндекс Музыка | Spotify |
 |---|---|---|
-| Импорт ссылки на трек | Реализован metadata importer | Реализован metadata importer |
-| Импорт публичного плейлиста | Реализован metadata importer | Реализован metadata importer, включая UUID |
-| Импорт пользовательского списка плейлистов | Не входит в выбранный сценарий | API discovery, список в настройках и импорт отдельных плейлистов подключены |
-| Авторизация | Анонимная web/API-сессия | OAuth Device Flow + Windows Credential Manager |
-| Обновление токена | Анонимный токен обновляется клиентом по сроку | Refresh token поддержан |
-| Получение URL потока | API audio streams + web reload fallback | Authenticated download-info + signed MP3 URL |
-| Воспроизведение потока в native audio engine | Direct/HLS streaming через Symphonia + Rodio; offline-кэш пишется параллельно | Direct/HLS streaming через Symphonia + Rodio; offline-кэш пишется параллельно |
-| Загрузка | Одиночная и пакетная загрузка с прогрессом/отменой | Одиночная и пакетная загрузка с прогрессом/отменой |
-| HLS | AES-128/MPEG-TS demux with growing-spool playback and concurrent offline caching | AES-128/MPEG-TS demux with growing-spool playback and concurrent offline caching |
-| Прогресс/отмена в UI и запись в библиотеку | Промежуточный байтовый прогресс прямых потоков; single-track download сохраняет localPath | Подключено для плейлистов; single-track download сохраняет localPath |
+| Импорт ссылки на трек | Реализован metadata importer | Реализован metadata importer | Реализован metadata importer |
+| Импорт публичного плейлиста | Реализован metadata importer | Реализован metadata importer, включая UUID | Реализован metadata importer |
+| Импорт пользовательского списка плейлистов | Не входит в выбранный сценарий | API discovery, список в настройках и импорт отдельных плейлистов подключены | API discovery и импорт отдельных плейлистов подключены |
+| Авторизация | Анонимная web/API-сессия | OAuth Device Flow + Windows Credential Manager | OAuth Authorization Code + PKCE |
+| Обновление токена | Анонимный токен обновляется клиентом по сроку | Refresh token поддержан | Refresh token поддержан |
+| Получение URL потока | API audio streams + web reload fallback | Authenticated download-info + signed MP3 URL | Не поддерживается Electron и Rust; Spotify-метаданные не являются аудиоисточником |
+| Воспроизведение потока в native audio engine | Direct/HLS streaming через Symphonia + Rodio; offline-кэш пишется параллельно | Direct/HLS streaming через Symphonia + Rodio; offline-кэш пишется параллельно | Не применимо: Electron также не воспроизводит Spotify-метаданные напрямую |
+| Загрузка | Одиночная и пакетная загрузка с прогрессом/отменой | Одиночная и пакетная загрузка с прогрессом/отменой | Не поддерживается Electron и Rust |
+| HLS | AES-128/MPEG-TS demux with growing-spool playback and concurrent offline caching | AES-128/MPEG-TS demux with growing-spool playback and concurrent offline caching | Не применимо |
+| Прогресс/отмена в UI и запись в библиотеку | Промежуточный байтовый прогресс прямых потоков; single-track download сохраняет localPath | Подключено для плейлистов; single-track download сохраняет localPath | Импорт метаданных в библиотеку; загрузка аудио не поддерживается |
 
 VK profile/audio-wall import intentionally remains unsupported to match the product's link-only scope: individual tracks and public playlists only.
 
@@ -116,6 +116,31 @@ Playback queue accepts both local files and uncached VK/Yandex provider tracks. 
 Playlist downloads run sequentially in a background worker, expose progress and cancellation, skip existing local files, persist each completed item immediately (rather than waiting for the whole batch), even if the remaining queue is cancelled, reuse provider sessions across tracks, refresh Yandex credentials before expiry without rebuilding the HTTP client, and reconcile finalized cache files after an interrupted process, including when a track is selected for playback. Direct audio and HLS playback now consume the growing spool before the transfer completes while the same worker writes a durable offline copy. Direct audio transfers emit throttled byte-progress events (every 256 KiB); HLS reports cumulative media-segment payload bytes after each processed segment. All UI updates are delivered through event channels without blocking the UI thread.
 
 The first-run compatibility import also copies existing Electron offline playlist files from `userData/Playlists/<playlistId>/<trackId>.<ext>` into the native `native/downloads/<playlistId>/` directory and rewrites only the corresponding track `localPath` values. It validates playlist/track path components, accepts only known audio extensions, ignores symlinks, never overwrites an existing native file, preserves valid external local-file paths, and leaves every Electron source file untouched. The import is retry-safe and runs even when the native library JSON already exists, so an interrupted migration can be resumed.
+
+
+### Spotify — сверка Electron и Rust
+
+Spotify в native-ветке не является отсутствующей подсистемой. Реализованы OAuth Authorization Code + PKCE, случайные verifier/state, проверка state на loopback callback `127.0.0.1:8888`, refresh access token, хранение токенов в Windows Credential Manager, отключение аккаунта, получение account playlists с пагинацией, импорт сохранённых треков, импорт плейлиста и импорт публичной ссылки на отдельный трек. Нативный `SpotifyClient::fetch_track` также существует.
+
+Оставшиеся отличия от Electron account sheet: модель Slint `SpotifyPlaylistInfo` не передаёт/не отображает обложку плейлиста, а экран не предоставляет прежний multi-select/bulk import flow. В Rust-подсистеме сейчас три unit-теста; полноценные mock HTTP/OAuth integration tests ещё не добавлены. Оценка около 85% относится только к функциональному Spotify-подмножеству и не является процентом готовности всего приложения.
+
+Важно: Spotify track metadata не даёт приложению поток воспроизведения. Electron `isPlayable`/`downloadable` исключают Spotify ID без локального файла; native-ветка сохраняет то же ограничение. Поэтому отсутствие прямого Spotify streaming в Rust не является регрессией относительно Electron.
+
+### История прослушивания — фактический статус
+
+Native `history.rs` записывает `playCount`, `listenedSeconds`, `lastPlayedAt` и метаданные трека в `nativePlaybackStats` внутри `history.json`, сохраняя неизвестные и legacy-поля. Сохранение подключено к playback timer и выполняется при старте нового прослушивания и периодическом flush. Это закрывает базовую запись статистики, но не весь Electron workflow: в Rust UI пока нет эквивалента ленты недавно прослушанного и агрегированной статистики за 7 дней. Свойства `recent_section` и `play_time_section` сами по себе не считаются реализацией экранов.
+
+### Подтверждённые пробелы по функциональному паритету
+
+| Подсистема | Что уже есть в Rust | Что ещё не подтверждено или отсутствует |
+|---|---|---|
+| EQ | 8-band DSP, типы фильтров, bypass/solo, output gain, A/B, response curve, FFT и meters | До 16 полос; phase analysis/unwrap; анализ взаимодействия полос; пользовательские пресеты и полный CRUD; точное соответствие расширенных slope/диагностик |
+| История | Персистентные play count и listened seconds | Recent listening UI, weekly aggregates и соответствующие настройки/поведение Electron |
+| Spotify | OAuth, токены, трек/плейлист ссылки, saved tracks, account playlists | Cover thumbnails, multi-select/bulk import, mock API integration tests |
+| Системные функции | Windows SMTC и fallback multimedia-key listener в коде | Runtime-проверка на Windows, updater, полный аудит hotkeys и drag-and-drop |
+| Визуальный паритет | Нативная Slint UI и Electron screenshot reference pipeline | Native screenshot capture matrix и автоматическое сравнение Rust/Electron |
+
+Статусы выше основаны на сравнении исходников `pc-port` и `rust-pc-port`; они не означают, что все сценарии уже прошли ручную проверку на Windows или с реальными аккаунтами. Общий процент готовности не рассчитывается, пока не будет завершена инвентаризация всех экранов, действий и интерактивных состояний по единой весовой модели.
 
 
 ### Electron user-data migration
