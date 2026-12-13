@@ -1015,6 +1015,68 @@ mod tests {
         assert_eq!(fs::read(&destination).unwrap(), b"previous-complete-copy");
     }
 
+    fn local_http_server(responses: Vec<&'static [u8]>) -> (String, thread::JoinHandle<()>) {
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let handle = thread::spawn(move || {
+            for response in responses {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(2)))
+                    .unwrap();
+                let mut request = Vec::new();
+                let mut byte = [0_u8; 1];
+                while !request.ends_with(b"\\r\\n\\r\\n") {
+                    if stream.read(&mut byte).unwrap_or(0) == 0 {
+                        break;
+                    }
+                    request.push(byte[0]);
+                }
+                stream.write_all(response).unwrap();
+                let _ = stream.flush();
+            }
+        });
+        (format!("http://{address}/segment.ts"), handle)
+    }
+
+    #[test]
+    fn retries_transient_hls_http_status_before_returning_segment() {
+        let (url, server) = local_http_server(vec![
+            b"HTTP/1.1 503 Service Unavailable\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n",
+            b"HTTP/1.1 200 OK\\r\\nContent-Length: 4\\r\\nConnection: close\\r\\n\\r\\ntest",
+        ]);
+        let bytes = get_bytes_with_range(
+            &Client::new(),
+            &url,
+            &HashMap::new(),
+            16,
+            None,
+        )
+        .unwrap();
+        server.join().unwrap();
+        assert_eq!(bytes, b"test");
+    }
+
+    #[test]
+    fn retries_hls_segment_when_response_body_is_truncated() {
+        let (url, server) = local_http_server(vec![
+            b"HTTP/1.1 200 OK\\r\\nContent-Length: 10\\r\\nConnection: close\\r\\n\\r\\nabc",
+            b"HTTP/1.1 200 OK\\r\\nContent-Length: 4\\r\\nConnection: close\\r\\n\\r\\ntest",
+        ]);
+        let bytes = get_bytes_with_range(
+            &Client::new(),
+            &url,
+            &HashMap::new(),
+            16,
+            None,
+        )
+        .unwrap();
+        server.join().unwrap();
+        assert_eq!(bytes, b"test");
+    }
+
     #[test]
     fn hls_request_retry_policy_only_retries_transient_http_statuses() {
         assert!(retryable_http_status(reqwest::StatusCode::REQUEST_TIMEOUT));
