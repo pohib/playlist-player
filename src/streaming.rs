@@ -429,7 +429,7 @@ mod tests {
 
     #[test]
     fn decoder_worker_seeks_to_time_and_discards_pre_seek_pcm() {
-        let mut source = StreamingSource::from_reader(Cursor::new(pcm_wave_fixture(12)))
+        let mut source = StreamingSource::from_reader(Cursor::new(pcm_wave_fixture(20)))
             .expect("PCM WAV fixture must probe");
         source
             .try_seek(Duration::from_secs(8))
