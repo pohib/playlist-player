@@ -135,8 +135,8 @@ Native `history.rs` записывает `playCount`, `listenedSeconds`, `lastPl
 | Подсистема | Что уже есть в Rust | Что ещё не подтверждено или отсутствует |
 |---|---|---|
 | EQ | 16-band DSP, eight filter types, bypass/solo, output gain, A/B, 12/24/36/48 dB/oct Butterworth LP/HP cascades, isolated selected-band response overlay, interactive two-axis point dragging, FFT and meters | Full diagnostic parity and runtime audio verification |
-| История | Персистентные play count и listened seconds | Recent listening UI, weekly aggregates и соответствующие настройки/поведение Electron |
-| Spotify | OAuth, токены, трек/плейлист ссылки, saved tracks, account playlists, cached thumbnails for first eight playlists | Multi-select/bulk import, mock API integration tests |
+| История | Персистентные play count и listened seconds; кликабельный блок «Недавно прослушанное»; недельные агрегаты времени и запусков с настройками показа | Полная ручная сверка сценариев и формата legacy-истории на реальных данных Electron |
+| Spotify | OAuth, токены, трек/плейлист ссылки, saved tracks, account playlists, multi-select/bulk import, cached thumbnails for first eight playlists | Mock API/OAuth integration tests; thumbnail loading beyond the initial eight playlists |
 | Системные функции | Windows SMTC, fallback multimedia-key listener, ручная проверка native release и открытие установщика | Runtime-проверка SMTC на Windows, автоматическая загрузка/установка и проверка подписи, полный аудит hotkeys и drag-and-drop |
 | Визуальный паритет | Нативная Slint UI и Electron screenshot reference pipeline | Native screenshot capture matrix и автоматическое сравнение Rust/Electron |
 

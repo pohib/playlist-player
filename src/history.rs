@@ -143,6 +143,10 @@ impl PlaybackHistory {
     /// the six preceding days. Day buckets are persisted to avoid guessing
     /// weekly totals from lifetime per-track counters.
     pub fn weekly_summary(&self) -> (u64, u64) {
+        self.weekly_summary_at(unix_now())
+    }
+
+    fn weekly_summary_at(&self, now: u64) -> (u64, u64) {
         let Some(days) = self
             .document
             .get(HISTORY_KEY)
@@ -151,7 +155,7 @@ impl PlaybackHistory {
         else {
             return (0, 0);
         };
-        let today = unix_now() / 86_400;
+        let today = now / 86_400;
         days.iter()
             .filter_map(|(key, value)| {
                 let day = key.parse::<u64>().ok()?;
@@ -296,6 +300,44 @@ mod tests {
         assert_eq!(entry["title"], "Test track");
         assert_eq!(history.weekly_summary(), (2, 1));
         assert_eq!(history.recent_tracks(8)[0]["title"], "Test track");
+    }
+
+    #[test]
+    fn weekly_summary_includes_exactly_today_and_the_previous_six_days() {
+        let mut history = PlaybackHistory::new(Some(json!({
+            "nativePlaybackStats": {
+                "days": {
+                    "100": {"listeningSeconds": 60, "trackCount": 1},
+                    "99": {"listeningSeconds": 120, "trackCount": 2},
+                    "94": {"listeningSeconds": 300, "trackCount": 3},
+                    "93": {"listeningSeconds": 900, "trackCount": 9},
+                    "101": {"listeningSeconds": 600, "trackCount": 6},
+                    "invalid": {"listeningSeconds": 1000, "trackCount": 10}
+                }
+            }
+        })));
+
+        assert_eq!(history.weekly_summary_at(100 * 86_400 + 12_345), (480, 6));
+    }
+
+    #[test]
+    fn recent_tracks_are_sorted_newest_first_and_respect_the_limit() {
+        let history = PlaybackHistory::new(Some(json!({
+            "nativePlaybackStats": {
+                "tracks": [
+                    {"playlistId": "p", "trackId": "older", "lastPlayedAt": 100},
+                    {"playlistId": "p", "trackId": "newest", "lastPlayedAt": 300},
+                    {"playlistId": "p", "trackId": "middle", "lastPlayedAt": 200},
+                    {"playlistId": "p", "trackId": "invalid", "lastPlayedAt": "later"},
+                    {"trackId": "missing-playlist", "lastPlayedAt": 400}
+                ]
+            }
+        })));
+
+        let recent = history.recent_tracks(2);
+        assert_eq!(recent.len(), 2);
+        assert_eq!(recent[0]["trackId"], "newest");
+        assert_eq!(recent[1]["trackId"], "middle");
     }
 
     #[test]
