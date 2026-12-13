@@ -329,12 +329,14 @@ impl Library {
         let mut updated = false;
 
         for playlist in &mut self.playlists {
+            let is_selected_playlist =
+                playlist.get("id").and_then(Value::as_str) == Some(playlist_id);
             let Some(tracks) = playlist.get_mut("tracks").and_then(Value::as_array_mut) else {
                 continue;
             };
             for track in tracks {
-                let matches = track.get("id").and_then(Value::as_str) == Some(track_id)
-                    && playlist.get("id").and_then(Value::as_str) == Some(playlist_id);
+                let matches = is_selected_playlist
+                    && track.get("id").and_then(Value::as_str) == Some(track_id);
                 let same_file = old_identity.as_ref().is_some_and(|identity| {
                     track
                         .get("localPath")
