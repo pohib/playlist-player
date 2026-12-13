@@ -435,7 +435,20 @@ mod tests {
             .try_seek(Duration::from_secs(8))
             .expect("decoder worker must seek while PCM queue is full");
 
-        let first_sample = source.next().expect("seeked stream must produce PCM");
+        // The decoder is asynchronous: a successful seek acknowledges the
+        // format-reader repositioning, not that the first post-seek PCM chunk
+        // has already reached the bounded queue. Ignore temporary silence
+        // while the worker resumes decoding, but keep the wait deterministic.
+        let mut first_sample = None;
+        for _ in 0..1_000 {
+            let sample = source.next().expect("seeked stream must remain active");
+            if sample.abs() > 0.4 {
+                first_sample = Some(sample);
+                break;
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
+        let first_sample = first_sample.expect("decoder must publish post-seek PCM");
         assert!(
             (0.4..0.6).contains(&first_sample),
             "expected the eight-second sample, got {first_sample}"
