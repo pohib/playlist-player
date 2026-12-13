@@ -500,8 +500,8 @@ mod tests {
 
         assert_eq!(fs::read(&imported).unwrap(), b"legacy-audio");
         assert_eq!(
-            library[0]["tracks"][0]["localPath"],
-            imported.to_string_lossy().as_ref()
+            PathBuf::from(library[0]["tracks"][0]["localPath"].as_str().unwrap()),
+            imported
         );
         assert_eq!(fs::read(&legacy_audio).unwrap(), b"legacy-audio");
         assert!(legacy_audio.is_file());
