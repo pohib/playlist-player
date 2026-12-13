@@ -131,12 +131,8 @@ impl ProviderStreamSession {
         }
 
         let client = download::http_client()?;
-        let response = send_direct_stream_request(
-            &client,
-            &resolved.url,
-            &resolved.headers,
-            &cancellation,
-        )?;
+        let response =
+            send_direct_stream_request(&client, &resolved.url, &resolved.headers, &cancellation)?;
         let content_type = response
             .headers()
             .get(reqwest::header::CONTENT_TYPE)
@@ -485,9 +481,7 @@ mod tests {
     use super::*;
     use std::io::Cursor;
 
-    fn serve_direct_responses(
-        responses: Vec<&'static [u8]>,
-    ) -> (String, thread::JoinHandle<()>) {
+    fn serve_direct_responses(responses: Vec<&'static [u8]>) -> (String, thread::JoinHandle<()>) {
         use std::net::TcpListener;
 
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
