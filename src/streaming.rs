@@ -409,6 +409,18 @@ mod tests {
     }
 
     #[test]
+    fn source_discards_pcm_queued_before_a_seek_generation_change() {
+        let (sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
+        let mut source = StreamingSource::from_parts(receiver, 1, 44_100);
+        sender.send(PcmChunk { generation: 0, samples: vec![0.1, 0.2] }).unwrap();
+        sender.send(PcmChunk { generation: 1, samples: vec![0.7, 0.8] }).unwrap();
+        source.generation = 1;
+
+        assert_eq!(source.next(), Some(0.7));
+        assert_eq!(source.next(), Some(0.8));
+    }
+
+    #[test]
     fn source_ends_only_after_sender_disconnects_and_queue_drains() {
         let (sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
         let mut source = StreamingSource::from_parts(receiver, 1, 44_100);
