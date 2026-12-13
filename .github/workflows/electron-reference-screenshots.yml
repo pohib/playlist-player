@@ -107,7 +107,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
-          import pkg from './package.json' with { type: 'json' };
+          const pkg = JSON.parse(fs.readFileSync('./package.json', 'utf8'));
           import { execSync } from 'node:child_process';
           const manifestPath = 'artifacts/electron-reference/manifest.json';
           const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
