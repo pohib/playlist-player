@@ -243,6 +243,7 @@ private val AccentPalettes = mapOf(
     )
 )
 private var currentPalette by mutableStateOf(AccentPalettes.getValue("pink"))
+private var appearanceThemeName by mutableStateOf("graphite")
 private var Night by mutableStateOf(currentPalette.backgroundTop)
 private var BackgroundBottom by mutableStateOf(currentPalette.backgroundBottom)
 private var Panel by mutableStateOf(currentPalette.panel)
@@ -333,7 +334,6 @@ class MainActivity : ComponentActivity() {
     private var keepScreenAwake by mutableStateOf(false)
     private var coverAnimationEnabled by mutableStateOf(true)
     private var accentColorName by mutableStateOf("pink")
-    private var appearanceThemeName by mutableStateOf("graphite")
     private var spectrumHistory by mutableStateOf<List<List<Float>>>(emptyList())
     private val audioEffects by lazy { AudioEffectsController() }
     private var spectrumCapture: AudioSpectrumCapture? = null
@@ -2014,7 +2014,9 @@ private fun PlaylistPlayerApp(
                             eqEnabled = eqEnabled, eqGains = eqGains, eqPresetName = eqPresetName, eqUserPresets = eqUserPresets,
                             spectrumLibraryEnabled = spectrumLibraryEnabled, spectrumMiniPlayerEnabled = spectrumMiniPlayerEnabled,
                              spectrumFullPlayerEnabled = spectrumFullPlayerEnabled, hapticsEnabled = hapticsEnabled, keepScreenAwake = keepScreenAwake,
-                            coverAnimationEnabled = coverAnimationEnabled, accentColorName = accentColorName, onAccentColorChange = onAccentColorChange,
+                            coverAnimationEnabled = coverAnimationEnabled, accentColorName = accentColorName,
+                            appearanceThemeName = appearanceThemeName, onAppearanceThemeChange = onAppearanceThemeChange,
+                            onAccentColorChange = onAccentColorChange,
                             showRecentTracks = showRecentTracks, showWeeklyStats = showWeeklyStats,
                             miniPlayerVisible = nowPlaying != "Ничего не воспроизводится",
                             onShowRecentTracksChange = onShowRecentTracksChange, onShowWeeklyStatsChange = onShowWeeklyStatsChange,
