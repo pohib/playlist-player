@@ -852,7 +852,7 @@ mod tests {
     #[test]
     fn hls_seek_plan_identifies_segment_and_intra_segment_offset() {
         let playlist = parse_media_playlist(
-            "#EXTM3U\\n#EXTINF:2.5,\\none.ts\\n#EXTINF:3,\\ntwo.ts\\n#EXTINF:1.25,\\nthree.ts",
+            "#EXTM3U\n#EXTINF:2.5,\none.ts\n#EXTINF:3,\ntwo.ts\n#EXTINF:1.25,\nthree.ts",
             "https://cdn.example/list.m3u8",
         )
         .unwrap();
