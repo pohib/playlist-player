@@ -39,7 +39,7 @@ enum AccentTheme: String, CaseIterable, Identifiable {
 
     func colors(for appearance: AppearanceTheme) -> (Color, Color) {
         guard appearance != .classic else { return colors }
-        switch (appearance, self) {
+        return switch (appearance, self) {
         case (.graphite, .systemDefault): (Color(red: 0.95, green: 0.47, blue: 0.66), Color(red: 0.71, green: 0.55, blue: 0.87))
         case (.graphite, .pink): (Color(red: 1.00, green: 0.47, blue: 0.68), Color(red: 0.85, green: 0.54, blue: 0.78))
         case (.graphite, .violet): (Color(red: 0.71, green: 0.60, blue: 1.00), Color(red: 0.56, green: 0.55, blue: 0.95))
