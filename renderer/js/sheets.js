@@ -970,7 +970,7 @@ export function queueSheet(ctx) {
     } catch (error) { toast(errText(error), { title: 'Не удалось сохранить очередь' }); }
     finally { saving = false; }
   };
-  const s = sheet({ title: 'Очередь', size: 'lg', left: h('button.link.danger', { onclick: () => p.clearUpcoming() }, 'Очистить'), right: h('button.link', { onclick: saveQueue }, icon('save', 15), 'Сохранить') });
+  const s = sheet({ title: 'Очередь', size: 'lg', left: h('button.link.danger', { onclick: () => p.clearUpcoming() }, 'Очистить'), right: h('button.link', { onclick: saveQueue }, icon('music-list', 15), 'Сохранить') });
   const render = () => {
     if (!p.queue.length) return s.setBody(h('div.center-col.muted', 'Очередь пуста'));
     const list = h('div.vlist', { style: { padding: 0 } }, p.queue.map((t, i) => {
