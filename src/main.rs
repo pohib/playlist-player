@@ -937,7 +937,8 @@ fn eq_settings_from_preferences(preferences: &serde_json::Value) -> EqSettings {
                 band["q"].as_f64().unwrap_or(default.q as f64) as f32,
                 filter_type,
                 band["bypassed"].as_bool().unwrap_or(false),
-            );
+            )
+            .with_active(band["active"].as_bool().unwrap_or(true));
         }
     }
     settings.enabled = preferences["eqEnabled"].as_bool().unwrap_or(true);
@@ -954,7 +955,8 @@ fn eq_settings_to_preferences(settings: EqSettings) -> serde_json::Value {
             "gainDb": band.gain_db,
             "q": band.q,
             "type": band.filter_type as u8,
-            "bypassed": band.bypassed
+            "bypassed": band.bypassed,
+            "active": band.active
         })).collect::<Vec<_>>()
     })
 }
@@ -1045,6 +1047,13 @@ fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
             .bands
             .iter()
             .map(|band| band.bypassed)
+            .collect::<Vec<_>>(),
+    )));
+    window.set_eq_band_active(ModelRc::new(VecModel::from(
+        settings
+            .bands
+            .iter()
+            .map(|band| band.active)
             .collect::<Vec<_>>(),
     )));
     window.set_eq_band_types(ModelRc::new(VecModel::from(
@@ -1372,6 +1381,45 @@ fn run_app() -> anyhow::Result<()> {
         });
         let weak = window.as_weak();
         let eq_player = audio_player.clone();
+        window.on_eq_add_band(move || {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            if let Some(index) = settings.add_band() {
+                controller.update(settings);
+                if let Some(window) = weak.upgrade() {
+                    window.set_eq_selected_band(index as i32);
+                    sync_eq_controls(&window, controller.settings());
+                    window.set_library_status(format!("Добавлена полоса B{}", index + 1).into());
+                    window.invoke_preferences_changed();
+                }
+            } else if let Some(window) = weak.upgrade() {
+                window.set_library_status("Достигнут лимит: максимум 16 активных полос".into());
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_remove_band(move |index| {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            if settings.remove_band(index as usize) {
+                controller.update(settings);
+                if let Some(window) = weak.upgrade() {
+                    let selected = if settings.bands[index as usize].active {
+                        index as usize
+                    } else {
+                        settings.bands.iter().position(|band| band.active).unwrap_or(0)
+                    };
+                    window.set_eq_selected_band(selected as i32);
+                    sync_eq_controls(&window, controller.settings());
+                    window.set_library_status(format!("Полоса B{} удалена", index + 1).into());
+                    window.invoke_preferences_changed();
+                }
+            } else if let Some(window) = weak.upgrade() {
+                window.set_library_status("Нельзя удалить последнюю активную полосу".into());
+            }
+        });
         window.on_eq_toggle_solo(move |index| {
             let Some(player) = &eq_player else { return };
             let controller = player.borrow().eq_controller();
