@@ -4152,7 +4152,11 @@ mod playback_queue_metadata_tests {
 
 #[cfg(test)]
 mod eq_preference_migration_tests {
-    use super::eq_settings_from_preferences;
+    use super::{
+        eq_settings_from_preferences, eq_settings_to_preferences, eq_user_preset_names,
+        remove_eq_user_preset, upsert_eq_user_preset,
+    };
+    use crate::eq::{EqBand, EqFilterType, EqSettings};
 
     #[test]
     fn five_band_preferences_expand_in_frequency_order() {
@@ -4201,5 +4205,57 @@ mod eq_preference_migration_tests {
             .bands
             .windows(2)
             .all(|pair| { pair[0].frequency_hz <= pair[1].frequency_hz }));
+    }
+
+    #[test]
+    fn user_eq_preset_round_trips_all_band_parameters() {
+        let mut settings = EqSettings::default();
+        settings.enabled = false;
+        settings.output_gain_db = -2.5;
+        settings.bands[4] = EqBand::with_options(330.0, 5.5, 0.72, EqFilterType::Notch, true);
+        let serialized = eq_settings_to_preferences(settings);
+        let restored = eq_settings_from_preferences(&serialized);
+        assert_eq!(restored, settings);
+    }
+
+    #[test]
+    fn user_eq_presets_upsert_case_insensitively_and_delete() {
+        let mut settings = EqSettings::default();
+        settings.bands[8].gain_db = 4.0;
+        let mut presets = serde_json::json!([]);
+        upsert_eq_user_preset(&mut presets, "Night", settings).unwrap();
+        settings.bands[8].gain_db = -3.0;
+        upsert_eq_user_preset(&mut presets, "night", settings).unwrap();
+        assert_eq!(presets.as_array().unwrap().len(), 1);
+        assert_eq!(eq_user_preset_names(&presets), vec!["night"]);
+        assert_eq!(eq_settings_from_preferences(&presets[0]).bands[8].gain_db, -3.0);
+        assert!(remove_eq_user_preset(&mut presets, "NIGHT"));
+        assert!(presets.as_array().unwrap().is_empty());
+        assert!(!remove_eq_user_preset(&mut presets, "missing"));
+    }
+
+    #[test]
+    fn user_eq_preset_names_ignore_malformed_and_empty_entries() {
+        let presets = serde_json::json!([
+            {"name":"Warm"},
+            {"name":"  "},
+            {"title":"legacy"},
+            null
+        ]);
+        assert_eq!(eq_user_preset_names(&presets), vec!["Warm"]);
+    }
+
+    #[test]
+    fn user_eq_presets_enforce_name_and_count_limits() {
+        let settings = EqSettings::default();
+        let mut presets = serde_json::json!([]);
+        assert!(upsert_eq_user_preset(&mut presets, " ", settings).is_err());
+        assert!(upsert_eq_user_preset(&mut presets, &"x".repeat(49), settings).is_err());
+        for index in 0..32 {
+            upsert_eq_user_preset(&mut presets, &format!("Preset {index}"), settings).unwrap();
+        }
+        assert!(upsert_eq_user_preset(&mut presets, "Preset 32", settings).is_err());
+        // Updating an existing name remains possible at the limit.
+        upsert_eq_user_preset(&mut presets, "preset 0", settings).unwrap();
     }
 }
