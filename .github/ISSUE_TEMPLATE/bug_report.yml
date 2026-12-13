@@ -1,0 +1,57 @@
+name: Сообщение об ошибке
+description: Сообщить о воспроизводимой проблеме
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Платформа
+      options:
+        - iOS
+        - Android
+        - Обе платформы
+        - CI / сборка
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: Версия приложения
+      placeholder: Например, 1.2.2 или commit SHA
+    validations:
+      required: true
+  - type: input
+    id: os_version
+    attributes:
+      label: Версия ОС и устройство
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги воспроизведения
+      description: Перечислите точные действия.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ожидаемое поведение
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Фактическое поведение и ошибки
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Перед отправкой
+      options:
+        - label: Я удалил из описания токены, пароли, персональные данные и другие секреты.
+          required: true
+        - label: Я проверил, что похожая проблема ещё не описана.
+          required: true
