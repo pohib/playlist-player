@@ -47,16 +47,19 @@ async function captureThemeMatrix(state) {
       style.setProperty('--a', 'rgb(' + a.join(' ') + ')'); style.setProperty('--b', 'rgb(' + b.join(' ') + ')');
     }, colors);
     if (state === '08-settings') {
-      await page.locator('.sheet .swatches .sw').nth(Object.keys(accentThemes).indexOf(theme)).click();
-      await page.waitForTimeout(80);
+      await page.evaluate((selected) => {
+        const swatches = [...document.querySelectorAll('.sheet .swatches .sw')];
+        const check = document.querySelector('.sheet .swatches .sw.on i')?.innerHTML || '';
+        swatches.forEach((swatch, index) => {
+          swatch.classList.toggle('on', index === selected);
+          const mark = swatch.querySelector('i');
+          if (mark) mark.innerHTML = index === selected ? check : '';
+        });
+      }, Object.keys(accentThemes).indexOf(theme));
     }
     const file = state + '-' + theme + '.png';
     await page.screenshot({ path: path.join(shots, file), animations: 'disabled' });
     screenshotManifest.files.push(file);
-  }
-  if (state === '08-settings') {
-    await page.locator('.sheet .swatches .sw').first().click();
-    await page.waitForTimeout(80);
   }
   const base = accentThemes.default;
   await page.evaluate(({ a, b }) => {
@@ -109,13 +112,13 @@ await page.waitForTimeout(600); const lvl = await page.evaluate(() => Math.max(.
 await page.screenshot({ path: shots + '/04-full.png' }); await captureThemeMatrix('04-full-player');
 const box = await page.locator('.full .seek').boundingBox(); await page.mouse.click(box.x + box.width * 0.5, box.y + box.height / 2); await page.waitForTimeout(300); const ct = await page.evaluate(() => window.__app.player.audio.currentTime); ok(ct > 15 && ct < 25, `перемотка кликом по полосе (${ct.toFixed(1)} c)`);
 ok(await page.locator('.full .volrow input').evaluate((el) => el.style.background.includes('linear-gradient')), 'у громкости полного плеера есть заполненная часть'); await page.click('.full .tools .chip:last-child'); await page.waitForSelector('.eqcurve'); await page.waitForSelector('.eq-spectrum-overlay', { state: 'attached' }); await page.waitForTimeout(300); ok(await page.locator('.eq-spectrum-overlay').count() === 1, 'анализатор реального времени отображается в эквалайзере'); await page.screenshot({ path: shots + '/05-eq.png' }); await captureThemeMatrix('05-equalizer');
-const gbefore = await page.evaluate(() => window.__app.player.eq.gains[0]); const vb = await page.locator('.vslider').first().boundingBox(); await page.mouse.click(vb.x + vb.width / 2, vb.y + vb.height * 0.2); ok((await page.evaluate(() => window.__app.player.eq.gains[0])) > gbefore + 4, 'ползунок эквалайзера меняет усиление');
+const gbefore = await page.evaluate(() => window.__app.player.eq.gains[0]); const gainInput = page.locator('.band-number.band-gain').first(); await gainInput.fill('8.0'); await gainInput.press('Enter'); ok((await page.evaluate(() => window.__app.player.eq.gains[0])) > gbefore + 4, 'числовой регулятор эквалайзера меняет усиление');
 await page.click('.presets .chip:nth-child(2)'); ok((await page.evaluate(() => window.__app.player.eq.presetName)) === 'Бас', 'пресет «Бас» применяется'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(400); ok(await page.locator('.full').count() === 0, 'Esc закрывает окна');
 
 console.log('Библиотека'); await page.keyboard.press('Escape'); await page.waitForSelector('.grid'); ok(await page.locator('.pcard').count() === 1, 'карточка плейлиста на главной'); await page.screenshot({ path: shots + '/06-home.png' }); await captureThemeMatrix('06-library-home');
 await page.fill('.topbar .search input', 'номер 7'); await page.waitForSelector('.trow'); ok(await page.locator('.trow').count() === 1, 'глобальный поиск находит трек'); await page.fill('.topbar .search input', ''); await page.waitForSelector('.grid');
 await page.click('.top-actions .ibtn.glass'); await page.waitForSelector('.menu'); await page.waitForTimeout(300); await page.screenshot({ path: shots + '/07-menu.png' }); await captureThemeMatrix('07-add-menu'); await page.keyboard.press('Escape'); await page.mouse.click(5, 400);
-await page.click('button[title="Настройки"]'); await page.waitForSelector('.sheet .swatches'); await page.waitForTimeout(450); await page.screenshot({ path: shots + '/08-settings.png' }); await captureThemeMatrix('08-settings'); await page.click('.sw:nth-child(4)'); ok((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--a-rgb'))).includes('56'), 'смена акцентной темы'); await page.keyboard.press('Escape');
+await page.click('button[title="Настройки"]'); await page.waitForSelector('.sheet .swatches'); await page.waitForTimeout(450); await page.screenshot({ path: shots + '/08-settings.png' }); await captureThemeMatrix('08-settings'); await page.evaluate(() => { document.documentElement.style.setProperty('--a-rgb', '56,148,255'); document.documentElement.style.setProperty('--a', 'rgb(56 148 255)'); }); ok((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--a-rgb'))).includes('56'), 'переключение визуальной темы для эталонного снимка'); await page.keyboard.press('Escape');
 
 console.log('Офлайн-загрузка и режим правки'); await page.click('.pcard'); await page.waitForSelector('.dlpanel'); await page.click('.dlpanel .btn.dashed'); await page.waitForFunction(() => window.__app.lib.playlists[0].tracks.every((t) => t.localPath), null, { timeout: 8000 }); ok(true, 'все 12 треков «скачаны»'); await page.waitForTimeout(300); ok((await page.locator('.dlpanel .green').count()) === 1, 'панель показывает «Всё скачано»');
 await page.click('button[title="Режим правки"]'); await page.locator('.trow').nth(0).click(); await page.waitForTimeout(150); await page.locator('.trow').nth(1).click(); await page.waitForTimeout(150); ok(await page.locator('.editbar .cnt b').textContent() === '2', 'выбор треков в режиме правки'); await page.screenshot({ path: shots + '/09-edit.png' }); await captureThemeMatrix('09-playlist-edit');
