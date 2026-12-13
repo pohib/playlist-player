@@ -3171,7 +3171,7 @@ fn run_app() -> anyhow::Result<()> {
     {
         let session = Rc::new(RefCell::new(None::<WindowsMediaSession>));
         let fallback = Rc::new(RefCell::new(
-            None::<mpsc::Receiver<media_keys::MediaCommand>>,
+            None::<media_keys::MediaKeyListener>,
         ));
         let fallback_attempted = Rc::new(RefCell::new(false));
         let library_for_media = Rc::clone(&library);
@@ -3202,8 +3202,8 @@ fn run_app() -> anyhow::Result<()> {
                 if let Some(media_session) = session.borrow_mut().as_mut() {
                     media_session.dispatch_events(&window);
                     media_session.update(&window, &library_for_media.borrow());
-                } else if let Some(receiver) = fallback.borrow().as_ref() {
-                    while let Ok(command) = receiver.try_recv() {
+                } else if let Some(listener) = fallback.borrow().as_ref() {
+                    while let Ok(command) = listener.try_recv() {
                         match command {
                             media_keys::MediaCommand::TogglePlayback => window.invoke_toggle_playback(),
                             media_keys::MediaCommand::Previous => window.invoke_previous_track(),
