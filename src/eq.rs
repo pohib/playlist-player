@@ -220,12 +220,19 @@ impl EqSettings {
                     continue;
                 }
                 if self.solo_band.is_none()
-                    && matches!(band.filter_type, EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf)
+                    && matches!(
+                        band.filter_type,
+                        EqFilterType::Peaking | EqFilterType::LowShelf | EqFilterType::HighShelf
+                    )
                     && band.gain_db.abs() < 0.0001
                 {
                     continue;
                 }
-                let filter_type = if self.solo_band == Some(index) { EqFilterType::BandPass } else { band.filter_type };
+                let filter_type = if self.solo_band == Some(index) {
+                    EqFilterType::BandPass
+                } else {
+                    band.filter_type
+                };
                 coefficients[index] = biquad_coefficients(sample_rate, *band, filter_type);
                 active[index] = true;
             }
@@ -252,14 +259,24 @@ impl EqSettings {
                 unwrapped_phase = phase;
             } else {
                 let mut delta = phase - previous_phase;
-                while delta > PI { delta -= 2.0 * PI; }
-                while delta < -PI { delta += 2.0 * PI; }
+                while delta > PI {
+                    delta -= 2.0 * PI;
+                }
+                while delta < -PI {
+                    delta += 2.0 * PI;
+                }
                 unwrapped_phase += delta;
             }
             previous_phase = phase;
             let x = point as f32 / (POINTS - 1) as f32 * WIDTH;
             let y = HEIGHT * 0.5 - unwrapped_phase.clamp(-PI, PI) / PI * (HEIGHT * 0.43);
-            let _ = write!(path, "{} {:.2} {:.2}", if point == 0 { "M" } else { "L" }, x, y);
+            let _ = write!(
+                path,
+                "{} {:.2} {:.2}",
+                if point == 0 { "M" } else { "L" },
+                x,
+                y
+            );
             frequency *= frequency_step;
         }
         path
@@ -618,13 +635,7 @@ fn biquad_coefficients(sample_rate: f32, band: EqBand, filter_type: EqFilterType
     }
 }
 
-fn biquad_phase(
-    coefficients: Coefficients,
-    cos: f32,
-    sin: f32,
-    cos2: f32,
-    sin2: f32,
-) -> f32 {
+fn biquad_phase(coefficients: Coefficients, cos: f32, sin: f32, cos2: f32, sin2: f32) -> f32 {
     let nr = coefficients.b0 + coefficients.b1 * cos + coefficients.b2 * cos2;
     let ni = -coefficients.b1 * sin - coefficients.b2 * sin2;
     let dr = 1.0 + coefficients.a1 * cos + coefficients.a2 * cos2;
@@ -973,7 +984,10 @@ mod tests {
         settings.bands[9] = EqBand::with_options(1_200.0, 6.0, 1.2, EqFilterType::Peaking, false);
         let shaped = settings.phase_response_path();
         assert_ne!(flat, shaped);
-        assert!(shaped.split_whitespace().filter_map(|value| value.parse::<f32>().ok()).all(f32::is_finite));
+        assert!(shaped
+            .split_whitespace()
+            .filter_map(|value| value.parse::<f32>().ok())
+            .all(f32::is_finite));
         settings.bands[9].bypassed = true;
         assert_eq!(settings.phase_response_path(), flat);
     }
