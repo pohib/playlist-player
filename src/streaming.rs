@@ -45,6 +45,15 @@ struct SeekRequest {
     position: Duration,
 }
 
+/// Shared state used by the decoder worker and the Rodio output source.
+#[derive(Clone)]
+struct DecoderControl {
+    buffering: Arc<AtomicBool>,
+    shared_generation: Arc<AtomicU64>,
+    seek_pending: Arc<AtomicBool>,
+    seek_error: Arc<Mutex<Option<String>>>,
+}
+
 pub struct StreamingSource {
     receiver: Receiver<PcmChunk>,
     commands: SyncSender<SeekRequest>,
@@ -128,6 +137,12 @@ impl StreamingSource {
         let worker_seek_pending = Arc::clone(&seek_pending);
         let buffering = Arc::new(AtomicBool::new(true));
         let worker_buffering = Arc::clone(&buffering);
+        let worker_control = DecoderControl {
+            buffering: worker_buffering,
+            shared_generation: worker_generation,
+            seek_pending: worker_seek_pending,
+            seek_error: worker_seek_error,
+        };
 
         thread::Builder::new()
             .name("playlist-audio-decoder".into())
@@ -138,10 +153,7 @@ impl StreamingSource {
                     track_id,
                     sender,
                     command_receiver,
-                    worker_buffering,
-                    worker_generation,
-                    worker_seek_pending,
-                    worker_seek_error,
+                    worker_control,
                 );
                 if let Err(error) = decode_result {
                     if let Ok(mut slot) = worker_error.lock() {
@@ -267,10 +279,7 @@ fn apply_seek(
     track_id: u32,
     request: SeekRequest,
     generation: &mut u64,
-    buffering: &AtomicBool,
-    shared_generation: &AtomicU64,
-    seek_pending: &AtomicBool,
-    seek_error: &Mutex<Option<String>>,
+    control: &DecoderControl,
 ) {
     let result = format
         .seek(
@@ -283,16 +292,18 @@ fn apply_seek(
         .map(|_| {
             decoder.reset();
             *generation = generation.wrapping_add(1);
-            shared_generation.store(*generation, Ordering::Release);
-            buffering.store(true, Ordering::Relaxed);
+            control
+                .shared_generation
+                .store(*generation, Ordering::Release);
+            control.buffering.store(true, Ordering::Relaxed);
         })
         .map_err(|error| format!("Не удалось перемотать поток в загруженной области: {error}"));
     if let Err(error) = result {
-        if let Ok(mut slot) = seek_error.lock() {
+        if let Ok(mut slot) = control.seek_error.lock() {
             *slot = Some(error);
         }
     }
-    seek_pending.store(false, Ordering::Release);
+    control.seek_pending.store(false, Ordering::Release);
 }
 
 fn decode_packets(
@@ -301,25 +312,12 @@ fn decode_packets(
     track_id: u32,
     sender: SyncSender<PcmChunk>,
     commands: Receiver<SeekRequest>,
-    buffering: Arc<AtomicBool>,
-    shared_generation: Arc<AtomicU64>,
-    seek_pending: Arc<AtomicBool>,
-    seek_error: Arc<Mutex<Option<String>>>,
+    control: DecoderControl,
 ) -> Result<()> {
     let mut generation = 0_u64;
     loop {
         match commands.try_recv() {
-            Ok(request) => apply_seek(
-                format,
-                decoder,
-                track_id,
-                request,
-                &mut generation,
-                &buffering,
-                &shared_generation,
-                &seek_pending,
-                &seek_error,
-            ),
+            Ok(request) => apply_seek(format, decoder, track_id, request, &mut generation, &control),
             Err(TryRecvError::Disconnected) => return Ok(()),
             Err(TryRecvError::Empty) => {}
         }
@@ -356,7 +354,7 @@ fn decode_packets(
             });
             while let Some(chunk) = pending.take() {
                 match sender.try_send(chunk) {
-                    Ok(()) => buffering.store(false, Ordering::Relaxed),
+                    Ok(()) => control.buffering.store(false, Ordering::Relaxed),
                     Err(TrySendError::Disconnected(_)) => return Ok(()),
                     Err(TrySendError::Full(chunk)) => {
                         pending = Some(chunk);
@@ -368,10 +366,7 @@ fn decode_packets(
                                     track_id,
                                     request,
                                     &mut generation,
-                                    &buffering,
-                                    &shared_generation,
-                                    &seek_pending,
-                                    &seek_error,
+                                    &control,
                                 );
                                 seek_applied = true;
                                 break;
