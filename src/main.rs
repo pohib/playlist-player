@@ -326,6 +326,27 @@ fn import_audio_paths(
     (tracks, errors)
 }
 
+fn queue_track_from_metadata(track: &serde_json::Value) -> Option<QueueTrack> {
+    let id = track.get("id")?.as_str()?.to_owned();
+    let source = track.get("source").and_then(serde_json::Value::as_str);
+    let provider_track = matches!(source, Some("vk" | "yandex"));
+    let local_path = track
+        .get("localPath")
+        .and_then(serde_json::Value::as_str)
+        .filter(|path| Path::new(path).is_file());
+
+    if !provider_track && local_path.is_none() {
+        return None;
+    }
+
+    Some(QueueTrack {
+        id,
+        // Provider tracks remain queueable if their cache is absent or stale;
+        // playback will resolve them through the normal provider pipeline.
+        path: local_path.map(PathBuf::from).unwrap_or_default(),
+    })
+}
+
 fn build_playback_queue(
     library: &Library,
     playlist_id: &str,
@@ -341,12 +362,7 @@ fn build_playback_queue(
         .and_then(serde_json::Value::as_array)
         .into_iter()
         .flatten()
-        .filter_map(|track| {
-            Some(QueueTrack {
-                id: track.get("id")?.as_str()?.to_owned(),
-                path: PathBuf::from(track.get("localPath")?.as_str()?),
-            })
-        })
+        .filter_map(queue_track_from_metadata)
         .collect();
     let mut queue = PlaybackQueue::default();
     queue.replace(tracks, selected_id);
@@ -1733,26 +1749,15 @@ fn run_app() -> anyhow::Result<()> {
             let Some(track) = queue_track_metadata(&model, &playlist_id, &track_id) else {
                 return;
             };
-            let path = track
-                .get("localPath")
-                .and_then(serde_json::Value::as_str)
-                .filter(|path| Path::new(path).is_file());
-            let provider_track = matches!(
-                track.get("source").and_then(serde_json::Value::as_str),
-                Some("vk" | "yandex")
-            );
-            if path.is_none() && !provider_track {
+            // Provider tracks can enter the queue before their first offline
+            // download; stale cache paths are ignored and re-resolved on play.
+            let Some(mut item) = queue_track_from_metadata(&track) else {
                 window.set_library_status(
                     "В очередь можно добавлять локальные треки и треки VK/Яндекс Музыки".into(),
                 );
                 return;
-            }
-            // An empty path marks a provider item. Its source metadata remains
-            // in the library; selecting it reuses the normal provider resolver.
-            let item = QueueTrack {
-                id: track_id,
-                path: path.map(PathBuf::from).unwrap_or_default(),
             };
+            item.id = track_id;
             if play_next {
                 queue.borrow_mut().play_next(item);
             } else {
@@ -3099,4 +3104,55 @@ fn run_app() -> anyhow::Result<()> {
 
     window.run()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod playback_queue_metadata_tests {
+    use super::queue_track_from_metadata;
+    use std::fs;
+
+    #[test]
+    fn uncached_provider_tracks_are_valid_queue_entries() {
+        for source in ["vk", "yandex"] {
+            let track = serde_json::json!({
+                "id": format!("{source}-track"),
+                "source": source,
+                "title": "Online track"
+            });
+            let queued = queue_track_from_metadata(&track).expect("provider track is queueable");
+            assert_eq!(queued.id, format!("{source}-track"));
+            assert!(queued.path.as_os_str().is_empty());
+        }
+    }
+
+    #[test]
+    fn provider_queue_entry_uses_only_an_existing_offline_copy() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("cached.mp3");
+        fs::write(&path, b"offline audio").unwrap();
+        let track = serde_json::json!({
+            "id": "yandex-cached",
+            "source": "yandex",
+            "localPath": path
+        });
+        let queued = queue_track_from_metadata(&track).unwrap();
+        assert_eq!(queued.path, path);
+
+        let stale = serde_json::json!({
+            "id": "vk-stale",
+            "source": "vk",
+            "localPath": directory.path().join("missing.mp3")
+        });
+        assert!(queue_track_from_metadata(&stale).unwrap().path.as_os_str().is_empty());
+    }
+
+    #[test]
+    fn local_queue_entry_requires_an_existing_file() {
+        let track = serde_json::json!({
+            "id": "local-missing",
+            "source": "local",
+            "localPath": "missing-track.mp3"
+        });
+        assert!(queue_track_from_metadata(&track).is_none());
+    }
 }
