@@ -40,6 +40,7 @@ export struct SpotifyPlaylistInfo {
     title: string,
     track_count: string,
     cover: image,
+    is_selected: bool,
 }
 
 export struct QueueItemInfo {
@@ -294,6 +295,9 @@ export component AppWindow inherits Window {
     callback spotify_import_likes();
     callback spotify_fetch_playlists();
     callback spotify_import_playlist(string);
+    callback spotify_toggle_playlist(string);
+    callback spotify_import_selected();
+    callback spotify_clear_selection();
     callback spotify_disconnect();
     callback download_playlist();
     callback cancel_playlist_download();
@@ -1476,11 +1480,27 @@ VerticalLayout {
                                                 horizontal-stretch: 1;
                                             }
                                             GlassButton {
+                                                accent: root.theme_accent;
+                                                label: playlist.is_selected ? "Выбрано" : "Выбрать";
+                                                quiet: true; clicked => { root.spotify_toggle_playlist(playlist.id); }
+                                            }
+                                            GlassButton {
                                                 accent: root.theme_accent; label: "Импорт";
                                                 quiet: true; clicked => { root.spotify_import_playlist(playlist.id); }
                                             }
                                         }
                                     }
+                                }
+                            }
+                            if root.spotify_playlists.length > 0 : HorizontalLayout {
+                                spacing: 8px;
+                                GlassButton {
+                                    accent: root.theme_accent; label: "Импортировать выбранные";
+                                    clicked => { root.spotify_import_selected(); }
+                                }
+                                GlassButton {
+                                    accent: root.theme_accent; label: "Снять выбор";
+                                    quiet: true; clicked => { root.spotify_clear_selection(); }
                                 }
                             }
                         }

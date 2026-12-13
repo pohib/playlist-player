@@ -165,6 +165,22 @@ fn refresh_history_widgets(
     window.set_weekly_track_count_text(format!("{count} {unit}").into());
 }
 
+fn spotify_playlist_rows(
+    playlists: &[providers::spotify::SpotifyPlaylist],
+    selected: &std::collections::HashSet<String>,
+) -> Vec<SpotifyPlaylistInfo> {
+    playlists
+        .iter()
+        .map(|playlist| SpotifyPlaylistInfo {
+            id: playlist.id.clone().into(),
+            title: playlist.title.clone().into(),
+            track_count: format!("{} треков", playlist.track_count).into(),
+            cover: playlist.cover_path.as_deref().map(cached_cover_image).unwrap_or_default(),
+            is_selected: selected.contains(&playlist.id),
+        })
+        .collect()
+}
+
 fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&str>) {
     let query = window.get_search_query().trim().to_lowercase();
     let playlists = library
@@ -1778,6 +1794,8 @@ fn run_app() -> anyhow::Result<()> {
     });
     let pending_import = Rc::new(RefCell::new(None::<PendingImport>));
     let import_busy = Rc::new(RefCell::new(false));
+    let spotify_playlists_state = Rc::new(RefCell::new(Vec::<providers::spotify::SpotifyPlaylist>::new()));
+    let spotify_selected_ids = Rc::new(RefCell::new(std::collections::HashSet::<String>::new()));
     let (import_tx, import_rx) =
         mpsc::channel::<(String, String, Vec<serde_json::Value>, Vec<String>)>();
     let (folder_tx, folder_rx) = mpsc::channel::<(Vec<PathBuf>, String, Vec<String>)>();
@@ -2043,15 +2061,12 @@ fn run_app() -> anyhow::Result<()> {
                     match event {
                         SpotifyPlaylistEvent::Loaded(playlists) => {
                             let count = playlists.len();
-                            let rows = playlists.into_iter().map(|playlist| SpotifyPlaylistInfo {
-                                id: playlist.id.into(),
-                                title: playlist.title.into(),
-                                track_count: format!("{} треков", playlist.track_count).into(),
-                                cover: playlist.cover_path
-                                    .as_deref()
-                                    .map(cached_cover_image)
-                                    .unwrap_or_default(),
-                            }).collect::<Vec<_>>();
+                            *spotify_playlists_state.borrow_mut() = playlists;
+                            spotify_selected_ids.borrow_mut().clear();
+                            let rows = spotify_playlist_rows(
+                                &spotify_playlists_state.borrow(),
+                                &spotify_selected_ids.borrow(),
+                            );
                             window.set_spotify_playlists(ModelRc::new(VecModel::from(rows)));
                             window.set_spotify_account_status("Аккаунт Spotify подключён".into());
                             window.set_library_status(format!("Плейлистов Spotify: {count}").into());
@@ -3620,6 +3635,74 @@ fn run_app() -> anyhow::Result<()> {
                     window.set_library_status(
                         format!("Не удалось запустить импорт Spotify: {error}").into(),
                     );
+                }
+            }
+        });
+    }
+    {
+        let playlists = Rc::clone(&spotify_playlists_state);
+        let selected = Rc::clone(&spotify_selected_ids);
+        let weak = window.as_weak();
+        window.on_spotify_toggle_playlist(move |playlist_id| {
+            let mut selected = selected.borrow_mut();
+            if !playlists.borrow().iter().any(|playlist| playlist.id == playlist_id.as_str()) {
+                return;
+            }
+            if !selected.insert(playlist_id.to_string()) {
+                selected.remove(playlist_id.as_str());
+            }
+            let rows = spotify_playlist_rows(&playlists.borrow(), &selected);
+            drop(selected);
+            if let Some(window) = weak.upgrade() {
+                window.set_spotify_playlists(ModelRc::new(VecModel::from(rows)));
+            }
+        });
+    }
+    {
+        let selected = Rc::clone(&spotify_selected_ids);
+        let playlists = Rc::clone(&spotify_playlists_state);
+        let weak = window.as_weak();
+        window.on_spotify_clear_selection(move || {
+            selected.borrow_mut().clear();
+            let rows = spotify_playlist_rows(&playlists.borrow(), &selected.borrow());
+            if let Some(window) = weak.upgrade() {
+                window.set_spotify_playlists(ModelRc::new(VecModel::from(rows)));
+            }
+        });
+    }
+    {
+        let tx = provider_tx.clone();
+        let busy = Rc::clone(&import_busy);
+        let selected = Rc::clone(&spotify_selected_ids);
+        let weak = window.as_weak();
+        window.on_spotify_import_selected(move || {
+            if *busy.borrow() {
+                return;
+            }
+            let ids = selected.borrow().iter().cloned().collect::<Vec<_>>();
+            if ids.is_empty() {
+                if let Some(window) = weak.upgrade() {
+                    window.set_library_status("Выбери плейлисты Spotify для пакетного импорта".into());
+                }
+                return;
+            }
+            *busy.borrow_mut() = true;
+            if let Some(window) = weak.upgrade() {
+                window.set_library_status(format!("Импортируем {} плейлистов Spotify…", ids.len()).into());
+            }
+            let tx = tx.clone();
+            let spawn_result = std::thread::Builder::new()
+                .name("spotify-bulk-playlist-import".into())
+                .spawn(move || {
+                    let result = providers::spotify::SpotifyClient::new()
+                        .and_then(|mut client| client.fetch_playlists(&ids))
+                        .map_err(|error| format!("{error:#}"));
+                    let _ = tx.send(result);
+                });
+            if let Err(error) = spawn_result {
+                *busy.borrow_mut() = false;
+                if let Some(window) = weak.upgrade() {
+                    window.set_library_status(format!("Не удалось запустить пакетный импорт: {error}").into());
                 }
             }
         });

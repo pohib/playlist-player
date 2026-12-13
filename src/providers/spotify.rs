@@ -462,6 +462,39 @@ impl SpotifyClient {
         }
         Ok((title, tracks))
     }
+
+    /// Imports selected account playlists into one destination collection.
+    pub fn fetch_playlists(&mut self, ids: &[String]) -> Result<(String, Vec<Value>)> {
+        if ids.is_empty() {
+            bail!("Выбери хотя бы один плейлист Spotify");
+        }
+        let mut batches = Vec::with_capacity(ids.len());
+        for id in ids {
+            let (_, tracks) = self.fetch_playlist(id)?;
+            batches.push(tracks);
+        }
+        let tracks = deduplicate_playlist_tracks(batches);
+        if tracks.is_empty() {
+            bail!("В выбранных плейлистах Spotify нет доступных композиций");
+        }
+        Ok((format!("Spotify · подборка ({} плейлистов)", ids.len()), tracks))
+    }
+}
+
+fn deduplicate_playlist_tracks(
+    playlists: impl IntoIterator<Item = Vec<Value>>,
+) -> Vec<Value> {
+    let mut seen = std::collections::HashSet::new();
+    playlists
+        .into_iter()
+        .flatten()
+        .filter(|track| {
+            track
+                .get("spotifyID")
+                .and_then(Value::as_str)
+                .is_some_and(|id| seen.insert(id.to_owned()))
+        })
+        .collect()
 }
 
 fn is_allowed_cover_url(url: &str) -> bool {
@@ -554,5 +587,17 @@ mod tests {
         let raw = json!({"is_local": true, "name": "Local", "artists": []});
         assert!(normalize_track(Some(&raw)).is_none());
         assert!(normalize_track(None).is_none());
+    }
+
+    #[test]
+    fn bulk_playlist_import_deduplicates_tracks_and_preserves_order() {
+        let first = json!({"spotifyID": "one", "title": "First"});
+        let duplicate = json!({"spotifyID": "one", "title": "Duplicate"});
+        let second = json!({"spotifyID": "two", "title": "Second"});
+        let tracks = deduplicate_playlist_tracks(vec![
+            vec![first.clone(), second.clone()],
+            vec![duplicate, json!({"spotifyID": "three"})],
+        ]);
+        assert_eq!(tracks, vec![first, second, json!({"spotifyID": "three"})]);
     }
 }
