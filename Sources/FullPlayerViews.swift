@@ -338,7 +338,7 @@ struct FullPlayerView: View {
                     }
                 }
                 .font(.title2)
-                .foregroundStyle(Color.white)
+                .foregroundStyle(Theme.primaryText)
 
                 HStack(spacing: 10) {
                     Image(systemName: player.volume > 0 ? "speaker.wave.2.fill" : "speaker.slash.fill")
@@ -372,9 +372,9 @@ struct FullPlayerView: View {
                 } label: {
                     Image(systemName: "speedometer")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Theme.primaryText)
                         .frame(width: 44, height: 40)
-                        .background(Color.white.opacity(0.12), in: Capsule())
+                        .background((Theme.isLight ? Color.black : Color.white).opacity(Theme.isLight ? 0.07 : 0.12), in: Capsule())
                 }
                 .accessibilityLabel("Скорость воспроизведения")
             }

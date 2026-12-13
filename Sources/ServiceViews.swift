@@ -652,7 +652,7 @@ private struct SettingsGlassCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 13) {
             Text(title)
                 .font(.headline.weight(.semibold))
-                .foregroundStyle(Color.white.opacity(0.94))
+                .foregroundStyle(Theme.primaryText)
 
             content
         }
