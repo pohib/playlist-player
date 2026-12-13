@@ -137,14 +137,15 @@ impl DirectResponseReader {
                 remaining = remaining.saturating_sub(slice);
             }
             self.attempts += 1;
-            let mut request = self
-                .client
-                .get(&self.url)
-                .header(reqwest::header::RANGE, format!("bytes={}-", self.offset))
-                .header(reqwest::header::ACCEPT_ENCODING, "identity");
+            let mut request = self.client.get(&self.url);
             for (name, value) in &self.headers {
                 request = request.header(name, value);
             }
+            // Provider-supplied headers must not override the byte offset or
+            // representation encoding used to validate the resumed response.
+            request = request
+                .header(reqwest::header::RANGE, format!("bytes={}-", self.offset))
+                .header(reqwest::header::ACCEPT_ENCODING, "identity");
             let response = match request.send() {
                 Ok(response) => response,
                 Err(error) => {
