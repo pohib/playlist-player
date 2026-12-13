@@ -1229,9 +1229,12 @@ fn run_app() -> anyhow::Result<()> {
             .cloned()
             .unwrap_or_else(|| json!([]));
         window.set_eq_user_presets_json(user_presets.to_string().into());
-        window.set_eq_user_preset_names(ModelRc::new(VecModel::from(eq_user_preset_names(
-            &user_presets,
-        ).into_iter().map(Into::into).collect::<Vec<slint::SharedString>>())));
+        window.set_eq_user_preset_names(ModelRc::new(VecModel::from(
+            eq_user_preset_names(&user_presets)
+                .into_iter()
+                .map(Into::into)
+                .collect::<Vec<slint::SharedString>>(),
+        )));
         if let Some(player) = &audio_player {
             player
                 .borrow()
@@ -1432,7 +1435,10 @@ fn run_app() -> anyhow::Result<()> {
                     Ok(()) => {
                         window.set_eq_user_presets_json(presets.to_string().into());
                         window.set_eq_user_preset_names(ModelRc::new(VecModel::from(
-                            eq_user_preset_names(&presets).into_iter().map(Into::into).collect::<Vec<slint::SharedString>>(),
+                            eq_user_preset_names(&presets)
+                                .into_iter()
+                                .map(Into::into)
+                                .collect::<Vec<slint::SharedString>>(),
                         )));
                         window.invoke_preferences_changed();
                         window.set_library_status(
@@ -1483,7 +1489,10 @@ fn run_app() -> anyhow::Result<()> {
                 if remove_eq_user_preset(&mut presets, name.as_str()) {
                     window.set_eq_user_presets_json(presets.to_string().into());
                     window.set_eq_user_preset_names(ModelRc::new(VecModel::from(
-                        eq_user_preset_names(&presets).into_iter().map(Into::into).collect::<Vec<slint::SharedString>>(),
+                        eq_user_preset_names(&presets)
+                            .into_iter()
+                            .map(Into::into)
+                            .collect::<Vec<slint::SharedString>>(),
                     )));
                     window.invoke_preferences_changed();
                     window.set_library_status(format!("Пресет «{}» удалён", name).into());
