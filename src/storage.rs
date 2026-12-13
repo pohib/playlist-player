@@ -573,7 +573,10 @@ mod tests {
 
         let imported = import_library_from(&legacy, &native).unwrap();
 
-        assert_eq!(imported[0]["customCover"], external.to_string_lossy().as_ref());
+        assert_eq!(
+            imported[0]["customCover"],
+            external.to_string_lossy().as_ref()
+        );
         assert!(!native.join("covers").exists());
         assert_eq!(fs::read(external).unwrap(), b"private-external-artwork");
     }
