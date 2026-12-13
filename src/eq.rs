@@ -271,8 +271,7 @@ impl EqSettings {
             let (sin, cos) = omega.sin_cos();
             let cos2 = cos * cos - sin * sin;
             let sin2 = 2.0 * cos * sin;
-            let response_db =
-                biquad_magnitude_db(coefficients, cos, sin, cos2, sin2);
+            let response_db = biquad_magnitude_db(coefficients, cos, sin, cos2, sin2);
             let x = progress * WIDTH;
             let y = HEIGHT * 0.5 - response_db.clamp(-scale, scale) / scale * (HEIGHT * 0.43);
             let _ = write!(
@@ -1083,17 +1082,14 @@ mod tests {
     #[test]
     fn selected_band_response_isolated_and_respects_bypass_and_master_state() {
         let mut settings = EqSettings::default();
-        settings.bands[4] = EqBand::with_options(
-            1_200.0,
-            9.0,
-            1.1,
-            EqFilterType::Peaking,
-            false,
-        );
+        settings.bands[4] = EqBand::with_options(1_200.0, 9.0, 1.1, EqFilterType::Peaking, false);
         let flat = settings.band_response_path(4, 18.0);
         assert!(flat.starts_with("M "));
         assert!(flat.len() > 1_000);
-        assert!(flat.split_whitespace().filter_map(|v| v.parse::<f32>().ok()).all(f32::is_finite));
+        assert!(flat
+            .split_whitespace()
+            .filter_map(|v| v.parse::<f32>().ok())
+            .all(f32::is_finite));
 
         settings.bands[4].bypassed = true;
         assert_eq!(settings.band_response_path(4, 18.0), "M 0 150 L 1000 150");
@@ -1103,14 +1099,16 @@ mod tests {
         settings.enabled = true;
         settings.bands[4].active = false;
         assert_eq!(settings.band_response_path(4, 18.0), "M 0 150 L 1000 150");
-        assert_eq!(settings.band_response_path(MAX_EQ_BANDS, 18.0), "M 0 150 L 1000 150");
+        assert_eq!(
+            settings.band_response_path(MAX_EQ_BANDS, 18.0),
+            "M 0 150 L 1000 150"
+        );
     }
 
     #[test]
     fn selected_low_pass_band_response_is_not_hidden_by_zero_gain() {
         let mut settings = EqSettings::default();
-        settings.bands[2] =
-            EqBand::with_options(1_000.0, 0.0, 0.707, EqFilterType::LowPass, false);
+        settings.bands[2] = EqBand::with_options(1_000.0, 0.0, 0.707, EqFilterType::LowPass, false);
         let response = settings.band_response_path(2, 18.0);
         assert_ne!(response, "M 0 150 L 1000 150");
         assert!(response.contains("L "));

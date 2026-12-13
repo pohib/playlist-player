@@ -1070,7 +1070,10 @@ fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
     window.set_eq_response_path(settings.response_path(window.get_eq_scale() as f32).into());
     window.set_eq_band_response_path(
         settings
-            .band_response_path(window.get_eq_selected_band().max(0) as usize, window.get_eq_scale() as f32)
+            .band_response_path(
+                window.get_eq_selected_band().max(0) as usize,
+                window.get_eq_scale() as f32,
+            )
             .into(),
     );
     window.set_eq_phase_path(settings.phase_response_path().into());
@@ -1631,7 +1634,10 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_eq_response_path(settings.response_path(scale as f32).into());
                 window.set_eq_band_response_path(
                     settings
-                        .band_response_path(window.get_eq_selected_band().max(0) as usize, scale as f32)
+                        .band_response_path(
+                            window.get_eq_selected_band().max(0) as usize,
+                            scale as f32,
+                        )
                         .into(),
                 );
             }
