@@ -5,7 +5,9 @@
 //! event loop, where the existing playback callbacks remain the single source
 //! of truth for queue and player state.
 
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
+
+const MEDIA_COMMAND_QUEUE_CAPACITY: usize = 16;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MediaCommand {
@@ -15,7 +17,7 @@ pub enum MediaCommand {
 }
 
 pub fn start() -> Receiver<MediaCommand> {
-    let (sender, receiver) = mpsc::channel();
+    let (sender, receiver) = mpsc::sync_channel(MEDIA_COMMAND_QUEUE_CAPACITY);
     #[cfg(windows)]
     start_windows_listener(sender);
     #[cfg(not(windows))]
@@ -24,7 +26,7 @@ pub fn start() -> Receiver<MediaCommand> {
 }
 
 #[cfg(windows)]
-fn start_windows_listener(sender: Sender<MediaCommand>) {
+fn start_windows_listener(sender: SyncSender<MediaCommand>) {
     use windows_sys::Win32::UI::{
         Input::KeyboardAndMouse::{
             RegisterHotKey, UnregisterHotKey, MOD_NOREPEAT, VK_MEDIA_NEXT_TRACK,
@@ -72,8 +74,9 @@ fn start_windows_listener(sender: Sender<MediaCommand>) {
                     .find(|(id, _, _)| *id as usize == message.wParam)
                     .map(|(_, _, command)| *command);
                 if let Some(command) = command {
-                    if sender.send(command).is_err() {
-                        break;
+                    match sender.try_send(command) {
+                        Ok(()) | Err(TrySendError::Full(_)) => {}
+                        Err(TrySendError::Disconnected(_)) => break,
                     }
                 }
             }
