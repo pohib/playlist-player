@@ -204,16 +204,17 @@ impl EqSettings {
     }
 
     pub fn apply_preset(&mut self, preset: usize) {
-        // Exact eight-band expansion of Electron's five-value preset arrays.
+        // Smoothly interpolate the established eight-point tone curves to
+        // sixteen control bands so existing presets retain their character.
         const PRESETS: [[f32; MAX_EQ_BANDS]; 8] = [
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [6.0, 6.0, 4.0, 0.0, -1.0, -1.0, -2.0, -2.0],
-            [-2.0, -2.0, -1.0, 0.0, 4.0, 4.0, 6.0, 6.0],
-            [-2.0, -2.0, 0.0, 4.0, 3.0, 3.0, -1.0, -1.0],
-            [5.0, 5.0, 3.0, -2.0, 3.0, 3.0, 5.0, 5.0],
-            [-1.0, -1.0, 3.0, 4.0, 2.0, 2.0, -1.0, -1.0],
-            [5.0, 5.0, 2.0, -1.0, 3.0, 3.0, 4.0, 4.0],
-            [3.0, 3.0, 2.0, -1.0, 2.0, 2.0, 3.0, 3.0],
+            [0.0; MAX_EQ_BANDS],
+            [6.0, 6.0, 6.0, 5.0, 4.0, 2.0, 0.0, -0.5, -1.0, -1.0, -1.0, -1.5, -2.0, -2.0, -2.0, -2.0],
+            [-2.0, -2.0, -2.0, -1.5, -1.0, -0.5, 0.0, 2.0, 4.0, 4.0, 4.0, 5.0, 6.0, 6.0, 6.0, 6.0],
+            [-2.0, -2.0, -2.0, -1.0, 0.0, 2.0, 4.0, 3.5, 3.0, 3.0, 3.0, 1.0, -1.0, -1.0, -1.0, -1.0],
+            [5.0, 5.0, 5.0, 4.0, 3.0, 0.5, -2.0, 0.5, 3.0, 3.0, 3.0, 4.0, 5.0, 5.0, 5.0, 5.0],
+            [-1.0, -1.0, -1.0, 1.0, 3.0, 3.5, 4.0, 3.0, 2.0, 2.0, 2.0, 0.5, -1.0, -1.0, -1.0, -1.0],
+            [5.0, 5.0, 5.0, 3.5, 2.0, 0.5, -1.0, 1.0, 3.0, 3.0, 3.0, 3.5, 4.0, 4.0, 4.0, 4.0],
+            [3.0, 3.0, 3.0, 2.5, 2.0, 0.5, -1.0, 0.5, 2.0, 2.0, 2.0, 2.5, 3.0, 3.0, 3.0, 3.0],
         ];
         let gains = PRESETS.get(preset).unwrap_or(&PRESETS[0]);
         for (band, gain) in self.bands.iter_mut().zip(gains) {
@@ -924,6 +925,18 @@ mod tests {
         settings.bands[0].bypassed = true;
         controller.update(settings);
         assert_eq!(render(&controller, input.clone(), 1, 48_000), input);
+    }
+
+    #[test]
+    fn sixteen_band_layout_spans_audible_frequency_range_and_presets_fill_all_bands() {
+        let mut settings = EqSettings::default();
+        assert_eq!(settings.bands.len(), 16);
+        assert_eq!(settings.bands[0].frequency_hz, 20.0);
+        assert_eq!(settings.bands[15].frequency_hz, 16_000.0);
+        settings.apply_preset(1);
+        assert_eq!(settings.bands.len(), 16);
+        assert_eq!(settings.bands[0].gain_db, 6.0);
+        assert_eq!(settings.bands[15].gain_db, -2.0);
     }
 
     #[test]
