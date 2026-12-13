@@ -24,7 +24,7 @@ enum AccentTheme: String, CaseIterable, Identifiable {
 
     func title(for appearance: AppearanceTheme) -> String {
         guard appearance != .classic else { return title }
-        switch (appearance, self) {
+        return switch (appearance, self) {
         case (.graphite, .systemDefault): "Янтарь"
         case (.graphite, .pink): "Лёд"
         case (.graphite, .violet): "Орхидея"
