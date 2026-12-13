@@ -211,6 +211,7 @@ export component AppWindow inherits Window {
     in property <[float]> eq_band_qs: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
     in property <[bool]> eq_band_bypassed: [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false];
     in property <[bool]> eq_band_active: [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+    in property <int> eq_active_band_count: 16;
     in property <[int]> eq_band_types: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     in-out property <float> eq_output_gain: 0.0;
     in-out property <bool> eq_enabled: true;
@@ -1025,7 +1026,7 @@ VerticalLayout {
                 }
                 HorizontalLayout {
                     spacing: 8px;
-                    Text { text: "ПОЛОСЫ · " + root.eq_band_active.length; color: root.theme_muted; font-size: 9px; vertical-alignment: center; }
+                    Text { text: "ПОЛОСЫ · " + root.eq_active_band_count; color: root.theme_muted; font-size: 9px; vertical-alignment: center; }
                     GlassButton { accent: root.theme_accent; label: "＋ Добавить точку"; quiet: true; clicked => { root.eq_add_band(); } }
                     GlassButton { accent: root.theme_accent; label: "Удалить выбранную"; danger: true; quiet: true; clicked => { root.eq_remove_band(root.eq_selected_band); } }
                 }
