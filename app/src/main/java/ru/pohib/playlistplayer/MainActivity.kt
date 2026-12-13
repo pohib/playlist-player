@@ -254,16 +254,16 @@ private fun accentColorsFor(name: String, appearance: String): Pair<Color, Color
         return palette.primary to palette.secondary
     }
     return when (appearance to name) {
-        "graphite" to "default" -> Color(0xFFF278A9) to Color(0xFFB58BDF)
-        "graphite" to "pink" -> Color(0xFFFF78AD) to Color(0xFFD98AC7)
-        "graphite" to "violet" -> Color(0xFFB69AFF) to Color(0xFF8F8CF2)
-        "graphite" to "blue" -> Color(0xFF78B7FF) to Color(0xFF73D9E8)
-        "graphite" to "mint" -> Color(0xFF69D7B6) to Color(0xFF83BFE9)
-        "light" to "default" -> Color(0xFFCC477B) to Color(0xFF6556C8)
-        "light" to "pink" -> Color(0xFFC73470) to Color(0xFF9B419D)
-        "light" to "violet" -> Color(0xFF7043C7) to Color(0xFF4D56BD)
-        "light" to "blue" -> Color(0xFF286FCA) to Color(0xFF168BAF)
-        "light" to "mint" -> Color(0xFF16866B) to Color(0xFF267DA9)
+        "graphite" to "default" -> Color(0xFFF2A65A) to Color(0xFFF06C6C)
+        "graphite" to "pink" -> Color(0xFFF05A9D) to Color(0xFFC84B8F)
+        "graphite" to "violet" -> Color(0xFFA78BFA) to Color(0xFF7C6CE7)
+        "graphite" to "blue" -> Color(0xFF56B4E9) to Color(0xFF3D83D8)
+        "graphite" to "mint" -> Color(0xFF55CFA3) to Color(0xFF2B9D8F)
+        "light" to "default" -> Color(0xFFD97706) to Color(0xFFEA580C)
+        "light" to "pink" -> Color(0xFFDB2777) to Color(0xFFBE185D)
+        "light" to "violet" -> Color(0xFF7C3AED) to Color(0xFF5B21B6)
+        "light" to "blue" -> Color(0xFF2563EB) to Color(0xFF0EA5E9)
+        "light" to "mint" -> Color(0xFF059669) to Color(0xFF0F766E)
         else -> Color(0xFFCC477B) to Color(0xFF6556C8)
     }
 }
