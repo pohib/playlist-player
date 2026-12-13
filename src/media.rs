@@ -1,5 +1,6 @@
 use anyhow::{Context, Result};
 use lofty::{prelude::*, probe::Probe};
+use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs,
@@ -36,6 +37,45 @@ pub fn is_audio_file(path: &Path) -> bool {
         })
 }
 
+fn cover_extension(mime: &str) -> &'static str {
+    let mime = mime.to_ascii_lowercase();
+    if mime.contains("png") {
+        "png"
+    } else if mime.contains("webp") {
+        "webp"
+    } else {
+        "jpg"
+    }
+}
+
+/// Store artwork by content hash so repeated imports and tracks sharing the
+/// same embedded image reuse one file instead of creating UUID duplicates.
+fn write_cover(covers_dir: &Path, data: &[u8], mime: &str) -> Result<PathBuf> {
+    let digest = format!("{:x}", Sha256::digest(data));
+    let cover = covers_dir.join(format!("{digest}.{}", cover_extension(mime)));
+    if cover.is_file() {
+        return Ok(cover);
+    }
+
+    // Write to a unique temporary file and publish only a complete image.
+    // Another importer may win the same content-addressed destination race.
+    let temporary = covers_dir.join(format!(".{digest}.{}.tmp", Uuid::new_v4()));
+    fs::write(&temporary, data)
+        .with_context(|| format!("cannot write temporary cover {}", temporary.display()))?;
+    match fs::rename(&temporary, &cover) {
+        Ok(()) => {}
+        Err(error) if cover.is_file() => {
+            let _ = fs::remove_file(&temporary);
+            tracing::debug!(path = %cover.display(), %error, "reused concurrently cached artwork");
+        }
+        Err(error) => {
+            let _ = fs::remove_file(&temporary);
+            return Err(error).with_context(|| format!("cannot publish cover {}", cover.display()));
+        }
+    }
+    Ok(cover)
+}
+
 fn filename_metadata(path: &Path) -> (String, String) {
     let name = path
         .file_stem()
@@ -62,7 +102,7 @@ pub fn read_metadata(path: &Path, covers_dir: &Path) -> Result<AudioMetadata> {
     let mut cover_path = None;
 
     if let Ok(tagged) = Probe::open(&canonical).and_then(|probe| probe.read()) {
-        duration = tagged.properties().duration().as_secs();
+        duration = tagged.properties().duration().as_secs_f64().round() as u64;
         if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
             if let Some(value) = tag
                 .get_string(&ItemKey::TrackTitle)
@@ -81,16 +121,7 @@ pub fn read_metadata(path: &Path, covers_dir: &Path) -> Result<AudioMetadata> {
                     .mime_type()
                     .map(|value| value.to_string())
                     .unwrap_or_default();
-                let ext = if mime.contains("png") {
-                    "png"
-                } else if mime.contains("webp") {
-                    "webp"
-                } else {
-                    "jpg"
-                };
-                let cover = covers_dir.join(format!("{}.{}", Uuid::new_v4(), ext));
-                fs::write(&cover, picture.data())
-                    .with_context(|| format!("cannot write cover {}", cover.display()))?;
+                let cover = write_cover(covers_dir, picture.data(), &mime)?;
                 cover_path = Some(cover.to_string_lossy().into_owned());
             }
         }
@@ -166,6 +197,32 @@ mod tests {
         assert!(is_audio_file(Path::new("Track.flac")));
         assert!(!is_audio_file(Path::new("cover.jpg")));
         assert!(!is_audio_file(Path::new("notes.txt")));
+    }
+
+    #[test]
+    fn embedded_artwork_cache_is_content_addressed_and_reused() {
+        let directory = tempfile::tempdir().unwrap();
+        let image = b"same embedded image bytes";
+        let first = write_cover(directory.path(), image, "image/jpeg").unwrap();
+        let second = write_cover(directory.path(), image, "image/jpeg").unwrap();
+
+        assert_eq!(first, second);
+        assert_eq!(std::fs::read(&first).unwrap(), image);
+        assert_eq!(
+            std::fs::read_dir(directory.path()).unwrap().count(),
+            1,
+            "re-importing identical artwork must not create another cache file"
+        );
+    }
+
+    #[test]
+    fn embedded_artwork_cache_separates_different_images() {
+        let directory = tempfile::tempdir().unwrap();
+        let first = write_cover(directory.path(), b"first image", "image/jpeg").unwrap();
+        let second = write_cover(directory.path(), b"second image", "image/jpeg").unwrap();
+
+        assert_ne!(first, second);
+        assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 2);
     }
 
     #[test]
