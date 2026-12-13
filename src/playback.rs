@@ -797,7 +797,10 @@ mod tests {
 
         queue.set_shuffle(false, 42);
         assert_eq!(
-            queue.ordered_tracks().map(|track| track.id.as_str()).collect::<Vec<_>>(),
+            queue
+                .ordered_tracks()
+                .map(|track| track.id.as_str())
+                .collect::<Vec<_>>(),
             vec!["a", "b"]
         );
         assert_eq!(queue.order.len(), queue.tracks.len());
