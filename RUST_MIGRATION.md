@@ -136,3 +136,12 @@ Remaining audio work is explicit: direct/HLS streams now support decoder-control
 ### Interruptible streaming seek foundation
 
 The streaming decoder now accepts seek commands on its worker thread instead of attempting to seek the Rodio output callback. Commands interrupt a `GrowingReader` blocked at the current download edge, invoke Symphonia's accurate time seek, reset decoder/EQ state, and advance a PCM generation so queued samples from the old position are discarded. The network producer continues writing the same spool and offline cache. The current spool contract intentionally rejects byte positions outside the downloaded prefix; full-track seeking into bytes not yet received still needs provider-specific range/reconnect handling for direct streams and a segment/time index for HLS.
+
+
+## Визуальный CI (отдельный, выключен по умолчанию)
+
+- Визуальная работа вынесена из обязательной сборки в отдельный reusable job `visual-parity` workflow `build-rust-windows.yml`.
+- Job запускается только при ручном `workflow_dispatch` с `run_visual_parity=true`; при обычном push и при ручном запуске со значением по умолчанию он пропускается.
+- Самостоятельный workflow `electron-reference-screenshots.yml` больше не запускается на каждый push; он доступен через reusable workflow и ручной запуск.
+- Сейчас этот job собирает Electron reference и сохраняет матрицу скриншотов/галерею. Нативный Rust screenshot capture и автоматический pixel/layout diff ещё предстоит добавить; до этого job не считается полной проверкой визуального паритета.
+- Форматирование, тесты, Clippy, Windows EXE и установщик остаются в обязательном `build` job.
