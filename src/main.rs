@@ -916,13 +916,16 @@ fn navigate_local_track(
 fn eq_settings_from_preferences(preferences: &serde_json::Value) -> EqSettings {
     let mut settings = EqSettings::default();
     if let Some(bands) = preferences["eqBands"].as_array() {
-        // Migrate the first native five-band build without discarding user gains.
-        const LEGACY_MAP: [usize; 5] = [1, 2, 4, 5, 7];
+        // Preserve existing user curves when expanding earlier native builds:
+        // five-band maps to the original five center slots; eight-band maps
+        // into alternating slots of the sixteen-band logarithmic layout.
+        const LEGACY_FIVE_MAP: [usize; 5] = [1, 2, 4, 5, 7];
+        const LEGACY_EIGHT_MAP: [usize; 8] = [1, 3, 5, 7, 9, 11, 13, 15];
         for (index, band) in bands.iter().take(MAX_EQ_BANDS).enumerate() {
-            let target = if bands.len() == 5 {
-                LEGACY_MAP[index]
-            } else {
-                index
+            let target = match bands.len() {
+                5 => LEGACY_FIVE_MAP[index],
+                8 => LEGACY_EIGHT_MAP[index],
+                _ => index,
             };
             let default = settings.bands[target];
             let filter_type = EqFilterType::from_index(band["type"].as_u64().unwrap_or(0) as usize);
