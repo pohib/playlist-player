@@ -215,6 +215,7 @@ export component AppWindow inherits Window {
     in property <[bool]> eq_band_active: [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
     in property <int> eq_active_band_count: 16;
     in property <[int]> eq_band_types: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    in property <[int]> eq_band_slopes: [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12];
     in-out property <float> eq_output_gain: 0.0;
     in-out property <bool> eq_enabled: true;
     in-out property <int> theme_choice: 0;
@@ -313,6 +314,7 @@ export component AppWindow inherits Window {
     callback eq_toggle_bypass(int);
     callback eq_toggle_solo(int);
     callback eq_cycle_type(int);
+    callback eq_cycle_slope(int);
     callback eq_apply_preset(int);
     callback eq_save_user_preset(string);
     callback eq_apply_user_preset(string);
@@ -1118,6 +1120,12 @@ VerticalLayout {
                                 GlassButton { accent: root.theme_accent; label: root.eq_band_bypassed[band] ? "Включить" : "Bypass"; quiet: !root.eq_band_bypassed[band]; clicked => { root.eq_toggle_bypass(band); } }
                                 GlassButton { accent: root.theme_accent; label: "Solo"; quiet: true; clicked => { root.eq_toggle_solo(band); } }
                                 GlassButton { accent: root.theme_accent; label: ["Bell", "Low", "High", "Notch", "Band", "All", "LP", "HP"][root.eq_band_types[band]]; quiet: true; clicked => { root.eq_cycle_type(band); } }
+                                if root.eq_band_types[band] == 6 || root.eq_band_types[band] == 7 : GlassButton {
+                                    accent: root.theme_accent;
+                                    label: root.eq_band_slopes[band] + " dB/oct";
+                                    quiet: true;
+                                    clicked => { root.eq_cycle_slope(band); }
+                                }
                             }
                             Rectangle { height: 1px; background: root.theme_border; }
                             HorizontalLayout {

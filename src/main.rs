@@ -938,6 +938,7 @@ fn eq_settings_from_preferences(preferences: &serde_json::Value) -> EqSettings {
                 filter_type,
                 band["bypassed"].as_bool().unwrap_or(false),
             )
+            .with_slope(band["slope"].as_u64().unwrap_or(default.slope as u64) as u8)
             .with_active(band["active"].as_bool().unwrap_or(true));
         }
     }
@@ -955,6 +956,7 @@ fn eq_settings_to_preferences(settings: EqSettings) -> serde_json::Value {
             "gainDb": band.gain_db,
             "q": band.q,
             "type": band.filter_type as u8,
+            "slope": band.slope,
             "bypassed": band.bypassed,
             "active": band.active
         })).collect::<Vec<_>>()
@@ -1063,6 +1065,9 @@ fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
             .iter()
             .map(|band| band.filter_type as i32)
             .collect::<Vec<_>>(),
+    )));
+    window.set_eq_band_slopes(ModelRc::new(VecModel::from(
+        settings.bands.iter().map(|band| band.slope as i32).collect::<Vec<_>>(),
     )));
     window.set_eq_band_positions(ModelRc::new(VecModel::from(
         settings.band_positions().to_vec(),
@@ -1297,7 +1302,8 @@ fn run_app() -> anyhow::Result<()> {
                     band.q,
                     band.filter_type,
                     band.bypassed,
-                );
+                )
+                .with_slope(band.slope);
                 controller.update(settings);
                 if let Some(window) = weak.upgrade() {
                     sync_eq_controls(&window, controller.settings());
@@ -1318,7 +1324,8 @@ fn run_app() -> anyhow::Result<()> {
                     band.q,
                     band.filter_type,
                     band.bypassed,
-                );
+                )
+                .with_slope(band.slope);
                 controller.update(settings);
                 if let Some(window) = weak.upgrade() {
                     sync_eq_controls(&window, controller.settings());
@@ -1352,7 +1359,8 @@ fn run_app() -> anyhow::Result<()> {
                     band.q,
                     band.filter_type,
                     band.bypassed,
-                );
+                )
+                .with_slope(band.slope);
                 controller.update(settings);
                 if let Some(window) = weak.upgrade() {
                     sync_eq_controls(&window, controller.settings());
@@ -1378,7 +1386,8 @@ fn run_app() -> anyhow::Result<()> {
                     q,
                     band.filter_type,
                     band.bypassed,
-                );
+                )
+                .with_slope(band.slope);
                 controller.update(settings);
                 if let Some(window) = weak.upgrade() {
                     sync_eq_controls(&window, controller.settings());
@@ -1477,6 +1486,28 @@ fn run_app() -> anyhow::Result<()> {
                 if let Some(window) = weak.upgrade() {
                     sync_eq_controls(&window, controller.settings());
                     window.invoke_preferences_changed();
+                }
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_cycle_slope(move |index| {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            if let Some(band) = settings.bands.get_mut(index as usize) {
+                if matches!(band.filter_type, EqFilterType::LowPass | EqFilterType::HighPass) {
+                    band.slope = match band.slope {
+                        12 => 24,
+                        24 => 36,
+                        36 => 48,
+                        _ => 12,
+                    };
+                    controller.update(settings);
+                    if let Some(window) = weak.upgrade() {
+                        sync_eq_controls(&window, controller.settings());
+                        window.invoke_preferences_changed();
+                    }
                 }
             }
         });
@@ -1710,6 +1741,7 @@ fn run_app() -> anyhow::Result<()> {
                             "gainDb": band.gain_db,
                             "q": band.q,
                             "type": band.filter_type as u8,
+                            "slope": band.slope,
                             "bypassed": band.bypassed
                         })).collect::<Vec<_>>()
                     })
@@ -4340,8 +4372,15 @@ mod eq_preference_migration_tests {
             output_gain_db: -2.5,
             ..EqSettings::default()
         };
-        settings.bands[4] =
-            EqBand::with_options(330.0, 5.5, 0.72, EqFilterType::Notch, true).with_active(false);
+        settings.bands[4] = EqBand::with_options(
+            330.0,
+            5.5,
+            0.72,
+            EqFilterType::Notch,
+            true,
+        )
+        .with_slope(36)
+        .with_active(false);
         let serialized = eq_settings_to_preferences(settings);
         let restored = eq_settings_from_preferences(&serialized);
         assert_eq!(restored, settings);
