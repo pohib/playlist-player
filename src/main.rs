@@ -1420,6 +1420,8 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_library_status("Нельзя удалить последнюю активную полосу".into());
             }
         });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
         window.on_eq_toggle_solo(move |index| {
             let Some(player) = &eq_player else { return };
             let controller = player.borrow().eq_controller();
