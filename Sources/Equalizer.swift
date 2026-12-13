@@ -395,7 +395,7 @@ struct EqualizerView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
         .presentationDragIndicator(.visible)
         .alert("Свой пресет", isPresented: $showSave) {
             TextField("Название", text: $presetName)

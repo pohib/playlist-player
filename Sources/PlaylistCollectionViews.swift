@@ -196,7 +196,7 @@ struct PlaylistManagementSheet: View {
                 if currentIDs.isEmpty { isSelecting = false }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
     }
 }
 
@@ -318,7 +318,7 @@ struct PlaylistEditSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
     }
 }
 
@@ -406,7 +406,7 @@ struct PlaylistPickerSheet: View {
                 Button("Отмена", role: .cancel) {}
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppearanceTheme.selected.colorScheme)
     }
 }
 
