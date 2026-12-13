@@ -947,8 +947,30 @@ export function sleepSheet(ctx) {
 
 // ======================= очередь =======================
 export function queueSheet(ctx) {
-  const p = ctx.player; let dragFrom = null;
-  const s = sheet({ title: 'Очередь', size: 'lg', left: h('button.link.danger', { onclick: () => p.clearUpcoming() }, 'Очистить') });
+  const p = ctx.player; let dragFrom = null; let saving = false;
+  const saveQueue = async () => {
+    if (saving) return;
+    const tracks = p.queue.slice(Math.max(0, p.position));
+    if (!tracks.length) return toast('В очереди нет треков для сохранения.');
+    const name = await promptDialog({ title: 'Сохранить очередь', message: `${tracks.length} треков будут добавлены в новый плейлист.`, value: 'Моя очередь', placeholder: 'Название плейлиста' });
+    if (name == null || !name.trim()) return;
+    saving = true;
+    try {
+      const id = ctx.lib.createLocal(name);
+      let added = 0;
+      // transferTracks prepends; walk backwards to preserve the visible queue order.
+      for (let i = tracks.length - 1; i >= 0; i--) {
+        const owner = ctx.lib.trackOwner(tracks[i].id);
+        if (owner && owner.id !== id) added += await ctx.lib.transferTracks([tracks[i].id], owner.id, id, false);
+      }
+      if (!added) { await ctx.lib.deletePlaylist(id); toast('Не удалось сохранить треки очереди.'); return; }
+      toast(`Сохранено треков: ${added}`, { title: 'Очередь сохранена' });
+      ctx.nav.open(id);
+      s.close();
+    } catch (error) { toast(errText(error), { title: 'Не удалось сохранить очередь' }); }
+    finally { saving = false; }
+  };
+  const s = sheet({ title: 'Очередь', size: 'lg', left: h('button.link.danger', { onclick: () => p.clearUpcoming() }, 'Очистить'), right: h('button.link', { onclick: saveQueue }, icon('save', 15), 'Сохранить') });
   const render = () => {
     if (!p.queue.length) return s.setBody(h('div.center-col.muted', 'Очередь пуста'));
     const list = h('div.vlist', { style: { padding: 0 } }, p.queue.map((t, i) => {
