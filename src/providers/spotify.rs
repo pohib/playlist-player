@@ -600,7 +600,7 @@ mod tests {
                 requests.push(format!("{path}\n{}", request.lines().find(|line| line.to_ascii_lowercase().starts_with("authorization:")).unwrap_or("")));
                 let body = responses
                     .get(&path)
-                    .cloned()
+                    .map(|body| body.replace("$BASE", &format!("http://{address}/v1/")))
                     .unwrap_or_else(|| r#"{"error":{"message":"unexpected request"}}"#.into());
                 let status = if responses.contains_key(&path) { "200 OK" } else { "404 Not Found" };
                 let response = format!(
@@ -678,6 +678,31 @@ mod tests {
             vec!["trackA", "trackB", "trackC"]
         );
         assert_eq!(requests.len(), 4);
+        assert!(requests.iter().all(|request| request.contains("Bearer test-access-token")));
+    }
+
+    #[test]
+    fn spotify_pagination_follows_absolute_urls_on_the_configured_api_origin() {
+        let responses = [
+            (
+                "/v1/me/playlists?limit=50".into(),
+                r#"{"items":[{"id":"first"}],"next":"$BASEme/playlists?offset=50"}"#.into(),
+            ),
+            (
+                "/v1/me/playlists?offset=50".into(),
+                r#"{"items":[{"id":"second"}],"next":null}"#.into(),
+            ),
+        ]
+        .into_iter()
+        .collect();
+        let (api_base, server) = mock_spotify_api(responses, 2);
+        let mut client = test_spotify_client(api_base);
+
+        let items = client.pages("/me/playlists?limit=50").unwrap();
+        let requests = server.join().unwrap();
+
+        assert_eq!(items, vec![json!({"id":"first"}), json!({"id":"second"})]);
+        assert_eq!(requests.len(), 2);
         assert!(requests.iter().all(|request| request.contains("Bearer test-access-token")));
     }
 
