@@ -262,17 +262,29 @@ fn decode_packets(
     let mut generation = 0_u64;
     loop {
         match commands.try_recv() {
-            Ok(request) => apply_seek(format, decoder, track_id, request, &mut generation, &buffering),
+            Ok(request) => apply_seek(
+                format,
+                decoder,
+                track_id,
+                request,
+                &mut generation,
+                &buffering,
+            ),
             Err(TryRecvError::Disconnected) => return Ok(()),
             Err(TryRecvError::Empty) => {}
         }
 
         let packet = match format.next_packet() {
             Ok(packet) => packet,
-            Err(SymphoniaError::IoError(error)) if error.kind() == io::ErrorKind::WouldBlock => continue,
-            Err(SymphoniaError::IoError(error))
-                if error.kind() == io::ErrorKind::UnexpectedEof => break,
-            Err(SymphoniaError::ResetRequired) => anyhow::bail!("Аудиопоток потребовал сброса декодера"),
+            Err(SymphoniaError::IoError(error)) if error.kind() == io::ErrorKind::WouldBlock => {
+                continue
+            }
+            Err(SymphoniaError::IoError(error)) if error.kind() == io::ErrorKind::UnexpectedEof => {
+                break
+            }
+            Err(SymphoniaError::ResetRequired) => {
+                anyhow::bail!("Аудиопоток потребовал сброса декодера")
+            }
             Err(error) => return Err(error).context("Ошибка чтения аудиопакета"),
         };
         if packet.track_id() != track_id {
@@ -288,7 +300,10 @@ fn decode_packets(
         let packet_generation = generation;
         let mut seek_applied = false;
         for chunk in samples.samples().chunks(PCM_CHUNK_SAMPLES) {
-            let mut pending = Some(PcmChunk { generation, samples: chunk.to_vec() });
+            let mut pending = Some(PcmChunk {
+                generation,
+                samples: chunk.to_vec(),
+            });
             while let Some(chunk) = pending.take() {
                 match sender.try_send(chunk) {
                     Ok(()) => buffering.store(false, Ordering::Relaxed),
@@ -297,7 +312,14 @@ fn decode_packets(
                         pending = Some(chunk);
                         match commands.recv_timeout(Duration::from_millis(5)) {
                             Ok(request) => {
-                                apply_seek(format, decoder, track_id, request, &mut generation, &buffering);
+                                apply_seek(
+                                    format,
+                                    decoder,
+                                    track_id,
+                                    request,
+                                    &mut generation,
+                                    &buffering,
+                                );
                                 seek_applied = true;
                                 break;
                             }
@@ -350,13 +372,21 @@ impl Source for StreamingSource {
         let (response, result) = mpsc::sync_channel(1);
         self.commands
             .send(SeekRequest { position, response })
-            .map_err(|_| rodio::source::SeekError::Other(Box::new(io::Error::other("decoder worker stopped"))))?;
+            .map_err(|_| {
+                rodio::source::SeekError::Other(Box::new(io::Error::other(
+                    "decoder worker stopped",
+                )))
+            })?;
         if let Some(wake) = &self.wake_reader {
             wake();
         }
         let generation = result
             .recv_timeout(Duration::from_secs(10))
-            .map_err(|error| rodio::source::SeekError::Other(Box::new(io::Error::other(format!("seek request timed out: {error}")))))?
+            .map_err(|error| {
+                rodio::source::SeekError::Other(Box::new(io::Error::other(format!(
+                    "seek request timed out: {error}"
+                ))))
+            })?
             .map_err(|error| rodio::source::SeekError::Other(Box::new(io::Error::other(error))))?;
         self.generation = generation;
         self.current.clear();
@@ -401,7 +431,12 @@ mod tests {
         let mut source = StreamingSource::from_parts(receiver, 2, 44_100);
         assert_eq!(source.next(), Some(0.0));
         assert!(source.is_buffering());
-        sender.send(PcmChunk { generation: 0, samples: vec![0.25, -0.25] }).unwrap();
+        sender
+            .send(PcmChunk {
+                generation: 0,
+                samples: vec![0.25, -0.25],
+            })
+            .unwrap();
         assert_eq!(source.next(), Some(0.25));
         assert!(!source.is_buffering());
         assert_eq!(source.next(), Some(-0.25));
@@ -412,8 +447,18 @@ mod tests {
     fn source_discards_pcm_queued_before_a_seek_generation_change() {
         let (sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
         let mut source = StreamingSource::from_parts(receiver, 1, 44_100);
-        sender.send(PcmChunk { generation: 0, samples: vec![0.1, 0.2] }).unwrap();
-        sender.send(PcmChunk { generation: 1, samples: vec![0.7, 0.8] }).unwrap();
+        sender
+            .send(PcmChunk {
+                generation: 0,
+                samples: vec![0.1, 0.2],
+            })
+            .unwrap();
+        sender
+            .send(PcmChunk {
+                generation: 1,
+                samples: vec![0.7, 0.8],
+            })
+            .unwrap();
         source.generation = 1;
 
         assert_eq!(source.next(), Some(0.7));
@@ -424,7 +469,12 @@ mod tests {
     fn source_ends_only_after_sender_disconnects_and_queue_drains() {
         let (sender, receiver) = mpsc::sync_channel(PCM_QUEUE_CHUNKS);
         let mut source = StreamingSource::from_parts(receiver, 1, 44_100);
-        sender.send(PcmChunk { generation: 0, samples: vec![0.5, 0.75] }).unwrap();
+        sender
+            .send(PcmChunk {
+                generation: 0,
+                samples: vec![0.5, 0.75],
+            })
+            .unwrap();
         drop(sender);
         assert_eq!(source.next(), Some(0.5));
         assert_eq!(source.next(), Some(0.75));
