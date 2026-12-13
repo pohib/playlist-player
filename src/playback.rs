@@ -245,7 +245,10 @@ impl PlaybackQueue {
                 self.current_order_index = Some(current - 1);
             }
         }
-        // Keep the backing track vector compact and repair order references.
+        // Remove the entry from both playback orders before compacting the
+        // backing vector. Otherwise disabling shuffle can resurrect a stale
+        // index (or silently skip the wrong track) after a queue removal.
+        self.normal_order.retain(|&queued| queued != track_index);
         self.tracks.remove(track_index);
         for queued in &mut self.order {
             if *queued > track_index {
@@ -777,6 +780,28 @@ mod tests {
         );
         queue.set_shuffle(false, 77);
         assert_eq!(visible(&queue), expected);
+    }
+
+    #[test]
+    fn removing_an_item_while_shuffled_keeps_normal_order_consistent() {
+        let mut queue = PlaybackQueue::default();
+        queue.replace(tracks(), Some("b"));
+        queue.set_shuffle(true, 42);
+
+        let removed_index = queue
+            .ordered_tracks()
+            .position(|track| track.id == "c")
+            .expect("track c must remain in shuffled queue");
+        assert!(queue.remove_item(removed_index));
+        assert_eq!(queue.current().map(|track| track.id.as_str()), Some("b"));
+
+        queue.set_shuffle(false, 42);
+        assert_eq!(
+            queue.ordered_tracks().map(|track| track.id.as_str()).collect::<Vec<_>>(),
+            vec!["a", "b"]
+        );
+        assert_eq!(queue.order.len(), queue.tracks.len());
+        assert_eq!(queue.normal_order.len(), queue.tracks.len());
     }
 
     #[test]
