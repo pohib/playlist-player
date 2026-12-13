@@ -2,6 +2,7 @@
 
 use anyhow::Context;
 use playlist_player_native::{
+    media_keys,
     credential_store::{self, YandexTokens},
     eq::{EqBand, EqFilterType, EqSettings, MAX_EQ_BANDS},
     library::{Library, FAVORITES_ID},
