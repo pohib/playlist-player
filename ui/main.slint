@@ -322,6 +322,25 @@ export component AppWindow inherits Window {
     callback queue_clear();
     callback queue_add_selected(bool);
 
+    pure function nearest_eq_band(position: float) -> int {
+        if (position < (self.eq_band_positions[0] + self.eq_band_positions[1]) / 2) { return 0; }
+        if (position < (self.eq_band_positions[1] + self.eq_band_positions[2]) / 2) { return 1; }
+        if (position < (self.eq_band_positions[2] + self.eq_band_positions[3]) / 2) { return 2; }
+        if (position < (self.eq_band_positions[3] + self.eq_band_positions[4]) / 2) { return 3; }
+        if (position < (self.eq_band_positions[4] + self.eq_band_positions[5]) / 2) { return 4; }
+        if (position < (self.eq_band_positions[5] + self.eq_band_positions[6]) / 2) { return 5; }
+        if (position < (self.eq_band_positions[6] + self.eq_band_positions[7]) / 2) { return 6; }
+        if (position < (self.eq_band_positions[7] + self.eq_band_positions[8]) / 2) { return 7; }
+        if (position < (self.eq_band_positions[8] + self.eq_band_positions[9]) / 2) { return 8; }
+        if (position < (self.eq_band_positions[9] + self.eq_band_positions[10]) / 2) { return 9; }
+        if (position < (self.eq_band_positions[10] + self.eq_band_positions[11]) / 2) { return 10; }
+        if (position < (self.eq_band_positions[11] + self.eq_band_positions[12]) / 2) { return 11; }
+        if (position < (self.eq_band_positions[12] + self.eq_band_positions[13]) / 2) { return 12; }
+        if (position < (self.eq_band_positions[13] + self.eq_band_positions[14]) / 2) { return 13; }
+        if (position < (self.eq_band_positions[14] + self.eq_band_positions[15]) / 2) { return 14; }
+        return 15;
+    }
+
     // Low-frequency ambient motion is isolated to three translucent layers.
     // The timer changes targets only once per cycle; the UI is not polled per frame.
     Timer {
@@ -951,32 +970,35 @@ VerticalLayout {
                         width: 18px; height: 18px;
                         background: root.eq_selected_band == band ? root.theme_accent : #fffaff;
                         border-width: 2px; border-color: root.eq_selected_band == band ? #fffaff : root.theme_accent; border-radius: 99px;
-                        drag_area := TouchArea {
-                            property <float> drag_frequency: root.eq_band_frequencies[band];
-                            property <float> drag_gain: root.eq_band_gains[band];
-                            property <bool> drag_changed: false;
-                            mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
-                            pointer-event(event) => {
-                                if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-                                    self.drag_frequency = root.eq_band_frequencies[band];
-                                    self.drag_gain = root.eq_band_gains[band];
-                                    self.drag_changed = false;
-                                    root.eq_selected_band = band;
-                                }
-                                if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up && self.drag_changed) {
-                                    root.eq_drag_finished();
-                                    self.drag_changed = false;
-                                }
+                    }
+                    graph_drag_area := TouchArea {
+                        property <int> drag_band: 0;
+                        property <float> drag_frequency: 20;
+                        property <float> drag_gain: 0;
+                        property <bool> drag_changed: false;
+                        enabled: root.eq_enabled;
+                        mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
+                        pointer-event(event) => {
+                            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                                self.drag_band = root.nearest_eq_band(self.mouse-x / eq_graph.width);
+                                self.drag_frequency = root.eq_band_frequencies[self.drag_band];
+                                self.drag_gain = root.eq_band_gains[self.drag_band];
+                                self.drag_changed = false;
+                                root.eq_selected_band = self.drag_band;
                             }
-                            moved => {
-                                if (self.enabled && self.pressed) {
-                                    self.drag_changed = true;
-                                    root.eq_drag_changed(
-                                        band,
-                                        clamp(self.drag_frequency * pow(1000, (self.mouse-x - self.pressed-x) / eq_graph.width), 20, 20000),
-                                        clamp(self.drag_gain - (self.mouse-y - self.pressed-y) / eq_graph.height * root.eq_scale / 0.42, -18, 18)
-                                    );
-                                }
+                            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up && self.drag_changed) {
+                                root.eq_drag_finished();
+                                self.drag_changed = false;
+                            }
+                        }
+                        moved => {
+                            if (self.enabled && self.pressed) {
+                                self.drag_changed = true;
+                                root.eq_drag_changed(
+                                    self.drag_band,
+                                    clamp(self.drag_frequency * pow(1000, (self.mouse-x - self.pressed-x) / eq_graph.width), 20, 20000),
+                                    clamp(self.drag_gain - (self.mouse-y - self.pressed-y) / eq_graph.height * root.eq_scale / 0.42, -18, 18)
+                                );
                             }
                         }
                     }
