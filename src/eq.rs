@@ -172,9 +172,13 @@ impl EqSettings {
 
         let mut path = String::with_capacity(POINTS * 24 + 32);
         use std::fmt::Write as _;
+        // Walk the logarithmic frequency axis incrementally. This replaces
+        // 192 powf calls per redraw with one powf and 191 multiplies.
+        let frequency_step =
+            (max_frequency / 20.0).powf(1.0 / (POINTS - 1) as f32);
+        let mut frequency = 20.0_f32;
         for point in 0..POINTS {
             let progress = point as f32 / (POINTS - 1) as f32;
-            let frequency = 20.0 * (max_frequency / 20.0).powf(progress);
             let omega = std::f32::consts::TAU * frequency / sample_rate;
             let (sin, cos) = omega.sin_cos();
             let cos2 = cos * cos - sin * sin;
@@ -194,6 +198,7 @@ impl EqSettings {
                 x,
                 y
             );
+            frequency *= frequency_step;
         }
         path.push_str(" L 1000 150 L 0 150 Z");
         path
