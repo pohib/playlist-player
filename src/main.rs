@@ -1806,15 +1806,26 @@ fn run_app() -> anyhow::Result<()> {
                 }
                 window.set_selected_track_id(track.id.clone().into());
                 window.set_selected_track_title(
-                    metadata.get("title").and_then(serde_json::Value::as_str).unwrap_or("").into(),
+                    metadata
+                        .get("title")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("")
+                        .into(),
                 );
                 window.set_selected_track_artist(
-                    metadata.get("artist").and_then(serde_json::Value::as_str).unwrap_or("").into(),
+                    metadata
+                        .get("artist")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("")
+                        .into(),
                 );
                 window.set_selected_track_cover(
-                    metadata.get("customCoverPath").or_else(|| metadata.get("coverPath"))
+                    metadata
+                        .get("customCoverPath")
+                        .or_else(|| metadata.get("coverPath"))
                         .and_then(serde_json::Value::as_str)
-                        .map(cached_cover_image).unwrap_or_default(),
+                        .map(cached_cover_image)
+                        .unwrap_or_default(),
                 );
                 drop(model);
                 window.invoke_select_track(track.id.into());
