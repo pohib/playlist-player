@@ -271,6 +271,23 @@ mod tests {
     }
 
     #[test]
+    fn wake_does_not_interrupt_bytes_already_buffered_for_seek() {
+        let directory = tempfile::tempdir().unwrap();
+        let spool = GrowingSpool::create(&directory.path().join("buffered.part")).unwrap();
+        spool.append(b"abc").unwrap();
+        spool.wake_reader().unwrap();
+
+        let mut reader = spool.reader();
+        let mut buffered = [0_u8; 3];
+        assert_eq!(reader.read(&mut buffered).unwrap(), 3);
+        assert_eq!(&buffered, b"abc");
+        assert_eq!(reader.read(&mut [0_u8; 1]).unwrap_err().kind(), io::ErrorKind::WouldBlock);
+
+        spool.append(b"d").unwrap();
+        assert_eq!(reader.read(&mut [0_u8; 1]).unwrap(), 1);
+    }
+
+    #[test]
     fn wake_reader_interrupts_a_blocked_read_without_cancelling_spool() {
         let directory = tempfile::tempdir().unwrap();
         let spool = GrowingSpool::create(&directory.path().join("track.part")).unwrap();
