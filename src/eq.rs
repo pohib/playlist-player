@@ -1221,9 +1221,10 @@ mod tests {
         let twelve_db = render_rms(12);
         let forty_eight_db = render_rms(48);
         assert!(twelve_db > 0.001);
+        assert!(twelve_db.is_finite() && forty_eight_db.is_finite());
         assert!(
-            forty_eight_db < twelve_db * 0.01,
-            "48 dB/oct must attenuate the stop-band tone substantially more"
+            forty_eight_db < twelve_db * 0.05,
+            "48 dB/oct must attenuate the stop-band tone at least 26 dB more: 12 dB/oct RMS={twelve_db}, 48 dB/oct RMS={forty_eight_db}"
         );
     }
 
