@@ -173,6 +173,25 @@ assert.ok(bandPassPeak > -0.5 && nearest(100) < -15 && nearest(10000) < -15, 'ba
 const bandPassPhase = calculateEqPhaseResponseRadians({ enabled: true, gains: [0], freqs: [1000], q: [2], types: ['bandpass'], slopes: [12], bypassed: [false], soloBand: null }, { sampleRate: 48000, points: 256 });
 assert.ok([...bandPassPhase.phaseRadians].every(Number.isFinite), 'band-pass phase response must remain finite and unwrapped');
 
+const cutPresetEq = new EqualizerModel();
+cutPresetEq.build(audioContext);
+const lowCutPoint = cutPresetEq.addBand(80, 3.5, { type:'highpass', slope:24 });
+assert.equal(cutPresetEq.types[lowCutPoint], 'highpass', 'Low-cut preset must create a high-pass point');
+assert.equal(cutPresetEq.slopes[lowCutPoint], 24, 'Low-cut preset must preserve its default 24 dB/oct knee');
+assert.equal(cutPresetEq.gains[lowCutPoint], 3.5, 'Low-cut point must retain editable passband gain');
+assert.ok(Math.abs(cutPresetEq.stages[lowCutPoint].wet.gain.value - 10 ** (3.5 / 20)) < 1e-8, 'cut-filter gain must be applied after the high-pass cascade');
+const lowCutResponse = calculateEqResponseDb(cutPresetEq, { sampleRate:48000, points:512 });
+const passbandIndex = lowCutResponse.frequencies.findIndex((frequency) => frequency >= 1000);
+assert.ok(Math.abs(lowCutResponse.responseDb[passbandIndex] - 3.5) < 0.2, 'cut-filter gain must be reflected in the calculated response curve');
+cutPresetEq.setBandParams(lowCutPoint, { gain:-2.5, freq:95 });
+assert.equal(cutPresetEq.gains[lowCutPoint], -2.5, 'cut-filter gain must remain editable from graph drag and numeric controls');
+cutPresetEq.setSlope(lowCutPoint, 48);
+assert.equal(cutPresetEq.filterStageCounts[lowCutPoint], 4, 'cut-filter knee control must update the active cascade');
+const highCutPoint = cutPresetEq.addBand(12000, -1.5, { type:'lowpass', slope:36 });
+assert.equal(cutPresetEq.types[highCutPoint], 'lowpass', 'High-cut preset must create a low-pass point');
+assert.equal(cutPresetEq.slopes[highCutPoint], 36, 'High-cut point must retain its selected knee');
+assert.equal(cutPresetEq.gains[highCutPoint], -1.5, 'High-cut point must retain editable gain');
+
 const eq = new EqualizerModel();
 const [input, output] = eq.build(audioContext);
 eq.setGain(0, 1.26); assert.equal(eq.gains[0], 1.3, 'EQ gain controls must resolve to 0.1 dB precision');
@@ -547,5 +566,5 @@ assert.equal(dragEq.setBandParams(5, { freq: 2400, gain: 3.4, q: 1.8 }), false, 
 assert.equal(dragEvents, 1, 'unchanged pointer updates must not emit redundant model changes');
 assert.equal(dragEq.setBandParams(-1, { gain: 2 }), false, 'atomic drag must reject invalid band indices');
 dragEq.setType(5, 'lowpass');
-assert.equal(dragEq.setBandParams(5, { gain: 9, freq: 2600 }), true, 'slope drag should still update cutoff frequency');
-assert.equal(dragEq.gains[5], 3.4, 'gain-less filters must ignore graph gain updates');
+assert.equal(dragEq.setBandParams(5, { gain: 9, freq: 2600 }), true, 'cut-filter graph editing should update both cutoff frequency and passband gain');
+assert.equal(dragEq.gains[5], 9, 'low/high-cut filters must accept editable passband gain');
