@@ -1002,7 +1002,12 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(coordinates.len(), 2 * 192);
         assert!(coordinates.iter().all(|value| value.is_finite()));
-        let y_values = coordinates.iter().skip(1).step_by(2).copied().collect::<Vec<_>>();
+        let y_values = coordinates
+            .iter()
+            .skip(1)
+            .step_by(2)
+            .copied()
+            .collect::<Vec<_>>();
         assert!(y_values.iter().all(|value| (12.0..=288.0).contains(value)));
         assert!(y_values.iter().copied().fold(f32::NEG_INFINITY, f32::max)
             - y_values.iter().copied().fold(f32::INFINITY, f32::min) > 10.0,
