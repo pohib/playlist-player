@@ -613,7 +613,7 @@ export function eqSheet(ctx) {
     const pt = graphValues(event);
     const nearest = eq.freqs.map((freq, i) => ({
       i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF),
-      y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - clamp(eq.gains[i], -graphRangeDb, graphRangeDb) / (2 * graphRangeDb)
+      y: ['bandpass','allpass'].includes(eq.types[i]) ? .5 : .5 - clamp(eq.gains[i], -graphRangeDb, graphRangeDb) / (2 * graphRangeDb)
     })).map((point) => ({ ...point, distance: Math.hypot((point.x - pt.x) * Math.max(1, canvas.clientWidth), (point.y - pt.y) * canvas.clientHeight) }))
       .sort((a, b) => a.distance - b.distance)[0];
     if (!nearest || nearest.distance > 22) return;
@@ -631,7 +631,7 @@ export function eqSheet(ctx) {
         dragBand = selectedBand; canvas.dataset.dragMode = 'q-width'; canvas.dataset.qHandle = String(handleIndex.i); canvas.setPointerCapture(event.pointerId); canvas.classList.add('dragging'); return;
       }
     }
-    const hit = eq.freqs.map((freq, i) => ({ i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF), y: ['lowpass','highpass'].includes(eq.types[i]) ? .5 : .5 - clamp(eq.gains[i], -graphRangeDb, graphRangeDb) / (2 * graphRangeDb) }))
+    const hit = eq.freqs.map((freq, i) => ({ i, x: Math.log(freq / EQ.minF) / Math.log(EQ.maxF / EQ.minF), y: ['bandpass','allpass'].includes(eq.types[i]) ? .5 : .5 - clamp(eq.gains[i], -graphRangeDb, graphRangeDb) / (2 * graphRangeDb) }))
       .sort((a, b) => Math.hypot((a.x - pt.x) * Math.max(1, canvas.clientWidth), (a.y - pt.y) * canvas.clientHeight) - Math.hypot((b.x - pt.x) * Math.max(1, canvas.clientWidth), (b.y - pt.y) * canvas.clientHeight))[0];
     if (!hit || Math.hypot((hit.x - pt.x) * Math.max(1, canvas.clientWidth), (hit.y - pt.y) * canvas.clientHeight) > 18) return;
     if (event.shiftKey) { selectedBand = hit.i; eq.setBypass(hit.i, !eq.bypassed[hit.i]); updateSelectedBand(); updateSliders(); return; }
