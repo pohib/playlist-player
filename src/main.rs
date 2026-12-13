@@ -945,6 +945,72 @@ fn eq_settings_from_preferences(preferences: &serde_json::Value) -> EqSettings {
     settings
 }
 
+fn eq_settings_to_preferences(settings: EqSettings) -> serde_json::Value {
+    json!({
+        "eqEnabled": settings.enabled,
+        "eqOutputGain": settings.output_gain_db,
+        "eqBands": settings.bands.iter().map(|band| json!({
+            "frequencyHz": band.frequency_hz,
+            "gainDb": band.gain_db,
+            "q": band.q,
+            "type": band.filter_type as u8,
+            "bypassed": band.bypassed
+        })).collect::<Vec<_>>()
+    })
+}
+
+fn eq_user_preset_names(presets: &serde_json::Value) -> Vec<String> {
+    presets.as_array().into_iter().flatten()
+        .filter_map(|preset| preset.get("name").and_then(serde_json::Value::as_str))
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn upsert_eq_user_preset(
+    presets: &mut serde_json::Value,
+    name: &str,
+    settings: EqSettings,
+) -> Result<(), &'static str> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Укажи название пресета");
+    }
+    if name.chars().count() > 48 {
+        return Err("Название пресета не должно превышать 48 символов");
+    }
+    if !presets.is_array() {
+        *presets = json!([]);
+    }
+    let entries = presets.as_array_mut().expect("preset list is an array");
+    let existing = entries.iter().position(|preset| {
+        preset.get("name").and_then(serde_json::Value::as_str)
+            .is_some_and(|stored| stored.eq_ignore_ascii_case(name))
+    });
+    if existing.is_none() && entries.len() >= 32 {
+        return Err("Достигнут лимит: максимум 32 пользовательских пресета");
+    }
+    let mut snapshot = eq_settings_to_preferences(settings);
+    snapshot["name"] = json!(name);
+    if let Some(index) = existing {
+        entries[index] = snapshot;
+    } else {
+        entries.push(snapshot);
+    }
+    Ok(())
+}
+
+fn remove_eq_user_preset(presets: &mut serde_json::Value, name: &str) -> bool {
+    let Some(entries) = presets.as_array_mut() else { return false };
+    let Some(index) = entries.iter().position(|preset| {
+        preset.get("name").and_then(serde_json::Value::as_str)
+            .is_some_and(|stored| stored.eq_ignore_ascii_case(name.trim()))
+    }) else { return false };
+    entries.remove(index);
+    true
+}
+
 fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
     window.set_eq_band_gains(ModelRc::new(VecModel::from(
         settings
@@ -1146,6 +1212,10 @@ fn run_app() -> anyhow::Result<()> {
         );
         window.set_recent_section(preferences["recentSection"].as_bool().unwrap_or(false));
         window.set_play_time_section(preferences["playTimeSection"].as_bool().unwrap_or(false));
+        let user_presets = preferences.get("eqUserPresets")
+            .filter(|value| value.is_array()).cloned().unwrap_or_else(|| json!([]));
+        window.set_eq_user_presets_json(user_presets.to_string().into());
+        window.set_eq_user_preset_names(ModelRc::new(VecModel::from(eq_user_preset_names(&user_presets))));
         if let Some(player) = &audio_player {
             player
                 .borrow()
@@ -1328,6 +1398,69 @@ fn run_app() -> anyhow::Result<()> {
         });
         let weak = window.as_weak();
         let eq_player = audio_player.clone();
+        {
+            let weak = window.as_weak();
+            let eq_player = audio_player.clone();
+            window.on_eq_save_user_preset(move |name| {
+                let Some(window) = weak.upgrade() else { return };
+                let Some(player) = &eq_player else {
+                    window.set_library_status("Аудиодвижок эквалайзера недоступен".into());
+                    return;
+                };
+                let mut presets = serde_json::from_str::<serde_json::Value>(
+                    window.get_eq_user_presets_json().as_str()
+                ).unwrap_or_else(|_| json!([]));
+                let settings = player.borrow().eq_controller().settings();
+                match upsert_eq_user_preset(&mut presets, name.as_str(), settings) {
+                    Ok(()) => {
+                        window.set_eq_user_presets_json(presets.to_string().into());
+                        window.set_eq_user_preset_names(ModelRc::new(VecModel::from(eq_user_preset_names(&presets))));
+                        window.invoke_preferences_changed();
+                        window.set_library_status(format!("Пресет «{}» сохранён", name.trim()).into());
+                    }
+                    Err(error) => window.set_library_status(error.into()),
+                }
+            });
+        }
+        {
+            let weak = window.as_weak();
+            let eq_player = audio_player.clone();
+            window.on_eq_apply_user_preset(move |name| {
+                let Some(window) = weak.upgrade() else { return };
+                let presets = serde_json::from_str::<serde_json::Value>(
+                    window.get_eq_user_presets_json().as_str()
+                ).unwrap_or_else(|_| json!([]));
+                let Some(preset) = presets.as_array().and_then(|entries| entries.iter().find(|preset| {
+                    preset.get("name").and_then(serde_json::Value::as_str)
+                        .is_some_and(|stored| stored.eq_ignore_ascii_case(name.as_str()))
+                })) else {
+                    window.set_library_status("Пользовательский пресет не найден".into());
+                    return;
+                };
+                let Some(player) = &eq_player else { return };
+                let settings = eq_settings_from_preferences(preset);
+                let controller = player.borrow().eq_controller();
+                controller.update(settings);
+                sync_eq_controls(&window, controller.settings());
+                window.invoke_preferences_changed();
+                window.set_library_status(format!("Применён пресет «{}»", name).into());
+            });
+        }
+        {
+            let weak = window.as_weak();
+            window.on_eq_delete_user_preset(move |name| {
+                let Some(window) = weak.upgrade() else { return };
+                let mut presets = serde_json::from_str::<serde_json::Value>(
+                    window.get_eq_user_presets_json().as_str()
+                ).unwrap_or_else(|_| json!([]));
+                if remove_eq_user_preset(&mut presets, name.as_str()) {
+                    window.set_eq_user_presets_json(presets.to_string().into());
+                    window.set_eq_user_preset_names(ModelRc::new(VecModel::from(eq_user_preset_names(&presets))));
+                    window.invoke_preferences_changed();
+                    window.set_library_status(format!("Пресет «{}» удалён", name).into());
+                }
+            });
+        }
         window.on_eq_reset(move || {
             let Some(player) = &eq_player else { return };
             let controller = player.borrow().eq_controller();
@@ -1441,6 +1574,9 @@ fn run_app() -> anyhow::Result<()> {
                 "spectrumPeakFall": window.get_spectrum_peak_fall(),
                 "spectrumSensitivity": window.get_spectrum_sensitivity(),
                 "recentSection": window.get_recent_section(),
+                "eqUserPresets": serde_json::from_str::<serde_json::Value>(
+                    window.get_eq_user_presets_json().as_str()
+                ).ok().filter(serde_json::Value::is_array).unwrap_or_else(|| json!([])),
                 "playTimeSection": window.get_play_time_section(),
                 "eqEnabled": window.get_eq_enabled(),
                 "eqOutputGain": eq_player.as_ref().map(|player| player.borrow().eq_controller().settings().output_gain_db).unwrap_or(0.0),
