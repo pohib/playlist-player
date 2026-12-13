@@ -183,7 +183,8 @@ impl EqSettings {
         let mut active = [false; MAX_EQ_BANDS];
         if self.enabled {
             for (index, band) in self.bands.iter().enumerate() {
-                if !band.active || band.bypassed || self.solo_band.is_some_and(|solo| solo != index) {
+                if !band.active || band.bypassed || self.solo_band.is_some_and(|solo| solo != index)
+                {
                     continue;
                 }
                 if self.solo_band.is_none()
@@ -252,7 +253,8 @@ impl EqSettings {
         let mut active = [false; MAX_EQ_BANDS];
         if self.enabled {
             for (index, band) in self.bands.iter().enumerate() {
-                if !band.active || band.bypassed || self.solo_band.is_some_and(|solo| solo != index) {
+                if !band.active || band.bypassed || self.solo_band.is_some_and(|solo| solo != index)
+                {
                     continue;
                 }
                 if self.solo_band.is_none()
