@@ -243,7 +243,7 @@ private val AccentPalettes = mapOf(
     )
 )
 private var currentPalette by mutableStateOf(AccentPalettes.getValue("pink"))
-private var appearanceThemeName by mutableStateOf("graphite")
+private var appearanceThemeName by mutableStateOf("classic")
 private var Night by mutableStateOf(currentPalette.backgroundTop)
 private var BackgroundBottom by mutableStateOf(currentPalette.backgroundBottom)
 private var Panel by mutableStateOf(currentPalette.panel)
@@ -267,24 +267,38 @@ private fun applyAccentPalette(name: String) {
 }
 
 private fun applyAppearanceTheme(name: String) {
-    appearanceThemeName = if (name == "light") "light" else "graphite"
-    if (appearanceThemeName == "light") {
-        Night = Color(0xFFF8F3ED)
-        BackgroundBottom = Color(0xFFE9E5EE)
-        Panel = Color(0xEFFFFFFF)
-        PanelVariant = Color(0xFFF0E9EF)
-        SurfaceDim = Color(0xFFF0EAE5)
-        SurfaceBright = Color(0xFFFFFCF8)
-    } else {
-        Night = Color(0xFF17191D)
-        BackgroundBottom = Color(0xFF29252D)
-        Panel = Color(0xE625252B)
-        PanelVariant = Color(0xFF35323A)
-        SurfaceDim = Color(0xFF202025)
-        SurfaceBright = Color(0xFF403A43)
+    appearanceThemeName = when (name) {
+        "light" -> "light"
+        "graphite" -> "graphite"
+        else -> "classic"
+    }
+    when (appearanceThemeName) {
+        "light" -> {
+            Night = Color(0xFFF8F3ED)
+            BackgroundBottom = Color(0xFFE9E5EE)
+            Panel = Color(0xEFFFFFFF)
+            PanelVariant = Color(0xFFF0E9EF)
+            SurfaceDim = Color(0xFFF0EAE5)
+            SurfaceBright = Color(0xFFFFFCF8)
+        }
+        "graphite" -> {
+            Night = Color(0xFF17191D)
+            BackgroundBottom = Color(0xFF29252D)
+            Panel = Color(0xE625252B)
+            PanelVariant = Color(0xFF35323A)
+            SurfaceDim = Color(0xFF202025)
+            SurfaceBright = Color(0xFF403A43)
+        }
+        else -> {
+            Night = currentPalette.backgroundTop
+            BackgroundBottom = currentPalette.backgroundBottom
+            Panel = currentPalette.panel
+            PanelVariant = currentPalette.panelVariant
+            SurfaceDim = currentPalette.surfaceDim
+            SurfaceBright = currentPalette.surfaceBright
+        }
     }
 }
-
 
 private data class UserEqPreset(
     val gains: List<Float>,
@@ -458,7 +472,7 @@ class MainActivity : ComponentActivity() {
             coverAnimationEnabled = prefs.getBoolean("cover_animation_enabled", true)
             accentColorName = prefs.getString("accent_color", "pink")?.takeIf { it in AccentPalettes } ?: "pink"
             applyAccentPalette(accentColorName)
-            val appearance = prefs.getString("appearance_theme", "graphite").orEmpty()
+            val appearance = prefs.getString("appearance_theme", "classic").orEmpty()
             applyAppearanceTheme(appearance)
         }
         lifecycleScope.launch { offlineStorageBytes = repository.offlineStorageUsageBytes() }
@@ -1610,7 +1624,6 @@ class MainActivity : ComponentActivity() {
         }
 }
 
-@Composable
 @Composable
 private fun IosAppBackground() {
     val ambient = rememberInfiniteTransition(label = "ambient-background")
@@ -3508,11 +3521,17 @@ private fun SettingsScreen(
                 Text("Стиль интерфейса", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                 Text("Графитовая глубина или мягкая светлая палитра", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf("graphite" to "Graphite Dark", "light" to "Soft Light").forEach { (name, title) ->
+                    listOf("classic" to "Исходная", "graphite" to "Graphite Dark", "light" to "Soft Light").forEach { (name, title) ->
                         val selected = appearanceThemeName == name
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                .background(if (name == "light") Brush.linearGradient(listOf(Color(0xFFFFF8EF), Color(0xFFE9E3EE))) else Brush.linearGradient(listOf(Color(0xFF17191D), Color(0xFF37313B))))
+                                .background(
+                                    when (name) {
+                                        "light" -> Brush.linearGradient(listOf(Color(0xFFFFF8EF), Color(0xFFE9E3EE)))
+                                        "graphite" -> Brush.linearGradient(listOf(Color(0xFF17191D), Color(0xFF37313B)))
+                                        else -> Brush.linearGradient(listOf(currentPalette.backgroundTop, currentPalette.backgroundBottom))
+                                    }
+                                )
                                 .border(if (selected) 2.dp else 1.dp, if (selected) AccentColor else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
                                 .hapticClickable(hapticsEnabled = hapticsEnabled) { onAppearanceThemeChange(name) }
                                 .padding(12.dp),
