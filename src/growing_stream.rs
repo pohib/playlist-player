@@ -179,7 +179,7 @@ impl Read for GrowingReader {
                 .map_err(|_| io::Error::other("growing audio spool lock poisoned"))?;
         }
 
-        if state.reader_interrupted {
+        if self.cursor >= state.written && state.reader_interrupted {
             state.reader_interrupted = false;
             return Err(io::Error::new(
                 io::ErrorKind::WouldBlock,
