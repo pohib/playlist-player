@@ -1206,19 +1206,12 @@ mod tests {
         let render_rms = |slope| {
             let controller = EqController::default();
             let mut settings = controller.settings();
-            settings.bands[0] = EqBand::with_options(
-                1_000.0,
-                0.0,
-                1.0,
-                EqFilterType::LowPass,
-                false,
-            )
-            .with_slope(slope);
+            settings.bands[0] =
+                EqBand::with_options(1_000.0, 0.0, 1.0, EqFilterType::LowPass, false)
+                    .with_slope(slope);
             controller.update(settings);
             let input = (0..48_000)
-                .map(|index| {
-                    (std::f32::consts::TAU * 8_000.0 * index as f32 / 48_000.0).sin()
-                })
+                .map(|index| (std::f32::consts::TAU * 8_000.0 * index as f32 / 48_000.0).sin())
                 .collect::<Vec<_>>();
             let output = render(&controller, input, 1, 48_000);
             let tail = &output[24_000..];
