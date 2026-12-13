@@ -28,6 +28,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -264,6 +265,26 @@ private fun applyAccentPalette(name: String) {
     SurfaceBright = palette.surfaceBright
 }
 
+private fun applyAppearanceTheme(name: String) {
+    appearanceThemeName = if (name == "light") "light" else "graphite"
+    if (appearanceThemeName == "light") {
+        Night = Color(0xFFF8F3ED)
+        BackgroundBottom = Color(0xFFE9E5EE)
+        Panel = Color(0xEFFFFFFF)
+        PanelVariant = Color(0xFFF0E9EF)
+        SurfaceDim = Color(0xFFF0EAE5)
+        SurfaceBright = Color(0xFFFFFCF8)
+    } else {
+        Night = Color(0xFF17191D)
+        BackgroundBottom = Color(0xFF29252D)
+        Panel = Color(0xE625252B)
+        PanelVariant = Color(0xFF35323A)
+        SurfaceDim = Color(0xFF202025)
+        SurfaceBright = Color(0xFF403A43)
+    }
+}
+
+
 private data class UserEqPreset(
     val gains: List<Float>,
     val frequencies: List<Float>,
@@ -312,6 +333,7 @@ class MainActivity : ComponentActivity() {
     private var keepScreenAwake by mutableStateOf(false)
     private var coverAnimationEnabled by mutableStateOf(true)
     private var accentColorName by mutableStateOf("pink")
+    private var appearanceThemeName by mutableStateOf("graphite")
     private var spectrumHistory by mutableStateOf<List<List<Float>>>(emptyList())
     private val audioEffects by lazy { AudioEffectsController() }
     private var spectrumCapture: AudioSpectrumCapture? = null
@@ -436,6 +458,8 @@ class MainActivity : ComponentActivity() {
             coverAnimationEnabled = prefs.getBoolean("cover_animation_enabled", true)
             accentColorName = prefs.getString("accent_color", "pink")?.takeIf { it in AccentPalettes } ?: "pink"
             applyAccentPalette(accentColorName)
+            val appearance = prefs.getString("appearance_theme", "graphite").orEmpty()
+            applyAppearanceTheme(appearance)
         }
         lifecycleScope.launch { offlineStorageBytes = repository.offlineStorageUsageBytes() }
         refreshListeningHistory()
@@ -459,10 +483,16 @@ class MainActivity : ComponentActivity() {
                 showWeeklyStats = showWeeklyStats,
                 coverAnimationEnabled = coverAnimationEnabled,
                 accentColorName = accentColorName,
+                appearanceThemeName = appearanceThemeName,
+                onAppearanceThemeChange = { name ->
+                    applyAppearanceTheme(name)
+                    getSharedPreferences("app-preferences", MODE_PRIVATE).edit().putString("appearance_theme", appearanceThemeName).apply()
+                },
                 onAccentColorChange = { name ->
                     if (name in AccentPalettes) {
                         accentColorName = name
                         applyAccentPalette(name)
+                        applyAppearanceTheme(appearanceThemeName)
                         getSharedPreferences("app-preferences", MODE_PRIVATE).edit().putString("accent_color", name).apply()
                     }
                 },
@@ -1686,6 +1716,8 @@ private fun PlaylistPlayerApp(
     showWeeklyStats: Boolean,
     coverAnimationEnabled: Boolean,
     accentColorName: String,
+    appearanceThemeName: String,
+    onAppearanceThemeChange: (String) -> Unit,
     onAccentColorChange: (String) -> Unit,
     onCoverAnimationChange: (Boolean) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
@@ -1807,17 +1839,39 @@ private fun PlaylistPlayerApp(
     var globalImportLink by remember { mutableStateOf("") }
     var editingPlaylists by remember { mutableStateOf(false) }
     MaterialTheme(
-        colorScheme = darkColorScheme(
+        colorScheme = if (appearanceThemeName == "light") lightColorScheme(
+            primary = AccentColor,
+            secondary = Violet,
+            background = Night,
+            surface = Panel,
+            onPrimary = Color.White,
+            onSecondary = Color(0xFF302B32),
+            onBackground = Color(0xFF302B32),
+            onSurface = Color(0xFF302B32),
+            surfaceVariant = PanelVariant,
+            onSurfaceVariant = Color(0xFF655D68),
+            surfaceTint = AccentColor,
+            surfaceDim = SurfaceDim,
+            surfaceBright = SurfaceBright,
+            surfaceContainerLowest = Color(0xFFFFFCF8),
+            surfaceContainerLow = Panel,
+            surfaceContainer = Panel,
+            surfaceContainerHigh = PanelVariant,
+            surfaceContainerHighest = PanelVariant,
+            outline = Color(0xFF8A7B8A).copy(alpha = 0.30f),
+            outlineVariant = Color(0xFF8A7B8A).copy(alpha = 0.18f),
+            error = Color(0xFFB63D58)
+        ) else darkColorScheme(
             primary = AccentColor,
             secondary = Violet,
             background = Night,
             surface = Panel,
             onPrimary = Color.White,
             onSecondary = Color.White,
-            onBackground = Color.White,
-            onSurface = Color.White,
+            onBackground = Color(0xFFF4F0F2),
+            onSurface = Color(0xFFF4F0F2),
             surfaceVariant = PanelVariant,
-            onSurfaceVariant = Color(0xFFE0DCEE),
+            onSurfaceVariant = Color(0xFFB9B2BD),
             surfaceTint = AccentColor,
             surfaceDim = SurfaceDim,
             surfaceBright = SurfaceBright,
@@ -3353,6 +3407,8 @@ private fun SettingsScreen(
     miniPlayerVisible: Boolean,
     coverAnimationEnabled: Boolean,
     accentColorName: String,
+    appearanceThemeName: String,
+    onAppearanceThemeChange: (String) -> Unit,
     onAccentColorChange: (String) -> Unit,
     onCoverAnimationChange: (Boolean) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
@@ -3396,7 +3452,7 @@ private fun SettingsScreen(
             .padding(bottom = if (miniPlayerVisible) 116.dp else 20.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Text("Статистика прослушивания", color = Color.White, style = MaterialTheme.typography.titleMedium)
+        Text("Статистика прослушивания", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium)
         Surface(color = Color.Transparent, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().settingsGlassPanel(RoundedCornerShape(18.dp))) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -3417,8 +3473,30 @@ private fun SettingsScreen(
         }
         Surface(color = Color.Transparent, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().settingsGlassPanel(RoundedCornerShape(16.dp))) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("Цвет акцента", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text("Цветовая палитра фона, поверхностей, градиентов и элементов управления", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                Text("Стиль интерфейса", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                Text("Графитовая глубина или мягкая светлая палитра", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf("graphite" to "Graphite Dark", "light" to "Soft Light").forEach { (name, title) ->
+                        val selected = appearanceThemeName == name
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                .background(if (name == "light") Brush.linearGradient(listOf(Color(0xFFFFF8EF), Color(0xFFE9E3EE))) else Brush.linearGradient(listOf(Color(0xFF17191D), Color(0xFF37313B))))
+                                .border(if (selected) 2.dp else 1.dp, if (selected) AccentColor else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                                .hapticClickable(hapticsEnabled = hapticsEnabled) { onAppearanceThemeChange(name) }
+                                .padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(if (selected) "✓" else "Aa", color = if (name == "light") Color(0xFF302B32) else Color(0xFFF4F0F2), fontWeight = FontWeight.Bold)
+                            Text(title, color = if (name == "light") Color(0xFF302B32) else Color(0xFFF4F0F2), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+        Surface(color = Color.Transparent, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().settingsGlassPanel(RoundedCornerShape(16.dp))) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("Цвет акцента", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                Text("Цветовая палитра акцентных градиентов и элементов управления", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     AccentPalettes.forEach { (name, palette) ->
                         Box(
