@@ -373,6 +373,7 @@ pub struct AudioPlayer {
     completion_reported: bool,
     streaming_active: bool,
     streaming_error: Option<Arc<Mutex<Option<String>>>>,
+    streaming_seek_error: Option<Arc<Mutex<Option<String>>>>,
     streaming_buffering: Option<Arc<AtomicBool>>,
     user_paused: bool,
     buffering_paused: bool,
@@ -395,6 +396,7 @@ impl AudioPlayer {
             completion_reported: false,
             streaming_active: false,
             streaming_error: None,
+            streaming_seek_error: None,
             streaming_buffering: None,
             user_paused: false,
             buffering_paused: false,
@@ -422,6 +424,7 @@ impl AudioPlayer {
         self.current_path = Some(path.to_path_buf());
         self.streaming_active = false;
         self.streaming_error = None;
+        self.streaming_seek_error = None;
         self.streaming_buffering = None;
         self.user_paused = false;
         self.buffering_paused = false;
@@ -439,6 +442,7 @@ impl AudioPlayer {
         self.sink.set_speed(self.speed);
         self.duration = source.total_duration();
         self.streaming_error = Some(source.decoder_error_handle());
+        self.streaming_seek_error = Some(source.seek_error_handle());
         self.streaming_buffering = Some(source.buffering_handle());
         self.user_paused = false;
         self.buffering_paused = false;
@@ -491,6 +495,10 @@ impl AudioPlayer {
 
     pub fn take_streaming_error(&mut self) -> Option<String> {
         self.streaming_error.as_ref()?.lock().ok()?.take()
+    }
+
+    pub fn take_streaming_seek_error(&mut self) -> Option<String> {
+        self.streaming_seek_error.as_ref()?.lock().ok()?.take()
     }
 
     pub fn is_buffering(&self) -> bool {
