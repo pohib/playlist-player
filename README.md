@@ -54,7 +54,7 @@
 | Офлайн-библиотека | Частично перенесено | Скачанные provider-треки воспроизводятся через native AudioPlayer; отсутствующий файл повторно загружается; batch download сохраняет завершённые элементы | Миграция старых офлайн-файлов Electron, управление/очистка кэша, обложки и восстановление метаданных |
 | Spotify | Не перенесено | — | Отдельный аудит API и решение о поддерживаемом сценарии |
 | DSP / EQ / FFT / визуализаторы | Не перенесено | Нативные UI-макеты EQ | DSP-цепочка, пресеты, точки, FFT и оптимизация |
-| Windows-интеграции и updater | Частично перенесено | Portable EXE и Inno Setup installer | Медиа-клавиши, системная media session, обновление и проверка установки |
+| Windows-интеграции и updater | Частично перенесено | Глобальные Play/Pause, Previous и Next media keys; Portable EXE и Inno Setup installer | System Media Transport Controls/media session, обновление и проверка установки |
 
 **Критерий завершения провайдера:** UI → metadata/import → resolver → audio/download → library/offline playback должны быть связаны и покрыты регрессионными тестами на Windows. Наличие отдельных API-клиентов и download engine само по себе не означает end-to-end перенос.
 
