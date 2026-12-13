@@ -2469,7 +2469,9 @@ fn run_app() -> anyhow::Result<()> {
             let Some(path) = rfd::FileDialog::new()
                 .add_filter(
                     "Аудиофайлы",
-                    &["mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "alac", "ogg", "opus"],
+                    &[
+                        "mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "alac", "ogg", "opus",
+                    ],
                 )
                 .pick_file()
             else {
@@ -2484,7 +2486,9 @@ fn run_app() -> anyhow::Result<()> {
                         &metadata.path,
                         metadata.cover_path.as_deref(),
                     ) {
-                        window.set_library_status("Трек больше не найден в выбранном плейлисте".into());
+                        window.set_library_status(
+                            "Трек больше не найден в выбранном плейлисте".into(),
+                        );
                         return;
                     }
                     persist(&model, &data_dir);
@@ -2504,7 +2508,9 @@ fn run_app() -> anyhow::Result<()> {
                             })
                         })
                         .and_then(|track| {
-                            track.get("customCoverPath").or_else(|| track.get("coverPath"))
+                            track
+                                .get("customCoverPath")
+                                .or_else(|| track.get("coverPath"))
                         })
                         .and_then(serde_json::Value::as_str)
                         .map(cached_cover_image)
@@ -2514,8 +2520,11 @@ fn run_app() -> anyhow::Result<()> {
                     window.set_library_status(
                         format!(
                             "Файл привязан: {}",
-                            path.file_name().and_then(|name| name.to_str()).unwrap_or("аудиофайл")
-                        ).into(),
+                            path.file_name()
+                                .and_then(|name| name.to_str())
+                                .unwrap_or("аудиофайл")
+                        )
+                        .into(),
                     );
                 }
                 Err(error) => {
