@@ -347,7 +347,7 @@ impl SpotifyClient {
         let items = self.pages("/me/tracks?limit=50")?;
         let tracks = items
             .iter()
-            .filter_map(|entry| normalize_track(entry.get("track")?))
+            .filter_map(|entry| normalize_track(entry.get("track")))
             .collect::<Vec<_>>();
         Ok(("Мне нравится · Spotify".into(), tracks))
     }
