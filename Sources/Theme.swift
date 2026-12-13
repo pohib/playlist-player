@@ -158,7 +158,7 @@ struct AppBackground: View {
     // Observe the persisted theme directly so the background redraws when
     // the palette changes, including when this view is used as a background.
     @AppStorage("app.accentTheme") private var accentTheme = AccentTheme.systemDefault.rawValue
-    @AppStorage("app.appearanceTheme") private var appearanceTheme = AppearanceTheme.graphite.rawValue
+    @AppStorage("app.appearanceTheme") private var appearanceTheme = AppearanceTheme.classic.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var glowPhase = false
 
