@@ -1073,14 +1073,7 @@ fn run_app() -> anyhow::Result<()> {
             std::thread::Builder::new()
                 .name("native-updater-download".to_owned())
                 .spawn(move || {
-                    let info = updater::UpdateInfo {
-                        current_commit: String::new(),
-                        latest_commit: String::new(),
-                        release_url: String::new(),
-                        installer_url: url,
-                        installer_sha256: sha256,
-                    };
-                    let result = updater::download_installer(&info);
+                    let result = updater::download_installer(&url, &sha256);
                     let _ = slint::invoke_from_event_loop(move || {
                         let Some(window) = weak.upgrade() else { return };
                         match result {
