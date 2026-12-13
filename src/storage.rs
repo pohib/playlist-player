@@ -116,10 +116,16 @@ fn import_legacy_offline_assets(
     let mut changed = false;
 
     for playlist in library {
-        let Some(playlist_id) = playlist.get("id").and_then(Value::as_str) else {
+        // Own the identifier before mutably borrowing the track array. This
+        // also keeps path construction independent from the JSON borrow.
+        let Some(playlist_id) = playlist
+            .get("id")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+        else {
             continue;
         };
-        if !safe_path_component(playlist_id) {
+        if !safe_path_component(&playlist_id) {
             tracing::warn!(playlist_id, "skipping unsafe legacy playlist id");
             continue;
         }
@@ -127,7 +133,7 @@ fn import_legacy_offline_assets(
             continue;
         };
 
-        let source_dir = legacy_playlists.join(playlist_id);
+        let source_dir = legacy_playlists.join(&playlist_id);
         if !source_dir.is_dir() {
             continue;
         }
