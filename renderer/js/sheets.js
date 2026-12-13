@@ -558,7 +558,16 @@ export function eqSheet(ctx) {
   const graphReadout = h('div.eq-readout', 'Наведите на график, чтобы увидеть вклад выбранной полосы.');
   let issueSignature = null;
   const issuePanel = h('div.eq-issues', h('div.eq-issues-head', h('strong', 'Анализ отклика'), h('span.tiny.muted', 'Предложения не применяются автоматически')), h('div.eq-issues-empty.tiny.muted', 'Подготовка анализа отклика…'));
-  const graphValues = (event) => { const r = canvas.getBoundingClientRect(); return { x: clamp((event.clientX - r.left) / Math.max(1, r.width), 0, 1), y: clamp((event.clientY - r.top) / Math.max(1, r.height), 0, 1) }; };
+  // Use the live canvas content box, not a ResizeObserver snapshot: during a window resize
+  // the observer can run before the final layout frame. clientWidth/Height also exclude borders.
+  const graphValues = (event) => {
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight);
+    return {
+      x: clamp((event.clientX - rect.left - canvas.clientLeft) / width, 0, 1),
+      y: clamp((event.clientY - rect.top - canvas.clientTop) / height, 0, 1)
+    };
+  };
   const qHandleXs = (band) => { const center = eq.freqs[band], half = qToOctaves(eq.q[band]) / 2; return [center / Math.pow(2, half), center * Math.pow(2, half)].map((f) => clamp(Math.log(f / EQ.minF) / Math.log(EQ.maxF / EQ.minF), 0, 1)); };
   const bandLegend = h('div.eq-band-legend');
   const updateSelectedBand = () => {
@@ -631,9 +640,9 @@ export function eqSheet(ctx) {
     const pointer = pendingGraphPointer;
     if (!pointer) return;
     pendingGraphPointer = null;
-    // Pointer coordinates are already canvas-local CSS pixels. Reuse geometry
-    // captured by ResizeObserver instead of forcing layout reads in the RAF path.
-    const pt = { x:clamp((pointer.clientX - graphCssLeft) / Math.max(1, graphCssWidth), 0, 1), y:clamp((pointer.clientY - graphCssTop) / Math.max(1, graphCssHeight), 0, 1) };
+    // Resolve against the current content box once per display frame. This stays
+    // correct while the native window is resizing, moving between displays or scrolling.
+    const pt = graphValues(pointer);
     if (dragBand == null) {
       if (!graphSnapshot) return;
       const index = Math.max(0, Math.min(graphPoints - 1, Math.round(pt.x * (graphPoints - 1))));
@@ -809,11 +818,9 @@ export function eqSheet(ctx) {
   const hoverAccent = getComputedStyle(document.documentElement).getPropertyValue('--a').trim() || '#fff';
   const hoverContext = hoverOverlay.getContext('2d');
   let hoverWidth = 0, hoverHeight = 0, hoverDpr = 0;
-  let graphCssLeft = 0, graphCssTop = 0, graphCssWidth = 0, graphCssHeight = 0;
   const refreshHoverOverlaySize = () => {
     const rect = hoverOverlay.getBoundingClientRect(), graphRect = canvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
     if (!rect.width || !rect.height || !graphRect.width || !graphRect.height) return;
-    graphCssLeft = graphRect.left; graphCssTop = graphRect.top; graphCssWidth = graphRect.width; graphCssHeight = graphRect.height;
     hoverWidth = Math.max(1, Math.round(rect.width * dpr));
     hoverHeight = Math.max(1, Math.round(rect.height * dpr));
     hoverDpr = dpr;
@@ -901,8 +908,12 @@ export function eqSheet(ctx) {
   const drawGraph = () => measureEqStage('graph', drawCurve);
   const graphResizeObserver = typeof ResizeObserver === 'function'
     ? new ResizeObserver(() => { refreshHoverOverlaySize(); requestAnimationFrame(drawGraph); }) : null;
+  const handleGraphWindowResize = () => requestAnimationFrame(() => { refreshHoverOverlaySize(); drawGraph(); });
+  window.addEventListener('resize', handleGraphWindowResize, { passive:true });
+  window.visualViewport?.addEventListener('resize', handleGraphWindowResize, { passive:true });
   refreshHoverOverlaySize();
   graphResizeObserver?.observe(graphCanvasStack);
+  graphResizeObserver?.observe(canvas);
   refreshSpectrumSize();
   const spectrumResizeObserver = typeof ResizeObserver === 'function'
     ? new ResizeObserver(() => refreshSpectrumSize()) : null;
@@ -925,7 +936,10 @@ export function eqSheet(ctx) {
     analyzerFrame = requestAnimationFrame(animateAnalyzer);
   };
   const oc = s.close; s.close = () => {
-    cancelAnimationFrame(analyzerFrame); graphResizeObserver?.disconnect(); spectrumResizeObserver?.disconnect(); spectrumThemeObserver?.disconnect(); un();
+    cancelAnimationFrame(analyzerFrame); graphResizeObserver?.disconnect(); spectrumResizeObserver?.disconnect(); spectrumThemeObserver?.disconnect();
+    window.removeEventListener('resize', handleGraphWindowResize);
+    window.visualViewport?.removeEventListener('resize', handleGraphWindowResize);
+    un();
     if (window.__eqPerf === eqPerfApi) {
       if (eqPerfPrevious === undefined) delete window.__eqPerf;
       else window.__eqPerf = eqPerfPrevious;
