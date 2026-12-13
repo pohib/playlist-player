@@ -226,9 +226,19 @@ fn get_bytes_with_range(
     let response = request
         .send()
         .with_context(|| format!("HLS request failed: {url}"))?;
-    if byte_range.is_some() {
+    if let Some(range) = byte_range {
         if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
             bail!("HLS byte-range request returned HTTP {}; expected 206 Partial Content", response.status());
+        }
+        let end = range.offset.checked_add(range.length - 1).context("HLS byte-range end overflow")?;
+        let expected_prefix = format!("bytes {}-{}/", range.offset, end);
+        let content_range = response
+            .headers()
+            .get(reqwest::header::CONTENT_RANGE)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default();
+        if !content_range.starts_with(&expected_prefix) {
+            bail!("HLS byte-range response has an unexpected Content-Range: {content_range}");
         }
     } else if !response.status().is_success() {
         bail!("HLS HTTP {}", response.status());
