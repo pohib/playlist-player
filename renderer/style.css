@@ -1522,3 +1522,53 @@ body.has-mini .editbar { bottom: clamp(150px, calc(14px + var(--mini-h, 50px) + 
 }
 :root[data-appearance="light"] .boot-error-message,
 :root[data-appearance="light"] .boot-error details { color:var(--text2); }
+
+
+/* Appearance-aware accent surfaces: keep every themed layer in sync. */
+:root[data-appearance="graphite"] {
+  --glass: color-mix(in srgb, #ffffff 6%, var(--a) 4%);
+  --stroke: color-mix(in srgb, #eee2ea 76%, var(--a) 24%);
+}
+:root[data-appearance="light"] {
+  --glass: color-mix(in srgb, #ffffff 88%, var(--a) 12%);
+  --stroke: color-mix(in srgb, #665367 78%, var(--a) 22%);
+}
+:root[data-appearance="graphite"] .bg {
+  background: linear-gradient(148deg,
+    color-mix(in srgb, #17191d 95%, var(--a) 5%) 0%,
+    color-mix(in srgb, #202127 92%, var(--b) 8%) 48%,
+    color-mix(in srgb, #29232b 90%, var(--a) 10%) 100%) !important;
+}
+:root[data-appearance="light"] .bg {
+  background: linear-gradient(145deg,
+    color-mix(in srgb, #faf5ef 96%, var(--a) 4%) 0%,
+    color-mix(in srgb, #f0e9e5 93%, var(--b) 7%) 48%,
+    color-mix(in srgb, #e8e5ef 92%, var(--a) 8%) 100%) !important;
+}
+:root[data-appearance="graphite"] .bg::before { background: color-mix(in srgb, var(--a) 26%, transparent) !important; }
+:root[data-appearance="graphite"] .bg::after { background: color-mix(in srgb, var(--b) 22%, transparent) !important; }
+:root[data-appearance="light"] .bg::before { background: color-mix(in srgb, var(--a) 30%, transparent) !important; }
+:root[data-appearance="light"] .bg::after { background: color-mix(in srgb, var(--b) 24%, transparent) !important; }
+:root[data-appearance="graphite"] .mini,
+:root[data-appearance="light"] .mini {
+  color: var(--text) !important;
+  background: linear-gradient(125deg,
+    color-mix(in srgb, var(--bg-top) 78%, var(--a) 22%),
+    color-mix(in srgb, var(--bg-bottom) 82%, var(--b) 18%)) !important;
+  border: 1px solid color-mix(in srgb, var(--a) 46%, var(--stroke)) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 22%, transparent),
+    0 12px 34px rgba(0,0,0,.18), 0 0 30px color-mix(in srgb, var(--a) 15%, transparent) !important;
+}
+:root[data-appearance="light"] .mini .ibtn,
+:root[data-appearance="light"] .mini .info,
+:root[data-appearance="graphite"] .mini .ibtn,
+:root[data-appearance="graphite"] .mini .info { color: var(--text) !important; }
+:root[data-appearance="light"] .editbar,
+:root[data-appearance="graphite"] .editbar {
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--bg-top) 82%, var(--a) 18%),
+    color-mix(in srgb, var(--bg-bottom) 86%, var(--b) 14%)) !important;
+  border-color: color-mix(in srgb, var(--a) 36%, var(--stroke)) !important;
+}
+:root[data-appearance="light"] .sw,
+:root[data-appearance="graphite"] .sw { color: var(--text) !important; }

@@ -11,18 +11,18 @@ export const ACCENTS = {
 export const ACCENT_VARIANTS = {
   classic: ACCENTS,
   graphite: {
-    default: { title: 'По умолчанию', a: [246,193,119], b: [224,122,95] },
-    pink: { title: 'Розовый', a: [125,211,252], b: [99,102,241] },
-    violet: { title: 'Фиолетовый', a: [216,164,255], b: [155,107,206] },
-    blue: { title: 'Синий', a: [196,217,108], b: [79,165,138] },
-    mint: { title: 'Мятный', a: [255,138,138], b: [196,91,114] },
+    default: { title: 'Янтарь', a: [246,193,119], b: [224,122,95] },
+    pink: { title: 'Лёд', a: [125,211,252], b: [99,102,241] },
+    violet: { title: 'Орхидея', a: [216,164,255], b: [155,107,206] },
+    blue: { title: 'Нефрит', a: [196,217,108], b: [79,165,138] },
+    mint: { title: 'Коралл', a: [255,138,138], b: [196,91,114] },
   },
   light: {
-    default: { title: 'По умолчанию', a: [231,111,81], b: [244,162,97] },
-    pink: { title: 'Розовый', a: [42,157,143], b: [82,183,197] },
-    violet: { title: 'Фиолетовый', a: [139,124,246], b: [192,132,252] },
-    blue: { title: 'Синий', a: [232,93,117], b: [244,166,183] },
-    mint: { title: 'Мятный', a: [113,140,69], b: [182,168,90] },
+    default: { title: 'Терракота', a: [231,111,81], b: [244,162,97] },
+    pink: { title: 'Океан', a: [42,157,143], b: [82,183,197] },
+    violet: { title: 'Лаванда', a: [139,124,246], b: [192,132,252] },
+    blue: { title: 'Роза', a: [232,93,117], b: [244,166,183] },
+    mint: { title: 'Олива', a: [113,140,69], b: [182,168,90] },
   },
 };
 export function getAccentPalette(appearance = prefs.get('app.appearanceTheme'), accent = prefs.get('app.accentTheme')) {
