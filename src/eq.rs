@@ -262,8 +262,7 @@ impl EqSettings {
             let mut response_db = self.output_gain_db.clamp(-18.0, 18.0);
             for index in 0..MAX_EQ_BANDS {
                 for coefficient in coefficients[index].iter().take(stage_counts[index]) {
-                    response_db +=
-                        biquad_magnitude_db(*coefficient, cos, sin, cos2, sin2);
+                    response_db += biquad_magnitude_db(*coefficient, cos, sin, cos2, sin2);
                 }
                 if stage_counts[index] > 0 {
                     response_db += 20.0 * band_gains[index].log10();
