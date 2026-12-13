@@ -323,10 +323,7 @@ impl SpotifyClient {
                     .cloned()
                     .unwrap_or_default(),
             );
-            next = page
-                .get("next")
-                .and_then(Value::as_str)
-                .map(str::to_owned);
+            next = page.get("next").and_then(Value::as_str).map(str::to_owned);
             if let Some(url) = next.as_deref() {
                 self.resolve_api_url(url)
                     .context("Spotify вернул небезопасную ссылку пагинации")?;
@@ -597,12 +594,22 @@ mod tests {
                     .and_then(|line| line.split_whitespace().nth(1))
                     .unwrap_or("/")
                     .to_owned();
-                requests.push(format!("{path}\n{}", request.lines().find(|line| line.to_ascii_lowercase().starts_with("authorization:")).unwrap_or("")));
+                requests.push(format!(
+                    "{path}\n{}",
+                    request
+                        .lines()
+                        .find(|line| line.to_ascii_lowercase().starts_with("authorization:"))
+                        .unwrap_or("")
+                ));
                 let body = responses
                     .get(&path)
                     .map(|body| body.replace("$BASE", &format!("http://{address}/v1/")))
                     .unwrap_or_else(|| r#"{"error":{"message":"unexpected request"}}"#.into());
-                let status = if responses.contains_key(&path) { "200 OK" } else { "404 Not Found" };
+                let status = if responses.contains_key(&path) {
+                    "200 OK"
+                } else {
+                    "404 Not Found"
+                };
                 let response = format!(
                     "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                     body.len()
@@ -612,7 +619,10 @@ mod tests {
             }
             requests
         });
-        (Url::parse(&format!("http://{address}/v1/")).unwrap(), server)
+        (
+            Url::parse(&format!("http://{address}/v1/")).unwrap(),
+            server,
+        )
     }
 
     fn test_spotify_client(api_base: Url) -> SpotifyClient {
@@ -678,7 +688,9 @@ mod tests {
             vec!["trackA", "trackB", "trackC"]
         );
         assert_eq!(requests.len(), 4);
-        assert!(requests.iter().all(|request| request.contains("Bearer test-access-token")));
+        assert!(requests
+            .iter()
+            .all(|request| request.contains("Bearer test-access-token")));
     }
 
     #[test]
@@ -703,7 +715,9 @@ mod tests {
 
         assert_eq!(items, vec![json!({"id":"first"}), json!({"id":"second"})]);
         assert_eq!(requests.len(), 2);
-        assert!(requests.iter().all(|request| request.contains("Bearer test-access-token")));
+        assert!(requests
+            .iter()
+            .all(|request| request.contains("Bearer test-access-token")));
     }
 
     #[test]
