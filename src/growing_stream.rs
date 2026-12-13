@@ -271,6 +271,24 @@ mod tests {
     }
 
     #[test]
+    fn wake_reader_interrupts_a_blocked_read_without_cancelling_spool() {
+        let directory = tempfile::tempdir().unwrap();
+        let spool = GrowingSpool::create(&directory.path().join("track.part")).unwrap();
+        let reader_spool = spool.clone();
+        let mut reader = spool.reader();
+        let worker = thread::spawn(move || reader.read(&mut [0_u8; 1]).unwrap_err().kind());
+
+        thread::sleep(Duration::from_millis(20));
+        reader_spool.wake_reader().unwrap();
+        assert_eq!(worker.join().unwrap(), io::ErrorKind::Interrupted);
+        spool.append(b"audio").unwrap();
+        let mut reader = spool.reader();
+        let mut bytes = [0_u8; 5];
+        assert_eq!(reader.read(&mut bytes).unwrap(), 5);
+        assert_eq!(&bytes, b"audio");
+    }
+
+    #[test]
     fn reader_can_seek_within_downloaded_prefix() {
         let directory = tempfile::tempdir().unwrap();
         let spool = GrowingSpool::create(&directory.path().join("track.part")).unwrap();
