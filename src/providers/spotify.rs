@@ -41,13 +41,11 @@ fn unix_now() -> u64 {
 }
 
 fn random_url_token(bytes: usize) -> String {
-    let mut raw = vec![0_u8; bytes];
-    for chunk in raw.chunks_mut(32) {
-        let uuid = uuid::Uuid::new_v4();
-        let source = uuid.as_bytes();
-        let count = chunk.len().min(source.len());
-        chunk[..count].copy_from_slice(&source[..count]);
+    let mut raw = Vec::with_capacity(bytes);
+    while raw.len() < bytes {
+        raw.extend_from_slice(uuid::Uuid::new_v4().as_bytes());
     }
+    raw.truncate(bytes);
     URL_SAFE_NO_PAD.encode(raw)
 }
 
@@ -370,10 +368,10 @@ impl SpotifyClient {
             .and_then(Value::as_str)
             .unwrap_or("Spotify playlist")
             .to_owned();
-        let items = self.pages(&format!("/playlists/{id}/tracks?limit=50"))?;
+        let items = self.pages(&format!("/playlists/{id}/items?limit=50"))?;
         let tracks = items
             .iter()
-            .filter_map(|entry| normalize_track(entry.get("track")))
+            .filter_map(|entry| normalize_track(entry.get("item").or_else(|| entry.get("track"))))
             .collect::<Vec<_>>();
         if tracks.is_empty() {
             bail!("Spotify не вернул доступных треков плейлиста");

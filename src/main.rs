@@ -11,7 +11,7 @@ use playlist_player_native::{
         self,
         yandex_oauth::{DevicePoll, YandexOAuth},
     },
-    storage, AppWindow, PlaylistInfo, QueueItemInfo, TrackInfo, YandexPlaylistInfo,
+    storage, AppWindow, PlaylistInfo, QueueItemInfo, SpotifyPlaylistInfo, TrackInfo, YandexPlaylistInfo,
 };
 use serde_json::json;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -256,6 +256,11 @@ enum YandexAuthEvent {
 
 enum SpotifyAuthEvent {
     Connected,
+    Failed(String),
+}
+
+enum SpotifyPlaylistEvent {
+    Loaded(Vec<providers::spotify::SpotifyPlaylist>),
     Failed(String),
 }
 
@@ -1294,6 +1299,7 @@ fn run_app() -> anyhow::Result<()> {
         mpsc::channel::<Result<(String, Vec<serde_json::Value>), String>>();
     let (yandex_auth_tx, yandex_auth_rx) = mpsc::channel::<YandexAuthEvent>();
     let (spotify_auth_tx, spotify_auth_rx) = mpsc::channel::<SpotifyAuthEvent>();
+    let (spotify_playlist_tx, spotify_playlist_rx) = mpsc::channel::<SpotifyPlaylistEvent>();
     let (yandex_playlist_tx, yandex_playlist_rx) = mpsc::channel::<YandexPlaylistEvent>();
     let (provider_media_tx, provider_media_rx) = mpsc::channel::<ProviderMediaEvent>();
     let playlist_download_cancellation = Rc::new(RefCell::new(
@@ -1541,6 +1547,26 @@ fn run_app() -> anyhow::Result<()> {
                             window.set_yandex_account_status(
                                 format!("Ошибка авторизации: {error}").into(),
                             );
+                        }
+                    }
+                }
+            }
+            while let Ok(event) = spotify_playlist_rx.try_recv() {
+                if let Some(window) = import_window.upgrade() {
+                    match event {
+                        SpotifyPlaylistEvent::Loaded(playlists) => {
+                            let count = playlists.len();
+                            let rows = playlists.into_iter().map(|playlist| SpotifyPlaylistInfo {
+                                id: playlist.id.into(),
+                                title: playlist.title.into(),
+                                track_count: format!("{} треков", playlist.track_count).into(),
+                            }).collect::<Vec<_>>();
+                            window.set_spotify_playlists(ModelRc::new(VecModel::from(rows)));
+                            window.set_spotify_account_status("Аккаунт Spotify подключён".into());
+                            window.set_library_status(format!("Плейлистов Spotify: {count}").into());
+                        }
+                        SpotifyPlaylistEvent::Failed(error) => {
+                            window.set_spotify_account_status(format!("Spotify: {error}").into());
                         }
                     }
                 }
@@ -2895,6 +2921,66 @@ fn run_app() -> anyhow::Result<()> {
                     window.set_spotify_account_status(
                         format!("Не удалось отключить Spotify: {error:#}").into(),
                     );
+                }
+            }
+        });
+    }
+    {
+        let tx = spotify_playlist_tx.clone();
+        let busy = Rc::clone(&import_busy);
+        let weak = window.as_weak();
+        window.on_spotify_fetch_playlists(move || {
+            if *busy.borrow() {
+                return;
+            }
+            *busy.borrow_mut() = true;
+            if let Some(window) = weak.upgrade() {
+                window.set_spotify_account_status("Загружаем плейлисты Spotify…".into());
+            }
+            let tx = tx.clone();
+            let spawn_result = std::thread::Builder::new()
+                .name("spotify-playlist-list".into())
+                .spawn(move || {
+                    let result = providers::spotify::SpotifyClient::new()
+                        .and_then(|mut client| client.account_playlists())
+                        .map(SpotifyPlaylistEvent::Loaded)
+                        .unwrap_or_else(|error| SpotifyPlaylistEvent::Failed(format!("{error:#}")));
+                    let _ = tx.send(result);
+                });
+            if let Err(error) = spawn_result {
+                *busy.borrow_mut() = false;
+                if let Some(window) = weak.upgrade() {
+                    window.set_spotify_account_status(format!("Не удалось запустить загрузку: {error}").into());
+                }
+            }
+        });
+    }
+    {
+        let tx = provider_tx.clone();
+        let busy = Rc::clone(&import_busy);
+        let weak = window.as_weak();
+        window.on_spotify_import_playlist(move |playlist_id| {
+            let playlist_id = playlist_id.to_string();
+            if playlist_id.is_empty() || *busy.borrow() {
+                return;
+            }
+            *busy.borrow_mut() = true;
+            if let Some(window) = weak.upgrade() {
+                window.set_library_status("Загружаем треки плейлиста Spotify…".into());
+            }
+            let tx = tx.clone();
+            let spawn_result = std::thread::Builder::new()
+                .name("spotify-playlist-import".into())
+                .spawn(move || {
+                    let result = providers::spotify::SpotifyClient::new()
+                        .and_then(|mut client| client.fetch_playlist(&playlist_id))
+                        .map_err(|error| format!("{error:#}"));
+                    let _ = tx.send(result);
+                });
+            if let Err(error) = spawn_result {
+                *busy.borrow_mut() = false;
+                if let Some(window) = weak.upgrade() {
+                    window.set_library_status(format!("Не удалось запустить импорт Spotify: {error}").into());
                 }
             }
         });

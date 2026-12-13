@@ -26,6 +26,12 @@ export struct YandexPlaylistInfo {
     track_count: string,
 }
 
+export struct SpotifyPlaylistInfo {
+    id: string,
+    title: string,
+    track_count: string,
+}
+
 export struct QueueItemInfo {
     id: string,
     title: string,
@@ -212,6 +218,7 @@ export component AppWindow inherits Window {
     in-out property <string> yandex_auth_url: "";
     in-out property <string> spotify_client_id: "";
     in-out property <string> spotify_account_status: "Аккаунт не подключён";
+    in-out property <[SpotifyPlaylistInfo]> spotify_playlists: [];
     in-out property <string> import_dialog_title: "Импорт музыки";
     in-out property <string> import_selected_playlist_id: "__new__";
     in-out property <string> import_new_playlist_title: "Новая музыка";
@@ -242,6 +249,8 @@ export component AppWindow inherits Window {
     callback yandex_disconnect();
     callback spotify_connect(string);
     callback spotify_import_likes();
+    callback spotify_fetch_playlists();
+    callback spotify_import_playlist(string);
     callback spotify_disconnect();
     callback download_playlist();
     callback cancel_playlist_download();
@@ -1098,7 +1107,8 @@ VerticalLayout {
                         }
                     }
                     Rectangle {
-                        height: 190px; background: root.theme_surface_raised;
+                        height: root.spotify_playlists.length > 0 ? 390px : 230px;
+                        background: root.theme_surface_raised;
                         border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 9px;
@@ -1117,7 +1127,31 @@ VerticalLayout {
                                 spacing: 8px;
                                 GlassButton { accent: root.theme_accent; label: "Подключить Spotify"; clicked => { root.spotify_connect(root.spotify_client_id); } }
                                 GlassButton { accent: root.theme_accent; label: "Мне нравится"; quiet: true; clicked => { root.spotify_import_likes(); } }
+                                GlassButton { accent: root.theme_accent; label: "Мои плейлисты"; quiet: true; clicked => { root.spotify_fetch_playlists(); } }
                                 GlassButton { accent: root.theme_accent; label: "Отключить"; danger: true; quiet: true; clicked => { root.spotify_disconnect(); } }
+                            }
+                            if root.spotify_playlists.length > 0 : Rectangle {
+                                height: 132px; background: #ffffff08;
+                                border-width: 1px; border-color: root.theme_border; border-radius: 10px;
+                                ScrollView {
+                                    width: 100%; height: 100%;
+                                    VerticalLayout {
+                                        padding: 6px; spacing: 5px;
+                                        for playlist[i] in root.spotify_playlists : HorizontalLayout {
+                                            height: 30px; spacing: 8px;
+                                            Text {
+                                                text: playlist.title + " · " + playlist.track_count;
+                                                color: root.theme_text; font-size: 10px;
+                                                vertical-alignment: center; overflow: elide;
+                                                horizontal-stretch: 1;
+                                            }
+                                            GlassButton {
+                                                accent: root.theme_accent; label: "Импорт";
+                                                quiet: true; clicked => { root.spotify_import_playlist(playlist.id); }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
