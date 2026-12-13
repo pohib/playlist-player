@@ -22,7 +22,8 @@ const REDIRECT_URI: &str = "http://127.0.0.1:8888/callback";
 const AUTHORIZE_URL: &str = "https://accounts.spotify.com/authorize";
 const TOKEN_URL: &str = "https://accounts.spotify.com/api/token";
 const API_URL: &str = "https://api.spotify.com/v1";
-const SCOPES: &str = "playlist-read-private playlist-read-collaborative user-library-read user-read-private";
+const SCOPES: &str =
+    "playlist-read-private playlist-read-collaborative user-library-read user-read-private";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpotifyPlaylist {
@@ -33,7 +34,10 @@ pub struct SpotifyPlaylist {
 }
 
 fn unix_now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs()
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
 }
 
 fn random_url_token(bytes: usize) -> String {
@@ -77,89 +81,153 @@ fn callback_query(listener: TcpListener, expected_state: &str) -> Result<String>
                 let mut buffer = [0_u8; 8192];
                 let count = stream.read(&mut buffer)?;
                 let request = String::from_utf8_lossy(&buffer[..count]);
-                let target = request.lines().next().and_then(|line| line.split_whitespace().nth(1))
+                let target = request
+                    .lines()
+                    .next()
+                    .and_then(|line| line.split_whitespace().nth(1))
                     .context("Spotify вернул некорректный callback")?;
                 let callback = Url::parse(&format!("http://127.0.0.1{target}"))?;
                 let mut response = "Авторизация Spotify завершена. Можно закрыть вкладку и вернуться в Playlist Player.";
                 let result = if callback.path() != "/callback" {
                     bail!("Получен неожиданный callback Spotify")
                 } else if callback.query_pairs().any(|(k, _)| k == "error") {
-                    let error = callback.query_pairs().find(|(k, _)| k == "error")
-                        .map(|(_, v)| v.into_owned()).unwrap_or_else(|| "access_denied".into());
+                    let error = callback
+                        .query_pairs()
+                        .find(|(k, _)| k == "error")
+                        .map(|(_, v)| v.into_owned())
+                        .unwrap_or_else(|| "access_denied".into());
                     response = "Spotify отклонил авторизацию.";
                     Err(anyhow::anyhow!("Spotify отклонил авторизацию: {error}"))
                 } else {
-                    let state = callback.query_pairs().find(|(k, _)| k == "state")
-                        .map(|(_, v)| v.into_owned()).unwrap_or_default();
+                    let state = callback
+                        .query_pairs()
+                        .find(|(k, _)| k == "state")
+                        .map(|(_, v)| v.into_owned())
+                        .unwrap_or_default();
                     if state != expected_state {
                         response = "Проверка безопасности не пройдена.";
                         Err(anyhow::anyhow!("Проверка OAuth state не пройдена"))
                     } else {
-                        callback.query_pairs().find(|(k, _)| k == "code")
-                            .map(|(_, v)| v.into_owned()).context("Spotify не вернул authorization code")
+                        callback
+                            .query_pairs()
+                            .find(|(k, _)| k == "code")
+                            .map(|(_, v)| v.into_owned())
+                            .context("Spotify не вернул authorization code")
                     }
                 };
                 let body = format!("<!doctype html><meta charset=utf-8><title>Spotify</title><body style='font:16px system-ui;background:#111;color:#eee;padding:4rem'>{response}</body>");
                 let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
                 return result;
             }
-            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(100)),
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                thread::sleep(Duration::from_millis(100))
+            }
             Err(error) => return Err(error).context("Ошибка loopback OAuth-сервера Spotify"),
         }
     }
 }
 
 fn token_request(fields: &[(&str, &str)]) -> Result<Value> {
-    let response = reqwest::blocking::Client::builder().timeout(Duration::from_secs(25)).build()?
-        .post(TOKEN_URL).form(fields).send().context("Не удалось обратиться к Spotify OAuth")?;
+    let response = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(25))
+        .build()?
+        .post(TOKEN_URL)
+        .form(fields)
+        .send()
+        .context("Не удалось обратиться к Spotify OAuth")?;
     let status = response.status();
-    let body: Value = response.json().context("Spotify вернул некорректный ответ OAuth")?;
+    let body: Value = response
+        .json()
+        .context("Spotify вернул некорректный ответ OAuth")?;
     if !status.is_success() {
-        bail!("Spotify OAuth: {}", body.get("error_description").and_then(Value::as_str)
-            .or_else(|| body.get("error").and_then(Value::as_str)).unwrap_or("ошибка авторизации"));
+        bail!(
+            "Spotify OAuth: {}",
+            body.get("error_description")
+                .and_then(Value::as_str)
+                .or_else(|| body.get("error").and_then(Value::as_str))
+                .unwrap_or("ошибка авторизации")
+        );
     }
     Ok(body)
 }
 
-fn persist_token_response(body: &Value, client_id: &str, old_refresh: Option<&str>) -> Result<SpotifyTokens> {
-    let access_token = body.get("access_token").and_then(Value::as_str)
-        .filter(|s| !s.is_empty()).context("Spotify не вернул access_token")?.to_owned();
-    let refresh_token = body.get("refresh_token").and_then(Value::as_str)
-        .map(str::to_owned).or_else(|| old_refresh.map(str::to_owned));
-    let expires_at = body.get("expires_in").and_then(Value::as_u64)
+fn persist_token_response(
+    body: &Value,
+    client_id: &str,
+    old_refresh: Option<&str>,
+) -> Result<SpotifyTokens> {
+    let access_token = body
+        .get("access_token")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .context("Spotify не вернул access_token")?
+        .to_owned();
+    let refresh_token = body
+        .get("refresh_token")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .or_else(|| old_refresh.map(str::to_owned));
+    let expires_at = body
+        .get("expires_in")
+        .and_then(Value::as_u64)
         .map(|ttl| unix_now().saturating_add(ttl));
-    let tokens = SpotifyTokens { access_token, refresh_token, expires_at, client_id: client_id.to_owned() };
+    let tokens = SpotifyTokens {
+        access_token,
+        refresh_token,
+        expires_at,
+        client_id: client_id.to_owned(),
+    };
     credential_store::store_spotify_tokens(&tokens)?;
     Ok(tokens)
 }
 
 pub fn connect(client_id: &str) -> Result<()> {
     let client_id = client_id.trim();
-    if client_id.is_empty() { bail!("Укажи Spotify Client ID в настройках приложения"); }
-    let listener = TcpListener::bind(("127.0.0.1", 8888))
-        .context("Порт 8888 занят. Закрой приложение, использующее его, и повтори вход в Spotify")?;
+    if client_id.is_empty() {
+        bail!("Укажи Spotify Client ID в настройках приложения");
+    }
+    let listener = TcpListener::bind(("127.0.0.1", 8888)).context(
+        "Порт 8888 занят. Закрой приложение, использующее его, и повтори вход в Spotify",
+    )?;
     let (verifier, challenge) = pkce_pair();
     let state = random_url_token(24);
     let mut auth = Url::parse(AUTHORIZE_URL)?;
-    auth.query_pairs_mut().append_pair("client_id", client_id)
-        .append_pair("response_type", "code").append_pair("redirect_uri", REDIRECT_URI)
-        .append_pair("scope", SCOPES).append_pair("state", &state)
-        .append_pair("code_challenge_method", "S256").append_pair("code_challenge", &challenge);
+    auth.query_pairs_mut()
+        .append_pair("client_id", client_id)
+        .append_pair("response_type", "code")
+        .append_pair("redirect_uri", REDIRECT_URI)
+        .append_pair("scope", SCOPES)
+        .append_pair("state", &state)
+        .append_pair("code_challenge_method", "S256")
+        .append_pair("code_challenge", &challenge);
     open_browser(auth.as_str())?;
     let code = callback_query(listener, &state)?;
     let body = token_request(&[
-        ("client_id", client_id), ("grant_type", "authorization_code"),
-        ("code", &code), ("redirect_uri", REDIRECT_URI), ("code_verifier", &verifier),
+        ("client_id", client_id),
+        ("grant_type", "authorization_code"),
+        ("code", &code),
+        ("redirect_uri", REDIRECT_URI),
+        ("code_verifier", &verifier),
     ])?;
     persist_token_response(&body, client_id, None)?;
     Ok(())
 }
 
 fn refresh_if_needed(tokens: &mut SpotifyTokens) -> Result<()> {
-    if tokens.expires_at.is_some_and(|expiry| expiry > unix_now().saturating_add(60)) { return Ok(()); }
-    let refresh = tokens.refresh_token.as_deref().context("Сессия Spotify истекла. Подключи аккаунт заново")?;
+    if tokens
+        .expires_at
+        .is_some_and(|expiry| expiry > unix_now().saturating_add(60))
+    {
+        return Ok(());
+    }
+    let refresh = tokens
+        .refresh_token
+        .as_deref()
+        .context("Сессия Spotify истекла. Подключи аккаунт заново")?;
     let body = token_request(&[
-        ("client_id", &tokens.client_id), ("grant_type", "refresh_token"), ("refresh_token", refresh),
+        ("client_id", &tokens.client_id),
+        ("grant_type", "refresh_token"),
+        ("refresh_token", refresh),
     ])?;
     *tokens = persist_token_response(&body, &tokens.client_id.clone(), Some(refresh))?;
     Ok(())
@@ -172,23 +240,47 @@ pub struct SpotifyClient {
 
 impl SpotifyClient {
     pub fn new() -> Result<Self> {
-        let mut tokens = credential_store::load_spotify_tokens()?.context("Сначала подключи Spotify в настройках")?;
+        let mut tokens = credential_store::load_spotify_tokens()?
+            .context("Сначала подключи Spotify в настройках")?;
         refresh_if_needed(&mut tokens)?;
-        Ok(Self { http: reqwest::blocking::Client::builder().timeout(Duration::from_secs(35)).build()?, tokens })
+        Ok(Self {
+            http: reqwest::blocking::Client::builder()
+                .timeout(Duration::from_secs(35))
+                .build()?,
+            tokens,
+        })
     }
 
     fn get(&mut self, path: &str) -> Result<Value> {
-        let url = if path.starts_with("https://api.spotify.com/v1/") { path.to_owned() }
-            else { format!("{API_URL}{path}") };
-        if !url.starts_with(API_URL) { bail!("Недопустимый адрес Spotify API"); }
-        let response = self.http.get(url).bearer_auth(&self.tokens.access_token).send()
+        let url = if path.starts_with("https://api.spotify.com/v1/") {
+            path.to_owned()
+        } else {
+            format!("{API_URL}{path}")
+        };
+        if !url.starts_with(API_URL) {
+            bail!("Недопустимый адрес Spotify API");
+        }
+        let response = self
+            .http
+            .get(url)
+            .bearer_auth(&self.tokens.access_token)
+            .send()
             .context("Не удалось выполнить запрос Spotify API")?;
         let status = response.status();
-        let body: Value = response.json().context("Spotify API вернул некорректный JSON")?;
-        if status.as_u16() == 401 { bail!("Spotify отклонил токен. Переподключи аккаунт."); }
-        if status.as_u16() == 429 { bail!("Spotify ограничил частоту запросов. Попробуй позже."); }
+        let body: Value = response
+            .json()
+            .context("Spotify API вернул некорректный JSON")?;
+        if status.as_u16() == 401 {
+            bail!("Spotify отклонил токен. Переподключи аккаунт.");
+        }
+        if status.as_u16() == 429 {
+            bail!("Spotify ограничил частоту запросов. Попробуй позже.");
+        }
         if !status.is_success() {
-            let message = body.pointer("/error/message").and_then(Value::as_str).unwrap_or("ошибка API");
+            let message = body
+                .pointer("/error/message")
+                .and_then(Value::as_str)
+                .unwrap_or("ошибка API");
             bail!("Spotify API (HTTP {}): {message}", status.as_u16());
         }
         Ok(body)
@@ -200,30 +292,63 @@ impl SpotifyClient {
         let mut pages = 0;
         while let Some(path) = next.take() {
             pages += 1;
-            if pages > 200 { bail!("Spotify вернул слишком много страниц; импорт остановлен"); }
+            if pages > 200 {
+                bail!("Spotify вернул слишком много страниц; импорт остановлен");
+            }
             let page = self.get(&path)?;
-            all.extend(page.get("items").and_then(Value::as_array).cloned().unwrap_or_default());
+            all.extend(
+                page.get("items")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default(),
+            );
             next = page.get("next").and_then(Value::as_str).map(str::to_owned);
             if let Some(url) = next.as_deref() {
-                if !url.starts_with("https://api.spotify.com/v1/") { bail!("Spotify вернул небезопасную ссылку пагинации"); }
+                if !url.starts_with("https://api.spotify.com/v1/") {
+                    bail!("Spotify вернул небезопасную ссылку пагинации");
+                }
             }
         }
         Ok(all)
     }
 
     pub fn account_playlists(&mut self) -> Result<Vec<SpotifyPlaylist>> {
-        self.pages("/me/playlists?limit=50").map(|items| items.into_iter().filter_map(|item| {
-            let id = item.get("id")?.as_str()?.to_owned();
-            let title = item.get("name").and_then(Value::as_str).unwrap_or("Spotify playlist").to_owned();
-            let track_count = item.pointer("/items/total").or_else(|| item.pointer("/tracks/total")).and_then(Value::as_u64).unwrap_or(0);
-            let cover_url = item.pointer("/images/0/url").and_then(Value::as_str).map(str::to_owned);
-            Some(SpotifyPlaylist { id, title, track_count, cover_url })
-        }).collect())
+        self.pages("/me/playlists?limit=50").map(|items| {
+            items
+                .into_iter()
+                .filter_map(|item| {
+                    let id = item.get("id")?.as_str()?.to_owned();
+                    let title = item
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or("Spotify playlist")
+                        .to_owned();
+                    let track_count = item
+                        .pointer("/items/total")
+                        .or_else(|| item.pointer("/tracks/total"))
+                        .and_then(Value::as_u64)
+                        .unwrap_or(0);
+                    let cover_url = item
+                        .pointer("/images/0/url")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned);
+                    Some(SpotifyPlaylist {
+                        id,
+                        title,
+                        track_count,
+                        cover_url,
+                    })
+                })
+                .collect()
+        })
     }
 
     pub fn saved_tracks(&mut self) -> Result<(String, Vec<Value>)> {
         let items = self.pages("/me/tracks?limit=50")?;
-        let tracks = items.iter().filter_map(|entry| normalize_track(entry.get("track")?)).collect::<Vec<_>>();
+        let tracks = items
+            .iter()
+            .filter_map(|entry| normalize_track(entry.get("track")?))
+            .collect::<Vec<_>>();
         Ok(("Мне нравится · Spotify".into(), tracks))
     }
 
@@ -236,12 +361,23 @@ impl SpotifyClient {
     }
 
     pub fn fetch_playlist(&mut self, id: &str) -> Result<(String, Vec<Value>)> {
-        if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric()) { bail!("Некорректный ID плейлиста Spotify"); }
+        if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            bail!("Некорректный ID плейлиста Spotify");
+        }
         let playlist = self.get(&format!("/playlists/{id}"))?;
-        let title = playlist.get("name").and_then(Value::as_str).unwrap_or("Spotify playlist").to_owned();
+        let title = playlist
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or("Spotify playlist")
+            .to_owned();
         let items = self.pages(&format!("/playlists/{id}/tracks?limit=50"))?;
-        let tracks = items.iter().filter_map(|entry| normalize_track(entry.get("track"))).collect::<Vec<_>>();
-        if tracks.is_empty() { bail!("Spotify не вернул доступных треков плейлиста"); }
+        let tracks = items
+            .iter()
+            .filter_map(|entry| normalize_track(entry.get("track")))
+            .collect::<Vec<_>>();
+        if tracks.is_empty() {
+            bail!("Spotify не вернул доступных треков плейлиста");
+        }
         Ok((title, tracks))
     }
 }
@@ -250,16 +386,29 @@ fn normalize_track(raw: Option<&Value>) -> Option<Value> {
     let raw = raw?;
     let id = raw.get("id")?.as_str()?;
     let title = raw.get("name")?.as_str()?;
-    if id.is_empty() || title.is_empty() { return None; }
-    let artist = raw.get("artists").and_then(Value::as_array).map(|artists| artists.iter()
-        .filter_map(|a| a.get("name").and_then(Value::as_str)).collect::<Vec<_>>().join(", "))
-        .filter(|s| !s.is_empty()).unwrap_or_else(|| "Неизвестный исполнитель".into());
+    if id.is_empty() || title.is_empty() {
+        return None;
+    }
+    let artist = raw
+        .get("artists")
+        .and_then(Value::as_array)
+        .map(|artists| {
+            artists
+                .iter()
+                .filter_map(|a| a.get("name").and_then(Value::as_str))
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Неизвестный исполнитель".into());
     let cover = raw.pointer("/album/images/0/url").and_then(Value::as_str);
     let mut track = json!({
         "source": "spotify", "spotifyID": id, "spotifyURL": format!("https://open.spotify.com/track/{id}"),
         "title": title, "artist": artist, "duration": raw.get("duration_ms").and_then(Value::as_u64).unwrap_or(0) / 1000
     });
-    if let Some(cover) = cover { track["coverURL"] = json!(cover); }
+    if let Some(cover) = cover {
+        track["coverURL"] = json!(cover);
+    }
     Some(track)
 }
 
@@ -272,7 +421,10 @@ mod tests {
         let (verifier, challenge) = pkce_pair();
         assert!(verifier.len() >= 43 && verifier.len() <= 128);
         assert!(!verifier.contains('=') && !challenge.contains('='));
-        assert_eq!(challenge, URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes())));
+        assert_eq!(
+            challenge,
+            URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
+        );
     }
 
     #[test]

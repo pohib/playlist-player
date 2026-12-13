@@ -5,10 +5,10 @@
 
 use url::Url;
 
+pub mod spotify;
 pub mod vk;
 pub mod yandex;
 pub mod yandex_oauth;
-pub mod spotify;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProviderLink {
@@ -33,8 +33,12 @@ pub enum ProviderLink {
     YandexUuidPlaylist {
         uuid: String,
     },
-    SpotifyTrack { id: String },
-    SpotifyPlaylist { id: String },
+    SpotifyTrack {
+        id: String,
+    },
+    SpotifyPlaylist {
+        id: String,
+    },
 }
 
 /// Fetch metadata for a supported public VK/Yandex link.
@@ -87,8 +91,11 @@ pub fn import_link(input: &str) -> anyhow::Result<(String, Vec<serde_json::Value
         }
         ProviderLink::SpotifyTrack { id } => {
             let track = spotify::SpotifyClient::new()?.fetch_track(&id)?;
-            let title = track.get("title").and_then(serde_json::Value::as_str)
-                .unwrap_or("Трек Spotify").to_owned();
+            let title = track
+                .get("title")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("Трек Spotify")
+                .to_owned();
             Ok((title, vec![track]))
         }
         ProviderLink::SpotifyPlaylist { id } => spotify::SpotifyClient::new()?.fetch_playlist(&id),
@@ -168,7 +175,9 @@ impl ProviderLink {
                 return match kind {
                     "track" => Ok(Self::SpotifyTrack { id: id.to_owned() }),
                     "playlist" => Ok(Self::SpotifyPlaylist { id: id.to_owned() }),
-                    _ => Err("Spotify: поддерживаются ссылки на отдельный трек или плейлист".into()),
+                    _ => {
+                        Err("Spotify: поддерживаются ссылки на отдельный трек или плейлист".into())
+                    }
                 };
             }
             return Err("Spotify: некорректная ссылка на трек или плейлист".into());
@@ -327,11 +336,22 @@ mod tests {
 
     #[test]
     fn parses_spotify_track_and_playlist_links_only() {
-        assert_eq!(ProviderLink::parse("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC").unwrap(),
-            ProviderLink::SpotifyTrack { id: "4uLU6hMCjMI75M1A2tKUQC".into() });
-        assert_eq!(ProviderLink::parse("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc").unwrap(),
-            ProviderLink::SpotifyPlaylist { id: "37i9dQZF1DXcBWIGoYBM5M".into() });
-        assert!(ProviderLink::parse("https://open.spotify.com/artist/12345678901234567890").is_err());
+        assert_eq!(
+            ProviderLink::parse("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC").unwrap(),
+            ProviderLink::SpotifyTrack {
+                id: "4uLU6hMCjMI75M1A2tKUQC".into()
+            }
+        );
+        assert_eq!(
+            ProviderLink::parse("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc")
+                .unwrap(),
+            ProviderLink::SpotifyPlaylist {
+                id: "37i9dQZF1DXcBWIGoYBM5M".into()
+            }
+        );
+        assert!(
+            ProviderLink::parse("https://open.spotify.com/artist/12345678901234567890").is_err()
+        );
     }
 
     #[test]
