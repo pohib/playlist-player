@@ -43,11 +43,16 @@ async function captureAppearanceMatrix(state) {
   screenshotManifest.appearanceStates.push(state);
   for (const [appearance, accents] of Object.entries(ACCENT_VARIANTS)) {
     for (const [accent, colors] of Object.entries(accents)) {
-      await page.evaluate(async ({ appearance, accent }) => {
-        const { prefs } = await import('./js/prefs.js');
-        prefs.set('app.appearanceTheme', appearance);
-        prefs.set('app.accentTheme', accent);
-      }, { appearance, accent });
+      if (state === '08-settings') {
+        await page.locator('.sheet .appearance-swatch').nth(Object.keys(APPEARANCES).indexOf(appearance)).click();
+        await page.locator('.sheet .swatches .sw').nth(Object.keys(accents).indexOf(accent)).click();
+      } else {
+        await page.evaluate(async ({ appearance, accent }) => {
+          const { prefs } = await import('./js/prefs.js');
+          prefs.set('app.appearanceTheme', appearance);
+          prefs.set('app.accentTheme', accent);
+        }, { appearance, accent });
+      }
       const file = state + '-' + appearance + '-' + accent + '.png';
       await page.screenshot({ path: path.join(shots, file), animations: 'disabled' });
       screenshotManifest.appearanceFiles.push(file);
