@@ -685,7 +685,7 @@ mod tests {
     #[test]
     fn parses_explicit_and_implicit_byte_ranges_for_the_same_resource() {
         let playlist = parse_media_playlist(
-            "#EXTM3U\\n#EXT-X-BYTERANGE:100@0\\n#EXTINF:2,\\nmedia.ts\\n#EXT-X-BYTERANGE:80\\n#EXTINF:2,\\nmedia.ts\\n#EXT-X-BYTERANGE:20@500\\n#EXTINF:2,\\nother.ts",
+            "#EXTM3U\n#EXT-X-BYTERANGE:100@0\n#EXTINF:2,\nmedia.ts\n#EXT-X-BYTERANGE:80\n#EXTINF:2,\nmedia.ts\n#EXT-X-BYTERANGE:20@500\n#EXTINF:2,\nother.ts",
             "https://cdn.example/path/list.m3u8",
         ).unwrap();
         assert_eq!(playlist.segments[0].byte_range, Some(ByteRange { offset: 0, length: 100 }));
@@ -696,15 +696,15 @@ mod tests {
     #[test]
     fn rejects_invalid_or_unresolvable_byte_ranges() {
         assert!(parse_media_playlist(
-            "#EXT-X-BYTERANGE:0@0\\nsegment.ts",
+            "#EXT-X-BYTERANGE:0@0\nsegment.ts",
             "https://cdn.example/list.m3u8",
         ).is_err());
         assert!(parse_media_playlist(
-            "#EXT-X-BYTERANGE:100\\nsegment.ts",
+            "#EXT-X-BYTERANGE:100\nsegment.ts",
             "https://cdn.example/list.m3u8",
         ).is_err());
         assert!(parse_media_playlist(
-            "#EXT-X-BYTERANGE:18446744073709551615@1\\nsegment.ts",
+            "#EXT-X-BYTERANGE:18446744073709551615@1\nsegment.ts",
             "https://cdn.example/list.m3u8",
         ).is_err());
     }
