@@ -8,6 +8,7 @@ use url::Url;
 pub mod vk;
 pub mod yandex;
 pub mod yandex_oauth;
+pub mod spotify;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProviderLink {
