@@ -3170,9 +3170,7 @@ fn run_app() -> anyhow::Result<()> {
     #[cfg(windows)]
     {
         let session = Rc::new(RefCell::new(None::<WindowsMediaSession>));
-        let fallback = Rc::new(RefCell::new(
-            None::<media_keys::MediaKeyListener>,
-        ));
+        let fallback = Rc::new(RefCell::new(None::<media_keys::MediaKeyListener>));
         let fallback_attempted = Rc::new(RefCell::new(false));
         let library_for_media = Rc::clone(&library);
         let weak = window.as_weak();
