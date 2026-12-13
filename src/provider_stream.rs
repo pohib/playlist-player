@@ -113,7 +113,7 @@ impl DirectResponseReader {
             .header(reqwest::header::ACCEPT_ENCODING, "identity");
         for (name, value) in &self.headers { request = request.header(name, value); }
         let response = request.send().map_err(|error|
-            io::Error::new(io::ErrorKind::Other, format!("Не удалось восстановить аудиопоток: {error}")))?;
+            io::Error::other(format!("Не удалось восстановить аудиопоток: {error}")))?;
         if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
             return Err(io::Error::new(io::ErrorKind::InvalidData,
                 format!("Сервер не поддерживает безопасное продолжение Range (HTTP {})", response.status())));
@@ -605,6 +605,48 @@ mod tests {
         )
         .unwrap();
         assert_eq!(response.bytes().unwrap().as_ref(), b"test");
+        server.join().unwrap();
+    }
+
+
+    #[test]
+    fn resumes_interrupted_direct_response_from_exact_range_offset() {
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = thread::spawn(move || {
+            let (mut first, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut byte = [0_u8; 1];
+            while !request.ends_with(b"\r\n\r\n") {
+                if first.read(&mut byte).unwrap_or(0) == 0 { break; }
+                request.push(byte[0]);
+            }
+            first.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nabcde").unwrap();
+            let _ = first.flush();
+            drop(first);
+
+            let (mut second, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            while !request.ends_with(b"\r\n\r\n") {
+                if second.read(&mut byte).unwrap_or(0) == 0 { break; }
+                request.push(byte[0]);
+            }
+            let request = String::from_utf8_lossy(&request).to_ascii_lowercase();
+            assert!(request.contains("range: bytes=5-"), "unexpected request: {request}");
+            second.write_all(b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 5-9/10\r\nContent-Length: 5\r\nConnection: close\r\n\r\nfghij").unwrap();
+            let _ = second.flush();
+        });
+        let url = format!("http://{address}/audio.mp3");
+        let client = reqwest::blocking::Client::new();
+        let initial = send_direct_stream_request(&client, &url, &std::collections::HashMap::new(),
+            &DownloadCancellation::default()).unwrap();
+        let mut reader = DirectResponseReader::new(client, url, std::collections::HashMap::new(),
+            initial, Some(10), DownloadCancellation::default());
+        let mut bytes = Vec::new();
+        reader.read_to_end(&mut bytes).unwrap();
+        assert_eq!(bytes, b"abcdefghij");
         server.join().unwrap();
     }
 
