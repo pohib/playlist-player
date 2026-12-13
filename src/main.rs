@@ -3575,11 +3575,19 @@ fn run_app() -> anyhow::Result<()> {
         );
     }
 
+    let playback_history = Rc::new(RefCell::new(
+        playlist_player_native::history::PlaybackHistory::new(
+            storage::load_state(&data_dir, "history.json")?,
+        ),
+    ));
     let completion_timer = slint::Timer::default();
     if let Some(player) = audio_player.clone() {
         let sleep_timer_for_tick = Rc::clone(&sleep_timer);
         let library_for_completion = Rc::clone(&library);
         let queue_for_completion = Rc::clone(&playback_queue);
+        let history_for_tick = Rc::clone(&playback_history);
+        let history_data_dir = data_dir.clone();
+        let history_library = Rc::clone(&library);
         let weak = window.as_weak();
         completion_timer.start(
             slint::TimerMode::Repeated,
@@ -3603,6 +3611,40 @@ fn run_app() -> anyhow::Result<()> {
                         seek_error,
                     )
                 };
+                if let Some(window) = weak.upgrade() {
+                    let playlist_id = window.get_selected_playlist_id().to_string();
+                    let track_id = window.get_selected_track_id().to_string();
+                    let track = history_library
+                        .borrow()
+                        .all()
+                        .iter()
+                        .find(|playlist| {
+                            playlist.get("id").and_then(serde_json::Value::as_str)
+                                == Some(playlist_id.as_str())
+                        })
+                        .and_then(|playlist| playlist.get("tracks"))
+                        .and_then(serde_json::Value::as_array)
+                        .and_then(|tracks| {
+                            tracks.iter().find(|track| {
+                                track.get("id").and_then(serde_json::Value::as_str)
+                                    == Some(track_id.as_str())
+                            })
+                        })
+                        .cloned();
+                    let mut history = history_for_tick.borrow_mut();
+                    let started = track.as_ref().is_some_and(|track| {
+                        history.observe(&playlist_id, track, playing, position)
+                    });
+                    if started || history.should_flush() {
+                        if let Err(error) = storage::save_state(
+                            &history_data_dir,
+                            "history.json",
+                            history.document(),
+                        ) {
+                            tracing::warn!(%error, "could not persist native playback history");
+                        }
+                    }
+                }
                 if let Some(error) = decoder_error {
                     player.borrow_mut().stop();
                     if let Some(window) = weak.upgrade() {

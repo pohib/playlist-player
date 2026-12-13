@@ -5,6 +5,7 @@ pub mod download;
 pub mod eq;
 pub mod growing_stream;
 pub mod hls;
+pub mod history;
 pub mod level_meter;
 pub mod library;
 pub mod media;
