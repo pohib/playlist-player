@@ -2,10 +2,7 @@ name: Electron reference screenshots
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - rust-pc-port
-      - pc-port
+  workflow_call:
 
 permissions:
   contents: read
