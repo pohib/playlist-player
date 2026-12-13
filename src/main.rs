@@ -4156,7 +4156,7 @@ mod eq_preference_migration_tests {
         eq_settings_from_preferences, eq_settings_to_preferences, eq_user_preset_names,
         remove_eq_user_preset, upsert_eq_user_preset,
     };
-    use crate::eq::{EqBand, EqFilterType, EqSettings};
+    use playlist_player_native::eq::{EqBand, EqFilterType, EqSettings};
 
     #[test]
     fn five_band_preferences_expand_in_frequency_order() {
