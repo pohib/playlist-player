@@ -355,7 +355,6 @@ impl Library {
         updated
     }
 
-
     pub fn move_track(&mut self, playlist_id: &str, track_id: &str, offset: i32) -> bool {
         let Some(index) = self.index(playlist_id) else {
             return false;
@@ -742,7 +741,7 @@ mod tests {
             ]}),
             json!({"id":"p2","tracks":[
                 {"id":"t2","localPath":old_path,"source":"yandex","ymId":"42"}
-            ]})
+            ]}),
         ]);
 
         assert!(lib.relink_local_file("p1", "t1", new_path.to_str().unwrap(), Some("cover.jpg")));
