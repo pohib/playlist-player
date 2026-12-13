@@ -1839,17 +1839,7 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_library_status("Аудиоустройство вывода недоступно".into());
                 return;
             }
-            if let Some(metadata) = Some(metadata) {
-                playlist
-                    .get("tracks")
-                    .and_then(serde_json::Value::as_array)
-                    .and_then(|tracks| {
-                        tracks.iter().find(|item| {
-                            item.get("id").and_then(serde_json::Value::as_str)
-                                == Some(track.id.as_str())
-                        })
-                    })
-            }) {
+            {
                 window.set_selected_track_id(track.id.into());
                 window.set_selected_track_title(
                     metadata
