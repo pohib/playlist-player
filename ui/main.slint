@@ -181,7 +181,8 @@ export component AppWindow inherits Window {
     in-out property <float> volume: 0.8;
     in-out property <string> playback_speed_label: "1.00×";
     in-out property <int> sleep_timer_mode: 0;
-    in-out property <int> eq_point_count: 5;
+    in-out property <int> eq_point_count: 16;
+    in-out property <int> eq_selected_band: 0;
     in-out property <int> eq_scale: 18;
     in property <[float]> eq_band_gains: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
     in property <[float]> eq_band_positions: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
@@ -294,6 +295,8 @@ export component AppWindow inherits Window {
     callback open_update_download();
     callback eq_gain_changed(int, float);
     callback eq_frequency_changed(int, float);
+    callback eq_drag_changed(int, float, float);
+    callback eq_drag_finished();
     callback eq_q_changed(int, float);
     callback eq_toggle_bypass(int);
     callback eq_toggle_solo(int);
@@ -904,7 +907,7 @@ VerticalLayout {
                         }
                         HorizontalLayout {
                             spacing: 8px;
-                            Text { text: "8 независимых полос · realtime DSP"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
+                            Text { text: "16 независимых полос · realtime DSP"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
                             GlassButton { accent: root.theme_accent; label: "Сбросить EQ"; icon_image: @image-url("icons/repeat.svg"); danger: true; clicked => { root.eq_reset(); } }
                         }
@@ -930,7 +933,7 @@ VerticalLayout {
                         GlassButton { accent: root.theme_accent; label: "Фаза: выкл"; quiet: true; }
                     }
                 }
-                Rectangle { height: 320px; background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 12px; clip: true;
+                eq_graph := Rectangle { height: 320px; background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 12px; clip: true;
                     for row in [0, 1, 2, 3, 4, 5] : Rectangle { y: row * parent.height / 6; width: 100%; height: 1px; background: #ffffff28; }
                     for col in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : Rectangle { x: col * parent.width / 10; width: 1px; height: 100%; background: #ffffff18; }
                     Path {
@@ -943,16 +946,40 @@ VerticalLayout {
                     }
                     Rectangle { x: 0px; y: parent.height * 0.53; width: 100%; height: 2px; background: root.theme_accent; opacity: 0.8; }
                     for band in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : Rectangle {
-                        x: parent.width * root.eq_band_positions[band];
-                        y: parent.height * (0.53 - root.eq_band_gains[band] / root.eq_scale * 0.42) - 6px;
-                        width: 12px; height: 12px; background: #fffaff;
-                        border-width: 2px; border-color: root.theme_accent; border-radius: 99px;
+                        x: parent.width * root.eq_band_positions[band] - 9px;
+                        y: parent.height * (0.53 - root.eq_band_gains[band] / root.eq_scale * 0.42) - 9px;
+                        width: 18px; height: 18px;
+                        background: root.eq_selected_band == band ? root.theme_accent : #fffaff;
+                        border-width: 2px; border-color: root.eq_selected_band == band ? #fffaff : root.theme_accent; border-radius: 99px;
+                        drag_area := TouchArea {
+                            property <float> drag_frequency: root.eq_band_frequencies[band];
+                            property <float> drag_gain: root.eq_band_gains[band];
+                            property <bool> drag_changed: false;
+                            mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
+                            pointer-event(event) => {
+                                if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                                    self.drag_frequency = root.eq_band_frequencies[band];
+                                    self.drag_gain = root.eq_band_gains[band];
+                                    self.drag_changed = false;
+                                    root.eq_selected_band = band;
+                                }
+                                if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up && self.drag_changed) {
+                                    root.eq_drag_finished();
+                                    self.drag_changed = false;
+                                }
+                            }
+                            moved => {
+                                if (self.enabled && self.pressed) {
+                                    self.drag_changed = true;
+                                    root.eq_drag_changed(
+                                        band,
+                                        clamp(self.drag_frequency * pow(1000, (self.mouse-x - self.pressed-x) / eq_graph.width), 20, 20000),
+                                        clamp(self.drag_gain - (self.mouse-y - self.pressed-y) / eq_graph.height * root.eq_scale / 0.42, -18, 18)
+                                    );
+                                }
+                            }
+                        }
                     }
-
-
-
-
-
                     Text { text: "20             50             100             200             500             1k             2k             5k             10k             20k"; color: #8e879b; font-size: 9px; y: parent.height - 18px; }
                 }
                 HorizontalLayout {
