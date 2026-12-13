@@ -66,7 +66,7 @@ This branch is intentionally kept as a standalone native Rust Windows project. E
 - Slint UI callbacks persist mutations atomically through the existing storage layer and refresh the visible model immediately.
 - Regression tests cover CRUD, ordering, track mutation, unknown-field preservation and favorite de-duplication.
 
-Local file/folder import and embedded cover management have a first native implementation. Online playlist synchronization, downloads and playback remain separate migration stages and must be implemented before claiming parity with Electron.
+Local file/folder import and embedded cover management have a native implementation. VK/Yandex online playback and offline downloads are also connected; playlist synchronization, account-data reconciliation and remaining provider-specific actions still require parity testing.
 
 
 ## Импорт локальной музыки
@@ -81,11 +81,17 @@ Local file/folder import and embedded cover management have a first native imple
 
 ## Последовательность завершения порта
 
-Приоритет изменён: сначала переносится и проверяется **вся функциональность Electron-версии**, а не визуальное оформление. На время этого этапа CI не запускает захват экранов, сравнение визуального паритета или проверки стилистических контрактов. Остаются форматирование, Rust-тесты, Clippy и Windows-сборка. Существующие Slint-экраны используются как рабочая оболочка; новые функции должны быть подключены к реальной логике, хранению и обработке ошибок, а не оставаться декоративными макетами.
+Приоритет: сначала переносится и проверяется **вся функциональность Electron-версии**, а не стилизация. Основной Rust CI проверяет форматирование, Rust-тесты, Clippy и Windows-сборку. Отдельный Electron reference workflow собирает актуальную Electron-версию и архивирует эталонные скриншоты; сравнение Rust/Electron и стилистические пороги пока не включены. Существующие Slint-экраны используются как рабочая оболочка; новые функции должны быть подключены к реальной логике, хранению и обработке ошибок, а не оставаться декоративными макетами.
 
 Функциональный перенос закрывается по подсистемам: аудио и очередь; библиотека и плейлисты; провайдеры; загрузки и офлайн-хранилище; DSP/EQ и визуализаторы; настройки, системные интеграции, хоткеи и остальные действия. Для каждой функции нужны тесты логики и регрессии. Ограничения API внешних провайдеров фиксируются явно; локальный preview не объявляется заменой Electron до подтверждения функционального паритета.
 
 После функционального аудита на все экраны и интерактивные состояния добавляются визуальные регрессионные тесты с одинаковыми данными, разрешением и состоянием Electron/Rust. Затем выполняется отдельный проход по стилизации и производительности готового приложения: улучшение визуальной системы, адаптивности, анимаций, перерисовок и потребления ресурсов. Визуальный capture сам по себе не считается доказательством паритета — сравниваются метрики и ключевые области, а пороги включаются только после калибровки базовых снимков.
+
+## Electron visual reference pipeline
+
+The separate GitHub Actions workflow `.github/workflows/electron-reference-screenshots.yml` checks out the current `pc-port` source without merging Electron files into this native branch. It runs the Electron unit/contract suite, builds the Linux Electron package, then executes the renderer UI scenario with a deterministic mocked IPC bridge and generated audio fixtures. The screenshot matrix currently covers ten primary UI states in all five shipped accent themes (50 state/theme images), plus a manifest and an HTML gallery. Artifacts are retained for 90 days and record the exact Electron source commit and version.
+
+These captures are renderer references at a fixed 1240×820 viewport; they do not include OS-native window chrome, and the mocked bridge does not validate live provider accounts or network playback. They are an inspection baseline, not a visual pass/fail comparison. When functional parity is reached, add matching Rust screenshots with the same fixture data and viewport, compare component geometry/colors/typography and then enable calibrated visual regression thresholds.
 
 
 ## Матрица провайдеров (проверяемый статус)
@@ -116,4 +122,4 @@ The native audio layer decodes encoded input on a dedicated worker and passes PC
 
 VK and Yandex direct streams and HLS playlists now begin playback before the complete track has downloaded. Direct transfers and HLS segment demux run concurrently with durable offline-cache writes; each path emits byte progress and supports cancellation. Cache replacement preserves the previous complete offline file if the new rename fails. If streaming setup or format probing fails, the established complete-download path remains available as a fallback.
 
-Remaining audio work is explicit: provider-stream seeking is not yet implemented (the current seek path is fully supported for finalized local files), playback-speed control and Windows media-session/hotkey integration remain, and the EQ/FFT/visualizer panel is still a UI shell rather than an active DSP pipeline. These items must be completed and tested before declaring audio/player parity with Electron.
+Remaining audio work is explicit: provider-stream seeking is not yet implemented (the current seek path is fully supported for finalized local files), and Windows media-session/hotkey integration plus legacy Electron offline-cache migration remain. Playback-speed cycling and the native EQ/FFT/level-meter DSP pipeline are implemented; their complete behavior still needs parity testing before declaring audio/player parity with Electron.
