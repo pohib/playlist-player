@@ -321,7 +321,9 @@ impl SpotifyClient {
         }
 
         let response = self.http.get(parsed).send().ok()?;
-        if !response.status().is_success()
+        if response.url().scheme() != "https"
+            || response.url().host_str() != Some("i.scdn.co")
+            || !response.status().is_success()
             || response
                 .content_length()
                 .is_some_and(|length| length > MAX_COVER_BYTES)
@@ -349,7 +351,7 @@ impl SpotifyClient {
         }
         let valid_signature = match extension {
             "jpg" => bytes.starts_with(&[0xff, 0xd8, 0xff]),
-            "png" => bytes.starts_with(b"\\x89PNG\\r\\n\\x1a\\n"),
+            "png" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
             "webp" => bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP",
             _ => false,
         };
