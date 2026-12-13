@@ -488,11 +488,18 @@ fn normalize_track(raw: Option<&Value>) -> Option<Value> {
         })
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "Неизвестный исполнитель".into());
+    let album = raw
+        .pointer("/album/name")
+        .and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty());
     let cover = raw.pointer("/album/images/0/url").and_then(Value::as_str);
     let mut track = json!({
         "source": "spotify", "spotifyID": id, "spotifyURL": format!("https://open.spotify.com/track/{id}"),
         "title": title, "artist": artist, "duration": raw.get("duration_ms").and_then(Value::as_u64).unwrap_or(0) / 1000
     });
+    if let Some(album) = album {
+        track["album"] = json!(album);
+    }
     if let Some(cover) = cover {
         track["coverURL"] = json!(cover);
     }
@@ -528,13 +535,14 @@ mod tests {
         let raw = json!({
             "id": "abc123", "name": "Song", "duration_ms": 123400,
             "artists": [{"name": "Artist A"}, {"name": "Artist B"}],
-            "album": {"images": [{"url": "https://i.scdn.co/image/test"}]}
+            "album": {"name": "Album", "images": [{"url": "https://i.scdn.co/image/test"}]}
         });
         let track = normalize_track(Some(&raw)).unwrap();
         assert_eq!(track["source"], "spotify");
         assert_eq!(track["spotifyID"], "abc123");
         assert_eq!(track["title"], "Song");
         assert_eq!(track["artist"], "Artist A, Artist B");
+        assert_eq!(track["album"], "Album");
         assert_eq!(track["duration"], 123);
         assert_eq!(track["coverURL"], "https://i.scdn.co/image/test");
     }
