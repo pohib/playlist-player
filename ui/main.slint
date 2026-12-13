@@ -212,7 +212,7 @@ export component AppWindow inherits Window {
     out property <color> theme_bg_bottom: appearance_choice == 0 ? #21123d : appearance_choice == 1 ? #29252d : #e9e5ee;
     out property <color> theme_accent: theme_choice == 0 ? #ff4d8f : theme_choice == 1 ? #ff3d8c : theme_choice == 2 ? #9e5cff : theme_choice == 3 ? #3894ff : #33d1a8;
     out property <color> theme_accent_secondary: theme_choice == 0 ? #7861ff : theme_choice == 1 ? #c240db : theme_choice == 2 ? #594feb : theme_choice == 3 ? #38d1eb : #3da8f0;
-    out property <color> theme_accent_soft: appearance_choice == 2 ? (theme_choice == 2 ? #e8def5 : #f1dce5) : appearance_choice == 1 ? #3b3038 : (theme_choice == 0 ? #52243d : theme_choice == 1 ? #51243c : theme_choice == 2 ? #33224f : theme_choice == 3 ? #1d3550 : #1b4039);
+    out property <color> theme_accent_soft: appearance_choice == 2 ? (theme_choice == 0 ? #f1dce5 : theme_choice == 1 ? #f8dce8 : theme_choice == 2 ? #e8def5 : theme_choice == 3 ? #dceafa : #d9f3ea) : appearance_choice == 1 ? #3b3038 : (theme_choice == 0 ? #52243d : theme_choice == 1 ? #51243c : theme_choice == 2 ? #33224f : theme_choice == 3 ? #1d3550 : #1b4039);
     out property <color> theme_surface: appearance_choice == 2 ? #f9f4f0f2 : appearance_choice == 1 ? #25242bea : #21182de8;
     out property <color> theme_surface_raised: appearance_choice == 2 ? #fffaf7 : appearance_choice == 1 ? #302d34f5 : #30203af0;
     out property <color> theme_border: appearance_choice == 2 ? #b8aab788 : appearance_choice == 1 ? #80616f88 : theme_choice == 2 ? #59407888 : theme_choice == 3 ? #355d7a88 : theme_choice == 4 ? #35695b88 : #67405f88;
@@ -344,11 +344,11 @@ export component AppWindow inherits Window {
                     padding-left: 18px;
                     padding-right: 16px;
                     spacing: 12px;
-                    if root.selected_playlist_id == "" : Text { text: "Музыка"; color: #fffaff; font-size: 22px; font-weight: 800; vertical-alignment: center; width: 110px; }
+                    if root.selected_playlist_id == "" : Text { text: "Музыка"; color: root.theme_text; font-size: 22px; font-weight: 800; vertical-alignment: center; width: 110px; }
                     if root.selected_playlist_id != "" : HorizontalLayout {
                         spacing: 10px;
                         IconButton { accent: root.theme_accent; accent_soft: root.theme_accent_soft; icon_image: @image-url("icons/back.svg"); quiet: true; clicked => { root.back_to_library(); } }
-                        Text { text: root.selected_playlist_title; color: #fffaff; font-size: 18px; font-weight: 800; vertical-alignment: center; overflow: elide; }
+                        Text { text: root.selected_playlist_title; color: root.theme_text; font-size: 18px; font-weight: 800; vertical-alignment: center; overflow: elide; }
                     }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
                     Rectangle {
@@ -471,14 +471,14 @@ export component AppWindow inherits Window {
                             alignment: center;
                             Text {
                                 text: "Плейлисты";
-                                color: #fffaff;
+                                color: root.theme_text;
                                 font-size: 17px;
                                 font-weight: 700;
                             }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
                             Text {
                                 text: playlists.length == 1 ? "1 плейлист" : playlists.length + " плейлистов";
-                                color: #a7a1b1;
+                                color: root.theme_muted;
                                 font-size: 12px;
                             }
                         }
@@ -508,8 +508,8 @@ export component AppWindow inherits Window {
                                 alignment: center;
                                 spacing: 12px;
                                 Image { source: @image-url("icons/music.svg"); width: 54px; height: 54px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
-                                Text { text: "Ваша музыка — здесь"; color: #fffaff; font-size: 24px; font-weight: 750; horizontal-alignment: center; }
-                                Text { text: "Добавьте аудиофайлы или выберите папку с музыкой"; color: #aaa4b4; font-size: 13px; horizontal-alignment: center; }
+                                Text { text: "Ваша музыка — здесь"; color: root.theme_text; font-size: 24px; font-weight: 750; horizontal-alignment: center; }
+                                Text { text: "Добавьте аудиофайлы или выберите папку с музыкой"; color: root.theme_muted; font-size: 13px; horizontal-alignment: center; }
                                 HorizontalLayout {
                                     alignment: center;
                                     spacing: 10px;
@@ -609,14 +609,14 @@ export component AppWindow inherits Window {
                                             }
                                             Text {
                                                 text: playlist.title;
-                                                color: #fffaff;
+                                                color: root.theme_text;
                                                 font-size: 14px;
                                                 font-weight: 600;
                                                 overflow: elide;
                                             }
                                             Text {
                                                 text: playlist.track_count;
-                                                color: #a7a1b1;
+                                                color: root.theme_muted;
                                                 font-size: 12px;
                                             }
                                             TouchArea { width: 100%; height: 100%; clicked => { root.open_playlist(playlist.id); } }
@@ -659,14 +659,14 @@ export component AppWindow inherits Window {
                                 Text { text: "ПЛЕЙЛИСТ"; color: #c09ab5; font-size: 10px; letter-spacing: 1px; }
                                 Text {
                                     text: selected_playlist_title;
-                                    color: #fffaff;
+                                    color: root.theme_text;
                                     font-size: 38px;
                                     font-weight: 800;
                                     overflow: elide;
                                 }
                                 Text {
                                     text: tracks.length == 1 ? "1 трек" : tracks.length + " треков";
-                                    color: #aaa4b4;
+                                    color: root.theme_muted;
                                     font-size: 14px;
                                 }
                                 if root.playlist_download_in_progress : Rectangle {
@@ -702,7 +702,7 @@ export component AppWindow inherits Window {
                         HorizontalLayout {
                             height: 42px;
                             spacing: 8px;
-                            Text { text: "Треки"; color: #fffaff; font-size: 19px; font-weight: 700; vertical-alignment: center; }
+                            Text { text: "Треки"; color: root.theme_text; font-size: 19px; font-weight: 700; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
                             queue_open_button := GlassButton { accent: root.theme_accent; label: "Очередь"; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.queue_open = true; } }
                             GlassButton { accent: root.theme_accent; label: "Название"; quiet: true; clicked => { root.sort_tracks("title"); } }
@@ -770,8 +770,8 @@ VerticalLayout {
                                         VerticalLayout {
                                             alignment: center;
                                             spacing: 4px;
-                                            Text { text: track.title; color: #fffaff; font-size: 14px; font-weight: 600; }
-                                            Text { text: track.artist; color: #aaa4b4; font-size: 12px; }
+                                            Text { text: track.title; color: root.theme_text; font-size: 14px; font-weight: 600; }
+                                            Text { text: track.artist; color: root.theme_muted; font-size: 12px; }
                                             if track.is_missing : Text {
                                                 text: "ЛОКАЛЬНЫЙ ФАЙЛ НЕ НАЙДЕН";
                                                 color: #e6a05d;
@@ -781,7 +781,7 @@ VerticalLayout {
                                             TouchArea { width: 100%; height: 100%; clicked => { root.select_track(track.id); } }
                                         }
                                         Rectangle { horizontal-stretch: 1; background: transparent; }
-                                        Text { text: track.duration; color: #aaa4b4; font-size: 12px; vertical-alignment: center; }
+                                        Text { text: track.duration; color: root.theme_muted; font-size: 12px; vertical-alignment: center; }
                                         IconButton { icon_image: @image-url("icons/up.svg"); quiet: true; clicked => { root.move_track(track.id, -1); } }
                                         IconButton { icon_image: @image-url("icons/down.svg"); quiet: true; clicked => { root.move_track(track.id, 1); } }
                                         IconButton { icon_image: @image-url("icons/heart.svg"); quiet: true; clicked => { root.toggle_favorite(track.id); } }
@@ -812,7 +812,7 @@ VerticalLayout {
                     }
                     VerticalLayout {
                         alignment: center; spacing: 4px;
-                        Text { text: selected_track_title == "" ? "Ничего не воспроизводится" : selected_track_title; color: #fffaff; font-size: 13px; font-weight: 700; }
+                        Text { text: selected_track_title == "" ? "Ничего не воспроизводится" : selected_track_title; color: root.theme_text; font-size: 13px; font-weight: 700; }
                         Text { text: selected_track_artist == "" ? "Выберите трек в плейлисте" : selected_track_artist; color: #aaa1b4; font-size: 11px; }
                     }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
@@ -820,7 +820,7 @@ VerticalLayout {
                         spacing: 12px;
                         alignment: center;
                         Rectangle { width: 36px; height: 36px; background: #ffffff16; border-width: 1px; border-color: #ffffff24; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/back.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.previous_track(); } } }
-                        Rectangle { width: 44px; height: 44px; background: root.theme_accent; border-width: 1px; border-color: #ffffff70; border-radius: 99px; Text { text: root.is_playing ? "Ⅱ" : "▶"; color: #fffaff; font-size: 17px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.toggle_playback(); } } }
+                        Rectangle { width: 44px; height: 44px; background: root.theme_accent; border-width: 1px; border-color: #ffffff70; border-radius: 99px; Text { text: root.is_playing ? "Ⅱ" : "▶"; color: root.theme_text; font-size: 17px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.toggle_playback(); } } }
                         Rectangle { width: 36px; height: 36px; background: #ffffff16; border-width: 1px; border-color: #ffffff24; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/up.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.next_track(); } } }
                     }
                     Rectangle {
@@ -869,7 +869,7 @@ VerticalLayout {
                 
                 padding: 28px; spacing: 12px;
                 HorizontalLayout {
-                    Text { text: "Параметрический эквалайзер"; color: #fffaff; font-size: 19px; font-weight: 750; }
+                    Text { text: "Параметрический эквалайзер"; color: root.theme_text; font-size: 19px; font-weight: 750; }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
                     Text { text: "Готово"; color: root.theme_accent; font-size: 12px; }
                     TouchArea { width: 100%; height: 100%; clicked => { root.eq_open = false; } }
@@ -879,7 +879,7 @@ VerticalLayout {
                     VerticalLayout {
                         padding: 8px; spacing: 6px;
                         HorizontalLayout {
-                            Text { text: "Эквалайзер"; color: #eee8f2; font-size: 12px; font-weight: 650; vertical-alignment: center; }
+                            Text { text: "Эквалайзер"; color: root.theme_text; font-size: 12px; font-weight: 650; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
                             Text { text: root.eq_enabled ? "Включён" : "Выключен"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
                             ThemeToggle { checked: root.eq_enabled; accent: root.theme_accent; changed(value) => { root.eq_enabled = value; root.preferences_changed(); } }
@@ -898,7 +898,7 @@ VerticalLayout {
                     height: 62px; spacing: 4px;
                     HorizontalLayout {
                         height: 28px;
-                        Text { text: "Суммарная АЧХ и вклад полос"; color: #eee8f2; font-size: 12px; vertical-alignment: center; }
+                        Text { text: "Суммарная АЧХ и вклад полос"; color: root.theme_text; font-size: 12px; vertical-alignment: center; }
                         Rectangle { horizontal-stretch: 1; background: transparent; }
                         Text { text: "Масштаб"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
                         GlassButton { accent: root.theme_accent; label: "±6"; quiet: root.eq_scale != 6; clicked => { root.eq_scale = 6; root.eq_scale_changed(6); } }
@@ -1025,7 +1025,7 @@ VerticalLayout {
                         border-width: 1px; border-color: root.theme_border; border-radius: 10px;
                         VerticalLayout {
                             padding: 8px; spacing: 5px;
-                            Text { text: "ВХОД · ДО EQ"; color: #eee8f2; font-size: 10px; font-weight: 700; }
+                            Text { text: "ВХОД · ДО EQ"; color: root.theme_text; font-size: 10px; font-weight: 700; }
                             HorizontalLayout {
                                 spacing: 6px;
                                 Text { text: "L"; color: root.theme_muted; font-size: 9px; width: 10px; }
@@ -1045,7 +1045,7 @@ VerticalLayout {
                         border-width: 1px; border-color: root.theme_border; border-radius: 10px;
                         VerticalLayout {
                             padding: 8px; spacing: 5px;
-                            Text { text: "ВЫХОД · ПОСЛЕ EQ"; color: #eee8f2; font-size: 10px; font-weight: 700; }
+                            Text { text: "ВЫХОД · ПОСЛЕ EQ"; color: root.theme_text; font-size: 10px; font-weight: 700; }
                             HorizontalLayout {
                                 spacing: 6px;
                                 Text { text: "L"; color: root.theme_muted; font-size: 9px; width: 10px; }
@@ -1061,7 +1061,7 @@ VerticalLayout {
                         }
                     }
                 }
-                Text { text: "8 полос · 20 Hz – 20 kHz · фильтры с нулевой задержкой"; color: #c9c1d1; font-size: 11px; }
+                Text { text: "8 полос · 20 Hz – 20 kHz · фильтры с нулевой задержкой"; color: root.theme_muted; font-size: 11px; }
                     }
                 }
             }
@@ -1078,7 +1078,7 @@ VerticalLayout {
                     width: 100%; height: 100%; VerticalLayout {
                                          padding: 18px; spacing: 10px;
                     settings_header := HorizontalLayout {
-                        Text { text: "Настройки"; color: #fffaff; font-size: 16px; font-weight: 750; }
+                        Text { text: "Настройки"; color: root.theme_text; font-size: 16px; font-weight: 750; }
                         Rectangle { horizontal-stretch: 1; background: transparent; }
                         settings_done := GlassButton {
                             label: "Готово";
@@ -1101,8 +1101,8 @@ VerticalLayout {
                                     border-width: root.appearance_choice == 0 ? 2px : 1px;
                                     border-color: root.appearance_choice == 0 ? root.theme_accent : #ffffff28;
                                     VerticalLayout { alignment: center; spacing: 3px;
-                                        Text { text: "Исходная"; color: #fffaff; font-size: 9px; font-weight: 700; horizontal-alignment: center; }
-                                        Text { text: "Старая палитра"; color: #c9c1d1; font-size: 7px; horizontal-alignment: center; }
+                                        Text { text: "Исходная"; color: root.theme_text; font-size: 9px; font-weight: 700; horizontal-alignment: center; }
+                                        Text { text: "Старая палитра"; color: root.theme_muted; font-size: 7px; horizontal-alignment: center; }
                                     }
                                     TouchArea { width: 100%; height: 100%; clicked => { root.appearance_choice = 0; root.preferences_changed(); } }
                                 }
@@ -1113,7 +1113,7 @@ VerticalLayout {
                                     border-color: root.appearance_choice == 1 ? root.theme_accent : #ffffff28;
                                     VerticalLayout { alignment: center; spacing: 3px;
                                         Text { text: "Graphite Dark"; color: #f4f0f2; font-size: 9px; font-weight: 700; horizontal-alignment: center; }
-                                        Text { text: "Графит"; color: #c9c1c9; font-size: 7px; horizontal-alignment: center; }
+                                        Text { text: "Графит"; color: root.theme_muted; font-size: 7px; horizontal-alignment: center; }
                                     }
                                     TouchArea { width: 100%; height: 100%; clicked => { root.appearance_choice = 1; root.preferences_changed(); } }
                                 }
@@ -1152,10 +1152,10 @@ VerticalLayout {
                                     Text { text: "Мятный"; color: root.theme_choice == 4 ? root.theme_text : root.theme_muted; font-size: 9px; horizontal-alignment: center; }
                                 }
                             }
-                            HorizontalLayout { Text { text: "Анимация обложки"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } cover_animation_toggle := ThemeToggle { checked: root.cover_animation; accent: root.theme_accent; changed(value) => { root.cover_animation = value; root.preferences_changed(); } } }
-                            HorizontalLayout { Text { text: "Спектр в списке треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_list; accent: root.theme_accent; changed(value) => { root.spectrum_list = value; root.preferences_changed(); } } }
-                            HorizontalLayout { Text { text: "Спектр в мини-плеере"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_mini; accent: root.theme_accent; changed(value) => { root.spectrum_mini = value; root.preferences_changed(); } } }
-                            HorizontalLayout { Text { text: "Спектр в полном плеере"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_full; accent: root.theme_accent; changed(value) => { root.spectrum_full = value; root.preferences_changed(); } } }
+                            HorizontalLayout { Text { text: "Анимация обложки"; color: root.theme_text; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } cover_animation_toggle := ThemeToggle { checked: root.cover_animation; accent: root.theme_accent; changed(value) => { root.cover_animation = value; root.preferences_changed(); } } }
+                            HorizontalLayout { Text { text: "Спектр в списке треков"; color: root.theme_text; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_list; accent: root.theme_accent; changed(value) => { root.spectrum_list = value; root.preferences_changed(); } } }
+                            HorizontalLayout { Text { text: "Спектр в мини-плеере"; color: root.theme_text; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_mini; accent: root.theme_accent; changed(value) => { root.spectrum_mini = value; root.preferences_changed(); } } }
+                            HorizontalLayout { Text { text: "Спектр в полном плеере"; color: root.theme_text; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_full; accent: root.theme_accent; changed(value) => { root.spectrum_full = value; root.preferences_changed(); } } }
                         }
                     }
                     Rectangle {
@@ -1163,7 +1163,7 @@ VerticalLayout {
                         border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 9px;
-                            Text { text: "СПЕКТРОАНАЛИЗАТОР · FFT"; color: #aaa2b9; font-size: 10px; font-weight: 750; }
+                            Text { text: "СПЕКТРОАНАЛИЗАТОР · FFT"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
                             Text { text: "Разрешение FFT"; color: root.theme_text; font-size: 12px; }
                             HorizontalLayout {
                                 spacing: 5px;
@@ -1197,14 +1197,14 @@ VerticalLayout {
                             }
                         }
                     }
-                    Rectangle { height: 110px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ГЛАВНЫЙ ЭКРАН"; color: #aaa2b9; font-size: 10px; font-weight: 750; } HorizontalLayout { Text { text: "Недавно прослушанное"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.recent_section; accent: root.theme_accent; changed(value) => { root.recent_section = value; root.preferences_changed(); } } } HorizontalLayout { Text { text: "Время и запуски треков"; color: #eee8f2; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.play_time_section; accent: root.theme_accent; changed(value) => { root.play_time_section = value; root.preferences_changed(); } } } } }
-                    Rectangle { height: 72px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ВОСПРОИЗВЕДЕНИЕ"; color: #aaa2b9; font-size: 10px; font-weight: 750; } Text { text: "Скорость воспроизведения"; color: #eee8f2; font-size: 12px; } } }
+                    Rectangle { height: 110px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ГЛАВНЫЙ ЭКРАН"; color: root.theme_muted; font-size: 10px; font-weight: 750; } HorizontalLayout { Text { text: "Недавно прослушанное"; color: root.theme_text; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.recent_section; accent: root.theme_accent; changed(value) => { root.recent_section = value; root.preferences_changed(); } } } HorizontalLayout { Text { text: "Время и запуски треков"; color: root.theme_text; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.play_time_section; accent: root.theme_accent; changed(value) => { root.play_time_section = value; root.preferences_changed(); } } } } }
+                    Rectangle { height: 72px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px; VerticalLayout { padding: 14px; spacing: 8px; Text { text: "ВОСПРОИЗВЕДЕНИЕ"; color: root.theme_muted; font-size: 10px; font-weight: 750; } Text { text: "Скорость воспроизведения"; color: root.theme_text; font-size: 12px; } } }
                     Rectangle {
                         height: 340px; background: root.theme_surface_raised;
                         border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 8px;
-                            Text { text: "АККАУНТ ЯНДЕКС МУЗЫКИ"; color: #aaa2b9; font-size: 10px; font-weight: 750; }
+                            Text { text: "АККАУНТ ЯНДЕКС МУЗЫКИ"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
                             Text { text: root.yandex_account_status; color: root.theme_text; font-size: 11px; }
                             if root.yandex_auth_code != "" : Text {
                                 text: "Код подтверждения: " + root.yandex_auth_code;
@@ -1264,7 +1264,7 @@ VerticalLayout {
                         border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 9px;
-                            Text { text: "АККАУНТ SPOTIFY"; color: #aaa2b9; font-size: 10px; font-weight: 750; }
+                            Text { text: "АККАУНТ SPOTIFY"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
                             Text { text: root.spotify_account_status; color: root.theme_text; font-size: 11px; }
                             LineEdit {
                                 text <=> root.spotify_client_id;
@@ -1323,7 +1323,7 @@ VerticalLayout {
                 VerticalLayout {
                     padding: 22px; spacing: 14px;
                     HorizontalLayout {
-                        Text { text: "Управление плейлистами"; color: #fffaff; font-size: 22px; font-weight: 750; }
+                        Text { text: "Управление плейлистами"; color: root.theme_text; font-size: 22px; font-weight: 750; }
                         Rectangle { horizontal-stretch: 1; background: transparent; }
                         IconButton { icon_image: @image-url("icons/close.svg"); quiet: true; clicked => { root.playlist_manager_open = false; } }
                     }
@@ -1345,8 +1345,8 @@ VerticalLayout {
                                     }
                                     VerticalLayout {
                                         alignment: center; spacing: 3px;
-                                        Text { text: playlist.title; color: #fffaff; font-size: 13px; font-weight: 650; }
-                                        Text { text: playlist.track_count; color: #aaa4b4; font-size: 10px; }
+                                        Text { text: playlist.title; color: root.theme_text; font-size: 13px; font-weight: 650; }
+                                        Text { text: playlist.track_count; color: root.theme_muted; font-size: 10px; }
                                     }
                                     Rectangle { horizontal-stretch: 1; background: transparent; }
                                     IconButton { icon_image: @image-url("icons/pin.svg"); active: playlist.is_pinned; clicked => { root.toggle_pin(playlist.id); } }
@@ -1427,8 +1427,8 @@ VerticalLayout {
                 border-color: root.theme_border; border-radius: 22px;
                 VerticalLayout {
                     padding: 22px; spacing: 12px;
-                    Text { text: root.import_dialog_title; color: #fffaff; font-size: 22px; font-weight: 750; }
-                    Text { text: "Выберите, куда добавить найденные аудиофайлы."; color: #aaa4b4; font-size: 12px; }
+                    Text { text: root.import_dialog_title; color: root.theme_text; font-size: 22px; font-weight: 750; }
+                    Text { text: "Выберите, куда добавить найденные аудиофайлы."; color: root.theme_muted; font-size: 12px; }
                     Rectangle {
                         height: 42px;
                         background: root.import_selected_playlist_id == "__new__" ? #38283a : #211f2c;
@@ -1489,8 +1489,8 @@ VerticalLayout {
                 border-color: root.theme_border; border-radius: 22px;
                 VerticalLayout {
                     padding: 22px; spacing: 14px;
-                    Text { text: "Импорт из VK или Яндекс Музыки"; color: #fffaff; font-size: 21px; font-weight: 750; }
-                    Text { text: "Вставьте ссылку на отдельный трек или публичный плейлист. Ссылки на профили VK не импортируются."; color: #aaa4b4; font-size: 12px; wrap: word-wrap; }
+                    Text { text: "Импорт из VK или Яндекс Музыки"; color: root.theme_text; font-size: 21px; font-weight: 750; }
+                    Text { text: "Вставьте ссылку на отдельный трек или публичный плейлист. Ссылки на профили VK не импортируются."; color: root.theme_muted; font-size: 12px; wrap: word-wrap; }
                     LineEdit {
                         text <=> root.provider_link_url;
                         placeholder-text: "https://vk.com/... или https://music.yandex.ru/...";

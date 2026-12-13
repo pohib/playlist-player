@@ -268,6 +268,11 @@ class ElectronStyleParity(unittest.TestCase):
         graphite = (ROOT / "ui" / "backgrounds" / "ambient-graphite.svg").read_text(encoding="utf-8")
         self.assertIn("#29252d", graphite.lower())
         self.assertIn("#98717f", graphite.lower())
+        self.assertIn("color: root.theme_text", SLINT)
+        self.assertIn("color: root.theme_muted", SLINT)
+        self.assertIn("theme_choice == 3 ? #dceafa", SLINT)
+        self.assertIn("theme_choice == 4 ? #d9f3ea", SLINT)
+
 
 
 if __name__ == "__main__":
