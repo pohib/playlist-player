@@ -99,6 +99,61 @@ fn safe_path_component(value: &str) -> bool {
         })
 }
 
+const LEGACY_IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "avif"];
+
+/// Copy one legacy artwork reference only when it resolves to a regular file
+/// inside Electron's userData tree. Symlinks and external paths are ignored.
+fn import_legacy_cover(
+    source_value: &str,
+    legacy_root: &Path,
+    native_dir: &Path,
+    key: &str,
+) -> Result<Option<String>> {
+    let source = PathBuf::from(source_value);
+    let Ok(root) = legacy_root.canonicalize() else {
+        return Ok(None);
+    };
+    let Ok(source_meta) = fs::symlink_metadata(&source) else {
+        return Ok(None);
+    };
+    if !source_meta.is_file() || source_meta.file_type().is_symlink() {
+        return Ok(None);
+    }
+    let Ok(canonical_source) = source.canonicalize() else {
+        return Ok(None);
+    };
+    if !canonical_source.starts_with(&root) {
+        return Ok(None);
+    }
+    let Some(extension) = canonical_source.extension().and_then(|value| value.to_str())
+    else {
+        return Ok(None);
+    };
+    let extension = extension.to_ascii_lowercase();
+    if !LEGACY_IMAGE_EXTENSIONS.contains(&extension.as_str()) {
+        return Ok(None);
+    }
+
+    let covers = native_dir.join("covers");
+    fs::create_dir_all(&covers)?;
+    let destination = covers.join(format!("{key}.{extension}"));
+    if !destination.is_file() {
+        let temporary = destination.with_extension(format!("{extension}.importing"));
+        fs::copy(&canonical_source, &temporary).with_context(|| {
+            format!("cannot copy legacy artwork {}", canonical_source.display())
+        })?;
+        if let Err(error) = fs::rename(&temporary, &destination) {
+            let _ = fs::remove_file(&temporary);
+            if !destination.is_file() {
+                return Err(error).with_context(|| {
+                    format!("cannot finalize imported artwork {}", destination.display())
+                });
+            }
+        }
+    }
+    Ok(Some(destination.to_string_lossy().into_owned()))
+}
+
 /// Copy Electron's downloaded playlist files into the isolated native store.
 /// The legacy directory is read-only: files are never moved, renamed or
 /// deleted. Existing native files always win, making the operation retry-safe.
@@ -116,8 +171,7 @@ fn import_legacy_offline_assets(
     let mut changed = false;
 
     for playlist in library {
-        // Own the identifier before mutably borrowing the track array. This
-        // also keeps path construction independent from the JSON borrow.
+        // Own the identifier before mutably borrowing the JSON object.
         let Some(playlist_id) = playlist
             .get("id")
             .and_then(Value::as_str)
@@ -129,6 +183,21 @@ fn import_legacy_offline_assets(
             tracing::warn!(playlist_id, "skipping unsafe legacy playlist id");
             continue;
         }
+
+        if let Some(old_cover) = playlist.get("customCover").and_then(Value::as_str) {
+            if let Some(new_cover) = import_legacy_cover(
+                old_cover,
+                legacy_dir,
+                native_dir,
+                &format!("playlist-{playlist_id}"),
+            )? {
+                if old_cover != new_cover {
+                    playlist["customCover"] = Value::String(new_cover);
+                    changed = true;
+                }
+            }
+        }
+
         let Some(tracks) = playlist.get_mut("tracks").and_then(Value::as_array_mut) else {
             continue;
         };
@@ -139,11 +208,31 @@ fn import_legacy_offline_assets(
         }
 
         for track in tracks {
-            let Some(track_id) = track.get("id").and_then(Value::as_str) else {
+            let Some(track_id) = track
+                .get("id")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+            else {
                 continue;
             };
-            if !safe_path_component(track_id) {
+            if !safe_path_component(&track_id) {
                 continue;
+            }
+
+            for field in ["coverPath", "customCoverPath"] {
+                if let Some(old_cover) = track.get(field).and_then(Value::as_str) {
+                    if let Some(new_cover) = import_legacy_cover(
+                        old_cover,
+                        legacy_dir,
+                        native_dir,
+                        &format!("track-{playlist_id}-{track_id}-{field}"),
+                    )? {
+                        if old_cover != new_cover {
+                            track[field] = Value::String(new_cover);
+                            changed = true;
+                        }
+                    }
+                }
             }
 
             let current_path = track
@@ -414,6 +503,48 @@ mod tests {
         );
         assert_eq!(fs::read(&legacy_audio).unwrap(), b"legacy-audio");
         assert!(legacy_audio.is_file());
+    }
+
+    #[test]
+    fn imports_legacy_playlist_and_track_artwork_without_touching_sources() {
+        let root = tempfile::tempdir().unwrap();
+        let legacy = root.path().join("legacy");
+        let native = root.path().join("native");
+        let legacy_playlist = legacy.join("Playlists").join("playlist-art");
+        let legacy_covers = legacy.join("covers");
+        fs::create_dir_all(&legacy_playlist).unwrap();
+        fs::create_dir_all(&legacy_covers).unwrap();
+        let playlist_cover = legacy_covers.join("playlist.png");
+        let track_cover = legacy_playlist.join("track-cover.jpg");
+        fs::write(&playlist_cover, b"playlist-cover").unwrap();
+        fs::write(&track_cover, b"track-cover").unwrap();
+        let library = json!([{
+            "id": "playlist-art",
+            "customCover": playlist_cover.to_string_lossy(),
+            "tracks": [{
+                "id": "track-art",
+                "coverPath": track_cover.to_string_lossy(),
+                "customCoverPath": track_cover.to_string_lossy()
+            }]
+        }]);
+        fs::create_dir_all(legacy.join("data")).unwrap();
+        fs::write(
+            legacy.join("data/library.json"),
+            serde_json::to_vec(&library).unwrap(),
+        )
+        .unwrap();
+
+        let imported = import_library_from(&legacy, &native).unwrap();
+        let playlist_cover_path = PathBuf::from(imported[0]["customCover"].as_str().unwrap());
+        let track_cover_path = PathBuf::from(imported[0]["tracks"][0]["coverPath"].as_str().unwrap());
+        let custom_track_cover_path =
+            PathBuf::from(imported[0]["tracks"][0]["customCoverPath"].as_str().unwrap());
+
+        assert_eq!(fs::read(playlist_cover_path).unwrap(), b"playlist-cover");
+        assert_eq!(fs::read(track_cover_path).unwrap(), b"track-cover");
+        assert_eq!(fs::read(custom_track_cover_path).unwrap(), b"track-cover");
+        assert!(playlist_cover.is_file());
+        assert!(track_cover.is_file());
     }
 
     #[test]
