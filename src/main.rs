@@ -1034,6 +1034,7 @@ fn run_app() -> anyhow::Result<()> {
     if let Some(preferences) = storage::load_state(&data_dir, "prefs.json")? {
         window
             .set_theme_choice(preferences["themeChoice"].as_i64().unwrap_or(0).clamp(0, 4) as i32);
+        window.set_appearance_choice(preferences["appearanceChoice"].as_i64().unwrap_or(0).clamp(0, 1) as i32);
         window.set_cover_animation(preferences["coverAnimation"].as_bool().unwrap_or(true));
         window.set_spectrum_list(preferences["spectrumList"].as_bool().unwrap_or(true));
         window.set_spectrum_mini(preferences["spectrumMini"].as_bool().unwrap_or(true));
@@ -1323,6 +1324,7 @@ fn run_app() -> anyhow::Result<()> {
             }
             let preferences = json!({
                 "themeChoice": window.get_theme_choice(),
+                "appearanceChoice": window.get_appearance_choice(),
                 "coverAnimation": window.get_cover_animation(),
                 "spectrumList": window.get_spectrum_list(),
                 "spectrumMini": window.get_spectrum_mini(),
