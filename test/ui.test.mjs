@@ -39,6 +39,16 @@ async function captureThemeMatrix(state) {
     await page.screenshot({ path: path.join(shots, file), animations: 'disabled' });
     screenshotManifest.files.push(file);
   }
+  if (state === '08-settings') {
+    await page.locator('.sheet .swatches .sw').first().click();
+    await page.waitForTimeout(80);
+  }
+  const base = accentThemes.default;
+  await page.evaluate(({ a, b }) => {
+    const style = document.documentElement.style;
+    style.setProperty('--a-rgb', a.join(',')); style.setProperty('--b-rgb', b.join(','));
+    style.setProperty('--a', 'rgb(' + a.join(' ') + ')'); style.setProperty('--b', 'rgb(' + b.join(' ') + ')');
+  }, base);
 }
 
 const browser = await chromium.launch({ args: ['--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required', '--disable-web-security'] });
