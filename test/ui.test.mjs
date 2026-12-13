@@ -47,19 +47,16 @@ async function captureThemeMatrix(state) {
       style.setProperty('--a', 'rgb(' + a.join(' ') + ')'); style.setProperty('--b', 'rgb(' + b.join(' ') + ')');
     }, colors);
     if (state === '08-settings') {
-      await page.evaluate((selected) => {
-        const swatches = [...document.querySelectorAll('.sheet .swatches .sw')];
-        const check = document.querySelector('.sheet .swatches .sw.on i')?.innerHTML || '';
-        swatches.forEach((swatch, index) => {
-          swatch.classList.toggle('on', index === selected);
-          const mark = swatch.querySelector('i');
-          if (mark) mark.innerHTML = index === selected ? check : '';
-        });
-      }, Object.keys(accentThemes).indexOf(theme));
+      await page.locator('.sheet .swatches .sw').nth(Object.keys(accentThemes).indexOf(theme)).click();
+      await page.waitForTimeout(80);
     }
     const file = state + '-' + theme + '.png';
     await page.screenshot({ path: path.join(shots, file), animations: 'disabled' });
     screenshotManifest.files.push(file);
+  }
+  if (state === '08-settings') {
+    await page.locator('.sheet .swatches .sw').first().click();
+    await page.waitForTimeout(80);
   }
   const base = accentThemes.default;
   await page.evaluate(({ a, b }) => {
@@ -119,7 +116,7 @@ await page.click('.presets .chip:nth-child(2)'); ok((await page.evaluate(() => w
 console.log('Библиотека'); await page.keyboard.press('Escape'); await page.waitForSelector('.grid'); ok(await page.locator('.pcard').count() === 1, 'карточка плейлиста на главной'); await page.screenshot({ path: shots + '/06-home.png' }); await captureThemeMatrix('06-library-home');
 await page.fill('.topbar .search input', 'номер 7'); await page.waitForSelector('.trow'); ok(await page.locator('.trow').count() === 1, 'глобальный поиск находит трек'); await page.fill('.topbar .search input', ''); await page.waitForSelector('.grid');
 await page.click('.top-actions .ibtn.glass'); await page.waitForSelector('.menu'); await page.waitForTimeout(300); await page.screenshot({ path: shots + '/07-menu.png' }); await captureThemeMatrix('07-add-menu'); await page.keyboard.press('Escape'); await page.mouse.click(5, 400);
-await page.click('button[title="Настройки"]'); await page.waitForSelector('.sheet .swatches'); await page.waitForTimeout(450); await page.screenshot({ path: shots + '/08-settings.png' }); await captureThemeMatrix('08-settings'); await page.evaluate(() => { document.documentElement.style.setProperty('--a-rgb', '56,148,255'); document.documentElement.style.setProperty('--a', 'rgb(56 148 255)'); }); ok((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--a-rgb'))).includes('56'), 'переключение визуальной темы для эталонного снимка'); await page.keyboard.press('Escape');
+await page.click('button[title="Настройки"]'); await page.waitForSelector('.sheet .swatches'); await page.waitForTimeout(450); await page.screenshot({ path: shots + '/08-settings.png' }); await captureThemeMatrix('08-settings'); await page.click('.sheet .swatches .sw:nth-child(4)'); ok((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--a-rgb'))).includes('56') && await page.evaluate(() => JSON.parse(localStorage.getItem('app.accentTheme')) === 'blue'), 'смена акцентной темы сохраняется в настройках'); await page.keyboard.press('Escape');
 
 console.log('Офлайн-загрузка и режим правки'); await page.click('.pcard'); await page.waitForSelector('.dlpanel'); await page.click('.dlpanel .btn.dashed'); await page.waitForFunction(() => window.__app.lib.playlists[0].tracks.every((t) => t.localPath), null, { timeout: 8000 }); ok(true, 'все 12 треков «скачаны»'); await page.waitForTimeout(300); ok((await page.locator('.dlpanel .dl-complete').textContent()).includes('Всё скачано'), 'панель показывает «Всё скачано»'); await page.screenshot({ path: shots + '/10-offline-panel.png' }); await captureThemeMatrix('10-offline-panel');
 await page.click('button[title="Режим правки"]'); await page.locator('.trow').nth(0).click(); await page.waitForTimeout(150); await page.locator('.trow').nth(1).click(); await page.waitForTimeout(150); ok(await page.locator('.editbar .cnt b').textContent() === '2', 'выбор треков в режиме правки'); await page.screenshot({ path: shots + '/09-edit.png' }); await captureThemeMatrix('09-playlist-edit');
