@@ -2454,6 +2454,81 @@ fn run_app() -> anyhow::Result<()> {
     {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
+        let covers_dir = data_dir.join("covers");
+        let weak = window.as_weak();
+        window.on_relink_selected_track(move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let track_id = window.get_selected_track_id().to_string();
+            if playlist_id.is_empty() || track_id.is_empty() {
+                window.set_library_status("Сначала выберите трек в плейлисте".into());
+                return;
+            }
+            let Some(path) = rfd::FileDialog::new()
+                .add_filter(
+                    "Аудиофайлы",
+                    &["mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "alac", "ogg", "opus"],
+                )
+                .pick_file()
+            else {
+                return;
+            };
+            match playlist_player_native::media::read_metadata(&path, &covers_dir) {
+                Ok(metadata) => {
+                    let mut model = library.borrow_mut();
+                    if !model.set_downloaded_path(
+                        &playlist_id,
+                        &track_id,
+                        &metadata.path,
+                        metadata.cover_path.as_deref(),
+                    ) {
+                        window.set_library_status("Трек больше не найден в выбранном плейлисте".into());
+                        return;
+                    }
+                    persist(&model, &data_dir);
+                    let cover = model
+                        .all()
+                        .iter()
+                        .find(|playlist| {
+                            playlist.get("id").and_then(serde_json::Value::as_str)
+                                == Some(playlist_id.as_str())
+                        })
+                        .and_then(|playlist| playlist.get("tracks"))
+                        .and_then(serde_json::Value::as_array)
+                        .and_then(|tracks| {
+                            tracks.iter().find(|track| {
+                                track.get("id").and_then(serde_json::Value::as_str)
+                                    == Some(track_id.as_str())
+                            })
+                        })
+                        .and_then(|track| {
+                            track.get("customCoverPath").or_else(|| track.get("coverPath"))
+                        })
+                        .and_then(serde_json::Value::as_str)
+                        .map(cached_cover_image)
+                        .unwrap_or_default();
+                    refresh_window(&window, &model, Some(&playlist_id));
+                    window.set_selected_track_cover(cover);
+                    window.set_library_status(
+                        format!(
+                            "Файл привязан: {}",
+                            path.file_name().and_then(|name| name.to_str()).unwrap_or("аудиофайл")
+                        ).into(),
+                    );
+                }
+                Err(error) => {
+                    window.set_library_status(
+                        format!("Не удалось привязать аудиофайл: {error:#}").into(),
+                    );
+                }
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
         let weak = window.as_weak();
         window.on_toggle_favorite(move |track_id| {
             let selected = weak

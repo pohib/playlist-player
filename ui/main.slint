@@ -236,6 +236,7 @@ export component AppWindow inherits Window {
     callback delete_track(string);
     callback select_track(string);
     callback update_track(string, string, string, string);
+    callback relink_selected_track();
     callback toggle_favorite(string);
     callback move_track(string, int);
     callback sort_tracks(string);
@@ -629,6 +630,12 @@ export component AppWindow inherits Window {
                                 GlassButton { accent: root.theme_accent;
                                     label: "Сохранить трек";
                                     clicked => { root.update_track(root.selected_playlist_id, root.selected_track_id, root.selected_track_title, root.selected_track_artist); }
+                                }
+                                GlassButton {
+                                    accent: root.theme_accent;
+                                    label: "Найти файл";
+                                    quiet: true;
+                                    clicked => { root.relink_selected_track(); }
                                 }
                             }
                         }
