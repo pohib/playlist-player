@@ -2537,6 +2537,23 @@ fn run_app() -> anyhow::Result<()> {
     }
     {
         let library = Rc::clone(&library);
+        let weak = window.as_weak();
+        window.on_check_local_files(move || {
+            let Some(window) = weak.upgrade() else { return };
+            let report = library.borrow().local_file_report();
+            let message = if report.tracked == 0 {
+                "В библиотеке нет привязанных локальных файлов".to_owned()
+            } else {
+                format!(
+                    "Локальные файлы: {} · отсутствуют: {} · повторные ссылки: {}",
+                    report.tracked, report.missing, report.duplicate_references
+                )
+            };
+            window.set_library_status(message.into());
+        });
+    }
+    {
+        let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
         let weak = window.as_weak();
         window.on_toggle_favorite(move |track_id| {

@@ -237,6 +237,7 @@ export component AppWindow inherits Window {
     callback select_track(string);
     callback update_track(string, string, string, string);
     callback relink_selected_track();
+    callback check_local_files();
     callback toggle_favorite(string);
     callback move_track(string, int);
     callback sort_tracks(string);
@@ -636,6 +637,12 @@ export component AppWindow inherits Window {
                                     label: "Найти файл";
                                     quiet: true;
                                     clicked => { root.relink_selected_track(); }
+                                }
+                                GlassButton {
+                                    accent: root.theme_accent;
+                                    label: "Проверить файлы";
+                                    quiet: true;
+                                    clicked => { root.check_local_files(); }
                                 }
                             }
                         }

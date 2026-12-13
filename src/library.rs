@@ -1,7 +1,23 @@
 use serde_json::{json, Value};
+use std::path::PathBuf;
 use uuid::Uuid;
 
 pub const FAVORITES_ID: &str = "favorites";
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LocalFileReport {
+    pub tracked: usize,
+    pub missing: usize,
+    pub duplicate_references: usize,
+}
+
+fn local_path_identity(path: &str) -> String {
+    let path = std::fs::canonicalize(path)
+        .unwrap_or_else(|_| PathBuf::from(path))
+        .to_string_lossy()
+        .replace('\\', "/");
+    if cfg!(windows) { path.to_lowercase() } else { path }
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct Library {
@@ -480,25 +496,18 @@ impl Library {
             .map(|items| {
                 items
                     .iter()
-                    .filter_map(|t| {
-                        t.get("localPath")
-                            .and_then(Value::as_str)
-                            .map(str::to_owned)
-                    })
+                    .filter_map(|track| track.get("localPath").and_then(Value::as_str))
+                    .map(local_path_identity)
                     .collect::<std::collections::HashSet<_>>()
             })
             .unwrap_or_default();
         let mut seen = existing;
         let mut added = Vec::new();
         for mut track in tracks {
-            let Some(path) = track
-                .get("localPath")
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-            else {
+            let Some(path) = track.get("localPath").and_then(Value::as_str) else {
                 continue;
             };
-            if !seen.insert(path) {
+            if !seen.insert(local_path_identity(path)) {
                 continue;
             }
             if !track.is_object() {
@@ -534,6 +543,30 @@ impl Library {
                 .splice(0..0, added);
         }
         count
+    }
+
+    /// Inspect local media references without mutating the library.
+    pub fn local_file_report(&self) -> LocalFileReport {
+        let mut report = LocalFileReport::default();
+        let mut seen = std::collections::HashSet::new();
+        for track in self.playlists.iter().flat_map(|playlist| {
+            playlist.get("tracks").and_then(Value::as_array).into_iter().flatten()
+        }) {
+            let Some(path) = track.get("localPath").and_then(Value::as_str) else {
+                continue;
+            };
+            if path.trim().is_empty() {
+                continue;
+            }
+            report.tracked += 1;
+            if !std::path::Path::new(path).is_file() {
+                report.missing += 1;
+            }
+            if !seen.insert(local_path_identity(path)) {
+                report.duplicate_references += 1;
+            }
+        }
+        report
     }
 
     pub fn create_folder_playlist(&mut self, title: &str, tracks: Vec<Value>) -> Option<String> {
@@ -601,6 +634,40 @@ mod tests {
             json!({"id":"p1","title":"One","tracks":[{"id":"t1","title":"Z","artist":"B","duration":30,"future":"kept"},{"id":"t2","title":"A","artist":"A","duration":10}]}),
             json!({"id":"p2","title":"Two","tracks":[]}),
         ])
+    }
+
+    #[test]
+    fn local_import_deduplicates_canonical_file_paths() {
+        let directory = tempfile::tempdir().unwrap();
+        let audio = directory.path().join("song.mp3");
+        std::fs::write(&audio, b"audio").unwrap();
+        let alias = directory.path().join(".").join("song.mp3");
+        let mut lib = sample();
+        let make_track = |path: &std::path::Path, id: &str| {
+            json!({"id":id,"source":"local","title":"Song","artist":"Artist","localPath":path})
+        };
+        assert_eq!(
+            lib.add_local_tracks("p1", vec![make_track(&audio, "a"), make_track(&alias, "b")]),
+            1
+        );
+    }
+
+    #[test]
+    fn local_file_report_counts_missing_and_duplicate_references() {
+        let directory = tempfile::tempdir().unwrap();
+        let audio = directory.path().join("present.mp3");
+        std::fs::write(&audio, b"audio").unwrap();
+        let lib = Library::new(vec![json!({
+            "id":"p1","title":"Local","tracks":[
+                {"id":"a","localPath":audio},
+                {"id":"b","localPath":audio},
+                {"id":"c","localPath":directory.path().join("missing.mp3")}
+            ]
+        })]);
+        let report = lib.local_file_report();
+        assert_eq!(report.tracked, 3);
+        assert_eq!(report.missing, 1);
+        assert_eq!(report.duplicate_references, 1);
     }
 
     #[test]
