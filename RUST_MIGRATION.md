@@ -115,6 +115,8 @@ Playback queue accepts both local files and uncached VK/Yandex provider tracks. 
 
 Playlist downloads run sequentially in a background worker, expose progress and cancellation, skip existing local files, persist each completed item immediately (rather than waiting for the whole batch), even if the remaining queue is cancelled, reuse provider sessions across tracks, refresh Yandex credentials before expiry without rebuilding the HTTP client, and reconcile finalized cache files after an interrupted process, including when a track is selected for playback. Direct audio and HLS playback now consume the growing spool before the transfer completes while the same worker writes a durable offline copy. Direct audio transfers emit throttled byte-progress events (every 256 KiB); HLS reports cumulative media-segment payload bytes after each processed segment. All UI updates are delivered through event channels without blocking the UI thread.
 
+The first-run compatibility import also copies existing Electron offline playlist files from `userData/Playlists/<playlistId>/<trackId>.<ext>` into the native `native/downloads/<playlistId>/` directory and rewrites only the corresponding track `localPath` values. It validates playlist/track path components, accepts only known audio extensions, ignores symlinks, never overwrites an existing native file, preserves valid external local-file paths, and leaves every Electron source file untouched. The import is retry-safe and runs even when the native library JSON already exists, so an interrupted migration can be resumed.
+
 
 ### Native streaming playback foundation
 
