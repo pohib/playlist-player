@@ -361,7 +361,11 @@ fn get_bytes_with_range_cancellable(
         let response = match send_hls_request_once(client, url, headers, byte_range, cancelled) {
             Ok(response) if retryable_http_status(response.status()) => {
                 if attempt + 1 == HLS_REQUEST_ATTEMPTS {
-                    bail!("HLS HTTP {} after {} attempts", response.status(), HLS_REQUEST_ATTEMPTS);
+                    bail!(
+                        "HLS HTTP {} after {} attempts",
+                        response.status(),
+                        HLS_REQUEST_ATTEMPTS
+                    );
                 }
                 drop(response);
                 wait_before_retry(retry_delay(attempt), cancelled)?;
@@ -1047,14 +1051,7 @@ mod tests {
             b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
             b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\ntest",
         ]);
-        let bytes = get_bytes_with_range(
-            &Client::new(),
-            &url,
-            &HashMap::new(),
-            16,
-            None,
-        )
-        .unwrap();
+        let bytes = get_bytes_with_range(&Client::new(), &url, &HashMap::new(), 16, None).unwrap();
         server.join().unwrap();
         assert_eq!(bytes, b"test");
     }
@@ -1065,14 +1062,7 @@ mod tests {
             b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nabc",
             b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\ntest",
         ]);
-        let bytes = get_bytes_with_range(
-            &Client::new(),
-            &url,
-            &HashMap::new(),
-            16,
-            None,
-        )
-        .unwrap();
+        let bytes = get_bytes_with_range(&Client::new(), &url, &HashMap::new(), 16, None).unwrap();
         server.join().unwrap();
         assert_eq!(bytes, b"test");
     }
@@ -1080,9 +1070,13 @@ mod tests {
     #[test]
     fn hls_request_retry_policy_only_retries_transient_http_statuses() {
         assert!(retryable_http_status(reqwest::StatusCode::REQUEST_TIMEOUT));
-        assert!(retryable_http_status(reqwest::StatusCode::TOO_MANY_REQUESTS));
+        assert!(retryable_http_status(
+            reqwest::StatusCode::TOO_MANY_REQUESTS
+        ));
         assert!(retryable_http_status(reqwest::StatusCode::BAD_GATEWAY));
-        assert!(retryable_http_status(reqwest::StatusCode::SERVICE_UNAVAILABLE));
+        assert!(retryable_http_status(
+            reqwest::StatusCode::SERVICE_UNAVAILABLE
+        ));
         assert!(!retryable_http_status(reqwest::StatusCode::BAD_REQUEST));
         assert!(!retryable_http_status(reqwest::StatusCode::NOT_FOUND));
         assert!(!retryable_http_status(reqwest::StatusCode::OK));
