@@ -381,3 +381,17 @@ assert.ok(!sheets.includes("eq.setFreq(dragBand, EQ.minF * Math.pow(EQ.maxF / EQ
 assert.ok(sheets.includes("h('div.tiny.muted.dbfs-range-note'") && !sheets.includes("h('div.tiny.muted', 'Диапазон шкалы dBFS для каждого спектра настраивается независимо.')"), 'the dBFS helper note must only be rendered in the dBFS range group');
 assert.ok(css.includes('.group > .dbfs-range-note { padding: 0 16px;'), 'the dBFS explanatory note must have horizontal inset');
 assert.ok(playback.includes('preFastAn.fftSize = 2048') && playback.includes('fastAn.fftSize = 2048') && playback.includes('attach(preAn, ctx.sampleRate, preFastAn)'), 'high-resolution FFT must be paired with short-window transient analyzers');
+
+
+test('appearance themes expose graphite dark and soft light independently from accent colors', async () => {
+  const prefs = await read('renderer/js/prefs.js');
+  const css = await read('renderer/style.css');
+  const sheets = await read('renderer/js/sheets.js');
+  assert.match(prefs, /app\.appearanceTheme/);
+  assert.match(prefs, /graphite:.*Graphite Dark/);
+  assert.match(prefs, /light:.*Soft Light/);
+  assert.match(prefs, /dataset\.appearance/);
+  assert.match(css, /data-appearance="graphite"/);
+  assert.match(css, /data-appearance="light"/);
+  assert.match(sheets, /appearanceSwatches/);
+});

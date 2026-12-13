@@ -9,18 +9,27 @@ export const ACCENTS = {
   mint: { title: 'Мятный', a: [51, 209, 168], b: [61, 168, 240] },
 };
 const DEFAULTS = {
-  'app.accentTheme': 'default', 'app.coverAnimation.enabled': true,
+  'app.accentTheme': 'default', 'app.appearanceTheme': 'graphite', 'app.coverAnimation.enabled': true,
   'app.spectrum.playlist.enabled': false, 'app.spectrum.mini.enabled': false, 'app.spectrum.full.enabled': true,
   'app.listening.recent.enabled': false, 'app.listening.stats.enabled': false, 'player.volume': 1,
 };
 const ev = emitter();
 export const prefs = {
   get(k) { try { const v = localStorage.getItem(k); return v == null ? DEFAULTS[k] : JSON.parse(v); } catch { return DEFAULTS[k]; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} ev.emit('change', k, v); if (k === 'app.accentTheme') applyAccent(); },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} ev.emit('change', k, v); if (k === 'app.accentTheme') applyAccent(); else if (k === 'app.appearanceTheme') applyAppearance(); },
   on: ev.on,
 };
+export const APPEARANCES = {
+  graphite: { title: 'Graphite Dark', background: 'linear-gradient(145deg, #17191d 0%, #202127 48%, #29232b 100%)', swatch: 'linear-gradient(135deg, #17191d 0%, #37313b 58%, #b17d91 100%)' },
+  light: { title: 'Soft Light', background: 'linear-gradient(145deg, #f8f3ed 0%, #eee8e5 48%, #e8e4ef 100%)', swatch: 'linear-gradient(135deg, #fff8ef 0%, #e9d8d2 55%, #c9c2dc 100%)' },
+};
+export function applyAppearance() {
+  const appearance = APPEARANCES[prefs.get('app.appearanceTheme')] ? prefs.get('app.appearanceTheme') : 'graphite';
+  document.documentElement.dataset.appearance = appearance;
+}
 export function applyAccent() {
   const t = ACCENTS[prefs.get('app.accentTheme')] || ACCENTS.default; const r = document.documentElement.style;
+  applyAppearance();
   r.setProperty('--a-rgb', t.a.join(',')); r.setProperty('--b-rgb', t.b.join(','));
   r.setProperty('--a', `rgb(${t.a})`); r.setProperty('--b', `rgb(${t.b})`);
   // Match the native Windows caption area to the exact top background color.

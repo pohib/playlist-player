@@ -2,7 +2,7 @@
 import { h, formatTime, clamp, uuid, unwrap } from './util.js';
 import { icon } from './icons.js';
 import { sheet, toast, toggle, confirmDialog, promptDialog, popMenu } from './ui-core.js';
-import { prefs, ACCENTS } from './prefs.js';
+import { prefs, ACCENTS, APPEARANCES } from './prefs.js';
 import { EQ, qToOctaves, octavesToQ, unwrapPhaseRadians, analyzeBandInteraction, findResponseIssues, calculateHeadroom, spectrumLevelToDbfs, spectrumDbfsToY } from './eq.js';
 import { playlistCover, trackCover, spectrumCanvas } from './components.js';
 import { FAVORITES_ID, isPlayable } from './store.js';
@@ -103,6 +103,12 @@ export function settingsSheet(ctx) {
   function render() {
     const swatches = h('div.swatches', Object.entries(ACCENTS).map(([k, t]) => h('button.sw' + (prefs.get('app.accentTheme') === k ? '.on' : ''), { onclick: () => { prefs.set('app.accentTheme', k); render(); } },
       h('i', { style: { background: `linear-gradient(135deg, rgb(${t.a}), rgb(${t.b}))` } }, prefs.get('app.accentTheme') === k ? icon('check', 20) : null), t.title)));
+    const appearanceSwatches = h('div.appearance-swatches', Object.entries(APPEARANCES).map(([key, theme]) =>
+      h('button.appearance-swatch' + (prefs.get('app.appearanceTheme') === key ? '.on' : ''), {
+        onclick: () => { prefs.set('app.appearanceTheme', key); render(); }
+      }, h('i', { style: { background: theme.swatch } },
+        prefs.get('app.appearanceTheme') === key ? icon('check', 18) : null), h('span', theme.title))
+    ));
     const rates = [0.75, 1, 1.25, 1.5, 2];
     const updateStatus = updateBusy ? (updateProgress?.total ? `Загрузка: ${Math.floor(updateProgress.downloaded / updateProgress.total * 100)}%` : 'Проверка / подготовка…')
       : updateError || (updateInfo ? (updateInfo.hasUpdate ? `Доступна версия ${updateInfo.latestVersion}` : 'Установлена последняя версия') : 'Проверяйте наличие новых версий вручную.');
@@ -133,7 +139,7 @@ export function settingsSheet(ctx) {
         : row('log-in', 'Подключить Spotify', h('button.btn.sm.grad', { onclick: startSpotify }, 'Войти'), 'Откроется браузер для подтверждения'),
     ];
     s.setBody([
-      h('div.group', h('div.gh', 'Оформление'), swatches,
+      h('div.group', h('div.gh', 'Оформление'), h('div.appearance-label', 'Стиль интерфейса'), appearanceSwatches, h('div.appearance-label', 'Цвет акцента'), swatches,
         row('eq', 'Анимация обложки', toggle(prefs.get('app.coverAnimation.enabled'), onPref('app.coverAnimation.enabled')), 'Мягкий блик и свечение у играющего трека'),
         row('wave', 'Спектр в списке треков', toggle(prefs.get('app.spectrum.playlist.enabled'), onPref('app.spectrum.playlist.enabled'))),
         row('wave', 'Спектр в мини-плеере', toggle(prefs.get('app.spectrum.mini.enabled'), onPref('app.spectrum.mini.enabled'))),
