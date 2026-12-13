@@ -365,7 +365,12 @@ mod tests {
         assert_eq!(reader.seek(SeekFrom::Start(1)).unwrap(), 1);
         assert_eq!(reader.read(&mut bytes).unwrap(), 3);
         assert_eq!(&bytes, b"123");
-        assert!(reader.seek(SeekFrom::Start(7)).is_err());
+        // An out-of-range seek is only knowable after the producer reports EOF.
+        spool.finish().unwrap();
+        assert_eq!(
+            reader.seek(SeekFrom::Start(7)).unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
     }
 
     #[test]
