@@ -11,6 +11,32 @@ const media = http.createServer((q, r) => { const f = '/tmp/media/' + path.basen
 await new Promise((r) => media.on('listening', r)); const mport = media.address().port;
 
 const errors = []; let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.error('  ✗', m); } else console.log('  ✓', m); };
+
+// Reference screenshots cover every primary UI state under every shipped accent.
+// CSS tokens are set directly so each state can be captured without changing
+// the persisted user preference or rebuilding the mock library between themes.
+const accentThemes = {
+  default: { a: [255, 77, 143], b: [120, 97, 255] },
+  pink: { a: [255, 61, 140], b: [194, 64, 219] },
+  violet: { a: [158, 92, 255], b: [89, 79, 235] },
+  blue: { a: [56, 148, 255], b: [56, 209, 235] },
+  mint: { a: [51, 209, 168], b: [61, 168, 240] },
+};
+const screenshotManifest = { source: 'pc-port', viewport: { width: 1240, height: 820 }, themes: Object.keys(accentThemes), states: [], files: [] };
+async function captureThemeMatrix(state) {
+  screenshotManifest.states.push(state);
+  for (const [theme, colors] of Object.entries(accentThemes)) {
+    await page.evaluate(({ a, b }) => {
+      const style = document.documentElement.style;
+      style.setProperty('--a-rgb', a.join(',')); style.setProperty('--b-rgb', b.join(','));
+      style.setProperty('--a', 'rgb(' + a.join(' ') + ')'); style.setProperty('--b', 'rgb(' + b.join(' ') + ')');
+    }, colors);
+    const file = state + '-' + theme + '.png';
+    await page.screenshot({ path: path.join(shots, file), animations: 'disabled' });
+    screenshotManifest.files.push(file);
+  }
+}
+
 const browser = await chromium.launch({ args: ['--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required', '--disable-web-security'] });
 const page = await browser.newPage({ viewport: { width: 1240, height: 820 } });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
@@ -34,37 +60,38 @@ await page.addInitScript((mport) => {
 }, mport);
 
 await page.goto('file://' + path.join(root, '../renderer/index.html')); await page.waitForSelector('.topbar');
-console.log('Пустое состояние'); ok(await page.locator('.empty h2').count() === 1, 'экран приветствия показан'); await page.screenshot({ path: shots + '/01-empty.png' });
+console.log('Пустое состояние'); ok(await page.locator('.empty h2').count() === 1, 'экран приветствия показан'); await page.screenshot({ path: shots + '/01-empty.png' }); await captureThemeMatrix('01-empty');
 
 console.log('Импорт по ссылке (Ctrl+L)'); await page.keyboard.press('Control+l'); await page.waitForSelector('.sheet textarea'); ok((await page.inputValue('.sheet textarea')).includes('vk.ru'), 'ссылка подставлена из буфера');
 await page.click('.sheet .btn.grad'); await page.waitForSelector('.pl-head h1'); ok(await page.textContent('.pl-head h1') === 'Тестовый VK', 'открылся импортированный плейлист'); ok(await page.locator('.trow').count() === 12, '12 треков в списке'); ok(await page.locator('.trow canvas.spec').count() === 0, 'спектр не создаётся в строках, пока нет текущего трека'); ok(await page.evaluate(() => getComputedStyle(document.querySelector('.pl-head')).justifyContent) === 'center', 'заголовок плейлиста центрирован');
-await page.waitForTimeout(400); await page.screenshot({ path: shots + '/02-playlist.png' });
+await page.waitForTimeout(400); await page.screenshot({ path: shots + '/02-playlist.png' }); await captureThemeMatrix('02-playlist');
 
 console.log('Воспроизведение'); await page.locator('.trow').nth(2).click(); await page.waitForSelector('.mini', { timeout: 5000 });
 await page.waitForFunction(() => window.__app.player.isPlaying && window.__app.player.audio.currentTime > 0.3, null, { timeout: 8000 }); ok(true, 'трек играет, время идёт');
 ok(await page.locator('.trow.cur.pl').count() === 1, 'играющий трек подсвечен'); ok(await page.locator('.trow.cur canvas.spec').count() === 1 && await page.locator('.trow:not(.cur) canvas.spec').count() === 0, 'спектр присутствует только фоном у текущего трека'); ok(await page.evaluate(() => !!window.__app.player.ctx && window.__app.player.spectrum.analyser != null), 'Web Audio: эквалайзер и анализатор подключены'); ok(await page.locator('.mini .vol input').evaluate((el) => el.style.background.includes('linear-gradient')), 'у громкости есть цветная заполненная часть');
-await page.screenshot({ path: shots + '/03-mini.png' });
+await page.screenshot({ path: shots + '/03-mini.png' }); await captureThemeMatrix('03-mini-player');
 await page.keyboard.press('Space'); await page.waitForTimeout(200); ok(!(await page.evaluate(() => window.__app.player.isPlaying)), 'Пробел ставит на паузу'); await page.keyboard.press('Space'); await page.waitForTimeout(300);
 await page.click('.mini .ctl button[title="Следующий"]'); await page.waitForFunction(() => window.__app.player.position === 3); ok(true, '«Следующий» переключает трек');
 
 console.log('Полный плеер'); await page.click('.mini .info'); await page.waitForSelector('.full'); await page.waitForTimeout(700); ok(await page.locator('.full h2').textContent() === 'Трек номер 4', 'название в полном плеере');
 await page.waitForTimeout(600); const lvl = await page.evaluate(() => Math.max(...window.__app.player.spectrum.bars)); ok(lvl > 0.05, `спектр реагирует на звук (макс. полоса ${lvl.toFixed(2)})`);
-await page.screenshot({ path: shots + '/04-full.png' });
+await page.screenshot({ path: shots + '/04-full.png' }); await captureThemeMatrix('04-full-player');
 const box = await page.locator('.full .seek').boundingBox(); await page.mouse.click(box.x + box.width * 0.5, box.y + box.height / 2); await page.waitForTimeout(300); const ct = await page.evaluate(() => window.__app.player.audio.currentTime); ok(ct > 15 && ct < 25, `перемотка кликом по полосе (${ct.toFixed(1)} c)`);
-ok(await page.locator('.full .volrow input').evaluate((el) => el.style.background.includes('linear-gradient')), 'у громкости полного плеера есть заполненная часть'); await page.click('.full .tools .chip:last-child'); await page.waitForSelector('.eqcurve'); await page.waitForSelector('.eq-live-spectrum'); await page.waitForTimeout(300); ok(await page.locator('.eq-live-spectrum').count() === 1, 'анализатор реального времени отображается в эквалайзере'); await page.screenshot({ path: shots + '/05-eq.png' });
+ok(await page.locator('.full .volrow input').evaluate((el) => el.style.background.includes('linear-gradient')), 'у громкости полного плеера есть заполненная часть'); await page.click('.full .tools .chip:last-child'); await page.waitForSelector('.eqcurve'); await page.waitForSelector('.eq-live-spectrum'); await page.waitForTimeout(300); ok(await page.locator('.eq-live-spectrum').count() === 1, 'анализатор реального времени отображается в эквалайзере'); await page.screenshot({ path: shots + '/05-eq.png' }); await captureThemeMatrix('05-equalizer');
 const gbefore = await page.evaluate(() => window.__app.player.eq.gains[0]); const vb = await page.locator('.vslider').first().boundingBox(); await page.mouse.click(vb.x + vb.width / 2, vb.y + vb.height * 0.2); ok((await page.evaluate(() => window.__app.player.eq.gains[0])) > gbefore + 4, 'ползунок эквалайзера меняет усиление');
 await page.click('.presets .chip:nth-child(2)'); ok((await page.evaluate(() => window.__app.player.eq.presetName)) === 'Бас', 'пресет «Бас» применяется'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(400); ok(await page.locator('.full').count() === 0, 'Esc закрывает окна');
 
-console.log('Библиотека'); await page.keyboard.press('Escape'); await page.waitForSelector('.grid'); ok(await page.locator('.pcard').count() === 1, 'карточка плейлиста на главной'); await page.screenshot({ path: shots + '/06-home.png' });
+console.log('Библиотека'); await page.keyboard.press('Escape'); await page.waitForSelector('.grid'); ok(await page.locator('.pcard').count() === 1, 'карточка плейлиста на главной'); await page.screenshot({ path: shots + '/06-home.png' }); await captureThemeMatrix('06-library-home');
 await page.fill('.topbar .search input', 'номер 7'); await page.waitForSelector('.trow'); ok(await page.locator('.trow').count() === 1, 'глобальный поиск находит трек'); await page.fill('.topbar .search input', ''); await page.waitForSelector('.grid');
-await page.click('.top-actions .ibtn.glass'); await page.waitForSelector('.menu'); await page.waitForTimeout(300); await page.screenshot({ path: shots + '/07-menu.png' }); await page.keyboard.press('Escape'); await page.mouse.click(5, 400);
-await page.click('button[title="Настройки"]'); await page.waitForSelector('.sheet .swatches'); await page.waitForTimeout(450); await page.screenshot({ path: shots + '/08-settings.png' }); await page.click('.sw:nth-child(4)'); ok((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--a-rgb'))).includes('56'), 'смена акцентной темы'); await page.keyboard.press('Escape');
+await page.click('.top-actions .ibtn.glass'); await page.waitForSelector('.menu'); await page.waitForTimeout(300); await page.screenshot({ path: shots + '/07-menu.png' }); await captureThemeMatrix('07-add-menu'); await page.keyboard.press('Escape'); await page.mouse.click(5, 400);
+await page.click('button[title="Настройки"]'); await page.waitForSelector('.sheet .swatches'); await page.waitForTimeout(450); await page.screenshot({ path: shots + '/08-settings.png' }); await captureThemeMatrix('08-settings'); await page.click('.sw:nth-child(4)'); ok((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--a-rgb'))).includes('56'), 'смена акцентной темы'); await page.keyboard.press('Escape');
 
 console.log('Офлайн-загрузка и режим правки'); await page.click('.pcard'); await page.waitForSelector('.dlpanel'); await page.click('.dlpanel .btn.dashed'); await page.waitForFunction(() => window.__app.lib.playlists[0].tracks.every((t) => t.localPath), null, { timeout: 8000 }); ok(true, 'все 12 треков «скачаны»'); await page.waitForTimeout(300); ok((await page.locator('.dlpanel .green').count()) === 1, 'панель показывает «Всё скачано»');
-await page.click('button[title="Режим правки"]'); await page.locator('.trow').nth(0).click(); await page.waitForTimeout(150); await page.locator('.trow').nth(1).click(); await page.waitForTimeout(150); ok(await page.locator('.editbar .cnt b').textContent() === '2', 'выбор треков в режиме правки'); await page.screenshot({ path: shots + '/09-edit.png' });
+await page.click('button[title="Режим правки"]'); await page.locator('.trow').nth(0).click(); await page.waitForTimeout(150); await page.locator('.trow').nth(1).click(); await page.waitForTimeout(150); ok(await page.locator('.editbar .cnt b').textContent() === '2', 'выбор треков в режиме правки'); await page.screenshot({ path: shots + '/09-edit.png' }); await captureThemeMatrix('09-playlist-edit');
 await page.click('.editbar .eb.danger'); await page.waitForSelector('.sheet .btn.danger'); await page.click('.sheet .btn.danger'); await page.waitForTimeout(300); ok(await page.locator('.trow').count() === 10, 'удаление выбранных треков');
 
-console.log('Контекстное меню трека'); await page.click('button[title="Готово"]'); await page.waitForTimeout(150); await page.locator('.trow').nth(1).click({ button: 'right' }); await page.waitForSelector('.menu'); ok(await page.locator('.menu .mi').count() >= 8, 'меню трека открыто'); await page.screenshot({ path: shots + '/10-trackmenu.png' }); await page.keyboard.press('Escape');
+console.log('Контекстное меню трека'); await page.click('button[title="Готово"]'); await page.waitForTimeout(150); await page.locator('.trow').nth(1).click({ button: 'right' }); await page.waitForSelector('.menu'); ok(await page.locator('.menu .mi').count() >= 8, 'меню трека открыто'); await page.screenshot({ path: shots + '/10-trackmenu.png' }); await captureThemeMatrix('10-track-context-menu'); await page.keyboard.press('Escape');
 
 console.log('Консоль браузера'); ok(errors.length === 0, 'нет ошибок JS (' + errors.join(' | ') + ')');
-await browser.close(); media.close(); console.log(failed ? `\nПровалено: ${failed}` : '\nВсе UI-проверки пройдены'); process.exit(failed ? 1 : 0);
+fs.writeFileSync(path.join(shots, 'manifest.json'), JSON.stringify(screenshotManifest, null, 2));
+await browser.close(); media.close(); console.log(`\nСнимков состояний: ${screenshotManifest.states.length}; тем: ${screenshotManifest.themes.length}; файлов: ${screenshotManifest.files.length}`); console.log(failed ? `\nПровалено: ${failed}` : '\nВсе UI-проверки пройдены'); process.exit(failed ? 1 : 0);
