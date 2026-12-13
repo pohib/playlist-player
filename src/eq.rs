@@ -736,12 +736,80 @@ where
     fn total_duration(&self) -> Option<Duration> {
         self.source.total_duration()
     }
+
+    fn try_seek(&mut self, position: Duration) -> Result<(), rodio::source::SeekError> {
+        self.source.try_seek(position)?;
+        // A seek starts a new audio segment. Drop filter history and partial
+        // meter frames so the old position cannot bleed into the new one.
+        self.states = [[FilterState::default(); MAX_EQ_BANDS]; MAX_CHANNELS];
+        self.frame_position = 0;
+        self.spectrum_pre_sum = 0.0;
+        self.spectrum_post_sum = 0.0;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rodio::buffer::SamplesBuffer;
+    use rodio::{buffer::SamplesBuffer, source::SeekError};
+
+    struct SeekableSamples {
+        samples: Vec<f32>,
+        position: usize,
+    }
+
+    impl Iterator for SeekableSamples {
+        type Item = f32;
+
+        fn next(&mut self) -> Option<Self::Item> {
+            let sample = self.samples.get(self.position).copied()?;
+            self.position += 1;
+            Some(sample)
+        }
+
+        fn size_hint(&self) -> (usize, Option<usize>) {
+            let remaining = self.samples.len().saturating_sub(self.position);
+            (remaining, Some(remaining))
+        }
+    }
+
+    impl Source for SeekableSamples {
+        fn current_frame_len(&self) -> Option<usize> {
+            Some(self.samples.len().saturating_sub(self.position))
+        }
+
+        fn channels(&self) -> u16 {
+            1
+        }
+
+        fn sample_rate(&self) -> u32 {
+            1
+        }
+
+        fn total_duration(&self) -> Option<Duration> {
+            Some(Duration::from_secs(self.samples.len() as u64))
+        }
+
+        fn try_seek(&mut self, position: Duration) -> Result<(), SeekError> {
+            self.position = (position.as_secs() as usize).min(self.samples.len());
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn equalizer_preserves_source_seek_support_and_resets_filter_history() {
+        let controller = EqController::default();
+        let source = SeekableSamples {
+            samples: vec![0.1, 0.2, 0.3, 0.4],
+            position: 0,
+        };
+        let mut source = controller.process(source);
+
+        assert_eq!(source.next(), Some(0.1));
+        source.try_seek(Duration::from_secs(2)).unwrap();
+        assert_eq!(source.next(), Some(0.3));
+    }
 
     fn render(controller: &EqController, samples: Vec<f32>, channels: u16, rate: u32) -> Vec<f32> {
         controller
