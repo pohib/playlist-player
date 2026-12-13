@@ -72,7 +72,15 @@ fn parse_release(document: &Value) -> Result<(String, String, String)> {
 
 /// Download the installer to a unique temporary file and verify GitHub's
 /// release-asset SHA-256 digest before making it executable.
-pub fn download_installer(info: &UpdateInfo) -> Result<PathBuf> {
+pub fn download_installer(installer_url: &str, expected_sha256: &str) -> Result<PathBuf> {
+    if !installer_url.starts_with("https://github.com/pohib/playlist-player/releases/download/") {
+        bail!("installer URL is outside the official repository");
+    }
+    if expected_sha256.len() != 64
+        || !expected_sha256.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        bail!("installer SHA-256 digest is malformed");
+    }
     let client = Client::builder()
         .connect_timeout(Duration::from_secs(8))
         .timeout(Duration::from_secs(180))
@@ -80,7 +88,7 @@ pub fn download_installer(info: &UpdateInfo) -> Result<PathBuf> {
         .build()
         .context("could not initialize installer download client")?;
     let mut response = client
-        .get(&info.installer_url)
+        .get(installer_url)
         .send()
         .context("could not download the native installer")?
         .error_for_status()
@@ -119,7 +127,7 @@ pub fn download_installer(info: &UpdateInfo) -> Result<PathBuf> {
         }
         file.sync_all().context("could not flush downloaded installer")?;
         let actual = format!("{:x}", hasher.finalize());
-        if actual != info.installer_sha256.to_ascii_lowercase() {
+        if actual != expected_sha256.to_ascii_lowercase() {
             bail!("installer SHA-256 mismatch; the file was not launched");
         }
         drop(file);
@@ -223,6 +231,28 @@ mod tests {
             "assets": []
         });
         assert!(parse_release(&missing).is_err());
+    }
+
+    #[test]
+    fn release_rejects_missing_or_malformed_sha256_digest() {
+        let base = serde_json::json!({
+            "html_url": "https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest",
+            "assets": [{
+                "name": INSTALLER_ASSET,
+                "browser_download_url": "https://github.com/pohib/playlist-player/releases/download/pc-rust-latest/Playlist.Player.PC.Rust.Setup.exe",
+                "digest": "sha256:not-a-valid-digest"
+            }]
+        });
+        assert!(parse_release(&base).is_err());
+
+        let without_digest = serde_json::json!({
+            "html_url": "https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest",
+            "assets": [{
+                "name": INSTALLER_ASSET,
+                "browser_download_url": "https://github.com/pohib/playlist-player/releases/download/pc-rust-latest/Playlist.Player.PC.Rust.Setup.exe"
+            }]
+        });
+        assert!(parse_release(&without_digest).is_err());
     }
 
     #[test]
