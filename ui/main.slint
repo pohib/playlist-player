@@ -1323,7 +1323,7 @@ VerticalLayout {
                         Text { text: root.selected_track_title == "" ? "Ничего не воспроизводится" : root.selected_track_title; color: root.theme_text; font-size: 30px; font-weight: 800; overflow: elide; }
                         Text { text: root.selected_track_artist == "" ? "Выберите трек в библиотеке" : root.selected_track_artist; color: root.theme_muted; font-size: 16px; }
                         HorizontalLayout { spacing: 10px;
-                            IconButton { icon_image: @image-url("icons/heart.svg"); quiet: true; }
+                            IconButton { icon_image: @image-url("icons/heart.svg"); quiet: true; clicked => { root.toggle_favorite(root.selected_track_id); } }
                             IconButton { icon_image: @image-url("icons/shuffle.svg"); active: root.queue_shuffle; quiet: true; clicked => { root.toggle_shuffle(); } }
                             IconButton { glyph: root.repeat_mode == 1 ? "↻" : root.repeat_mode == 2 ? "1" : "↻"; active: root.repeat_mode != 0; quiet: true; clicked => { root.cycle_repeat(); } }
                         }
@@ -1340,17 +1340,18 @@ VerticalLayout {
                         Text { text: "Громкость"; color: root.theme_muted; font-size: 10px; }
                         Slider { minimum: 0; maximum: 100; value: root.volume * 100; changed(value) => { root.volume_changed(value / 100); } }
                         HorizontalLayout { alignment: center; spacing: 18px;
-                            IconButton { icon_image: @image-url("icons/back.svg"); quiet: true; }
+                            IconButton { icon_image: @image-url("icons/back.svg"); quiet: true; clicked => { root.previous_track(); } }
                             Rectangle { width: 58px; height: 58px; background: root.theme_accent; border-width: 1px; border-color: #ffffff55; border-radius: 99px;
                                 Image { source: @image-url("icons/play.svg"); width: 22px; height: 22px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
+                                TouchArea { width: 100%; height: 100%; clicked => { root.toggle_playback(); } }
                             }
-                            IconButton { icon_image: @image-url("icons/up.svg"); quiet: true; }
+                            IconButton { icon_image: @image-url("icons/up.svg"); quiet: true; clicked => { root.next_track(); } }
                         }
                         HorizontalLayout { spacing: 8px;
                             GlassButton { accent: root.theme_accent; label: "Очередь"; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.queue_open = true; } }
                             full_player_sleep_timer := GlassButton { accent: root.theme_accent; label: root.sleep_timer_mode == 0 ? "Таймер" : root.sleep_timer_mode == 1 ? "До конца трека" : root.sleep_timer_mode == 2 ? "15 минут" : root.sleep_timer_mode == 3 ? "30 минут" : "60 минут"; icon_image: @image-url("icons/clock.svg"); quiet: true; clicked => { root.cycle_sleep_timer(); } }
                             GlassButton { accent: root.theme_accent; label: root.playback_speed_label; quiet: true; clicked => { root.cycle_playback_speed(); } }
-                            GlassButton { accent: root.theme_accent; label: "EQ"; icon_image: @image-url("icons/equalizer.svg"); quiet: true; }
+                            GlassButton { accent: root.theme_accent; label: "EQ"; icon_image: @image-url("icons/equalizer.svg"); quiet: true; clicked => { root.eq_open = true; root.full_player_open = false; } }
                         }
                     }
                 }
