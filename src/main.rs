@@ -1937,7 +1937,17 @@ fn run_app() -> anyhow::Result<()> {
                     }
                 }
                 let mut queue = queue_for_selection.borrow_mut();
-                rebuild_playback_queue(&mut queue, &model, &playlist_id, Some(track_id.as_str()));
+                if queue.select(track_id.as_str()).is_none() {
+                    // Provider tracks enter the queue when their offline cache
+                    // becomes available; local tracks already in the queue only
+                    // move the selection and must retain the current shuffle order.
+                    rebuild_playback_queue(
+                        &mut queue,
+                        &model,
+                        &playlist_id,
+                        Some(track_id.as_str()),
+                    );
+                }
                 refresh_queue_view(&window, &model, &queue);
                 if let Some(path) = track
                     .get("localPath")
