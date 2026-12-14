@@ -521,6 +521,25 @@ impl Library {
         removed
     }
 
+    pub fn referenced_asset_paths(&self) -> std::collections::HashSet<String> {
+        let mut referenced = std::collections::HashSet::new();
+        for playlist in &self.playlists {
+            if let Some(path) = playlist.get("customCover").and_then(Value::as_str) {
+                referenced.insert(path.to_owned());
+            }
+            if let Some(tracks) = playlist.get("tracks").and_then(Value::as_array) {
+                for track in tracks {
+                    for field in ["localPath", "coverPath", "customCoverPath"] {
+                        if let Some(path) = track.get(field).and_then(Value::as_str) {
+                            referenced.insert(path.to_owned());
+                        }
+                    }
+                }
+            }
+        }
+        referenced
+    }
+
     pub fn path_is_referenced(&self, path: &str) -> bool {
         self.playlists.iter().any(|playlist| {
             let playlist_cover = playlist
