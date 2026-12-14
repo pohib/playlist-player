@@ -4068,10 +4068,27 @@ fn run_app() -> anyhow::Result<()> {
                 .map(|w| w.get_selected_playlist_id().to_string())
                 .unwrap_or_default();
             let mut model = library.borrow_mut();
-            if model
-                .toggle_favorite(&selected, track_id.as_str())
-                .is_some()
-            {
+            let assets = model
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(selected.as_str())
+                })
+                .and_then(|playlist| playlist.get("tracks"))
+                .and_then(serde_json::Value::as_array)
+                .and_then(|tracks| {
+                    tracks.iter().find(|track| {
+                        track.get("id").and_then(serde_json::Value::as_str)
+                            == Some(track_id.as_str())
+                    })
+                })
+                .map(track_asset_paths)
+                .unwrap_or_default();
+            if let Some(added) = model.toggle_favorite(&selected, track_id.as_str()) {
+                if !added {
+                    cleanup_unreferenced_assets(&model, &data_dir, &assets);
+                }
                 persist(&model, &data_dir);
                 if let Some(window) = weak.upgrade() {
                     refresh_window(&window, &model, Some(&selected));
