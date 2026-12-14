@@ -151,13 +151,12 @@ impl Library {
             return None;
         }
         let mut copied = Vec::with_capacity(tracks.len());
-        let mut seen = std::collections::HashSet::new();
         for mut track in tracks {
             if !track.is_object() {
                 continue;
             }
             let source_id = track.get("id").and_then(Value::as_str).unwrap_or_default();
-            if source_id.is_empty() || !seen.insert(source_id.to_owned()) {
+            if source_id.is_empty() {
                 continue;
             }
             track["id"] = json!(Uuid::new_v4().to_string());
@@ -1405,7 +1404,7 @@ mod tests {
     }
 
     #[test]
-    fn queue_snapshot_creates_independent_playlist_entries_and_deduplicates_queue_repeats() {
+    fn queue_snapshot_preserves_repeated_entries_with_independent_track_ids() {
         let mut library = Library::new(vec![]);
         let source_id = library.create_playlist("Source");
         library.add_local_tracks(
@@ -1428,11 +1427,14 @@ mod tests {
         let snapshot = library.all().iter()
             .find(|playlist| playlist["id"] == created)
             .unwrap();
+        let copied = snapshot["tracks"].as_array().unwrap();
         assert_eq!(snapshot["title"], "Queue snapshot");
-        assert_eq!(snapshot["tracks"].as_array().unwrap().len(), 1);
-        assert_ne!(snapshot["tracks"][0]["id"], "track-a");
-        assert_eq!(snapshot["tracks"][0]["localPath"], "C:/music/a.flac");
-        assert_eq!(snapshot["tracks"][0]["customField"], "preserved");
+        assert_eq!(copied.len(), 2);
+        assert_ne!(copied[0]["id"], "track-a");
+        assert_ne!(copied[1]["id"], "track-a");
+        assert_ne!(copied[0]["id"], copied[1]["id"]);
+        assert_eq!(copied[0]["localPath"], "C:/music/a.flac");
+        assert_eq!(copied[0]["customField"], "preserved");
     }
 
     #[test]
