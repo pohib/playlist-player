@@ -4229,6 +4229,38 @@ fn run_app() -> anyhow::Result<()> {
         });
     }
     {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_toggle_remove_missing_on_sync(move |playlist_id| {
+            let playlist_id = playlist_id.to_string();
+            let mut model = library.borrow_mut();
+            let current = model
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(playlist_id.as_str())
+                })
+                .and_then(|playlist| playlist.get("removeMissingOnSync"))
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false);
+            if model.set_remove_missing_on_sync(&playlist_id, !current) {
+                persist(&model, &data_dir);
+                if let Some(window) = weak.upgrade() {
+                    refresh_window(&window, &model, Some(&playlist_id));
+                    window.set_library_status(
+                        if current {
+                            "Пропавшие треки будут сохраняться при обновлении".into()
+                        } else {
+                            "Пропавшие треки будут удаляться при обновлении".into()
+                        },
+                    );
+                }
+            }
+        });
+    }
+    {
         let library_for_sync = Rc::clone(&library);
         let syncing = Rc::clone(&syncing_playlists);
         let tx = playlist_sync_tx.clone();
