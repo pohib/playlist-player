@@ -689,6 +689,54 @@ fn yandex_client_for_playlist() -> anyhow::Result<providers::yandex::YandexClien
     providers::yandex::YandexClient::new(tokens.access_token)
 }
 
+fn open_external_url(value: &str) -> anyhow::Result<()> {
+    let url = url::Url::parse(value)?;
+    if url.scheme() != "https"
+        || !matches!(
+            url.host_str(),
+            Some("vk.com" | "music.yandex.ru" | "open.spotify.com")
+        )
+    {
+        anyhow::bail!("Недопустимый адрес внешнего источника");
+    }
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::{
+            Foundation::HWND,
+            UI::{
+                Shell::ShellExecuteW,
+                WindowsAndMessaging::SW_SHOWNORMAL,
+            },
+        };
+        let operation = "open\0".encode_utf16().collect::<Vec<_>>();
+        let target = std::ffi::OsStr::new(url.as_str())
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect::<Vec<_>>();
+        let result = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut::<HWND>(),
+                operation.as_ptr(),
+                target.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        if result as isize <= 32 {
+            anyhow::bail!("Windows не смогла открыть ссылку источника");
+        }
+        Ok(())
+    }
+
+    #[cfg(not(windows))]
+    {
+        anyhow::bail!("Открытие внешних ссылок поддерживается в Windows-сборке")
+    }
+}
+
 fn parse_playback_clock(value: &str) -> Option<Duration> {
     let (minutes, seconds) = value.trim().split_once(':')?;
     let minutes = minutes.parse::<u64>().ok()?;
@@ -3424,6 +3472,60 @@ fn run_app() -> anyhow::Result<()> {
                 refresh_window(&window, &model, Some(&playlist_id));
                 window.set_selected_track_id(track_id.into());
                 window.set_library_status("Пользовательская обложка трека сброшена".into());
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let weak = window.as_weak();
+        window.on_open_selected_track_source(move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let track_id = window.get_selected_track_id().to_string();
+            let track = library
+                .borrow()
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(playlist_id.as_str())
+                })
+                .and_then(|playlist| playlist.get("tracks"))
+                .and_then(serde_json::Value::as_array)
+                .and_then(|tracks| {
+                    tracks.iter().find(|track| {
+                        track.get("id").and_then(serde_json::Value::as_str)
+                            == Some(track_id.as_str())
+                    })
+                });
+            let source = track.and_then(|track| {
+                match track.get("source").and_then(serde_json::Value::as_str)? {
+                    "vk" => track
+                        .get("vkAudioId")
+                        .and_then(serde_json::Value::as_str)
+                        .map(|id| format!("https://vk.com/audio{id}")),
+                    "yandex" => track
+                        .get("ymId")
+                        .and_then(serde_json::Value::as_str)
+                        .map(|id| format!("https://music.yandex.ru/track/{id}")),
+                    "spotify" => track
+                        .get("spotifyID")
+                        .and_then(serde_json::Value::as_str)
+                        .map(|id| format!("https://open.spotify.com/track/{id}")),
+                    _ => None,
+                }
+            });
+            let Some(source) = source else {
+                window.set_library_status("У выбранного трека нет внешней ссылки на источник".into());
+                return;
+            };
+            match open_external_url(&source) {
+                Ok(()) => window.set_library_status("Ссылка источника открыта в браузере".into()),
+                Err(error) => window.set_library_status(
+                    format!("Не удалось открыть источник: {error:#}").into(),
+                ),
             }
         });
     }
