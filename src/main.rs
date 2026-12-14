@@ -2370,7 +2370,7 @@ fn run_app() -> anyhow::Result<()> {
     )>();
     let (dropped_files_tx, dropped_files_rx) = mpsc::channel::<Vec<PathBuf>>();
     let (provider_tx, provider_rx) =
-        mpsc::channel::<Result<(String, Vec<serde_json::Value>), String>>();
+        mpsc::channel::<Result<(String, Vec<serde_json::Value>, Option<String>), String>>();
     let (yandex_auth_tx, yandex_auth_rx) = mpsc::channel::<YandexAuthEvent>();
     let (spotify_auth_tx, spotify_auth_rx) = mpsc::channel::<SpotifyAuthEvent>();
     let (spotify_playlist_tx, spotify_playlist_rx) = mpsc::channel::<SpotifyPlaylistEvent>();
@@ -2923,8 +2923,9 @@ fn run_app() -> anyhow::Result<()> {
             if let Ok(result) = provider_rx.try_recv() {
                 *import_busy_for_timer.borrow_mut() = false;
                 match result {
-                    Ok((title, tracks)) if !tracks.is_empty() => {
-                        let source_url = provider_import_source_for_timer.borrow_mut().take();
+                    Ok((title, tracks, expanded_source_url)) if !tracks.is_empty() => {
+                        let source_url = expanded_source_url
+                            .or_else(|| provider_import_source_for_timer.borrow_mut().take());
                         *pending_for_timer.borrow_mut() = Some(PendingImport {
                             files: Vec::new(),
                             folder_groups: Vec::new(),
@@ -5639,8 +5640,21 @@ fn run_app() -> anyhow::Result<()> {
             let spawn_result = std::thread::Builder::new()
                 .name("playlist-provider-import".to_owned())
                 .spawn(move || {
-                    let result =
-                        providers::import_link(&link).map_err(|error| format!("{error:#}"));
+                    let result = providers::expand_vk_short_link(&link)
+                        .and_then(|expanded| {
+                            let source_url = match providers::ProviderLink::parse(&expanded) {
+                                Ok(
+                                    providers::ProviderLink::VkPlaylist { .. }
+                                    | providers::ProviderLink::YandexPlaylist { .. }
+                                    | providers::ProviderLink::YandexUuidPlaylist { .. }
+                                    | providers::ProviderLink::SpotifyPlaylist { .. },
+                                ) => Some(expanded.clone()),
+                                _ => None,
+                            };
+                            providers::import_link(&expanded)
+                                .map(|(title, tracks)| (title, tracks, source_url))
+                        })
+                        .map_err(|error| format!("{error:#}"));
                     if tx.send(result).is_err() {
                         tracing::debug!("provider import result receiver was dropped");
                     }
