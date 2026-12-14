@@ -748,6 +748,82 @@ impl Library {
         report
     }
 
+    /// Repair missing local tracks using a unique title/artist match in the
+    /// rest of the library. Ambiguous candidates are intentionally ignored.
+    pub fn auto_match_from_library(&mut self, playlist_id: &str) -> usize {
+        let Some(target_index) = self.index(playlist_id) else {
+            return 0;
+        };
+        let mut candidates = HashMap::<String, HashMap<PathBuf, Option<String>>>::new();
+        for (index, playlist) in self.playlists.iter().enumerate() {
+            if index == target_index {
+                continue;
+            }
+            let Some(tracks) = playlist.get("tracks").and_then(Value::as_array) else {
+                continue;
+            };
+            for track in tracks {
+                if track.get("source").and_then(Value::as_str) != Some("local") {
+                    continue;
+                }
+                let Some(path) = track
+                    .get("localPath")
+                    .and_then(Value::as_str)
+                    .filter(|path| Path::new(path).is_file())
+                else {
+                    continue;
+                };
+                let Some(key) = local_track_match_key(track) else {
+                    continue;
+                };
+                let cover = track
+                    .get("customCoverPath")
+                    .or_else(|| track.get("coverPath"))
+                    .and_then(Value::as_str)
+                    .map(str::to_owned);
+                candidates
+                    .entry(key)
+                    .or_default()
+                    .insert(PathBuf::from(path), cover);
+            }
+        }
+
+        let Some(tracks) = self.playlists[target_index]
+            .get_mut("tracks")
+            .and_then(Value::as_array_mut)
+        else {
+            return 0;
+        };
+        let mut matched = 0;
+        for track in tracks {
+            if track.get("source").and_then(Value::as_str) != Some("local") {
+                continue;
+            }
+            if track
+                .get("localPath")
+                .and_then(Value::as_str)
+                .is_some_and(|path| Path::new(path).is_file())
+            {
+                continue;
+            }
+            let Some(key) = local_track_match_key(track) else {
+                continue;
+            };
+            let Some(matches) = candidates.get(&key).filter(|matches| matches.len() == 1) else {
+                continue;
+            };
+            let Some((path, cover)) = matches.iter().next() else {
+                continue;
+            };
+            track["localPath"] = json!(path.to_string_lossy());
+            if let Some(cover) = cover {
+                track["coverPath"] = json!(cover);
+            }
+            matched += 1;
+        }
+        matched
+    }
+
     /// Repair missing local references by exact title/artist metadata matches.
     /// Ambiguous matches are deliberately skipped; no files are moved or deleted.
     pub fn relink_missing_local_files(
@@ -831,6 +907,22 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
+fn local_track_match_key(track: &Value) -> Option<String> {
+    let title = track.get("title").and_then(Value::as_str)?;
+    let artist = track.get("artist").and_then(Value::as_str)?;
+    let normalize = |value: &str| {
+        value
+            .trim()
+            .to_lowercase()
+            .chars()
+            .filter(|character| character.is_alphanumeric())
+            .collect::<String>()
+    };
+    let title = normalize(title);
+    let artist = normalize(artist);
+    (!title.is_empty() && !artist.is_empty()).then(|| format!("{artist}|{title}"))
+}
+
 fn provider_key(track: &Value) -> String {
     if let Some(id) = track.get("vkAudioId").and_then(Value::as_str) {
         return format!("vk:{id}");
@@ -900,6 +992,38 @@ mod tests {
         assert_eq!(report.tracked, 3);
         assert_eq!(report.missing, 1);
         assert_eq!(report.duplicate_references, 1);
+    }
+
+    #[test]
+    fn auto_match_from_library_repairs_only_unique_title_artist_matches() {
+        let directory = tempfile::tempdir().unwrap();
+        let unique = directory.path().join("unique.mp3");
+        let duplicate_a = directory.path().join("duplicate-a.mp3");
+        let duplicate_b = directory.path().join("duplicate-b.mp3");
+        fs::write(&unique, b"audio").unwrap();
+        fs::write(&duplicate_a, b"audio").unwrap();
+        fs::write(&duplicate_b, b"audio").unwrap();
+        let mut lib = Library::new(vec![
+            json!({
+                "id":"target",
+                "tracks":[
+                    {"id":"unique","source":"local","title":"A Song","artist":"An Artist","localPath":"missing-unique.mp3"},
+                    {"id":"ambiguous","source":"local","title":"Same Song","artist":"Same Artist","localPath":"missing-ambiguous.mp3"}
+                ]
+            }),
+            json!({"id":"source-a","tracks":[
+                {"id":"a","source":"local","title":"a song","artist":"an artist","localPath":unique}
+            ]}),
+            json!({"id":"source-b","tracks":[
+                {"id":"b1","source":"local","title":"Same Song","artist":"Same Artist","localPath":duplicate_a},
+                {"id":"b2","source":"local","title":"Same Song","artist":"Same Artist","localPath":duplicate_b}
+            ]}),
+        ]);
+
+        assert_eq!(lib.auto_match_from_library("target"), 1);
+        let tracks = lib.all()[0]["tracks"].as_array().unwrap();
+        assert_eq!(tracks[0]["localPath"], unique.to_string_lossy().as_ref());
+        assert_eq!(tracks[1]["localPath"], "missing-ambiguous.mp3");
     }
 
     #[test]
