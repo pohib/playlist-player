@@ -4573,23 +4573,22 @@ fn run_app() -> anyhow::Result<()> {
             let spawn_result = std::thread::Builder::new()
                 .name("playlist-folder-scan".to_owned())
                 .spawn(move || {
-                    let mut files = Vec::new();
-                    let mut title = "Музыка".to_owned();
+                    let mut groups = Vec::new();
+                    let title = roots
+                        .first()
+                        .and_then(|root| root.file_name())
+                        .and_then(|value| value.to_str())
+                        .unwrap_or("Музыка")
+                        .to_owned();
                     let mut errors = Vec::new();
                     for root in roots {
-                        if let Some(name) = root.file_name().and_then(|value| value.to_str()) {
-                            title = name.to_owned();
-                        }
                         match playlist_player_native::media::scan_folder(&root) {
-                            Ok(groups) => {
-                                files.extend(groups.into_iter().flat_map(|group| group.files))
-                            }
+                            Ok(found) => groups.extend(found),
                             Err(error) => errors.push(format!("{}: {error:#}", root.display())),
                         }
                     }
-                    files.sort();
-                    files.dedup();
-                    if tx.send((files, title, errors)).is_err() {
+                    groups.sort_by(|left, right| left.name.cmp(&right.name));
+                    if tx.send((groups, Vec::new(), title, errors)).is_err() {
                         tracing::debug!("folder scan result receiver was dropped");
                     }
                 });
