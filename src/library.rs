@@ -1,5 +1,8 @@
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::{
+    collections::{HashMap, HashSet},
+    path::{Path, PathBuf},
+};
 use uuid::Uuid;
 
 pub const FAVORITES_ID: &str = "favorites";
@@ -1000,9 +1003,9 @@ mod tests {
         let unique = directory.path().join("unique.mp3");
         let duplicate_a = directory.path().join("duplicate-a.mp3");
         let duplicate_b = directory.path().join("duplicate-b.mp3");
-        fs::write(&unique, b"audio").unwrap();
-        fs::write(&duplicate_a, b"audio").unwrap();
-        fs::write(&duplicate_b, b"audio").unwrap();
+        std::fs::write(&unique, b"audio").unwrap();
+        std::fs::write(&duplicate_a, b"audio").unwrap();
+        std::fs::write(&duplicate_b, b"audio").unwrap();
         let mut lib = Library::new(vec![
             json!({
                 "id":"target",
