@@ -511,6 +511,7 @@ enum ProviderMediaEvent {
 #[derive(Clone, Debug)]
 struct PendingImport {
     files: Vec<PathBuf>,
+    folder_groups: Vec<playlist_player_native::media::FolderGroup>,
     tracks: Vec<serde_json::Value>,
     suggested_title: String,
     source_url: Option<String>,
@@ -2094,8 +2095,9 @@ fn run_app() -> anyhow::Result<()> {
         Vec<serde_json::Value>,
         Vec<String>,
         Option<String>,
+        Vec<(String, Vec<serde_json::Value>)>,
     )>();
-    let (folder_tx, folder_rx) = mpsc::channel::<(Vec<PathBuf>, String, Vec<String>)>();
+    let (folder_tx, folder_rx) = mpsc::channel::<(Vec<playlist_player_native::media::FolderGroup>, Vec<PathBuf>, String, Vec<String>)>();
     let (dropped_files_tx, dropped_files_rx) = mpsc::channel::<Vec<PathBuf>>();
     let (provider_tx, provider_rx) =
         mpsc::channel::<Result<(String, Vec<serde_json::Value>), String>>();
@@ -2542,6 +2544,7 @@ fn run_app() -> anyhow::Result<()> {
                         let source_url = provider_import_source_for_timer.borrow_mut().take();
                         *pending_for_timer.borrow_mut() = Some(PendingImport {
                             files: Vec::new(),
+                            folder_groups: Vec::new(),
                             tracks,
                             suggested_title: title.clone(),
                             source_url,
@@ -2633,6 +2636,7 @@ fn run_app() -> anyhow::Result<()> {
                 } else {
                     *pending_for_timer.borrow_mut() = Some(PendingImport {
                         files,
+                        folder_groups: Vec::new(),
                         tracks: Vec::new(),
                         suggested_title: title.clone(),
                         source_url: None,
