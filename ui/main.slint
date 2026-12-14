@@ -279,6 +279,8 @@ export component AppWindow inherits Window {
     in-out property <bool> selected_track_download_in_progress: false;
     in-out property <bool> track_transfer_open: false;
     in-out property <bool> track_transfer_move: false;
+    in-out property <bool> vk_link_dialog_open: false;
+    in-out property <string> vk_link_url: "";
 
     callback open_playlist(string);
     callback back_to_library();
@@ -298,6 +300,8 @@ export component AppWindow inherits Window {
     callback remove_playlist_downloads(string playlist_id);
     callback open_track_transfer(bool move_track);
     callback transfer_track(string destination_playlist_id, bool move_track);
+    callback open_vk_link_dialog();
+    callback submit_vk_track_link(string url);
     callback delete_playlist(string);
     callback toggle_pin(string);
     callback move_playlist(string, int);
@@ -415,6 +419,8 @@ export component AppWindow inherits Window {
             } else if (event.text == Key.Escape) {
                 if (root.provider_link_dialog_open) {
                     root.provider_link_dialog_open = false;
+                } else if (root.vk_link_dialog_open) {
+                    root.vk_link_dialog_open = false;
                 } else if (root.track_transfer_open) {
                     root.track_transfer_open = false;
                 } else if (root.import_dialog_open) {
@@ -957,6 +963,7 @@ export component AppWindow inherits Window {
                                     accent: root.theme_accent; label: "Удалить офлайн"; danger: true;
                                     clicked => { root.remove_selected_track_download(); }
                                 }
+                                GlassButton { accent: root.theme_accent; label: "Привязать VK"; quiet: true; clicked => { root.open_vk_link_dialog(); } }
                                 GlassButton { accent: root.theme_accent; label: "Источник"; quiet: true; clicked => { root.open_selected_track_source(); } }
                                 GlassButton { accent: root.theme_accent; label: "Копировать в…"; quiet: true; clicked => { root.open_track_transfer(false); } }
                                 GlassButton { accent: root.theme_accent; label: "Переместить в…"; quiet: true; clicked => { root.open_track_transfer(true); } }
