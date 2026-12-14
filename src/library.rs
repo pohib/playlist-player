@@ -849,6 +849,7 @@ impl Library {
             }
         }
 
+        let existing_key_set = existing_order.iter().cloned().collect::<std::collections::HashSet<_>>();
         let mut report = SyncReport::default();
         let mut remote_order = Vec::with_capacity(incoming.len());
         let mut seen = std::collections::HashSet::new();
@@ -932,15 +933,10 @@ impl Library {
                     }
                 }
             }
-            // Defensive fallback for provider records whose key was not present
-            // in the original sequence but could not be anchored above.
-            for inserted in pending_after.into_values() {
-                reconciled.extend(inserted);
-            }
+            // Every retained entry was emitted in the original sequence above;
+            // do not append HashMap values because that would make order unstable.
             if remove_missing {
                 report.removed += existing_by_key.len();
-            } else {
-                reconciled.extend(existing_by_key.into_values());
             }
         }
         reconciled.extend(manual);
