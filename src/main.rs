@@ -5373,20 +5373,38 @@ fn run_app() -> anyhow::Result<()> {
             let destination = destination.to_string();
             let provider_tracks = job.tracks;
             let files = job.files;
+            let folder_groups = job.folder_groups;
             let source_url = job.source_url;
             let new_title = if new_title.trim().is_empty() {
                 job.suggested_title
             } else {
                 new_title.to_string()
             };
+            let total_files = files.len()
+                + folder_groups.iter().map(|group| group.files.len()).sum::<usize>();
+            if let Some(window) = weak.upgrade() {
+                window.set_library_status(format!("Обрабатываем {total_files} файлов…").into());
+            }
             // Clone per invocation: this callback is FnMut and may run for many imports.
             let covers_dir = covers_dir.clone();
             let spawn_result = std::thread::Builder::new()
                 .name("playlist-import".to_owned())
                 .spawn(move || {
-                    let (mut tracks, errors) = import_audio_paths(&files, &covers_dir);
+                    let (mut tracks, mut errors) = import_audio_paths(&files, &covers_dir);
+                    let mut folder_tracks = Vec::new();
+                    for group in folder_groups {
+                        let (group_tracks, mut group_errors) =
+                            import_audio_paths(&group.files, &covers_dir);
+                        errors.append(&mut group_errors);
+                        if !group_tracks.is_empty() {
+                            folder_tracks.push((group.name, group_tracks));
+                        }
+                    }
                     tracks.extend(provider_tracks);
-                    if tx.send((destination, new_title, tracks, errors, source_url)).is_err() {
+                    if tx
+                        .send((destination, new_title, tracks, errors, source_url, folder_tracks))
+                        .is_err()
+                    {
                         tracing::debug!("import result receiver was dropped");
                     }
                 });
