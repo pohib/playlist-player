@@ -3508,7 +3508,20 @@ fn run_app() -> anyhow::Result<()> {
             };
             let playlist_id = window.get_selected_playlist_id().to_string();
             let mut model = library.borrow_mut();
+            let old_cover = model
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(playlist_id.as_str())
+                })
+                .and_then(|playlist| playlist.get("customCover"))
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned);
             if model.reset_playlist_cover(&playlist_id) {
+                if let Some(path) = old_cover {
+                    cleanup_unreferenced_assets(&model, &data_dir, &[path]);
+                }
                 persist(&model, &data_dir);
                 refresh_window(&window, &model, Some(&playlist_id));
                 window.set_library_status("Пользовательская обложка плейлиста сброшена".into());
@@ -3562,7 +3575,28 @@ fn run_app() -> anyhow::Result<()> {
             let playlist_id = window.get_selected_playlist_id().to_string();
             let track_id = window.get_selected_track_id().to_string();
             let mut model = library.borrow_mut();
+            let old_cover = model
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(playlist_id.as_str())
+                })
+                .and_then(|playlist| playlist.get("tracks"))
+                .and_then(serde_json::Value::as_array)
+                .and_then(|tracks| {
+                    tracks.iter().find(|track| {
+                        track.get("id").and_then(serde_json::Value::as_str)
+                            == Some(track_id.as_str())
+                    })
+                })
+                .and_then(|track| track.get("customCoverPath"))
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned);
             if model.reset_track_cover(&playlist_id, &track_id) {
+                if let Some(path) = old_cover {
+                    cleanup_unreferenced_assets(&model, &data_dir, &[path]);
+                }
                 persist(&model, &data_dir);
                 refresh_window(&window, &model, Some(&playlist_id));
                 window.set_selected_track_id(track_id.into());
