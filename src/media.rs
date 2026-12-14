@@ -77,6 +77,7 @@ pub fn import_cover(source: &Path, covers_dir: &Path) -> Result<String> {
     }
     let bytes = fs::read(source)
         .with_context(|| format!("cannot read cover image {}", source.display()))?;
+    fs::create_dir_all(covers_dir)?;
     let destination = write_cover(covers_dir, &bytes)?;
     Ok(destination.to_string_lossy().into_owned())
 }
@@ -374,6 +375,20 @@ mod tests {
     }
 
     #[test]
+    #[test]
+    fn importing_a_cover_creates_the_cache_and_normalizes_the_image() {
+        let directory = tempfile::tempdir().unwrap();
+        let source = directory.path().join("cover.png");
+        fs::write(&source, test_png()).unwrap();
+        let cache = directory.path().join("covers");
+
+        let imported = import_cover(&source, &cache).unwrap();
+        let path = PathBuf::from(imported);
+        assert!(path.is_file());
+        assert!(path.starts_with(&cache));
+        assert_eq!(image::ImageFormat::from_path(&path).unwrap(), image::ImageFormat::Png);
+    }
+
     fn embedded_artwork_cache_is_content_addressed_and_reused() {
         let directory = tempfile::tempdir().unwrap();
         let image = test_png();
