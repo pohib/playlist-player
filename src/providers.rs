@@ -60,7 +60,7 @@ pub fn is_vk_short_link(input: &str) -> bool {
     })
 }
 
-fn expand_vk_short_link(input: &str) -> anyhow::Result<String> {
+pub fn expand_vk_short_link(input: &str) -> anyhow::Result<String> {
     if !is_vk_short_link(input) {
         return Ok(input.trim().to_owned());
     }
