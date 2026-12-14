@@ -2084,6 +2084,34 @@ VerticalLayout {
                 }
             }
         }
+        if vk_link_dialog_open : Rectangle {
+            x: 0px; y: 0px; width: 100%; height: 100%;
+            background: #000000b9;
+            Rectangle {
+                width: parent.width < 600px ? parent.width - 32px : 520px;
+                height: 280px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                background: root.theme_surface;
+                border-width: 1px; border-color: root.theme_border; border-radius: 22px;
+                VerticalLayout {
+                    padding: 22px; spacing: 13px;
+                    Text { text: "Привязать звук VK"; color: root.theme_text; font-size: 21px; font-weight: 750; }
+                    Text { text: "Укажите ссылку на отдельный трек VK. Название и исполнитель в библиотеке останутся без изменений."; color: root.theme_muted; font-size: 11px; wrap: word-wrap; }
+                    LineEdit {
+                        text <=> root.vk_link_url;
+                        placeholder-text: "https://vk.ru/audio-123_456";
+                        font-size: 13px;
+                    }
+                    Rectangle { vertical-stretch: 1; background: transparent; }
+                    HorizontalLayout {
+                        alignment: end; spacing: 8px;
+                        GlassButton { accent: root.theme_accent; label: "Отмена"; quiet: true; clicked => { root.vk_link_dialog_open = false; } }
+                        GlassButton { accent: root.theme_accent; label: "Привязать"; clicked => { root.submit_vk_track_link(root.vk_link_url); } }
+                    }
+                }
+            }
+        }
         if full_player_open : Rectangle {
             x: 0px; y: 0px; width: 100%; height: 100%;
             background: #00000038;
