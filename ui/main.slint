@@ -440,28 +440,28 @@ export component AppWindow inherits Window {
                 && !root.track_transfer_open && !root.add_menu_open) {
                 root.toggle_playback();
                 accept
-            } else if (event.text == Key.Right
+            } else if (event.text == Key.RightArrow
                 && !root.settings_open && !root.eq_open && !root.queue_open
                 && !root.playlist_manager_open && !root.full_player_open
                 && !root.import_dialog_open && !root.provider_link_dialog_open
                 && !root.track_transfer_open && !root.add_menu_open) {
                 root.keyboard_shortcut("right", event.modifiers.control, event.repeat);
                 accept
-            } else if (event.text == Key.Left
+            } else if (event.text == Key.LeftArrow
                 && !root.settings_open && !root.eq_open && !root.queue_open
                 && !root.playlist_manager_open && !root.full_player_open
                 && !root.import_dialog_open && !root.provider_link_dialog_open
                 && !root.track_transfer_open && !root.add_menu_open) {
                 root.keyboard_shortcut("left", event.modifiers.control, event.repeat);
                 accept
-            } else if (event.text == Key.Up
+            } else if (event.text == Key.UpArrow
                 && !root.settings_open && !root.eq_open && !root.queue_open
                 && !root.playlist_manager_open && !root.full_player_open
                 && !root.import_dialog_open && !root.provider_link_dialog_open
                 && !root.track_transfer_open && !root.add_menu_open) {
                 root.keyboard_shortcut("up", false, event.repeat);
                 accept
-            } else if (event.text == Key.Down
+            } else if (event.text == Key.DownArrow
                 && !root.settings_open && !root.eq_open && !root.queue_open
                 && !root.playlist_manager_open && !root.full_player_open
                 && !root.import_dialog_open && !root.provider_link_dialog_open
