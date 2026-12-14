@@ -2438,27 +2438,32 @@ fn run_app() -> anyhow::Result<()> {
                 }
             }
 
+            let mut completed_asset_copies = Vec::new();
+            let mut asset_copy_errors = Vec::new();
             while let Ok(event) = asset_copy_rx.try_recv() {
-                let Some(window) = import_window.upgrade() else { continue };
                 match event.result {
-                    Ok(Some(destination_path)) => {
-                        let mut model = asset_copy_library.borrow_mut();
+                    Ok(Some(destination_path)) => completed_asset_copies.push((event, destination_path)),
+                    Ok(None) => {}
+                    Err(error) => asset_copy_errors.push(error),
+                }
+            }
+            if !completed_asset_copies.is_empty() {
+                if let Some(window) = import_window.upgrade() {
+                    let mut model = asset_copy_library.borrow_mut();
+                    let selected_playlist_id = window.get_selected_playlist_id().to_string();
+                    let mut cleanup_paths = Vec::with_capacity(completed_asset_copies.len());
+                    let mut changed = false;
+                    let mut selected_playlist_changed = false;
+                    for (event, destination_path) in completed_asset_copies {
                         let updated = model.set_track_downloaded_path(
                             &event.playlist_id,
                             &event.track_id,
                             &destination_path.to_string_lossy(),
                         );
-                        cleanup_unreferenced_assets(
-                            &model,
-                            &asset_copy_data_dir,
-                            std::slice::from_ref(&event.source_path),
-                        );
+                        cleanup_paths.push(event.source_path);
                         if updated {
-                            persist(&model, &asset_copy_data_dir);
-                            if window.get_selected_playlist_id().as_str() == event.playlist_id {
-                                refresh_window(&window, &model, Some(&event.playlist_id));
-                            }
-                            refresh_queue_view(&window, &model, &provider_playback_queue.borrow());
+                            changed = true;
+                            selected_playlist_changed |= event.playlist_id == selected_playlist_id;
                         } else {
                             let _ = storage::remove_managed_file(
                                 &asset_copy_data_dir.join("downloads"),
@@ -2466,12 +2471,29 @@ fn run_app() -> anyhow::Result<()> {
                             );
                         }
                     }
-                    Ok(None) => {}
-                    Err(error) => {
-                        window.set_library_status(
-                            format!("Не удалось скопировать офлайн-файл: {error}").into(),
+                    cleanup_unreferenced_assets(&model, &asset_copy_data_dir, &cleanup_paths);
+                    if changed {
+                        persist(&model, &asset_copy_data_dir);
+                        if selected_playlist_changed && !selected_playlist_id.is_empty() {
+                            refresh_window(&window, &model, Some(&selected_playlist_id));
+                        }
+                        refresh_queue_view(&window, &model, &provider_playback_queue.borrow());
+                    }
+                } else {
+                    for (_, destination_path) in completed_asset_copies {
+                        let _ = storage::remove_managed_file(
+                            &asset_copy_data_dir.join("downloads"),
+                            &destination_path,
                         );
                     }
+                }
+            }
+            if !asset_copy_errors.is_empty() {
+                if let Some(window) = import_window.upgrade() {
+                    let details = asset_copy_errors.into_iter().take(3).collect::<Vec<_>>().join("; ");
+                    window.set_library_status(
+                        format!("Не удалось скопировать офлайн-файл: {details}").into(),
+                    );
                 }
             }
 
