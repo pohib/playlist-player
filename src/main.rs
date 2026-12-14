@@ -3155,6 +3155,12 @@ fn run_app() -> anyhow::Result<()> {
                         .unwrap_or("")
                         .into(),
                 );
+                window.set_selected_track_has_custom_cover(
+                    track
+                        .get("customCoverPath")
+                        .and_then(serde_json::Value::as_str)
+                        .is_some(),
+                );
                 window.set_selected_track_cover(
                     track
                         .get("customCoverPath")
