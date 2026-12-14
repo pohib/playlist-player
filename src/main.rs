@@ -3694,6 +3694,109 @@ fn run_app() -> anyhow::Result<()> {
         });
     }
     {
+        let library_for_sync = Rc::clone(&library);
+        let syncing = Rc::clone(&syncing_playlists);
+        let tx = playlist_sync_tx.clone();
+        let weak = window.as_weak();
+        window.on_sync_playlist(move |playlist_id| {
+            let playlist_id = playlist_id.to_string();
+            if !syncing.borrow_mut().insert(playlist_id.clone()) {
+                return;
+            }
+            let playlist = library_for_sync
+                .borrow()
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(playlist_id.as_str())
+                })
+                .cloned();
+            let Some(playlist) = playlist else {
+                syncing.borrow_mut().remove(&playlist_id);
+                return;
+            };
+            let source_url = playlist
+                .get("sourceURL")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned);
+            let spotify_id = playlist
+                .get("spotifyID")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned);
+            if source_url.is_none() && spotify_id.is_none() {
+                syncing.borrow_mut().remove(&playlist_id);
+                return;
+            }
+            if let Some(window) = weak.upgrade() {
+                window.set_library_status("Обновляем плейлист из источника…".into());
+            }
+            let tx = tx.clone();
+            let sync_id = playlist_id.clone();
+            let spawn_result = std::thread::Builder::new()
+                .name("provider-playlist-sync".to_owned())
+                .spawn(move || {
+                    let result = (|| -> anyhow::Result<Vec<serde_json::Value>> {
+                        if let Some(spotify_id) = spotify_id {
+                            let mut client = providers::spotify::SpotifyClient::new()?;
+                            if spotify_id == "spotify-saved-tracks" {
+                                return client.saved_tracks().map(|(_, tracks)| tracks);
+                            }
+                            return client.fetch_playlist(&spotify_id).map(|(_, tracks)| tracks);
+                        }
+                        let source_url = source_url.context("У плейлиста отсутствует ссылка на источник")?;
+                        match providers::ProviderLink::parse(&source_url)
+                            .map_err(anyhow::Error::msg)?
+                        {
+                            providers::ProviderLink::VkPlaylist {
+                                owner_id,
+                                playlist_id,
+                                access_key,
+                            } => providers::vk::VkClient::new()?.fetch_playlist(
+                                owner_id,
+                                playlist_id,
+                                access_key.as_deref(),
+                                Some(&source_url),
+                            ).map(|(_, tracks)| tracks),
+                            providers::ProviderLink::YandexPlaylist { owner, kind } => {
+                                providers::yandex::YandexClient::new("")?
+                                    .fetch_playlist(&owner, kind)
+                                    .map(|(_, tracks)| tracks)
+                            }
+                            providers::ProviderLink::YandexUuidPlaylist { uuid } => {
+                                providers::yandex::YandexClient::new("")?
+                                    .fetch_uuid_playlist(&uuid)
+                                    .map(|(_, tracks)| tracks)
+                            }
+                            _ => anyhow::bail!("Ссылка источника не является поддерживаемым плейлистом"),
+                        }
+                    })()
+                    .map_err(|error| format!("{error:#}"));
+                    let event = match result {
+                        Ok(tracks) => PlaylistSyncEvent::Loaded {
+                            playlist_id: sync_id,
+                            tracks,
+                        },
+                        Err(error) => PlaylistSyncEvent::Failed {
+                            playlist_id: sync_id,
+                            error,
+                        },
+                    };
+                    if tx.send(event).is_err() {
+                        tracing::debug!("provider playlist sync receiver was dropped");
+                    }
+                });
+            if let Err(error) = spawn_result {
+                syncing.borrow_mut().remove(&playlist_id);
+                if let Some(window) = weak.upgrade() {
+                    window.set_library_status(
+                        format!("Не удалось запустить синхронизацию: {error}").into(),
+                    );
+                }
+            }
+        });
+    }
+    {
         let busy = Rc::clone(&import_busy);
         let tx = provider_tx.clone();
         let weak = window.as_weak();
