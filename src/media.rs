@@ -2,6 +2,7 @@ use anyhow::{Context, Result};
 use lofty::{prelude::*, probe::Probe};
 use sha2::{Digest, Sha256};
 use std::{
+    cmp::Ordering,
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
@@ -158,6 +159,54 @@ pub fn read_metadata(path: &Path, covers_dir: &Path) -> Result<AudioMetadata> {
     })
 }
 
+/// Compare filenames like a desktop file picker: numeric runs are ordered
+/// by value ("Track 2" before "Track 10"), and letter case is ignored.
+fn natural_filename_cmp(left: &str, right: &str) -> Ordering {
+    let left_lower = left.to_lowercase();
+    let right_lower = right.to_lowercase();
+    let mut left = left_lower.chars().peekable();
+    let mut right = right_lower.chars().peekable();
+
+    loop {
+        match (left.peek().copied(), right.peek().copied()) {
+            (Some(a), Some(b)) if a.is_ascii_digit() && b.is_ascii_digit() => {
+                let mut left_digits = String::new();
+                let mut right_digits = String::new();
+                while left.peek().is_some_and(char::is_ascii_digit) {
+                    if let Some(digit) = left.next() {
+                        left_digits.push(digit);
+                    }
+                }
+                while right.peek().is_some_and(char::is_ascii_digit) {
+                    if let Some(digit) = right.next() {
+                        right_digits.push(digit);
+                    }
+                }
+                let left_significant = left_digits.trim_start_matches('0');
+                let right_significant = right_digits.trim_start_matches('0');
+                let order = left_significant
+                    .len()
+                    .cmp(&right_significant.len())
+                    .then_with(|| left_significant.cmp(right_significant));
+                if order != Ordering::Equal {
+                    return order;
+                }
+            }
+            (Some(a), Some(b)) => {
+                let order = a.cmp(&b);
+                if order != Ordering::Equal {
+                    return order;
+                }
+                left.next();
+                right.next();
+            }
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (None, None) => return Ordering::Equal,
+        }
+    }
+}
+
 pub fn scan_folder(root: &Path) -> Result<Vec<FolderGroup>> {
     let root = fs::canonicalize(root)
         .with_context(|| format!("cannot resolve folder {}", root.display()))?;
@@ -198,7 +247,7 @@ pub fn scan_folder(root: &Path) -> Result<Vec<FolderGroup>> {
     }
     let mut result = Vec::with_capacity(groups.len());
     for (folder, mut files) in groups {
-        files.sort_by(|a, b| a.file_name().cmp(&b.file_name()));
+        files.sort_by(|a, b| {\n            let left = a.file_name().unwrap_or_default().to_string_lossy();\n            let right = b.file_name().unwrap_or_default().to_string_lossy();\n            natural_filename_cmp(&left, &right)\n        });
         let name = folder
             .file_name()
             .and_then(|s| s.to_str())
@@ -212,6 +261,23 @@ pub fn scan_folder(root: &Path) -> Result<Vec<FolderGroup>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn folder_scan_sorts_track_numbers_naturally_and_ignores_case() {
+        let directory = tempfile::tempdir().unwrap();
+        for name in ["Track 10.mp3", "track 2.mp3", "TRACK 1.mp3"] {
+            fs::write(directory.path().join(name), []).unwrap();
+        }
+
+        let groups = scan_folder(directory.path()).unwrap();
+        assert_eq!(groups.len(), 1);
+        let names = groups[0]
+            .files
+            .iter()
+            .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        assert_eq!(names, ["TRACK 1.mp3", "track 2.mp3", "Track 10.mp3"]);
+    }
 
     #[test]
     fn recognizes_supported_audio_extensions_case_insensitively() {
