@@ -1334,6 +1334,32 @@ VerticalLayout {
                             }
                         }
                     }
+                    for band in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : Rectangle {
+                        visible: root.eq_band_active[band];
+                        x: parent.width * root.eq_band_positions[band] - 14px;
+                        y: parent.height * (0.53 - root.eq_band_gains[band] / root.eq_scale * 0.42) + 14px;
+                        width: 28px; height: 2px; background: root.theme_accent; opacity: 0.72;
+                    }
+                    for band in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : TouchArea {
+                        property <float> drag_q: 1.0;
+                        visible: root.eq_band_active[band] && root.eq_enabled;
+                        x: parent.width * root.eq_band_positions[band] - 24px;
+                        y: parent.height * (0.53 - root.eq_band_gains[band] / root.eq_scale * 0.42) + 7px;
+                        width: 48px; height: 18px;
+                        mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.resize-horizontal;
+                        pointer-event(event) => {
+                            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                                self.drag_q = root.eq_band_qs[band];
+                                root.eq_selected_band = band;
+                                root.eq_select_band(band);
+                            }
+                        }
+                        moved => {
+                            if (self.pressed) {
+                                root.eq_q_changed(band, clamp(self.drag_q * pow(2, (self.mouse-x - self.pressed-x) / 28), 0.1, 18));
+                            }
+                        }
+                    }
                     Text { text: "20             50             100             200             500             1k             2k             5k             10k             20k"; color: #8e879b; font-size: 9px; y: parent.height - 18px; }
                 }
                 HorizontalLayout {
