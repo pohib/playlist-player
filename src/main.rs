@@ -203,6 +203,7 @@ fn is_syncable_provider_playlist_url(value: &str) -> bool {
 fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&str>) {
     window.set_selected_playlist_syncable(false);
     window.set_selected_playlist_remove_missing(false);
+    window.set_selected_playlist_has_downloads(false);
     window.set_selected_playlist_has_custom_cover(false);
     window.set_selected_track_has_custom_cover(false);
     window.set_selected_track_downloadable(false);
@@ -289,6 +290,22 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
             );
             window.set_selected_playlist_has_custom_cover(
                 playlist.get("customCover").and_then(serde_json::Value::as_str).is_some(),
+            );
+            window.set_selected_playlist_has_downloads(
+                playlist
+                    .get("tracks")
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|tracks| {
+                        tracks.iter().any(|track| {
+                            matches!(
+                                track.get("source").and_then(serde_json::Value::as_str),
+                                Some("vk" | "yandex")
+                            ) && track
+                                .get("localPath")
+                                .and_then(serde_json::Value::as_str)
+                                .is_some_and(|path| Path::new(path).is_file())
+                        })
+                    }),
             );
             let title = playlist
                 .get("title")
