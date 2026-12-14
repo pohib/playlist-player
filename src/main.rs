@@ -192,6 +192,8 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
     window.set_selected_playlist_syncable(false);
     window.set_selected_playlist_has_custom_cover(false);
     window.set_selected_track_has_custom_cover(false);
+    window.set_selected_track_downloadable(false);
+    window.set_selected_track_is_offline(false);
     let query = window.get_search_query().trim().to_lowercase();
     let playlists = library
         .ordered()
@@ -327,6 +329,22 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                             == Some(selected_track_id.as_str())
                     })
                 });
+            window.set_selected_track_downloadable(
+                selected_track
+                    .and_then(|track| track.get("source"))
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|source| matches!(source, "vk" | "yandex")),
+            );
+            window.set_selected_track_is_offline(
+                selected_track
+                    .and_then(|track| track.get("source"))
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|source| matches!(source, "vk" | "yandex"))
+                    && selected_track
+                        .and_then(|track| track.get("localPath"))
+                        .and_then(serde_json::Value::as_str)
+                        .is_some_and(|path| Path::new(path).is_file()),
+            );
             window.set_selected_track_has_custom_cover(
                 selected_track
                     .and_then(|track| track.get("customCoverPath"))
@@ -3203,6 +3221,18 @@ fn run_app() -> anyhow::Result<()> {
                         .and_then(serde_json::Value::as_str)
                         .unwrap_or("")
                         .into(),
+                );
+                let provider_downloadable = matches!(
+                    track.get("source").and_then(serde_json::Value::as_str),
+                    Some("vk" | "yandex")
+                );
+                window.set_selected_track_downloadable(provider_downloadable);
+                window.set_selected_track_is_offline(
+                    provider_downloadable
+                        && track
+                            .get("localPath")
+                            .and_then(serde_json::Value::as_str)
+                            .is_some_and(|path| Path::new(path).is_file()),
                 );
                 window.set_selected_track_has_custom_cover(
                     track
