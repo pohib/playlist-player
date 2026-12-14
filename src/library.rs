@@ -1137,7 +1137,7 @@ fn matcher_fold(value: &str) -> String {
         .collect()
 }
 
-fn matcher_relaxed_title(value: &str) -> String {
+fn matcher_edition_title(value: &str) -> String {
     let mut cleaned = String::with_capacity(value.len());
     let mut depth = 0usize;
     for character in value.chars() {
@@ -1148,10 +1148,13 @@ fn matcher_relaxed_title(value: &str) -> String {
             _ => {}
         }
     }
+    matcher_fold(&cleaned)
+}
 
-    // Treat featured-artist suffixes as non-identifying title metadata.
-    // Token-based matching avoids byte-offset slicing around UTF-8 titles.
-    let main_title = cleaned
+fn matcher_relaxed_title(value: &str) -> String {
+    // This broader fallback removes featured-artist suffixes only after the
+    // edition-normalized exact title tier has been exhausted.
+    let main_title = value
         .split_whitespace()
         .take_while(|token| {
             let marker = token.trim_matches(|character: char| !character.is_alphanumeric());
@@ -1194,6 +1197,24 @@ fn unique_local_match<'a>(
     if strict.len() > 1 {
         return None;
     }
+    // Prefer equivalent edition suffixes (for example "(Remastered)" and
+    // "[Remastered]") over broad featured-artist title matching. This avoids
+    // treating a different track with the same base title as an ambiguity.
+    let edition_title = matcher_edition_title(title);
+    let edition_matches = candidates
+        .iter()
+        .filter(|candidate| {
+            matcher_edition_title(&candidate.title) == edition_title
+                && matcher_duration_close(duration, candidate.duration)
+        })
+        .collect::<Vec<_>>();
+    if edition_matches.len() == 1 {
+        return edition_matches.first().copied();
+    }
+    if !edition_matches.is_empty() {
+        return None;
+    }
+
     let relaxed_title = matcher_relaxed_title(title);
     let relaxed = candidates
         .iter()
