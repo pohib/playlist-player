@@ -857,9 +857,7 @@ impl Library {
                 continue;
             }
             if let Some(mut old) = existing_by_key.remove(&key) {
-                if let (Some(old_map), Some(new_map)) =
-                    (old.as_object_mut(), remote.as_object())
-                {
+                if let (Some(old_map), Some(new_map)) = (old.as_object_mut(), remote.as_object()) {
                     for (field, value) in new_map {
                         if field != "id" {
                             old_map.insert(field.clone(), value.clone());
