@@ -2228,6 +2228,57 @@ fn run_app() -> anyhow::Result<()> {
                     }
                 }
             }
+            while let Ok(event) = playlist_sync_rx.try_recv() {
+                match event {
+                    PlaylistSyncEvent::Loaded { playlist_id, tracks } => {
+                        let report = {
+                            let mut library = import_library.borrow_mut();
+                            let remove_missing = library
+                                .all()
+                                .iter()
+                                .find(|playlist| {
+                                    playlist.get("id").and_then(serde_json::Value::as_str)
+                                        == Some(playlist_id.as_str())
+                                })
+                                .and_then(|playlist| playlist.get("removeMissingOnSync"))
+                                .and_then(serde_json::Value::as_bool)
+                                .unwrap_or(false);
+                            let report = library.sync_provider_tracks(
+                                &playlist_id,
+                                tracks,
+                                remove_missing,
+                                false,
+                            );
+                            persist(&library, &import_data_dir);
+                            report
+                        };
+                        if let Some(window) = import_window.upgrade() {
+                            refresh_window(
+                                &window,
+                                &import_library.borrow(),
+                                Some(&playlist_id),
+                            );
+                            window.set_library_status(
+                                format!(
+                                    "Плейлист обновлён · добавлено: {} · удалено: {}",
+                                    report.added, report.removed
+                                )
+                                .into(),
+                            );
+                        }
+                        syncing_playlists_for_timer.borrow_mut().remove(&playlist_id);
+                    }
+                    PlaylistSyncEvent::Failed { playlist_id, error } => {
+                        syncing_playlists_for_timer.borrow_mut().remove(&playlist_id);
+                        if let Some(window) = import_window.upgrade() {
+                            window.set_library_status(
+                                format!("Не удалось обновить плейлист: {error}").into(),
+                            );
+                        }
+                    }
+                }
+            }
+
             if let Ok(result) = provider_rx.try_recv() {
                 *import_busy_for_timer.borrow_mut() = false;
                 match result {
