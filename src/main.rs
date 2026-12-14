@@ -641,6 +641,31 @@ fn native_window_handle(window: &AppWindow) -> Option<*mut std::ffi::c_void> {
     }
 }
 
+fn yandex_client_for_playlist() -> anyhow::Result<providers::yandex::YandexClient> {
+    let Some(mut tokens) = credential_store::load_yandex_tokens()? else {
+        return providers::yandex::YandexClient::new("");
+    };
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    if tokens.expires_at.is_none_or(|expires| expires <= now + 90) {
+        if let Some(refresh_token) = tokens.refresh_token.clone() {
+            let (access, refresh, expires_in) =
+                YandexOAuth::new()?.refresh(&refresh_token)?;
+            tokens.access_token = access;
+            if let Some(refresh) = refresh {
+                tokens.refresh_token = Some(refresh);
+            }
+            tokens.expires_at = (expires_in > 0).then(|| now.saturating_add(expires_in));
+            credential_store::store_yandex_tokens(&tokens)?;
+        } else if tokens.expires_at.is_some_and(|expires| expires <= now) {
+            anyhow::bail!("Токен Яндекс Музыки истёк. Переподключите аккаунт.");
+        }
+    }
+    providers::yandex::YandexClient::new(tokens.access_token)
+}
+
 fn parse_playback_clock(value: &str) -> Option<Duration> {
     let (minutes, seconds) = value.trim().split_once(':')?;
     let minutes = minutes.parse::<u64>().ok()?;
@@ -3907,12 +3932,12 @@ fn run_app() -> anyhow::Result<()> {
                                 Some(&source_url),
                             ).map(|(_, tracks)| tracks),
                             providers::ProviderLink::YandexPlaylist { owner, kind } => {
-                                providers::yandex::YandexClient::new("")?
+                                yandex_client_for_playlist()?
                                     .fetch_playlist(&owner, kind)
                                     .map(|(_, tracks)| tracks)
                             }
                             providers::ProviderLink::YandexUuidPlaylist { uuid } => {
-                                providers::yandex::YandexClient::new("")?
+                                yandex_client_for_playlist()?
                                     .fetch_uuid_playlist(&uuid)
                                     .map(|(_, tracks)| tracks)
                             }
