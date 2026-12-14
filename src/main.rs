@@ -1400,6 +1400,44 @@ struct ManagedAssetCopyEvent {
     result: Result<Option<PathBuf>, String>,
 }
 
+struct ManagedAssetCopyJob {
+    playlist_id: String,
+    track_id: String,
+    source_path: PathBuf,
+}
+
+fn spawn_managed_asset_copies(
+    sender: &mpsc::Sender<ManagedAssetCopyEvent>,
+    root: PathBuf,
+    jobs: Vec<ManagedAssetCopyJob>,
+) -> anyhow::Result<()> {
+    if jobs.is_empty() {
+        return Ok(());
+    }
+    let sender = sender.clone();
+    std::thread::Builder::new()
+        .name("playlist-managed-asset-copy".into())
+        .spawn(move || {
+            for job in jobs {
+                let result = storage::copy_managed_file(
+                    &root,
+                    &job.source_path,
+                    &job.playlist_id,
+                    &job.track_id,
+                ).map_err(|error| format!("{error:#}"));
+                if sender.send(ManagedAssetCopyEvent {
+                    playlist_id: job.playlist_id,
+                    track_id: job.track_id,
+                    source_path: job.source_path,
+                    result,
+                }).is_err() {
+                    break;
+                }
+            }
+        })?;
+    Ok(())
+}
+
 fn spawn_managed_asset_copy(
     sender: &mpsc::Sender<ManagedAssetCopyEvent>,
     root: PathBuf,
@@ -1407,24 +1445,15 @@ fn spawn_managed_asset_copy(
     playlist_id: String,
     track_id: String,
 ) -> anyhow::Result<()> {
-    let sender = sender.clone();
-    std::thread::Builder::new()
-        .name("playlist-managed-asset-copy".into())
-        .spawn(move || {
-            let result = storage::copy_managed_file(
-                &root,
-                &source_path,
-                &playlist_id,
-                &track_id,
-            ).map_err(|error| format!("{error:#}"));
-            let _ = sender.send(ManagedAssetCopyEvent {
-                playlist_id,
-                track_id,
-                source_path,
-                result,
-            });
-        })?;
-    Ok(())
+    spawn_managed_asset_copies(
+        sender,
+        root,
+        vec![ManagedAssetCopyJob {
+            playlist_id,
+            track_id,
+            source_path,
+        }],
+    )
 }
 
 fn run_app() -> anyhow::Result<()> {
