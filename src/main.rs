@@ -1303,8 +1303,8 @@ fn run_app() -> anyhow::Result<()> {
                 .clamp(0, 2) as i32,
         );
         window.set_cover_animation(preferences["coverAnimation"].as_bool().unwrap_or(true));
-        window.set_spectrum_list(preferences["spectrumList"].as_bool().unwrap_or(true));
-        window.set_spectrum_mini(preferences["spectrumMini"].as_bool().unwrap_or(true));
+        window.set_spectrum_list(preferences["spectrumList"].as_bool().unwrap_or(false));
+        window.set_spectrum_mini(preferences["spectrumMini"].as_bool().unwrap_or(false));
         window.set_spectrum_full(preferences["spectrumFull"].as_bool().unwrap_or(true));
         window.set_spectrum_resolution(
             preferences["spectrumResolution"]
