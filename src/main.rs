@@ -2511,11 +2511,25 @@ fn run_app() -> anyhow::Result<()> {
                                 .and_then(|playlist| playlist.get("removeMissingOnSync"))
                                 .and_then(serde_json::Value::as_bool)
                                 .unwrap_or(false);
+                            let orphan_candidates = library
+                                .all()
+                                .iter()
+                                .find(|playlist| {
+                                    playlist.get("id").and_then(serde_json::Value::as_str)
+                                        == Some(playlist_id.as_str())
+                                })
+                                .map(playlist_asset_paths)
+                                .unwrap_or_default();
                             let report = library.sync_provider_tracks(
                                 &playlist_id,
                                 tracks,
                                 remove_missing,
                                 match_source_order,
+                            );
+                            cleanup_unreferenced_assets(
+                                &library,
+                                &import_data_dir,
+                                &orphan_candidates,
                             );
                             persist(&library, &import_data_dir);
                             report
