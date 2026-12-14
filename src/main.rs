@@ -14,7 +14,7 @@ use playlist_player_native::{
         self,
         yandex_oauth::{DevicePoll, YandexOAuth},
     },
-    storage, updater, AppWindow, PlaylistInfo, QueueItemInfo, RecentTrackInfo, SpotifyPlaylistInfo,
+    storage, updater, AppWindow, DownloadFailureInfo, PlaylistInfo, QueueItemInfo, RecentTrackInfo, SpotifyPlaylistInfo,
     TrackInfo, YandexPlaylistInfo,
 };
 use serde_json::json;
@@ -2379,6 +2379,20 @@ fn run_app() -> anyhow::Result<()> {
                             .count();
                         if window.get_selected_playlist_id().as_str() == playlist_id {
                             refresh_window(&window, &model, Some(&playlist_id));
+                        }
+                        let failed_items = report.failed.iter().filter_map(|failure| {
+                            let metadata = queue_track_metadata(&model, &playlist_id, &failure.track_id)?;
+                            Some(DownloadFailureInfo {
+                                track_id: failure.track_id.clone().into(),
+                                title: metadata.get("title").and_then(serde_json::Value::as_str)
+                                    .unwrap_or("Без названия").into(),
+                                artist: metadata.get("artist").and_then(serde_json::Value::as_str)
+                                    .unwrap_or("Неизвестный исполнитель").into(),
+                                message: failure.message.chars().take(240).collect::<String>().into(),
+                            })
+                        }).collect::<Vec<_>>();
+                        if window.get_selected_playlist_id().as_str() == playlist_id {
+                            window.set_failed_downloads(ModelRc::new(VecModel::from(failed_items)));
                         }
                         let failed = report.failed.len();
                         let first_error = report.failed.first().map(|failure| failure.message.as_str()).unwrap_or("");
