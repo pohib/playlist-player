@@ -2886,6 +2886,7 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_selected_track_cover(slint::Image::default());
                 window.set_selected_track_count(0);
                 window.set_track_selection_mode(false);
+                window.set_failed_downloads(ModelRc::new(VecModel::from(Vec::<DownloadFailureInfo>::new())));
                 window.set_is_playing(false);
                 window.set_playback_progress(0.0);
                 refresh_window(&window, &model, Some(id.as_str()));
@@ -4628,6 +4629,7 @@ fn run_app() -> anyhow::Result<()> {
             }
             let cancellation = playlist_player_native::download::DownloadCancellation::default();
             *cancellation_slot.borrow_mut() = Some(cancellation.clone());
+            window.set_failed_downloads(ModelRc::new(VecModel::from(Vec::<DownloadFailureInfo>::new())));
             window.set_playlist_download_in_progress(true);
             let initial_total = recovered + tracks.len();
             window.set_playlist_download_progress(if initial_total == 0 {
