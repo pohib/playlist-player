@@ -3141,13 +3141,50 @@ fn run_app() -> anyhow::Result<()> {
     {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
+        let download_root = data_dir.join("downloads");
         let weak = window.as_weak();
         window.on_duplicate_playlist(move |id| {
             let mut model = library.borrow_mut();
-            if model.duplicate_playlist(id.as_str()).is_some() {
+            let source_tracks = model.all().iter()
+                .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(id.as_str()))
+                .and_then(|playlist| playlist.get("tracks"))
+                .and_then(serde_json::Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            if let Some(new_playlist_id) = model.duplicate_playlist(id.as_str()) {
+                let destination_tracks = model.all().iter()
+                    .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(new_playlist_id.as_str()))
+                    .and_then(|playlist| playlist.get("tracks"))
+                    .and_then(serde_json::Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                for (source_track, destination_track) in source_tracks.iter().zip(destination_tracks.iter()) {
+                    let source_path = source_track.get("localPath")
+                        .and_then(serde_json::Value::as_str)
+                        .map(PathBuf::from)
+                        .filter(|path| storage::is_managed_file(&download_root, path));
+                    let (Some(source_path), Some(destination_track_id)) = (
+                        source_path,
+                        destination_track.get("id").and_then(serde_json::Value::as_str),
+                    ) else { continue };
+                    if let Ok(Some(destination_path)) = storage::copy_managed_file(
+                        &download_root,
+                        &source_path,
+                        &new_playlist_id,
+                        destination_track_id,
+                    ) {
+                        model.set_downloaded_path(
+                            &new_playlist_id,
+                            destination_track_id,
+                            &destination_path.to_string_lossy(),
+                            None,
+                        );
+                    }
+                }
                 persist(&model, &data_dir);
                 if let Some(window) = weak.upgrade() {
                     refresh_window(&window, &model, None);
+                    window.set_library_status("Плейлист продублирован вместе с офлайн-копиями".into());
                 }
             }
         });
