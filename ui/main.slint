@@ -1342,16 +1342,18 @@ VerticalLayout {
                     }
                     for band in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : Rectangle {
                         visible: root.eq_band_active[band];
-                        x: parent.width * root.eq_band_positions[band] - 14px;
+                        width: clamp(90px / root.eq_band_qs[band], 8px, 160px);
+                        x: parent.width * root.eq_band_positions[band] - self.width / 2;
                         y: parent.height * (0.53 - root.eq_band_gains[band] / root.eq_scale * 0.42) + 14px;
-                        width: 28px; height: 2px; background: root.theme_accent; opacity: 0.72;
+                        height: 2px; background: root.theme_accent; opacity: 0.72;
                     }
                     for band in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : TouchArea {
                         property <float> drag_q: 1.0;
                         visible: root.eq_band_active[band];
-                        x: parent.width * root.eq_band_positions[band] - 24px;
+                        width: clamp(90px / root.eq_band_qs[band], 48px, 176px);
+                        x: parent.width * root.eq_band_positions[band] - self.width / 2;
                         y: parent.height * (0.53 - root.eq_band_gains[band] / root.eq_scale * 0.42) + 7px;
-                        width: 48px; height: 18px;
+                        height: 18px;
                         mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.ew-resize;
                         pointer-event(event) => {
                             if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
