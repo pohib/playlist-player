@@ -1426,16 +1426,12 @@ fn spawn_managed_asset_copies(
                     &job.playlist_id,
                     &job.track_id,
                 ).map_err(|error| format!("{error:#}"));
-                let orphaned_copy = result.as_ref().ok().and_then(|path| path.clone());
                 if sender.send(ManagedAssetCopyEvent {
                     playlist_id: job.playlist_id,
                     track_id: job.track_id,
                     source_path: job.source_path.to_string_lossy().into_owned(),
                     result,
                 }).is_err() {
-                    if let Some(path) = orphaned_copy {
-                        let _ = storage::remove_managed_file(&root, &path);
-                    }
                     break;
                 }
             }
