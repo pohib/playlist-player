@@ -104,6 +104,42 @@ pub fn recover_download_path(
     Ok(None)
 }
 
+/// Remove only a finalized audio file inside the managed playlist cache.
+/// Paths outside the selected playlist directory and symlinks are rejected.
+pub fn remove_managed_download(
+    root: &Path,
+    playlist_id: &str,
+    track_id: &str,
+    local_path: &Path,
+) -> Result<bool> {
+    validate_component(playlist_id, "playlist")?;
+    validate_component(track_id, "track")?;
+    let playlist_directory = fs::canonicalize(root.join(playlist_id))
+        .context("managed playlist download directory does not exist")?;
+    let metadata = fs::symlink_metadata(local_path)
+        .with_context(|| format!("cannot inspect offline file {}", local_path.display()))?;
+    if !metadata.file_type().is_file() {
+        bail!("offline path is not a regular file");
+    }
+    let canonical = fs::canonicalize(local_path)
+        .with_context(|| format!("cannot resolve offline file {}", local_path.display()))?;
+    if !canonical.starts_with(&playlist_directory) {
+        bail!("offline file is outside the selected playlist cache");
+    }
+    let expected_prefix = format!("{track_id}.");
+    if !canonical
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with(&expected_prefix))
+    {
+        bail!("offline file name does not match the selected track");
+    }
+    fs::remove_file(&canonical)
+        .with_context(|| format!("cannot remove offline file {}", canonical.display()))?;
+    let _ = fs::remove_dir(&playlist_directory);
+    Ok(true)
+}
+
 pub fn http_client() -> Result<Client> {
     Ok(Client::builder()
         .connect_timeout(Duration::from_secs(15))
@@ -450,6 +486,23 @@ mod tests {
     }
 
     #[test]
+    #[test]
+    fn managed_download_removal_rejects_paths_outside_the_track_cache() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("downloads");
+        let playlist_dir = root.join("playlist-1");
+        fs::create_dir_all(&playlist_dir).unwrap();
+        let managed = playlist_dir.join("track-1.mp3");
+        fs::write(&managed, b"audio").unwrap();
+        let outside = directory.path().join("track-1.mp3");
+        fs::write(&outside, b"do not delete").unwrap();
+
+        assert!(remove_managed_download(&root, "playlist-1", "track-1", &outside).is_err());
+        assert!(outside.is_file());
+        assert!(remove_managed_download(&root, "playlist-1", "track-1", &managed).unwrap());
+        assert!(!managed.exists());
+    }
+
     fn rejects_path_traversal_and_unsafe_provider_urls() {
         assert!(validate_component("../outside", "track").is_err());
         assert!(validate_component("track/child", "track").is_err());
