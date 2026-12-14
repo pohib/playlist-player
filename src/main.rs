@@ -2465,11 +2465,6 @@ fn run_app() -> anyhow::Result<()> {
                         if updated {
                             changed = true;
                             selected_playlist_changed |= event.playlist_id == selected_playlist_id;
-                        } else {
-                            let _ = storage::remove_managed_file(
-                                &asset_copy_data_dir.join("downloads"),
-                                &destination_path,
-                            );
                         }
                     }
                     cleanup_unreferenced_assets(&model, &asset_copy_data_dir, &cleanup_paths);
