@@ -2407,6 +2407,7 @@ fn run_app() -> anyhow::Result<()> {
                         files,
                         tracks: Vec::new(),
                         suggested_title: title.clone(),
+                        source_url: None,
                     });
                     if let Some(window) = folder_window.upgrade() {
                         window.set_import_dialog_title("Импорт папки с музыкой".into());
@@ -2417,17 +2418,21 @@ fn run_app() -> anyhow::Result<()> {
                 }
                 return;
             }
-            let Ok((destination, new_title, tracks, errors)) = import_rx.try_recv() else {
+            let Ok((destination, new_title, tracks, errors, source_url)) = import_rx.try_recv() else {
                 return;
             };
             *import_busy_for_timer.borrow_mut() = false;
             let mut model = import_library.borrow_mut();
             let destination_id = if destination == "__new__" {
-                model.create_playlist(if new_title.trim().is_empty() {
+                let id = model.create_playlist(if new_title.trim().is_empty() {
                     "Импортированная музыка"
                 } else {
                     new_title.as_str()
-                })
+                });
+                if let Some(source_url) = source_url.as_deref() {
+                    model.set_source_url(&id, source_url);
+                }
+                id
             } else {
                 destination
             };
@@ -4538,6 +4543,7 @@ fn run_app() -> anyhow::Result<()> {
             let destination = destination.to_string();
             let provider_tracks = job.tracks;
             let files = job.files;
+            let source_url = job.source_url;
             let new_title = if new_title.trim().is_empty() {
                 job.suggested_title
             } else {
@@ -4550,7 +4556,7 @@ fn run_app() -> anyhow::Result<()> {
                 .spawn(move || {
                     let (mut tracks, errors) = import_audio_paths(&files, &covers_dir);
                     tracks.extend(provider_tracks);
-                    if tx.send((destination, new_title, tracks, errors)).is_err() {
+                    if tx.send((destination, new_title, tracks, errors, source_url)).is_err() {
                         tracing::debug!("import result receiver was dropped");
                     }
                 });
