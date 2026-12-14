@@ -4459,6 +4459,7 @@ fn run_app() -> anyhow::Result<()> {
     {
         let tx = provider_tx.clone();
         let busy = Rc::clone(&import_busy);
+        let import_source = Rc::clone(&provider_import_source);
         let weak = window.as_weak();
         window.on_yandex_import_playlist(move |playlist_id| {
             if *busy.borrow() {
@@ -4474,6 +4475,9 @@ fn run_app() -> anyhow::Result<()> {
             let Ok(kind) = kind.parse::<u64>() else {
                 return;
             };
+            *import_source.borrow_mut() = Some(format!(
+                "https://music.yandex.ru/users/{owner}/playlists/{kind}"
+            ));
             *busy.borrow_mut() = true;
             if let Some(window) = weak.upgrade() {
                 window.set_library_status("Загружаем выбранный плейлист Яндекс Музыки…".into());
@@ -4517,6 +4521,7 @@ fn run_app() -> anyhow::Result<()> {
                 });
             if let Err(error) = spawn_result {
                 *busy.borrow_mut() = false;
+                import_source.borrow_mut().take();
                 if let Some(window) = weak.upgrade() {
                     window.set_library_status(
                         format!("Не удалось запустить импорт плейлиста: {error}").into(),
