@@ -3941,7 +3941,7 @@ fn run_app() -> anyhow::Result<()> {
     }
     {
         let library = Rc::clone(&library);
-        let download_root = download_root.clone();
+        let download_root = data_dir.join("downloads");
         let cancellation = Rc::clone(&manual_download_cancellation);
         let tx = provider_media_tx.clone();
         let weak = window.as_weak();
@@ -4041,7 +4041,7 @@ fn run_app() -> anyhow::Result<()> {
     {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
-        let download_root = download_root.clone();
+        let download_root = data_dir.join("downloads");
         let weak = window.as_weak();
         window.on_remove_selected_track_download(move || {
             let Some(window) = weak.upgrade() else {
