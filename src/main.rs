@@ -1537,6 +1537,10 @@ fn run_app() -> anyhow::Result<()> {
         window.set_spectrum_list(preferences["spectrumList"].as_bool().unwrap_or(false));
         window.set_spectrum_mini(preferences["spectrumMini"].as_bool().unwrap_or(false));
         window.set_spectrum_full(preferences["spectrumFull"].as_bool().unwrap_or(true));
+        window.set_spectrum_compare(preferences["spectrumCompare"].as_bool().unwrap_or(false));
+        window.set_spectrum_full_range_db(preferences["spectrumFullRangeDb"].as_i64().unwrap_or(96).clamp(60, 120) as i32);
+        window.set_spectrum_list_range_db(preferences["spectrumListRangeDb"].as_i64().unwrap_or(96).clamp(60, 120) as i32);
+        window.set_spectrum_mini_range_db(preferences["spectrumMiniRangeDb"].as_i64().unwrap_or(96).clamp(60, 120) as i32);
         window.set_spectrum_resolution(
             preferences["spectrumResolution"]
                 .as_i64()
@@ -2084,6 +2088,10 @@ fn run_app() -> anyhow::Result<()> {
                 "spectrumList": window.get_spectrum_list(),
                 "spectrumMini": window.get_spectrum_mini(),
                 "spectrumFull": window.get_spectrum_full(),
+                "spectrumCompare": window.get_spectrum_compare(),
+                "spectrumFullRangeDb": window.get_spectrum_full_range_db(),
+                "spectrumListRangeDb": window.get_spectrum_list_range_db(),
+                "spectrumMiniRangeDb": window.get_spectrum_mini_range_db(),
                 "spectrumResolution": window.get_spectrum_resolution(),
                 "spectrumSmoothing": window.get_spectrum_smoothing(),
                 "spectrumPeakFall": window.get_spectrum_peak_fall(),
