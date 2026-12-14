@@ -3680,7 +3680,7 @@ fn run_app() -> anyhow::Result<()> {
                     }
                 }
             }
-            let Some(playlist_id) = model.create_playlist_from_tracks(title.as_str(), tracks) else {
+            let Some(_playlist_id) = model.create_playlist_from_tracks(title.as_str(), tracks) else {
                 window.set_library_status(
                     "Не удалось сохранить очередь: нет доступных треков или не задано название".into(),
                 );
@@ -3734,7 +3734,6 @@ fn run_app() -> anyhow::Result<()> {
             }
             window.set_library_status(format!("Очередь сохранена как «{}»", title.trim()).into());
             drop(model);
-            let _ = playlist_id;
         });
     }
 
@@ -4241,8 +4240,8 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_vk_link_dialog_open(false);
                 return;
             }
-            let parsed = match providers::ProviderLink::parse(&link) {
-                Ok(providers::ProviderLink::VkTrack { .. }) => true,
+            match providers::ProviderLink::parse(&link) {
+                Ok(providers::ProviderLink::VkTrack { .. }) => {}
                 Ok(_) => {
                     window.set_library_status("Нужна ссылка на отдельный аудиотрек VK".into());
                     return;
@@ -4251,8 +4250,7 @@ fn run_app() -> anyhow::Result<()> {
                     window.set_library_status(error.into());
                     return;
                 }
-            };
-            if !parsed { return; }
+            }
             window.set_vk_link_dialog_open(false);
             window.set_library_status("Получаем метаданные трека VK…".into());
             let tx = tx.clone();
