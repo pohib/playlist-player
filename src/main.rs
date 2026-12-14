@@ -1385,6 +1385,7 @@ fn run_app() -> anyhow::Result<()> {
 
     let playback_queue = Rc::new(RefCell::new(PlaybackQueue::default()));
     let selected_track_ids = Rc::new(RefCell::new(Vec::<String>::new()));
+    let failed_download_retry_ids = Rc::new(RefCell::new(None::<std::collections::HashSet<String>>));
     let eq_band_clipboard = Rc::new(RefCell::new(None::<EqBand>));
     let sleep_timer = Rc::new(RefCell::new(SleepTimer::default()));
     let audio_player = match AudioPlayer::new() {
@@ -4769,10 +4770,12 @@ fn run_app() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let cancellation_slot = Rc::clone(&playlist_download_cancellation);
         let tx = provider_media_tx.clone();
+        let retry_ids = Rc::clone(&failed_download_retry_ids);
         let download_data_dir = data_dir.clone();
         let root = download_data_dir.join("downloads");
         let weak = window.as_weak();
         window.on_download_playlist(move || {
+            let requested_retry = retry_ids.borrow_mut().take();
             if cancellation_slot.borrow().is_some() {
                 return;
             }
@@ -4851,6 +4854,14 @@ fn run_app() -> anyhow::Result<()> {
                     persist(&model, &download_data_dir);
                 }
                 pending
+            };
+            let tracks = if let Some(requested) = requested_retry {
+                tracks.into_iter().filter(|track| {
+                    track.get("id").and_then(serde_json::Value::as_str)
+                        .is_some_and(|id| requested.contains(id))
+                }).collect::<Vec<_>>()
+            } else {
+                tracks
             };
             if tracks.is_empty() {
                 let status = if recovered > 0 {
@@ -4944,6 +4955,17 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_playlist_download_in_progress(false);
                 window.set_library_status(format!("Не удалось запустить загрузку: {error}").into());
             }
+        });
+    }
+    {
+        let retry_ids = Rc::clone(&failed_download_retry_ids);
+        let weak = window.as_weak();
+        window.on_retry_failed_download(move |track_id| {
+            let Some(window) = weak.upgrade() else { return };
+            let track_id = track_id.to_string();
+            if track_id.is_empty() { return; }
+            *retry_ids.borrow_mut() = Some(std::collections::HashSet::from([track_id]));
+            window.invoke_download_playlist();
         });
     }
     {
