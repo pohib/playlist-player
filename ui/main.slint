@@ -272,6 +272,7 @@ export component AppWindow inherits Window {
     callback back_to_library();
     callback create_playlist(string);
     callback rename_playlist(string, string);
+    callback sync_playlist(string);
     callback delete_playlist(string);
     callback toggle_pin(string);
     callback move_playlist(string, int);
@@ -803,6 +804,10 @@ export component AppWindow inherits Window {
                                     if root.playlist_download_in_progress : GlassButton {
                                         accent: root.theme_accent; label: "Отменить загрузку"; danger: true; quiet: true;
                                         clicked => { root.cancel_playlist_download(); }
+                                    }
+                                    if root.selected_playlist_syncable : GlassButton {
+                                        accent: root.theme_accent; label: "Обновить"; icon_image: @image-url("icons/refresh.svg"); quiet: true;
+                                        clicked => { root.sync_playlist(root.selected_playlist_id); }
                                     }
                                     if !root.playlist_download_in_progress : GlassButton {
                                         accent: root.theme_accent; label: "Скачать офлайн"; icon_image: @image-url("icons/down.svg"); quiet: true;
