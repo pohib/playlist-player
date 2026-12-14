@@ -55,10 +55,10 @@ unsafe extern "system" fn drop_subclass_proc(
 ) -> LRESULT {
     if message == WM_DROPFILES {
         let handle = wparam as HDROP;
-        let count = DragQueryFileW(handle, u32::MAX, std::ptr::null_mut(), 0);
+        let count = unsafe { DragQueryFileW(handle, u32::MAX, std::ptr::null_mut(), 0) };
         let mut paths = Vec::with_capacity(count as usize);
         for index in 0..count {
-            let length = DragQueryFileW(handle, index, std::ptr::null_mut(), 0);
+            let length = unsafe { DragQueryFileW(handle, index, std::ptr::null_mut(), 0) };
             if length == 0 {
                 continue;
             }
@@ -71,9 +71,9 @@ unsafe extern "system" fn drop_subclass_proc(
                 )));
             }
         }
-        DragFinish(handle);
+        unsafe { DragFinish(handle) };
         if !paths.is_empty() && reference_data != 0 {
-            let state = &*(reference_data as *const DropState);
+            let state = unsafe { &*(reference_data as *const DropState) };
             let _ = state.sender.send(paths);
         }
         return 0;
@@ -89,5 +89,5 @@ unsafe extern "system" fn drop_subclass_proc(
         return result;
     }
 
-    DefSubclassProc(hwnd, message, wparam, lparam)
+    unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
 }
