@@ -1,5 +1,8 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
+#[cfg(windows)]
+mod file_drop;
+
 use anyhow::Context;
 use playlist_player_native::{
     credential_store::{self, YandexTokens},
@@ -1845,6 +1848,7 @@ fn run_app() -> anyhow::Result<()> {
     let (import_tx, import_rx) =
         mpsc::channel::<(String, String, Vec<serde_json::Value>, Vec<String>)>();
     let (folder_tx, folder_rx) = mpsc::channel::<(Vec<PathBuf>, String, Vec<String>)>();
+    let (dropped_files_tx, dropped_files_rx) = mpsc::channel::<Vec<PathBuf>>();
     let (provider_tx, provider_rx) =
         mpsc::channel::<Result<(String, Vec<serde_json::Value>), String>>();
     let (yandex_auth_tx, yandex_auth_rx) = mpsc::channel::<YandexAuthEvent>();
@@ -1877,11 +1881,32 @@ fn run_app() -> anyhow::Result<()> {
     let playlist_download_cancellation_for_timer = Rc::clone(&playlist_download_cancellation);
     let spotify_playlists_state_for_timer = Rc::clone(&spotify_playlists_state);
     let spotify_selected_ids_for_timer = Rc::clone(&spotify_selected_ids);
+    let drop_sender = dropped_files_tx.clone();
+    let folder_sender_for_drop = folder_tx.clone();
+    let mut drop_listener_installed = false;
     let import_result_timer = slint::Timer::default();
     import_result_timer.start(
         slint::TimerMode::Repeated,
         Duration::from_millis(100),
         move || {
+            #[cfg(windows)]
+            if !drop_listener_installed {
+                if let Some(window) = import_window.upgrade() {
+                    if let Some(hwnd) = native_window_handle(&window) {
+                        match file_drop::install(hwnd, drop_sender.clone()) {
+                            Ok(()) => {
+                                drop_listener_installed = true;
+                                tracing::info!("Windows Explorer file-drop integration enabled");
+                            }
+                            Err(error) => {
+                                drop_listener_installed = true;
+                                tracing::warn!(%error, "could not enable Windows Explorer file drops");
+                            }
+                        }
+                    }
+                }
+            }
+
             while let Ok(event) = provider_media_rx.try_recv() {
                 let Some(window) = import_window.upgrade() else { continue };
                 match event {
@@ -2195,6 +2220,58 @@ fn run_app() -> anyhow::Result<()> {
                 }
                 return;
             }
+            if let Ok(paths) = dropped_files_rx.try_recv() {
+                let Some(window) = import_window.upgrade() else {
+                    return;
+                };
+                if *import_busy_for_timer.borrow() || window.get_import_dialog_open() {
+                    window.set_library_status(
+                        "Дождитесь завершения текущего импорта перед добавлением файлов".into(),
+                    );
+                    return;
+                }
+                *import_busy_for_timer.borrow_mut() = true;
+                window.set_library_status("Обрабатываем перетащенные файлы и папки…".into());
+                let tx = folder_sender_for_drop.clone();
+                let spawn_result = std::thread::Builder::new()
+                    .name("playlist-file-drop-import".to_owned())
+                    .spawn(move || {
+                        let mut files = Vec::new();
+                        let mut errors = Vec::new();
+                        let mut title = "Перетащенная музыка".to_owned();
+                        let single_directory = (paths.len() == 1)
+                            .then(|| paths[0].is_dir())
+                            .unwrap_or(false);
+                        for path in paths {
+                            if path.is_dir() {
+                                if single_directory {
+                                    if let Some(name) = path.file_name().and_then(|value| value.to_str()) {
+                                        title = name.to_owned();
+                                    }
+                                }
+                                match playlist_player_native::media::scan_folder(&path) {
+                                    Ok(groups) => {
+                                        files.extend(groups.into_iter().flat_map(|group| group.files));
+                                    }
+                                    Err(error) => errors.push(format!("{}: {error:#}", path.display())),
+                                }
+                            } else if playlist_player_native::media::is_audio_file(&path) {
+                                files.push(path);
+                            }
+                        }
+                        files.sort();
+                        files.dedup();
+                        let _ = tx.send((files, title, errors));
+                    });
+                if let Err(error) = spawn_result {
+                    *import_busy_for_timer.borrow_mut() = false;
+                    window.set_library_status(
+                        format!("Не удалось обработать перетащенные файлы: {error}").into(),
+                    );
+                }
+                return;
+            }
+
             if let Ok((files, title, errors)) = folder_rx.try_recv() {
                 *import_busy_for_timer.borrow_mut() = false;
                 if !errors.is_empty() {
