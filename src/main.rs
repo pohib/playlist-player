@@ -2681,7 +2681,8 @@ fn run_app() -> anyhow::Result<()> {
             let selected_destination = if tracks.is_empty() {
                 None
             } else {
-                let id = if destination == "__new__" {
+                let created_new = destination == "__new__";
+                let id = if created_new {
                     let id = model.create_playlist(if new_title.trim().is_empty() {
                         "Импортированная музыка"
                     } else {
@@ -2696,7 +2697,11 @@ fn run_app() -> anyhow::Result<()> {
                 };
                 let added_local = model.add_local_tracks(&id, tracks.clone());
                 let added_provider = model.add_provider_tracks(&id, tracks);
-                added += added_local + added_provider;
+                let destination_added = added_local + added_provider;
+                added += destination_added;
+                if created_new && destination_added > 0 {
+                    created_playlists += 1;
+                }
                 Some(id)
             };
             if added > 0 {
@@ -5384,10 +5389,6 @@ fn run_app() -> anyhow::Result<()> {
                 return;
             };
             *busy.borrow_mut() = true;
-            if let Some(window) = weak.upgrade() {
-                window
-                    .set_library_status(format!("Обрабатываем {} файлов…", job.files.len()).into());
-            }
             let tx = tx.clone();
             let destination = destination.to_string();
             let provider_tracks = job.tracks;
