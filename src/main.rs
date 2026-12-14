@@ -3050,6 +3050,7 @@ fn run_app() -> anyhow::Result<()> {
         let audio_player_for_selection = audio_player.clone();
         let media_tx = provider_media_tx.clone();
         let single_cancellation = Rc::clone(&single_download_cancellation);
+        let manual_cancellation_for_selection = Rc::clone(&manual_download_cancellation);
         let download_root = data_dir.join("downloads");
         let download_data_dir = data_dir.clone();
         let weak = window.as_weak();
@@ -3057,6 +3058,10 @@ fn run_app() -> anyhow::Result<()> {
             let Some(window) = weak.upgrade() else {
                 return;
             };
+            if let Some(previous) = manual_cancellation_for_selection.borrow_mut().take() {
+                previous.cancel();
+            }
+            window.set_selected_track_download_in_progress(false);
             if let Some(previous) = single_cancellation.borrow_mut().take() {
                 previous.cancel();
             }
@@ -3562,7 +3567,9 @@ fn run_app() -> anyhow::Result<()> {
             if !model.clear_downloaded_path(&playlist_id, &track_id) {
                 return;
             }
-            if !model.local_path_is_referenced(&local_path) {
+            if !model.local_path_is_referenced(&local_path)
+                && Path::new(&local_path).exists()
+            {
                 if let Err(error) = playlist_player_native::download::remove_managed_download(
                     &download_root,
                     &playlist_id,
