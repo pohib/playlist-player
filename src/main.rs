@@ -2322,6 +2322,29 @@ fn run_app() -> anyhow::Result<()> {
             while let Ok(event) = provider_media_rx.try_recv() {
                 let Some(window) = import_window.upgrade() else { continue };
                 match event {
+                    ProviderMediaEvent::VkTrackImported { playlist_id, track_id, result } => {
+                        match result {
+                            Ok(remote_track) => {
+                                let mut model = import_library.borrow_mut();
+                                if model.link_vk_track(&playlist_id, &track_id, &remote_track) {
+                                    persist(&model, &import_data_dir);
+                                    let mut queue = provider_playback_queue.borrow_mut();
+                                    rebuild_playback_queue(&mut queue, &model, &playlist_id, Some(&track_id));
+                                    if window.get_selected_playlist_id().as_str() == playlist_id {
+                                        refresh_window(&window, &model, Some(&playlist_id));
+                                        window.set_selected_track_id(track_id.clone().into());
+                                        refresh_queue_view(&window, &model, &queue);
+                                    }
+                                    window.set_library_status("Звук VK привязан к треку".into());
+                                } else {
+                                    window.set_library_status("Не удалось привязать VK: трек удалён или ссылка не содержит audio ID".into());
+                                }
+                            }
+                            Err(error) => {
+                                window.set_library_status(format!("Не удалось привязать трек VK: {error}").into());
+                            }
+                        }
+                    }
                     ProviderMediaEvent::TrackDownloaded { playlist_id, track_id, result } => {
                         *manual_download_cancellation_for_timer.borrow_mut() = None;
                         let selected = window.get_selected_playlist_id().as_str() == playlist_id
