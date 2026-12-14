@@ -3183,11 +3183,10 @@ fn run_app() -> anyhow::Result<()> {
                         destination_track_id,
                     ) {
                         Ok(Some(destination_path)) => {
-                            model.set_downloaded_path(
+                            model.set_track_downloaded_path(
                                 &new_playlist_id,
                                 destination_track_id,
                                 &destination_path.to_string_lossy(),
-                                None,
                             );
                         }
                         Ok(None) | Err(_) => copy_warnings += 1,
@@ -3705,11 +3704,10 @@ fn run_app() -> anyhow::Result<()> {
                     &playlist_id,
                     destination_track_id,
                 ) {
-                    model.set_downloaded_path(
+                    model.set_track_downloaded_path(
                         &playlist_id,
                         destination_track_id,
                         &destination_path.to_string_lossy(),
-                        None,
                     );
                 }
             }
@@ -4372,11 +4370,10 @@ fn run_app() -> anyhow::Result<()> {
                             &new_id,
                         ) {
                             Ok(Some(destination_path)) => {
-                                model.set_downloaded_path(
+                                model.set_track_downloaded_path(
                                     &destination_playlist_id,
                                     &new_id,
                                     &destination_path.to_string_lossy(),
-                                    None,
                                 );
                             }
                             Ok(None) | Err(_) => copy_warnings += 1,
@@ -4944,11 +4941,10 @@ fn run_app() -> anyhow::Result<()> {
                             FAVORITES_ID,
                             favorite_track_id,
                         ) {
-                            model.set_downloaded_path(
+                            model.set_track_downloaded_path(
                                 FAVORITES_ID,
                                 favorite_track_id,
                                 &destination_path.to_string_lossy(),
-                                None,
                             );
                         }
                     }
