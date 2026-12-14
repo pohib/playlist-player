@@ -3483,6 +3483,29 @@ fn run_app() -> anyhow::Result<()> {
     {
         let library = Rc::clone(&library);
         let weak = window.as_weak();
+        window.on_auto_match_from_library(move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let mut model = library.borrow_mut();
+            let matched = model.auto_match_from_library(&playlist_id);
+            if matched > 0 {
+                persist(&model, &data_dir);
+                refresh_window(&window, &model, Some(&playlist_id));
+                window.set_library_status(
+                    format!("Автоматически восстановлено локальных треков: {matched}").into(),
+                );
+            } else {
+                window.set_library_status(
+                    "Однозначных совпадений в других плейлистах не найдено".into(),
+                );
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let weak = window.as_weak();
         window.on_open_selected_track_source(move || {
             let Some(window) = weak.upgrade() else {
                 return;
