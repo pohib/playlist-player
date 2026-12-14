@@ -405,7 +405,6 @@ impl SpotifyClient {
 
     pub fn account_playlists(&mut self) -> Result<Vec<SpotifyPlaylist>> {
         let items = self.pages("/me/playlists?limit=50")?;
-        let mut cover_index = 0usize;
         Ok(items
             .into_iter()
             .filter_map(|item| {
@@ -431,7 +430,6 @@ impl SpotifyClient {
                 let cover_path = cover_url
                     .as_deref()
                     .and_then(|url| self.cache_playlist_cover(url));
-                cover_index += 1;
                 Some(SpotifyPlaylist {
                     id,
                     title,
