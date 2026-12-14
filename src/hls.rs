@@ -970,7 +970,9 @@ mod tests {
     #[test]
     fn discontinuity_resets_transport_state_but_preserves_extracted_audio() {
         let mut demuxer = TsAudioDemuxer::default();
-        demuxer.output.extend_from_slice(b"audio-before-discontinuity");
+        demuxer
+            .output
+            .extend_from_slice(b"audio-before-discontinuity");
         demuxer.pmt_pid = Some(100);
         demuxer.audio_pid = Some(200);
         demuxer.audio_stream_type = 0x0f;
