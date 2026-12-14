@@ -367,8 +367,9 @@ impl Library {
         Some(new_id)
     }
 
-    /// Copy or move a track between playlists. Offline paths are shared safely;
-    /// cache removal checks all remaining library references before deleting files.
+    /// Copy or move track metadata between playlists. The application layer
+    /// relocates managed offline audio and updates the destination path; external
+    /// local files and shared artwork references remain untouched.
     pub fn transfer_track(
         &mut self,
         source_playlist_id: &str,
