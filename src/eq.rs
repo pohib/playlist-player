@@ -401,8 +401,13 @@ impl EqSettings {
             return 0.0;
         }
         let positive_boost = self.bands.iter()
-            .filter(|band| band.active && !band.bypassed)
-            .map(|band| band.gain_db.max(0.0))
+            .enumerate()
+            .filter(|(index, band)| {
+                band.active
+                    && !band.bypassed
+                    && self.solo_band.is_none_or(|solo| solo == *index)
+            })
+            .map(|(_, band)| band.gain_db.max(0.0))
             .sum::<f32>();
         -(positive_boost + self.output_gain_db.max(0.0)).clamp(0.0, 36.0)
     }
