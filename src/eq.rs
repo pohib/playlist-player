@@ -366,6 +366,32 @@ impl EqSettings {
         path
     }
 
+    /// Locate the strongest peak and deepest valley on the combined response.
+    /// The response path is sampled on the same logarithmic grid as the graph.
+    pub fn response_extrema(&self) -> ((f32, f32), (f32, f32)) {
+        const SCALE: f32 = 24.0;
+        const HEIGHT: f32 = 300.0;
+        let values = self.response_path(SCALE)
+            .split_whitespace()
+            .filter_map(|value| value.parse::<f32>().ok())
+            .collect::<Vec<_>>();
+        let mut peak = (0.0_f32, 20.0_f32);
+        let mut valley = (0.0_f32, 20.0_f32);
+        for (index, pair) in values.chunks_exact(2).take(192).enumerate() {
+            let x = pair[0].clamp(0.0, 1_000.0);
+            let y = pair[1].clamp(0.0, HEIGHT);
+            let frequency = 20.0 * 1_000.0_f32.powf(x / 1_000.0);
+            let gain_db = (HEIGHT * 0.5 - y) * SCALE / (HEIGHT * 0.43);
+            if index == 0 || gain_db > peak.0 {
+                peak = (gain_db, frequency);
+            }
+            if index == 0 || gain_db < valley.0 {
+                valley = (gain_db, frequency);
+            }
+        }
+        (peak, valley)
+    }
+
     /// Conservative preamp headroom recommendation. Positive active band gains
     /// are summed so overlapping boosts cannot clip even when their exact
     /// center frequencies coincide. This intentionally favors safety over
@@ -1444,6 +1470,22 @@ mod tests {
         let response = settings.band_response_path(2, 18.0);
         assert_ne!(response, "M 0 150 L 1000 150");
         assert!(response.contains("L "));
+    }
+
+    #[test]
+    fn response_extrema_are_finite_and_track_combined_boost_and_cut() {
+        let mut settings = EqSettings::default();
+        settings.bands[5].gain_db = 8.0;
+        settings.bands[5].frequency_hz = 500.0;
+        settings.bands[10].gain_db = -6.0;
+        settings.bands[10].frequency_hz = 4_000.0;
+        let ((peak_db, peak_hz), (valley_db, valley_hz)) = settings.response_extrema();
+        assert!(peak_db.is_finite() && peak_hz.is_finite());
+        assert!(valley_db.is_finite() && valley_hz.is_finite());
+        assert!(peak_db > 1.0);
+        assert!(valley_db < -1.0);
+        assert!((20.0..=20_000.0).contains(&peak_hz));
+        assert!((20.0..=20_000.0).contains(&valley_hz));
     }
 
     #[test]
