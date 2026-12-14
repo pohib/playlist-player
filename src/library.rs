@@ -363,6 +363,59 @@ impl Library {
     /// Attach an offline copy to a provider track. Kept as a dedicated API
     /// for download completion; relinking an existing file uses the broader
     /// propagation behavior below.
+    pub fn clear_downloaded_path(&mut self, playlist_id: &str, track_id: &str) -> bool {
+        let Some(index) = self.index(playlist_id) else {
+            return false;
+        };
+        let Some(track) = self.playlists[index]
+            .get_mut("tracks")
+            .and_then(Value::as_array_mut)
+            .and_then(|tracks| {
+                tracks.iter_mut().find(|track| {
+                    track.get("id").and_then(Value::as_str) == Some(track_id)
+                })
+            })
+        else {
+            return false;
+        };
+        if !matches!(
+            track.get("source").and_then(Value::as_str),
+            Some("vk" | "yandex")
+        ) {
+            return false;
+        }
+        let removed = track
+            .as_object_mut()
+            .is_some_and(|track| track.remove("localPath").is_some());
+        if let Some(track) = self.playlists[index]
+            .get_mut("tracks")
+            .and_then(Value::as_array_mut)
+            .and_then(|tracks| {
+                tracks.iter_mut().find(|track| {
+                    track.get("id").and_then(Value::as_str) == Some(track_id)
+                })
+            })
+            .and_then(Value::as_object_mut)
+        {
+            track.remove("coverPath");
+            track.remove("isOfflineDownload");
+        }
+        removed
+    }
+
+    pub fn local_path_is_referenced(&self, path: &str) -> bool {
+        self.playlists.iter().any(|playlist| {
+            playlist
+                .get("tracks")
+                .and_then(Value::as_array)
+                .is_some_and(|tracks| {
+                    tracks.iter().any(|track| {
+                        track.get("localPath").and_then(Value::as_str) == Some(path)
+                    })
+                })
+        })
+    }
+
     pub fn set_downloaded_path(
         &mut self,
         playlist_id: &str,
