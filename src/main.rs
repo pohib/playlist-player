@@ -1255,6 +1255,9 @@ fn eq_settings_from_external_json(value: &serde_json::Value) -> anyhow::Result<E
         Ok(value)
     };
     let mut settings = EqSettings::default();
+    for band in &mut settings.bands {
+        band.active = false;
+    }
     let mut previous_frequency = 0.0_f32;
     for index in 0..count {
         let frequency = number(freqs, index, "frequency")?;
