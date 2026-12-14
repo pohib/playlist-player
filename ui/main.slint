@@ -420,25 +420,59 @@ export component AppWindow inherits Window {
                     root.eq_open = false;
                 } else if (root.queue_open) {
                     root.queue_open = false;
+                } else if (root.playlist_manager_open) {
+                    root.playlist_manager_open = false;
                 } else if (root.full_player_open) {
                     root.full_player_open = false;
+                } else if (root.add_menu_open) {
+                    root.add_menu_open = false;
+                } else if (root.search_query != "") {
+                    root.search_query = "";
+                    search_input.focus();
                 } else if (root.selected_playlist_id != "") {
                     root.back_to_library();
                 }
                 accept
-            } else if (event.text == Key.Right) {
+            } else if (event.text == Key.Space
+                && !root.settings_open && !root.eq_open && !root.queue_open
+                && !root.playlist_manager_open && !root.full_player_open
+                && !root.import_dialog_open && !root.provider_link_dialog_open
+                && !root.track_transfer_open && !root.add_menu_open) {
+                root.toggle_playback();
+                accept
+            } else if (event.text == Key.Right
+                && !root.settings_open && !root.eq_open && !root.queue_open
+                && !root.playlist_manager_open && !root.full_player_open
+                && !root.import_dialog_open && !root.provider_link_dialog_open
+                && !root.track_transfer_open && !root.add_menu_open) {
                 root.keyboard_shortcut("right", event.modifiers.control, event.repeat);
                 accept
-            } else if (event.text == Key.Left) {
+            } else if (event.text == Key.Left
+                && !root.settings_open && !root.eq_open && !root.queue_open
+                && !root.playlist_manager_open && !root.full_player_open
+                && !root.import_dialog_open && !root.provider_link_dialog_open
+                && !root.track_transfer_open && !root.add_menu_open) {
                 root.keyboard_shortcut("left", event.modifiers.control, event.repeat);
                 accept
-            } else if (event.text == Key.Up) {
+            } else if (event.text == Key.Up
+                && !root.settings_open && !root.eq_open && !root.queue_open
+                && !root.playlist_manager_open && !root.full_player_open
+                && !root.import_dialog_open && !root.provider_link_dialog_open
+                && !root.track_transfer_open && !root.add_menu_open) {
                 root.keyboard_shortcut("up", false, event.repeat);
                 accept
-            } else if (event.text == Key.Down) {
+            } else if (event.text == Key.Down
+                && !root.settings_open && !root.eq_open && !root.queue_open
+                && !root.playlist_manager_open && !root.full_player_open
+                && !root.import_dialog_open && !root.provider_link_dialog_open
+                && !root.track_transfer_open && !root.add_menu_open) {
                 root.keyboard_shortcut("down", false, event.repeat);
                 accept
-            } else if (event.text == "m" || event.text == "M") {
+            } else if ((event.text == "m" || event.text == "M") && !event.modifiers.control
+                && !root.settings_open && !root.eq_open && !root.queue_open
+                && !root.playlist_manager_open && !root.full_player_open
+                && !root.import_dialog_open && !root.provider_link_dialog_open
+                && !root.track_transfer_open && !root.add_menu_open) {
                 root.keyboard_shortcut("mute", false, event.repeat);
                 accept
             } else {
