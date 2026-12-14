@@ -2410,16 +2410,17 @@ fn run_app() -> anyhow::Result<()> {
                 match event.result {
                     Ok(Some(destination_path)) => {
                         let mut model = asset_copy_library.borrow_mut();
-                        if model.set_track_downloaded_path(
+                        let updated = model.set_track_downloaded_path(
                             &event.playlist_id,
                             &event.track_id,
                             &destination_path.to_string_lossy(),
-                        ) {
-                            cleanup_unreferenced_assets(
-                                &model,
-                                &asset_copy_data_dir,
-                                std::slice::from_ref(&event.source_path),
-                            );
+                        );
+                        cleanup_unreferenced_assets(
+                            &model,
+                            &asset_copy_data_dir,
+                            std::slice::from_ref(&event.source_path),
+                        );
+                        if updated {
                             persist(&model, &asset_copy_data_dir);
                             if window.get_selected_playlist_id().as_str() == event.playlist_id {
                                 refresh_window(&window, &model, Some(&event.playlist_id));
