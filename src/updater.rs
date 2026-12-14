@@ -63,9 +63,11 @@ fn parse_release(document: &Value) -> Result<(String, String, String)> {
                 let name = asset.get("name").and_then(Value::as_str)?;
                 let url = asset.get("browser_download_url").and_then(Value::as_str)?;
                 let digest = asset.get("digest").and_then(Value::as_str)?;
+                let expected_asset_url_name = INSTALLER_ASSET.replace(' ', "%20");
                 (name == INSTALLER_ASSET
                     && url
                         .starts_with("https://github.com/pohib/playlist-player/releases/download/")
+                    && url.rsplit('/').next() == Some(expected_asset_url_name.as_str())
                     && digest.strip_prefix("sha256:").is_some_and(|value| {
                         value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
                     }))
@@ -248,7 +250,7 @@ mod tests {
         });
         let (page, installer, digest) = parse_release(&release).unwrap();
         assert!(page.ends_with("pc-rust-latest"));
-        assert!(installer.ends_with(INSTALLER_ASSET));
+        assert!(installer.ends_with("Playlist%20Player%20PC%20Rust%20Setup.exe"));
         assert_eq!(
             digest,
             "4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7"
