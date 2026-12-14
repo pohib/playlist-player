@@ -565,6 +565,35 @@ impl Library {
         self.relink_local_file(playlist_id, track_id, local_path, cover_path)
     }
 
+    /// Update one cloned playlist entry without propagating the new cache
+    /// location to other entries that still reference the original file.
+    pub fn set_track_downloaded_path(
+        &mut self,
+        playlist_id: &str,
+        track_id: &str,
+        local_path: &str,
+    ) -> bool {
+        if local_path.trim().is_empty() {
+            return false;
+        }
+        let Some(index) = self.index(playlist_id) else {
+            return false;
+        };
+        let Some(track) = self.playlists[index]
+            .get_mut("tracks")
+            .and_then(Value::as_array_mut)
+            .and_then(|tracks| tracks.iter_mut().find(|track| {
+                track.get("id").and_then(Value::as_str) == Some(track_id)
+            }))
+        else {
+            return false;
+        };
+        track["localPath"] = json!(local_path);
+        true
+    }
+
+
+
     /// Relink a local file and propagate the new path to every reference that
     /// pointed at the same old file. This keeps duplicated playlist entries in
     /// sync while preserving provider IDs and all unrelated metadata.
@@ -1768,6 +1797,19 @@ mod tests {
         assert!(lib.set_remove_missing_on_sync("p1", false));
         assert_eq!(lib.all()[0]["removeMissingOnSync"], false);
         assert!(!lib.set_remove_missing_on_sync("missing", true));
+    }
+
+    #[test]
+    fn cloned_track_path_update_does_not_rewrite_other_playlist_references() {
+        let old_path = "downloads/source/track.mp3";
+        let new_path = "downloads/destination/track.mp3";
+        let mut library = Library::new(vec![
+            json!({"id":"source","tracks":[{"id":"source-track","localPath":old_path}]}),
+            json!({"id":"destination","tracks":[{"id":"destination-track","localPath":old_path}]}),
+        ]);
+        assert!(library.set_track_downloaded_path("destination", "destination-track", new_path));
+        assert_eq!(library.all()[0]["tracks"][0]["localPath"], old_path);
+        assert_eq!(library.all()[1]["tracks"][0]["localPath"], new_path);
     }
 
     #[test]
