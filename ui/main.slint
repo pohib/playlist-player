@@ -270,6 +270,9 @@ export component AppWindow inherits Window {
     in-out property <bool> selected_playlist_syncable: false;
     in-out property <bool> selected_playlist_has_custom_cover: false;
     in-out property <bool> selected_track_has_custom_cover: false;
+    in-out property <bool> selected_track_downloadable: false;
+    in-out property <bool> selected_track_is_offline: false;
+    in-out property <bool> selected_track_download_in_progress: false;
 
     callback open_playlist(string);
     callback back_to_library();
@@ -280,6 +283,9 @@ export component AppWindow inherits Window {
     callback reset_playlist_cover();
     callback pick_track_cover();
     callback reset_track_cover();
+    callback download_selected_track();
+    callback cancel_selected_track_download();
+    callback remove_selected_track_download();
     callback delete_playlist(string);
     callback toggle_pin(string);
     callback move_playlist(string, int);
@@ -874,6 +880,18 @@ export component AppWindow inherits Window {
                                     label: "Найти файл";
                                     quiet: true;
                                     clicked => { root.relink_selected_track(); }
+                                }
+                                if root.selected_track_downloadable && !root.selected_track_is_offline && !root.selected_track_download_in_progress : GlassButton {
+                                    accent: root.theme_accent; label: "Скачать трек"; quiet: true;
+                                    clicked => { root.download_selected_track(); }
+                                }
+                                if root.selected_track_download_in_progress : GlassButton {
+                                    accent: root.theme_accent; label: "Отменить загрузку"; danger: true;
+                                    clicked => { root.cancel_selected_track_download(); }
+                                }
+                                if root.selected_track_is_offline : GlassButton {
+                                    accent: root.theme_accent; label: "Удалить офлайн"; danger: true;
+                                    clicked => { root.remove_selected_track_download(); }
                                 }
                                 GlassButton { accent: root.theme_accent; label: "Обложка"; quiet: true; clicked => { root.pick_track_cover(); } }
                                 if root.selected_track_has_custom_cover : GlassButton { accent: root.theme_accent; label: "Сбросить"; quiet: true; clicked => { root.reset_track_cover(); } }
