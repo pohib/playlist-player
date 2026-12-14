@@ -4211,7 +4211,13 @@ fn run_app() -> anyhow::Result<()> {
             let mut scan_errors = 0usize;
             for path in groups.into_iter().flat_map(|group| group.files) {
                 match playlist_player_native::media::read_metadata(&path, &covers_dir) {
-                    Ok(meta) => candidates.push((meta.title, meta.artist, meta.path, meta.cover_path)),
+                    Ok(meta) => candidates.push(playlist_player_native::library::LocalTrackCandidate {
+                        title: meta.title,
+                        artist: meta.artist,
+                        duration: meta.duration,
+                        path: meta.path,
+                        cover_path: meta.cover_path,
+                    }),
                     Err(error) => {
                         scan_errors += 1;
                         tracing::debug!(path = %path.display(), %error, "skipping unreadable recovery candidate");
