@@ -1501,6 +1501,9 @@ mod tests {
         settings.bands[3].gain_db = 6.0;
         settings.bands[4].gain_db = 4.0;
         assert_eq!(settings.recommended_headroom_db(), -10.0);
+        settings.solo_band = Some(3);
+        assert_eq!(settings.recommended_headroom_db(), -6.0);
+        settings.solo_band = None;
         settings.bands[4].bypassed = true;
         assert_eq!(settings.recommended_headroom_db(), -6.0);
         settings.enabled = false;
