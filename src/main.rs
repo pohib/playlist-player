@@ -3217,6 +3217,7 @@ fn run_app() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
         let download_root = data_dir.join("downloads");
+        let asset_copy_tx = asset_copy_tx.clone();
         let weak = window.as_weak();
         window.on_duplicate_playlist(move |id| {
             let mut model = library.borrow_mut();
@@ -3227,7 +3228,6 @@ fn run_app() -> anyhow::Result<()> {
                 .cloned()
                 .unwrap_or_default();
             if let Some(new_playlist_id) = model.duplicate_playlist(id.as_str()) {
-                let mut copy_warnings = 0usize;
                 let destination_tracks = model.all().iter()
                     .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(new_playlist_id.as_str()))
                     .and_then(|playlist| playlist.get("tracks"))
@@ -3243,30 +3243,20 @@ fn run_app() -> anyhow::Result<()> {
                         source_path,
                         destination_track.get("id").and_then(serde_json::Value::as_str),
                     ) else { continue };
-                    match storage::copy_managed_file(
-                        &download_root,
-                        &source_path,
-                        &new_playlist_id,
-                        destination_track_id,
+                    if let Err(error) = spawn_managed_asset_copy(
+                        &asset_copy_tx,
+                        download_root.clone(),
+                        source_path,
+                        new_playlist_id.clone(),
+                        destination_track_id.to_owned(),
                     ) {
-                        Ok(Some(destination_path)) => {
-                            model.set_track_downloaded_path(
-                                &new_playlist_id,
-                                destination_track_id,
-                                &destination_path.to_string_lossy(),
-                            );
-                        }
-                        Ok(None) | Err(_) => copy_warnings += 1,
+                        tracing::warn!(%error, "could not start duplicated playlist asset copy");
                     }
                 }
                 persist(&model, &data_dir);
                 if let Some(window) = weak.upgrade() {
                     refresh_window(&window, &model, None);
-                    window.set_library_status(if copy_warnings > 0 {
-                        format!("Плейлист продублирован; для {copy_warnings} офлайн-файлов не удалось создать копию, исходные ссылки сохранены")
-                    } else {
-                        "Плейлист продублирован вместе с офлайн-копиями".to_owned()
-                    }.into());
+                    window.set_library_status("Плейлист продублирован; офлайн-копии переносятся в фоне".into());
                 }
             }
         });
