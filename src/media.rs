@@ -375,7 +375,6 @@ mod tests {
     }
 
     #[test]
-    #[test]
     fn importing_a_cover_creates_the_cache_and_normalizes_the_image() {
         let directory = tempfile::tempdir().unwrap();
         let source = directory.path().join("cover.png");
@@ -389,6 +388,7 @@ mod tests {
         assert_eq!(image::ImageFormat::from_path(&path).unwrap(), image::ImageFormat::Png);
     }
 
+    #[test]
     fn embedded_artwork_cache_is_content_addressed_and_reused() {
         let directory = tempfile::tempdir().unwrap();
         let image = test_png();
