@@ -815,7 +815,7 @@ impl Library {
         playlist_id: &str,
         incoming: Vec<Value>,
         remove_missing: bool,
-        _preserve_manual: bool,
+        match_source_order: bool,
     ) -> SyncReport {
         let Some(index) = self.index(playlist_id) else {
             return SyncReport::default();
@@ -826,6 +826,7 @@ impl Library {
             .cloned()
             .unwrap_or_default();
 
+        let mut existing_order = Vec::new();
         let mut existing_by_key = HashMap::new();
         let mut manual = Vec::new();
         for track in existing {
@@ -835,18 +836,21 @@ impl Library {
                 || provider_key(&track) == "unknown";
             if is_manual {
                 // Local/manual additions are user-owned library data. A provider
-                // snapshot must never delete them, even when source-order mode is off.
+                // snapshot must never delete them.
                 manual.push(track);
                 continue;
             }
             let key = sync_provider_key(&track);
             if key != "unknown" {
+                if !existing_by_key.contains_key(&key) {
+                    existing_order.push(key.clone());
+                }
                 existing_by_key.insert(key, track);
             }
         }
 
         let mut report = SyncReport::default();
-        let mut reconciled = Vec::with_capacity(incoming.len() + manual.len());
+        let mut remote_order = Vec::with_capacity(incoming.len());
         let mut seen = std::collections::HashSet::new();
         for mut remote in incoming {
             if !remote.is_object() {
@@ -859,24 +863,81 @@ impl Library {
             if let Some(mut old) = existing_by_key.remove(&key) {
                 if let (Some(old_map), Some(new_map)) = (old.as_object_mut(), remote.as_object()) {
                     for (field, value) in new_map {
-                        if field != "id" {
+                        // Never let an incomplete provider response erase the
+                        // user's offline audio or custom artwork references.
+                        if field != "id"
+                            && !matches!(
+                                field.as_str(),
+                                "localPath" | "isOfflineDownload" | "coverPath" | "customCoverPath"
+                            )
+                            && !value.is_null()
+                        {
                             old_map.insert(field.clone(), value.clone());
                         }
                     }
                 }
-                reconciled.push(old);
+                remote_order.push((key, old));
             } else {
                 if remote.get("id").and_then(Value::as_str).is_none() {
                     remote["id"] = json!(Uuid::new_v4().to_string());
                 }
-                reconciled.push(remote);
+                remote_order.push((key, remote));
                 report.added += 1;
             }
         }
-        if !remove_missing {
-            reconciled.extend(existing_by_key.into_values());
+
+        let mut reconciled = Vec::with_capacity(remote_order.len() + existing_by_key.len() + manual.len());
+        if match_source_order {
+            reconciled.extend(remote_order.into_iter().map(|(_, track)| track));
+            if remove_missing {
+                report.removed = existing_by_key.len();
+            } else {
+                reconciled.extend(
+                    existing_order
+                        .into_iter()
+                        .filter_map(|key| existing_by_key.remove(&key)),
+                );
+            }
         } else {
-            report.removed = existing_by_key.len();
+            let mut leading = Vec::new();
+            let mut pending_after = HashMap::<String, Vec<Value>>::new();
+            let mut last_existing_key: Option<String> = None;
+            let mut updated_by_key = HashMap::new();
+            for (key, track) in remote_order {
+                if existing_order.iter().any(|existing_key| existing_key == &key) {
+                    last_existing_key = Some(key.clone());
+                    updated_by_key.insert(key, track);
+                } else if let Some(anchor) = last_existing_key.as_ref() {
+                    pending_after.entry(anchor.clone()).or_default().push(track);
+                } else {
+                    leading.push(track);
+                }
+            }
+            reconciled.extend(leading);
+            for key in existing_order {
+                if let Some(track) = updated_by_key.remove(&key) {
+                    reconciled.push(track);
+                    if let Some(inserted) = pending_after.remove(&key) {
+                        reconciled.extend(inserted);
+                    }
+                } else if let Some(track) = existing_by_key.remove(&key) {
+                    if !remove_missing {
+                        reconciled.push(track);
+                    } else {
+                        report.removed += 1;
+                    }
+                }
+            }
+            // Defensive fallback for provider records whose key was not present
+            // in the original sequence but could not be anchored above.
+            for inserted in pending_after.into_values() {
+                reconciled.extend(inserted);
+            }
+            if remove_missing {
+                report.removed += existing_by_key.len();
+            } else {
+                reconciled.extend(existing_by_key.into_values());
+            }
         }
         reconciled.extend(manual);
         self.playlists[index]["tracks"] = Value::Array(reconciled);
