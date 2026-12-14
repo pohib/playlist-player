@@ -1334,11 +1334,16 @@ fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
             .into(),
     );
     window.set_eq_phase_path(settings.phase_response_path().into());
+    let ((peak_db, peak_hz), (valley_db, valley_hz)) = settings.response_extrema();
     window.set_eq_diagnostic_text(
         format!(
-            "{} · Рекомендуемый запас: {:.1} dB",
+            "{} · Запас: {:.1} dB · Пик {:+.1} dB @ {:.0} Hz · Провал {:+.1} dB @ {:.0} Hz",
             settings.interaction_diagnostic(),
-            settings.recommended_headroom_db()
+            settings.recommended_headroom_db(),
+            peak_db,
+            peak_hz,
+            valley_db,
+            valley_hz,
         ).into(),
     );
     window.set_eq_enabled(settings.enabled);
