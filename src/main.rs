@@ -2440,11 +2440,15 @@ fn run_app() -> anyhow::Result<()> {
 
             let mut completed_asset_copies = Vec::new();
             let mut asset_copy_errors = Vec::new();
+            let mut failed_asset_sources = Vec::new();
             while let Ok(event) = asset_copy_rx.try_recv() {
                 match event.result {
                     Ok(Some(destination_path)) => completed_asset_copies.push((event, destination_path)),
                     Ok(None) => {}
-                    Err(error) => asset_copy_errors.push(error),
+                    Err(error) => {
+                        asset_copy_errors.push(error);
+                        failed_asset_sources.push(event.source_path);
+                    },
                 }
             }
             if !completed_asset_copies.is_empty() {
@@ -2487,6 +2491,13 @@ fn run_app() -> anyhow::Result<()> {
                         );
                     }
                 }
+            }
+            if !failed_asset_sources.is_empty() {
+                cleanup_unreferenced_assets(
+                    &asset_copy_library.borrow(),
+                    &asset_copy_data_dir,
+                    &failed_asset_sources,
+                );
             }
             if !asset_copy_errors.is_empty() {
                 if let Some(window) = import_window.upgrade() {
