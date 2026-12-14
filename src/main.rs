@@ -2689,14 +2689,16 @@ fn run_app() -> anyhow::Result<()> {
             let mut completed_asset_copies = Vec::new();
             let mut asset_copy_errors = Vec::new();
             let mut failed_asset_sources = Vec::new();
-            while let Ok(event) = asset_copy_rx.try_recv() {
-                match &event.result {
+            while let Ok(mut event) = asset_copy_rx.try_recv() {
+                // Move the result out before moving the event into the completion
+                // queue; borrowing event.result here would keep event borrowed.
+                match std::mem::replace(&mut event.result, Ok(None)) {
                     Ok(Some(destination_path)) => {
-                        completed_asset_copies.push((event, destination_path.clone()));
+                        completed_asset_copies.push((event, destination_path));
                     }
                     Ok(None) => {}
                     Err(error) => {
-                        asset_copy_errors.push(error.clone());
+                        asset_copy_errors.push(error);
                         failed_asset_sources.push(event.source_path.clone());
                     }
                 }
@@ -7011,8 +7013,9 @@ mod playback_queue_metadata_tests {
 #[cfg(test)]
 mod eq_preference_migration_tests {
     use super::{
-        eq_settings_from_preferences, eq_settings_to_preferences, eq_user_preset_names,
-        remove_eq_user_preset, upsert_eq_user_preset,
+        eq_settings_from_external_json, eq_settings_from_preferences, eq_settings_to_external_json,
+        eq_settings_to_preferences, eq_user_preset_names, remove_eq_user_preset,
+        upsert_eq_user_preset,
     };
     use playlist_player_native::eq::{EqBand, EqFilterType, EqSettings};
 
