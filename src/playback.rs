@@ -684,9 +684,18 @@ mod tests {
         let mut queue = PlaybackQueue::default();
         queue.replace(
             vec![
-                QueueTrack { id: "a".into(), path: "a.mp3".into() },
-                QueueTrack { id: "b".into(), path: "b.mp3".into() },
-                QueueTrack { id: "c".into(), path: "c.mp3".into() },
+                QueueTrack {
+                    id: "a".into(),
+                    path: "a.mp3".into(),
+                },
+                QueueTrack {
+                    id: "b".into(),
+                    path: "b.mp3".into(),
+                },
+                QueueTrack {
+                    id: "c".into(),
+                    path: "c.mp3".into(),
+                },
             ],
             Some("a"),
         );

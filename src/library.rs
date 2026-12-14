@@ -199,9 +199,9 @@ impl Library {
             .get_mut("tracks")
             .and_then(Value::as_array_mut)
             .and_then(|tracks| {
-                tracks.iter_mut().find(|track| {
-                    track.get("id").and_then(Value::as_str) == Some(track_id)
-                })
+                tracks
+                    .iter_mut()
+                    .find(|track| track.get("id").and_then(Value::as_str) == Some(track_id))
             })
         else {
             return false;
@@ -218,9 +218,9 @@ impl Library {
             .get_mut("tracks")
             .and_then(Value::as_array_mut)
             .and_then(|tracks| {
-                tracks.iter_mut().find(|track| {
-                    track.get("id").and_then(Value::as_str) == Some(track_id)
-                })
+                tracks
+                    .iter_mut()
+                    .find(|track| track.get("id").and_then(Value::as_str) == Some(track_id))
             })
         else {
             return false;
@@ -347,9 +347,9 @@ impl Library {
         let source_tracks = self.playlists[source_index]
             .get("tracks")
             .and_then(Value::as_array)?;
-        let track_index = source_tracks.iter().position(|track| {
-            track.get("id").and_then(Value::as_str) == Some(track_id)
-        })?;
+        let track_index = source_tracks
+            .iter()
+            .position(|track| track.get("id").and_then(Value::as_str) == Some(track_id))?;
         let mut track = source_tracks[track_index].clone();
         let key = provider_key(&track);
         let local_path = track
@@ -447,9 +447,9 @@ impl Library {
             .get_mut("tracks")
             .and_then(Value::as_array_mut)
             .and_then(|tracks| {
-                tracks.iter_mut().find(|track| {
-                    track.get("id").and_then(Value::as_str) == Some(track_id)
-                })
+                tracks
+                    .iter_mut()
+                    .find(|track| track.get("id").and_then(Value::as_str) == Some(track_id))
             })
         else {
             return false;
@@ -467,9 +467,9 @@ impl Library {
             .get_mut("tracks")
             .and_then(Value::as_array_mut)
             .and_then(|tracks| {
-                tracks.iter_mut().find(|track| {
-                    track.get("id").and_then(Value::as_str) == Some(track_id)
-                })
+                tracks
+                    .iter_mut()
+                    .find(|track| track.get("id").and_then(Value::as_str) == Some(track_id))
             })
             .and_then(Value::as_object_mut)
         {
@@ -491,9 +491,7 @@ impl Library {
                     tracks.iter().any(|track| {
                         ["localPath", "coverPath", "customCoverPath"]
                             .iter()
-                            .any(|field| {
-                                track.get(*field).and_then(Value::as_str) == Some(path)
-                            })
+                            .any(|field| track.get(*field).and_then(Value::as_str) == Some(path))
                     })
                 });
             playlist_cover || track_asset
@@ -506,9 +504,9 @@ impl Library {
                 .get("tracks")
                 .and_then(Value::as_array)
                 .is_some_and(|tracks| {
-                    tracks.iter().any(|track| {
-                        track.get("localPath").and_then(Value::as_str) == Some(path)
-                    })
+                    tracks
+                        .iter()
+                        .any(|track| track.get("localPath").and_then(Value::as_str) == Some(path))
                 })
         })
     }
@@ -546,9 +544,9 @@ impl Library {
             .get_mut("tracks")
             .and_then(Value::as_array_mut)
             .and_then(|tracks| {
-                tracks.iter_mut().find(|track| {
-                    track.get("id").and_then(Value::as_str) == Some(track_id)
-                })
+                tracks
+                    .iter_mut()
+                    .find(|track| track.get("id").and_then(Value::as_str) == Some(track_id))
             })
         else {
             return false;
@@ -924,8 +922,9 @@ impl Library {
                 else {
                     continue;
                 };
-                candidates_by_path.entry(PathBuf::from(path)).or_insert_with(|| {
-                    LocalTrackCandidate {
+                candidates_by_path
+                    .entry(PathBuf::from(path))
+                    .or_insert_with(|| LocalTrackCandidate {
                         title: text(track, "title").to_owned(),
                         artist: text(track, "artist").to_owned(),
                         duration: track.get("duration").and_then(Value::as_u64).unwrap_or(0),
@@ -935,8 +934,7 @@ impl Library {
                             .or_else(|| track.get("coverPath"))
                             .and_then(Value::as_str)
                             .map(str::to_owned),
-                    }
-                });
+                    });
             }
         }
         let candidates = candidates_by_path.into_values().collect::<Vec<_>>();
@@ -971,10 +969,7 @@ impl Library {
     /// Relink missing local references to files discovered in a selected folder.
     /// Strict metadata matches are preferred; relaxed title matches require a
     /// unique candidate within three seconds of the original duration.
-    pub fn relink_missing_local_files(
-        &mut self,
-        candidates: &[LocalTrackCandidate],
-    ) -> usize {
+    pub fn relink_missing_local_files(&mut self, candidates: &[LocalTrackCandidate]) -> usize {
         let mut unique_candidates = HashMap::<PathBuf, LocalTrackCandidate>::new();
         for candidate in candidates {
             unique_candidates
@@ -1342,10 +1337,7 @@ mod tests {
 
         assert_eq!(lib.relink_missing_local_files(&candidates), 1);
         let tracks = lib.all()[0]["tracks"].as_array().unwrap();
-        assert_eq!(
-            tracks[0]["localPath"],
-            recovered.to_string_lossy().as_ref()
-        );
+        assert_eq!(tracks[0]["localPath"], recovered.to_string_lossy().as_ref());
         assert_eq!(tracks[1]["localPath"], "missing-b.mp3");
     }
 
@@ -1413,13 +1405,19 @@ mod tests {
             vec![
                 json!({"source":"yandex","ymId":"1","title":"Updated title","artist":"Artist"}),
                 json!({"source":"yandex","ymId":"3","title":"New track","artist":"Artist"}),
-                json!({"source":"yandex","ymId":"2","title":"Second updated","artist":"Artist"})
+                json!({"source":"yandex","ymId":"2","title":"Second updated","artist":"Artist"}),
             ],
             false,
             true,
         );
 
-        assert_eq!(report, SyncReport { added: 1, removed: 0 });
+        assert_eq!(
+            report,
+            SyncReport {
+                added: 1,
+                removed: 0
+            }
+        );
         let tracks = lib.all()[0]["tracks"].as_array().unwrap();
         assert_eq!(tracks.len(), 4);
         assert_eq!(tracks[0]["id"], "local-a");
@@ -1452,7 +1450,13 @@ mod tests {
             false,
         );
 
-        assert_eq!(report, SyncReport { added: 0, removed: 1 });
+        assert_eq!(
+            report,
+            SyncReport {
+                added: 0,
+                removed: 1
+            }
+        );
         let tracks = lib.all()[0]["tracks"].as_array().unwrap();
         assert_eq!(tracks.len(), 2);
         assert_eq!(tracks[0]["id"], "keep");
@@ -1548,7 +1552,10 @@ mod tests {
         assert!(lib.set_playlist_cover("p1", "covers/playlist.png"));
         assert!(lib.set_track_cover("p1", "t1", "covers/track.png"));
         assert_eq!(lib.all()[0]["customCover"], "covers/playlist.png");
-        assert_eq!(lib.all()[0]["tracks"][0]["customCoverPath"], "covers/track.png");
+        assert_eq!(
+            lib.all()[0]["tracks"][0]["customCoverPath"],
+            "covers/track.png"
+        );
         assert!(lib.reset_playlist_cover("p1"));
         assert!(lib.reset_track_cover("p1", "t1"));
         assert!(lib.all()[0].get("customCover").is_none());

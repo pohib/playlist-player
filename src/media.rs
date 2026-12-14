@@ -389,7 +389,10 @@ mod tests {
         let path = PathBuf::from(imported);
         assert!(path.is_file());
         assert!(path.starts_with(&cache));
-        assert_eq!(image::ImageFormat::from_path(&path).unwrap(), image::ImageFormat::Png);
+        assert_eq!(
+            image::ImageFormat::from_path(&path).unwrap(),
+            image::ImageFormat::Png
+        );
     }
 
     #[test]

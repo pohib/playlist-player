@@ -43,7 +43,9 @@ pub fn remove_managed_file(root: &Path, path: &Path) -> Result<bool> {
     let metadata = match fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(error) => return Err(error).with_context(|| format!("cannot inspect {}", path.display())),
+        Err(error) => {
+            return Err(error).with_context(|| format!("cannot inspect {}", path.display()))
+        }
     };
     if !metadata.file_type().is_file() {
         return Ok(false);

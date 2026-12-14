@@ -4,18 +4,13 @@
 //! while this small Win32 adapter receives files dropped from Explorer.
 
 use anyhow::{bail, Result};
-use std::{
-    ffi::OsString,
-    os::windows::ffi::OsStringExt,
-    path::PathBuf,
-    sync::mpsc::Sender,
-};
+use std::{ffi::OsString, os::windows::ffi::OsStringExt, path::PathBuf, sync::mpsc::Sender};
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
     UI::{
         Shell::{
-            DefSubclassProc, DragAcceptFiles, DragFinish, DragQueryFileW, HDROP,
-            RemoveWindowSubclass, SetWindowSubclass,
+            DefSubclassProc, DragAcceptFiles, DragFinish, DragQueryFileW, RemoveWindowSubclass,
+            SetWindowSubclass, HDROP,
         },
         WindowsAndMessaging::{WM_DROPFILES, WM_NCDESTROY},
     },
@@ -31,14 +26,8 @@ struct DropState {
 /// The subclass owns its state until WM_NCDESTROY and releases it there.
 pub fn install(hwnd: HWND, sender: Sender<Vec<PathBuf>>) -> Result<()> {
     let state = Box::into_raw(Box::new(DropState { sender }));
-    let installed = unsafe {
-        SetWindowSubclass(
-            hwnd,
-            Some(drop_subclass_proc),
-            SUBCLASS_ID,
-            state as usize,
-        )
-    };
+    let installed =
+        unsafe { SetWindowSubclass(hwnd, Some(drop_subclass_proc), SUBCLASS_ID, state as usize) };
     if installed == 0 {
         unsafe { drop(Box::from_raw(state)) };
         bail!("Windows could not attach the file-drop handler to the application window");
@@ -65,9 +54,8 @@ unsafe extern "system" fn drop_subclass_proc(
                 continue;
             }
             let mut buffer = vec![0_u16; length as usize + 1];
-            let written = unsafe {
-                DragQueryFileW(handle, index, buffer.as_mut_ptr(), buffer.len() as u32)
-            };
+            let written =
+                unsafe { DragQueryFileW(handle, index, buffer.as_mut_ptr(), buffer.len() as u32) };
             if written > 0 {
                 paths.push(PathBuf::from(OsString::from_wide(
                     &buffer[..written as usize],

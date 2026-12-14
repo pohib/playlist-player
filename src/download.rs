@@ -114,8 +114,7 @@ pub fn remove_managed_download(
 ) -> Result<bool> {
     validate_component(playlist_id, "playlist")?;
     validate_component(track_id, "track")?;
-    let canonical_root = fs::canonicalize(root)
-        .context("managed download root does not exist")?;
+    let canonical_root = fs::canonicalize(root).context("managed download root does not exist")?;
     let playlist_directory = fs::canonicalize(canonical_root.join(playlist_id))
         .context("managed playlist download directory does not exist")?;
     if !playlist_directory.starts_with(&canonical_root) {
@@ -521,9 +520,7 @@ mod tests {
         fs::write(&audio, b"audio").unwrap();
         symlink(&outside, root.join("playlist-1")).unwrap();
 
-        assert!(
-            remove_managed_download(&root, "playlist-1", "track-1", &audio).is_err()
-        );
+        assert!(remove_managed_download(&root, "playlist-1", "track-1", &audio).is_err());
         assert!(audio.is_file());
     }
 

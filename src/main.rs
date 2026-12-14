@@ -191,12 +191,10 @@ fn spotify_playlist_rows(
 fn is_syncable_provider_playlist_url(value: &str) -> bool {
     matches!(
         providers::ProviderLink::parse(value),
-        Ok(
-            providers::ProviderLink::VkPlaylist { .. }
-                | providers::ProviderLink::YandexPlaylist { .. }
-                | providers::ProviderLink::YandexUuidPlaylist { .. }
-                | providers::ProviderLink::SpotifyPlaylist { .. }
-        )
+        Ok(providers::ProviderLink::VkPlaylist { .. }
+            | providers::ProviderLink::YandexPlaylist { .. }
+            | providers::ProviderLink::YandexUuidPlaylist { .. }
+            | providers::ProviderLink::SpotifyPlaylist { .. })
     )
 }
 
@@ -280,7 +278,10 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                     .get("sourceURL")
                     .and_then(serde_json::Value::as_str)
                     .is_some_and(is_syncable_provider_playlist_url)
-                    || playlist.get("spotifyID").and_then(serde_json::Value::as_str).is_some(),
+                    || playlist
+                        .get("spotifyID")
+                        .and_then(serde_json::Value::as_str)
+                        .is_some(),
             );
             window.set_selected_playlist_remove_missing(
                 playlist
@@ -289,7 +290,10 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                     .unwrap_or(false),
             );
             window.set_selected_playlist_has_custom_cover(
-                playlist.get("customCover").and_then(serde_json::Value::as_str).is_some(),
+                playlist
+                    .get("customCover")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some(),
             );
             window.set_selected_playlist_has_downloads(
                 playlist
@@ -763,8 +767,7 @@ fn yandex_client_for_playlist() -> anyhow::Result<providers::yandex::YandexClien
         .as_secs();
     if tokens.expires_at.is_none_or(|expires| expires <= now + 90) {
         if let Some(refresh_token) = tokens.refresh_token.clone() {
-            let (access, refresh, expires_in) =
-                YandexOAuth::new()?.refresh(&refresh_token)?;
+            let (access, refresh, expires_in) = YandexOAuth::new()?.refresh(&refresh_token)?;
             tokens.access_token = access;
             if let Some(refresh) = refresh {
                 tokens.refresh_token = Some(refresh);
@@ -792,10 +795,7 @@ fn open_external_url(value: &str) -> anyhow::Result<()> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
-        use windows_sys::Win32::UI::{
-            Shell::ShellExecuteW,
-            WindowsAndMessaging::SW_SHOWNORMAL,
-        };
+        use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
         let operation = "open\0".encode_utf16().collect::<Vec<_>>();
         let target = std::ffi::OsStr::new(url.as_str())
             .encode_wide()
@@ -1398,7 +1398,9 @@ fn run_app() -> anyhow::Result<()> {
                         return;
                     };
                     let target = if key == "right" {
-                        position.saturating_add(Duration::from_secs(5)).min(duration)
+                        position
+                            .saturating_add(Duration::from_secs(5))
+                            .min(duration)
                     } else {
                         position.saturating_sub(Duration::from_secs(5))
                     };
@@ -1407,7 +1409,9 @@ fn run_app() -> anyhow::Result<()> {
                     );
                 }
                 "up" => window.invoke_volume_changed((window.get_volume() + 0.05).clamp(0.0, 1.0)),
-                "down" => window.invoke_volume_changed((window.get_volume() - 0.05).clamp(0.0, 1.0)),
+                "down" => {
+                    window.invoke_volume_changed((window.get_volume() - 0.05).clamp(0.0, 1.0))
+                }
                 "mute" if !repeat => {
                     let volume = window.get_volume();
                     window.invoke_volume_changed(if volume > 0.0 { 0.0 } else { 1.0 });
@@ -2098,7 +2102,12 @@ fn run_app() -> anyhow::Result<()> {
         Option<String>,
         Vec<(String, Vec<serde_json::Value>)>,
     )>();
-    let (folder_tx, folder_rx) = mpsc::channel::<(Vec<playlist_player_native::media::FolderGroup>, Vec<PathBuf>, String, Vec<String>)>();
+    let (folder_tx, folder_rx) = mpsc::channel::<(
+        Vec<playlist_player_native::media::FolderGroup>,
+        Vec<PathBuf>,
+        String,
+        Vec<String>,
+    )>();
     let (dropped_files_tx, dropped_files_rx) = mpsc::channel::<Vec<PathBuf>>();
     let (provider_tx, provider_rx) =
         mpsc::channel::<Result<(String, Vec<serde_json::Value>), String>>();
@@ -2830,8 +2839,7 @@ fn run_app() -> anyhow::Result<()> {
                 .all()
                 .iter()
                 .find(|playlist| {
-                    playlist.get("id").and_then(serde_json::Value::as_str)
-                        == Some(id.as_str())
+                    playlist.get("id").and_then(serde_json::Value::as_str) == Some(id.as_str())
                 })
                 .map(playlist_asset_paths)
                 .unwrap_or_default();
@@ -3568,9 +3576,8 @@ fn run_app() -> anyhow::Result<()> {
                         window.set_library_status("Обложка плейлиста обновлена".into());
                     }
                 }
-                Err(error) => window.set_library_status(
-                    format!("Не удалось установить обложку: {error:#}").into(),
-                ),
+                Err(error) => window
+                    .set_library_status(format!("Не удалось установить обложку: {error:#}").into()),
             }
         });
     }
@@ -3816,7 +3823,9 @@ fn run_app() -> anyhow::Result<()> {
             for (track_id, path) in &candidates {
                 if model.clear_downloaded_path(&playlist_id, track_id) {
                     cleared += 1;
-                    unique_paths.entry(path.clone()).or_insert_with(|| track_id.clone());
+                    unique_paths
+                        .entry(path.clone())
+                        .or_insert_with(|| track_id.clone());
                 }
             }
             let mut removed = 0;
@@ -3829,12 +3838,7 @@ fn run_app() -> anyhow::Result<()> {
                     Ok(true) => removed += 1,
                     Ok(false) => {}
                     Err(error) => {
-                        let _ = model.set_downloaded_path(
-                            &playlist_id,
-                            &track_id,
-                            &path,
-                            None,
-                        );
+                        let _ = model.set_downloaded_path(&playlist_id, &track_id, &path, None);
                         cleanup_errors.push(format!("{error:#}"));
                     }
                 }
@@ -3843,11 +3847,16 @@ fn run_app() -> anyhow::Result<()> {
             refresh_window(&window, &model, Some(&playlist_id));
             if cleanup_errors.is_empty() {
                 window.set_library_status(
-                    format!("Офлайн-копии удалены: файлов {removed}, треков обновлено {cleared}").into(),
+                    format!("Офлайн-копии удалены: файлов {removed}, треков обновлено {cleared}")
+                        .into(),
                 );
             } else {
                 window.set_library_status(
-                    format!("Удалено файлов: {removed}. Ошибки очистки: {}", cleanup_errors.join("; ")).into(),
+                    format!(
+                        "Удалено файлов: {removed}. Ошибки очистки: {}",
+                        cleanup_errors.join("; ")
+                    )
+                    .into(),
                 );
             }
         });
@@ -3919,14 +3928,14 @@ fn run_app() -> anyhow::Result<()> {
                 }
             });
             let Some(source) = source else {
-                window.set_library_status("У выбранного трека нет внешней ссылки на источник".into());
+                window
+                    .set_library_status("У выбранного трека нет внешней ссылки на источник".into());
                 return;
             };
             match open_external_url(&source) {
                 Ok(()) => window.set_library_status("Ссылка источника открыта в браузере".into()),
-                Err(error) => window.set_library_status(
-                    format!("Не удалось открыть источник: {error:#}").into(),
-                ),
+                Err(error) => window
+                    .set_library_status(format!("Не удалось открыть источник: {error:#}").into()),
             }
         });
     }
@@ -3969,7 +3978,9 @@ fn run_app() -> anyhow::Result<()> {
                 track.get("source").and_then(serde_json::Value::as_str),
                 Some("vk" | "yandex")
             ) {
-                window.set_library_status("Офлайн-загрузка доступна для треков VK и Яндекс Музыки".into());
+                window.set_library_status(
+                    "Офлайн-загрузка доступна для треков VK и Яндекс Музыки".into(),
+                );
                 return;
             }
             if track
@@ -4070,21 +4081,14 @@ fn run_app() -> anyhow::Result<()> {
             if !model.clear_downloaded_path(&playlist_id, &track_id) {
                 return;
             }
-            if !model.local_path_is_referenced(&local_path)
-                && Path::new(&local_path).exists()
-            {
+            if !model.local_path_is_referenced(&local_path) && Path::new(&local_path).exists() {
                 if let Err(error) = playlist_player_native::download::remove_managed_download(
                     &download_root,
                     &playlist_id,
                     &track_id,
                     Path::new(&local_path),
                 ) {
-                    let _ = model.set_downloaded_path(
-                        &playlist_id,
-                        &track_id,
-                        &local_path,
-                        None,
-                    );
+                    let _ = model.set_downloaded_path(&playlist_id, &track_id, &local_path, None);
                     window.set_library_status(
                         format!("Не удалось удалить офлайн-файл: {error:#}").into(),
                     );
@@ -4675,13 +4679,11 @@ fn run_app() -> anyhow::Result<()> {
                 persist(&model, &data_dir);
                 if let Some(window) = weak.upgrade() {
                     refresh_window(&window, &model, Some(&playlist_id));
-                    window.set_library_status(
-                        if current {
-                            "Пропавшие треки будут сохраняться при обновлении".into()
-                        } else {
-                            "Пропавшие треки будут удаляться при обновлении".into()
-                        },
-                    );
+                    window.set_library_status(if current {
+                        "Пропавшие треки будут сохраняться при обновлении".into()
+                    } else {
+                        "Пропавшие треки будут удаляться при обновлении".into()
+                    });
                 }
             }
         });
@@ -4737,7 +4739,8 @@ fn run_app() -> anyhow::Result<()> {
                             }
                             return client.fetch_playlist(&spotify_id).map(|(_, tracks)| tracks);
                         }
-                        let source_url = source_url.context("У плейлиста отсутствует ссылка на источник")?;
+                        let source_url =
+                            source_url.context("У плейлиста отсутствует ссылка на источник")?;
                         match providers::ProviderLink::parse(&source_url)
                             .map_err(anyhow::Error::msg)?
                         {
@@ -4745,12 +4748,14 @@ fn run_app() -> anyhow::Result<()> {
                                 owner_id,
                                 playlist_id,
                                 access_key,
-                            } => providers::vk::VkClient::new()?.fetch_playlist(
-                                owner_id,
-                                playlist_id,
-                                access_key.as_deref(),
-                                Some(&source_url),
-                            ).map(|(_, tracks)| tracks),
+                            } => providers::vk::VkClient::new()?
+                                .fetch_playlist(
+                                    owner_id,
+                                    playlist_id,
+                                    access_key.as_deref(),
+                                    Some(&source_url),
+                                )
+                                .map(|(_, tracks)| tracks),
                             providers::ProviderLink::YandexPlaylist { owner, kind } => {
                                 yandex_client_for_playlist()?
                                     .fetch_playlist(&owner, kind)
@@ -4765,7 +4770,9 @@ fn run_app() -> anyhow::Result<()> {
                                 let mut client = providers::spotify::SpotifyClient::new()?;
                                 client.fetch_playlist(&id).map(|(_, tracks)| tracks)
                             }
-                            _ => anyhow::bail!("Ссылка источника не является поддерживаемым плейлистом"),
+                            _ => anyhow::bail!(
+                                "Ссылка источника не является поддерживаемым плейлистом"
+                            ),
                         }
                     })()
                     .map_err(|error| format!("{error:#}"));
@@ -5407,7 +5414,10 @@ fn run_app() -> anyhow::Result<()> {
                 new_title.to_string()
             };
             let total_files = files.len()
-                + folder_groups.iter().map(|group| group.files.len()).sum::<usize>();
+                + folder_groups
+                    .iter()
+                    .map(|group| group.files.len())
+                    .sum::<usize>();
             if let Some(window) = weak.upgrade() {
                 window.set_library_status(format!("Обрабатываем {total_files} файлов…").into());
             }
@@ -5430,7 +5440,14 @@ fn run_app() -> anyhow::Result<()> {
                     }
                     tracks.extend(provider_tracks);
                     if tx
-                        .send((destination, new_title, tracks, errors, source_url, folder_tracks))
+                        .send((
+                            destination,
+                            new_title,
+                            tracks,
+                            errors,
+                            source_url,
+                            folder_tracks,
+                        ))
                         .is_err()
                     {
                         tracing::debug!("import result receiver was dropped");
