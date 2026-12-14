@@ -4196,6 +4196,7 @@ fn run_app() -> anyhow::Result<()> {
     {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
+        let download_root = data_dir.join("downloads");
         let playback_queue = Rc::clone(&playback_queue);
         let selected = Rc::clone(&selected_track_ids);
         let weak = window.as_weak();
@@ -4219,19 +4220,54 @@ fn run_app() -> anyhow::Result<()> {
             }
             let mut model = library.borrow_mut();
             let mut transferred = 0usize;
+            let mut asset_paths = Vec::new();
+            let mut copy_warnings = 0usize;
             for track_id in &ids {
-                if model.transfer_track(
+                let source_track = model.all().iter()
+                    .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(source_playlist_id.as_str()))
+                    .and_then(|playlist| playlist.get("tracks"))
+                    .and_then(serde_json::Value::as_array)
+                    .and_then(|tracks| tracks.iter().find(|track| {
+                        track.get("id").and_then(serde_json::Value::as_str) == Some(track_id.as_str())
+                    }))
+                    .cloned();
+                let Some(source_track) = source_track else { continue };
+                asset_paths.extend(track_asset_paths(&source_track));
+                let source_offline = source_track.get("localPath")
+                    .and_then(serde_json::Value::as_str)
+                    .map(PathBuf::from)
+                    .filter(|path| storage::is_managed_file(&download_root, path));
+                if let Some(new_id) = model.transfer_track(
                     &source_playlist_id,
                     track_id,
                     &destination_playlist_id,
                     move_track,
-                ).is_some() {
+                ) {
+                    if let Some(source_path) = source_offline {
+                        match storage::copy_managed_file(
+                            &download_root,
+                            &source_path,
+                            &destination_playlist_id,
+                            &new_id,
+                        ) {
+                            Ok(Some(destination_path)) => {
+                                model.set_downloaded_path(
+                                    &destination_playlist_id,
+                                    &new_id,
+                                    &destination_path.to_string_lossy(),
+                                    None,
+                                );
+                            }
+                            Ok(None) | Err(_) => copy_warnings += 1,
+                        }
+                    }
                     if move_track {
                         playback_queue.borrow_mut().remove_track(track_id);
                     }
                     transferred += 1;
                 }
             }
+            cleanup_unreferenced_assets(&model, &data_dir, &asset_paths);
             if transferred == 0 {
                 window.set_library_status(
                     "Выбранные треки уже есть в целевом плейлисте или перенос невозможен".into(),
@@ -4241,7 +4277,9 @@ fn run_app() -> anyhow::Result<()> {
             persist(&model, &data_dir);
             refresh_window(&window, &model, Some(&source_playlist_id));
             window.set_selected_track_count(0);
-            window.set_library_status(if move_track {
+            window.set_library_status(if copy_warnings > 0 {
+                format!("{} треков обработано; для {copy_warnings} не удалось скопировать офлайн-файл, сохранена исходная ссылка", transferred)
+            } else if move_track {
                 format!("Перемещено треков: {transferred}")
             } else {
                 format!("Скопировано треков: {transferred}")
