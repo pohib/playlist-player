@@ -1475,8 +1475,10 @@ mod tests {
     #[test]
     fn response_extrema_are_finite_and_track_combined_boost_and_cut() {
         let mut settings = EqSettings::default();
+        settings.bands[5].active = true;
         settings.bands[5].gain_db = 8.0;
         settings.bands[5].frequency_hz = 500.0;
+        settings.bands[10].active = true;
         settings.bands[10].gain_db = -6.0;
         settings.bands[10].frequency_hz = 4_000.0;
         let ((peak_db, peak_hz), (valley_db, valley_hz)) = settings.response_extrema();
