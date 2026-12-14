@@ -360,6 +360,8 @@ export component AppWindow inherits Window {
     callback eq_select_band(int);
     callback eq_q_changed(int, float);
     callback eq_add_band();
+    callback eq_add_low_cut();
+    callback eq_add_high_cut();
     callback eq_remove_band(int);
     callback eq_toggle_bypass(int);
     callback eq_toggle_solo(int);
@@ -1275,6 +1277,8 @@ VerticalLayout {
                     spacing: 8px;
                     Text { text: "ПОЛОСЫ · " + root.eq_active_band_count; color: root.theme_muted; font-size: 9px; vertical-alignment: center; }
                     GlassButton { accent: root.theme_accent; label: "＋ Добавить точку"; quiet: true; clicked => { root.eq_add_band(); } }
+                    GlassButton { accent: root.theme_accent; label: "Low-cut"; quiet: true; clicked => { root.eq_add_low_cut(); } }
+                    GlassButton { accent: root.theme_accent; label: "High-cut"; quiet: true; clicked => { root.eq_add_high_cut(); } }
                     GlassButton { accent: root.theme_accent; label: "Удалить выбранную"; danger: true; quiet: true; clicked => { root.eq_remove_band(root.eq_selected_band); } }
                 }
                 HorizontalLayout {
