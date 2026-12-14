@@ -286,6 +286,7 @@ export component AppWindow inherits Window {
     callback download_selected_track();
     callback cancel_selected_track_download();
     callback remove_selected_track_download();
+    callback open_selected_track_source();
     callback delete_playlist(string);
     callback toggle_pin(string);
     callback move_playlist(string, int);
@@ -893,6 +894,7 @@ export component AppWindow inherits Window {
                                     accent: root.theme_accent; label: "Удалить офлайн"; danger: true;
                                     clicked => { root.remove_selected_track_download(); }
                                 }
+                                GlassButton { accent: root.theme_accent; label: "Источник"; quiet: true; clicked => { root.open_selected_track_source(); } }
                                 GlassButton { accent: root.theme_accent; label: "Обложка"; quiet: true; clicked => { root.pick_track_cover(); } }
                                 if root.selected_track_has_custom_cover : GlassButton { accent: root.theme_accent; label: "Сбросить"; quiet: true; clicked => { root.reset_track_cover(); } }
                                 GlassButton {
