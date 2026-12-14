@@ -1353,7 +1353,7 @@ VerticalLayout {
                         x: parent.width * root.eq_band_positions[band] - 24px;
                         y: parent.height * (0.53 - root.eq_band_gains[band] / root.eq_scale * 0.42) + 7px;
                         width: 48px; height: 18px;
-                        mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.resize-horizontal;
+                        mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.ew-resize;
                         pointer-event(event) => {
                             if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
                                 self.drag_q = root.eq_band_qs[band];
