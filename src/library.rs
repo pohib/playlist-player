@@ -469,6 +469,28 @@ impl Library {
         removed
     }
 
+    pub fn path_is_referenced(&self, path: &str) -> bool {
+        self.playlists.iter().any(|playlist| {
+            let playlist_cover = playlist
+                .get("customCover")
+                .and_then(Value::as_str)
+                .is_some_and(|value| value == path);
+            let track_asset = playlist
+                .get("tracks")
+                .and_then(Value::as_array)
+                .is_some_and(|tracks| {
+                    tracks.iter().any(|track| {
+                        ["localPath", "coverPath", "customCoverPath"]
+                            .iter()
+                            .any(|field| {
+                                track.get(*field).and_then(Value::as_str) == Some(path)
+                            })
+                    })
+                });
+            playlist_cover || track_asset
+        })
+    }
+
     pub fn local_path_is_referenced(&self, path: &str) -> bool {
         self.playlists.iter().any(|playlist| {
             playlist
