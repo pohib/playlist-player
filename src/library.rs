@@ -397,7 +397,6 @@ impl Library {
             })
             .and_then(Value::as_object_mut)
         {
-            track.remove("coverPath");
             track.remove("isOfflineDownload");
         }
         removed
@@ -1063,7 +1062,7 @@ mod tests {
         assert!(lib.local_path_is_referenced(path));
         assert!(lib.clear_downloaded_path("p1", "track-2"));
         assert!(!lib.local_path_is_referenced(path));
-        assert!(lib.all()[0]["tracks"][0].get("coverPath").is_none());
+        assert_eq!(lib.all()[0]["tracks"][0]["coverPath"], "covers/1.png");
     }
 
     #[test]
