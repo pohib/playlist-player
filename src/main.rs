@@ -2604,9 +2604,11 @@ fn run_app() -> anyhow::Result<()> {
                         let mut files = Vec::new();
                         let mut errors = Vec::new();
                         let mut title = "Перетащенная музыка".to_owned();
-                        let single_directory = (paths.len() == 1)
-                            .then(|| paths[0].is_dir())
-                            .unwrap_or(false);
+                        let single_directory = if paths.len() == 1 {
+                            paths[0].is_dir()
+                        } else {
+                            false
+                        };
                         for path in paths {
                             if path.is_dir() {
                                 if single_directory {
@@ -3730,18 +3732,17 @@ fn run_app() -> anyhow::Result<()> {
             let source_playlist_id = window.get_selected_playlist_id().to_string();
             let track_id = window.get_selected_track_id().to_string();
             let destination_playlist_id = destination_playlist_id.to_string();
-            if move_track {
-                if window.get_is_playing()
+            if move_track
+                && (window.get_is_playing()
                     || playback_queue
                         .borrow()
                         .current()
-                        .is_some_and(|queued| queued.id == track_id)
-                {
-                    window.set_library_status(
-                        "Остановите текущий трек перед его перемещением".into(),
-                    );
-                    return;
-                }
+                        .is_some_and(|queued| queued.id == track_id))
+            {
+                window.set_library_status(
+                    "Остановите текущий трек перед его перемещением".into(),
+                );
+                return;
             }
             let mut model = library.borrow_mut();
             let Some(_new_track_id) = model.transfer_track(
