@@ -143,6 +143,17 @@ impl Library {
         id
     }
 
+    pub fn set_source_url(&mut self, id: &str, source_url: &str) -> bool {
+        let Some(index) = self.index(id) else {
+            return false;
+        };
+        let Some(playlist) = self.playlists[index].as_object_mut() else {
+            return false;
+        };
+        playlist.insert("sourceURL".to_owned(), json!(source_url));
+        true
+    }
+
     pub fn set_playlist_cover(&mut self, id: &str, path: &str) -> bool {
         let Some(index) = self.index(id) else {
             return false;
