@@ -3103,6 +3103,40 @@ fn run_app() -> anyhow::Result<()> {
     {
         let library = Rc::clone(&library);
         let selected = Rc::clone(&selected_track_ids);
+        let weak = window.as_weak();
+        window.on_select_all_tracks(move || {
+            let Some(window) = weak.upgrade() else { return };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let model = library.borrow();
+            let ids = model.all().iter()
+                .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id.as_str()))
+                .and_then(|playlist| playlist.get("tracks"))
+                .and_then(serde_json::Value::as_array)
+                .map(|tracks| tracks.iter()
+                    .filter_map(|track| track.get("id").and_then(serde_json::Value::as_str).map(str::to_owned))
+                    .collect::<Vec<_>>())
+                .unwrap_or_default();
+            let mut selected = selected.borrow_mut();
+            if selected.len() == ids.len() && !ids.is_empty() {
+                selected.clear();
+            } else {
+                *selected = ids;
+            }
+            let track_model = window.get_tracks();
+            let tracks = (0..track_model.row_count())
+                .filter_map(|index| track_model.row_data(index))
+                .map(|mut track| {
+                    track.is_selected = selected.iter().any(|id| id.as_str() == track.id.as_str());
+                    track
+                })
+                .collect::<Vec<_>>();
+            window.set_tracks(ModelRc::new(VecModel::from(tracks)));
+            window.set_selected_track_count(selected.len() as i32);
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let selected = Rc::clone(&selected_track_ids);
         let data_dir = data_dir.clone();
         let queue = Rc::clone(&playback_queue);
         let weak = window.as_weak();
