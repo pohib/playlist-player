@@ -1355,10 +1355,11 @@ fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
 #[cfg(windows)]
 fn read_clipboard_text() -> Option<String> {
     use windows_sys::Win32::System::{
-        DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard, CF_UNICODETEXT},
+        DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard},
         Memory::{GlobalLock, GlobalUnlock},
     };
 
+    const CF_UNICODETEXT: u32 = 13;
     unsafe {
         if OpenClipboard(std::ptr::null_mut()) == 0 {
             return None;
@@ -3270,22 +3271,6 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         window.on_delete_playlist(move |id| {
             let mut model = library.borrow_mut();
-            let source_track = model
-                .all()
-                .iter()
-                .find(|playlist| {
-                    playlist.get("id").and_then(serde_json::Value::as_str)
-                        == Some(selected.as_str())
-                })
-                .and_then(|playlist| playlist.get("tracks"))
-                .and_then(serde_json::Value::as_array)
-                .and_then(|tracks| {
-                    tracks.iter().find(|track| {
-                        track.get("id").and_then(serde_json::Value::as_str)
-                            == Some(track_id.as_str())
-                    })
-                })
-                .cloned();
             let assets = model
                 .all()
                 .iter()
@@ -5164,6 +5149,22 @@ fn run_app() -> anyhow::Result<()> {
                 .map(|w| w.get_selected_playlist_id().to_string())
                 .unwrap_or_default();
             let mut model = library.borrow_mut();
+            let source_track = model
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(selected.as_str())
+                })
+                .and_then(|playlist| playlist.get("tracks"))
+                .and_then(serde_json::Value::as_array)
+                .and_then(|tracks| {
+                    tracks.iter().find(|track| {
+                        track.get("id").and_then(serde_json::Value::as_str)
+                            == Some(track_id.as_str())
+                    })
+                })
+                .cloned();
             let assets = model
                 .all()
                 .iter()
