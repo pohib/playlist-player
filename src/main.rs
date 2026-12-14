@@ -190,6 +190,8 @@ fn spotify_playlist_rows(
 
 fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&str>) {
     window.set_selected_playlist_syncable(false);
+    window.set_selected_playlist_has_custom_cover(false);
+    window.set_selected_track_has_custom_cover(false);
     let query = window.get_search_query().trim().to_lowercase();
     let playlists = library
         .ordered()
@@ -261,7 +263,7 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                 playlist.get("sourceURL").and_then(serde_json::Value::as_str).is_some()
                     || playlist.get("spotifyID").and_then(serde_json::Value::as_str).is_some(),
             );
-            let title = playlist
+            window.set_selected_playlist_has_custom_cover(\n                playlist.get("customCover").and_then(serde_json::Value::as_str).is_some(),\n            );\n            let title = playlist
                 .get("title")
                 .and_then(serde_json::Value::as_str)
                 .unwrap_or("Без названия");
@@ -313,6 +315,21 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
             window.set_selected_playlist_title(title.into());
             window.set_selected_playlist_cover(playlist_cover_image(playlist));
             let selected_track_id = window.get_selected_track_id().to_string();
+            let selected_track = playlist
+                .get("tracks")
+                .and_then(serde_json::Value::as_array)
+                .and_then(|items| {
+                    items.iter().find(|track| {
+                        track.get("id").and_then(serde_json::Value::as_str)
+                            == Some(selected_track_id.as_str())
+                    })
+                });
+            window.set_selected_track_has_custom_cover(
+                selected_track
+                    .and_then(|track| track.get("customCoverPath"))
+                    .and_then(serde_json::Value::as_str)
+                    .is_some(),
+            );
             let selected_cover = playlist
                 .get("tracks")
                 .and_then(serde_json::Value::as_array)
