@@ -143,6 +143,37 @@ impl Library {
             .position(|p| p.get("id").and_then(Value::as_str) == Some(id))
     }
 
+    /// Create a playlist from a snapshot of queue metadata. Track IDs are
+    /// regenerated so the new playlist owns independent library entries.
+    pub fn create_playlist_from_tracks(&mut self, title: &str, tracks: Vec<Value>) -> Option<String> {
+        let title = title.trim();
+        if title.is_empty() || tracks.is_empty() {
+            return None;
+        }
+        let mut copied = Vec::with_capacity(tracks.len());
+        let mut seen = std::collections::HashSet::new();
+        for mut track in tracks {
+            if !track.is_object() {
+                continue;
+            }
+            let source_id = track.get("id").and_then(Value::as_str).unwrap_or_default();
+            if source_id.is_empty() || !seen.insert(source_id.to_owned()) {
+                continue;
+            }
+            track["id"] = json!(Uuid::new_v4().to_string());
+            copied.push(track);
+        }
+        if copied.is_empty() {
+            return None;
+        }
+        let id = self.create_playlist(title);
+        let Some(index) = self.index(&id) else {
+            return None;
+        };
+        self.playlists[index]["tracks"] = Value::Array(copied);
+        Some(id)
+    }
+
     pub fn create_playlist(&mut self, title: &str) -> String {
         let id = Uuid::new_v4().to_string();
         let title = if title.trim().is_empty() {
@@ -1334,6 +1365,37 @@ mod tests {
             json!({"id":"p1","title":"One","tracks":[{"id":"t1","title":"Z","artist":"B","duration":30,"future":"kept"},{"id":"t2","title":"A","artist":"A","duration":10}]}),
             json!({"id":"p2","title":"Two","tracks":[]}),
         ])
+    }
+
+    #[test]
+    fn queue_snapshot_creates_independent_playlist_entries_and_deduplicates_queue_repeats() {
+        let mut library = Library::new(vec![]);
+        let source_id = library.create_playlist("Source");
+        library.add_local_tracks(
+            &source_id,
+            vec![json!({
+                "id": "track-a",
+                "title": "Track A",
+                "artist": "Artist",
+                "localPath": "C:/music/a.flac",
+                "customField": "preserved"
+            })],
+        );
+        let source = library.all().iter()
+            .find(|playlist| playlist["id"] == source_id)
+            .unwrap()["tracks"][0].clone();
+        let created = library.create_playlist_from_tracks(
+            " Queue snapshot ",
+            vec![source.clone(), source],
+        ).unwrap();
+        let snapshot = library.all().iter()
+            .find(|playlist| playlist["id"] == created)
+            .unwrap();
+        assert_eq!(snapshot["title"], "Queue snapshot");
+        assert_eq!(snapshot["tracks"].as_array().unwrap().len(), 1);
+        assert_ne!(snapshot["tracks"][0]["id"], "track-a");
+        assert_eq!(snapshot["tracks"][0]["localPath"], "C:/music/a.flac");
+        assert_eq!(snapshot["tracks"][0]["customField"], "preserved");
     }
 
     #[test]
