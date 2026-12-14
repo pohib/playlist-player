@@ -4115,13 +4115,26 @@ fn run_app() -> anyhow::Result<()> {
     }
     {
         let weak = window.as_weak();
+        window.on_fill_provider_link_from_clipboard(move || {
+            if let Some(window) = weak.upgrade() {
+                window.set_provider_link_url(read_clipboard_text().unwrap_or_default().into());
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
         window.on_open_vk_link_dialog(move || {
             let Some(window) = weak.upgrade() else { return };
             if window.get_selected_track_id().is_empty() || window.get_selected_playlist_id().is_empty() {
                 window.set_library_status("Сначала выберите трек в плейлисте".into());
                 return;
             }
-            window.set_vk_link_url("".into());
+            let clipboard = read_clipboard_text().unwrap_or_default();
+            let initial = match providers::ProviderLink::parse(&clipboard) {
+                Ok(providers::ProviderLink::VkTrack { .. }) => clipboard,
+                _ => String::new(),
+            };
+            window.set_vk_link_url(initial.into());
             window.set_vk_link_dialog_open(true);
         });
     }
