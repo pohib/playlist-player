@@ -267,6 +267,7 @@ export component AppWindow inherits Window {
     in-out property <string> import_new_playlist_title: "Новая музыка";
     in-out property <bool> playlist_download_in_progress: false;
     in-out property <float> playlist_download_progress: 0.0;
+    in-out property <bool> selected_playlist_syncable: false;
 
     callback open_playlist(string);
     callback back_to_library();
