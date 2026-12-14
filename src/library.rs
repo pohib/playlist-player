@@ -822,9 +822,17 @@ impl Library {
                 .flatten()
         }) {
             let Some(path) = track.get("localPath").and_then(Value::as_str) else {
+                if track.get("source").and_then(Value::as_str) == Some("local") {
+                    report.tracked += 1;
+                    report.missing += 1;
+                }
                 continue;
             };
             if path.trim().is_empty() {
+                if track.get("source").and_then(Value::as_str) == Some("local") {
+                    report.tracked += 1;
+                    report.missing += 1;
+                }
                 continue;
             }
             report.tracked += 1;
