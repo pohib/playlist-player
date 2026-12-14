@@ -1156,6 +1156,46 @@ fn run_app() -> anyhow::Result<()> {
     let window = AppWindow::new()?;
     {
         let weak = window.as_weak();
+        let player = audio_player.clone();
+        window.on_keyboard_shortcut(move |key, control, repeat| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            match key.as_str() {
+                "right" if control => window.invoke_next_track(),
+                "left" if control => window.invoke_previous_track(),
+                "right" | "left" => {
+                    let Some(player) = &player else {
+                        return;
+                    };
+                    let (position, duration) = {
+                        let player = player.borrow();
+                        (player.position(), player.duration())
+                    };
+                    let Some(duration) = duration.filter(|duration| !duration.is_zero()) else {
+                        return;
+                    };
+                    let target = if key == "right" {
+                        position.saturating_add(Duration::from_secs(5)).min(duration)
+                    } else {
+                        position.saturating_sub(Duration::from_secs(5))
+                    };
+                    window.invoke_seek_to(
+                        (target.as_secs_f64() / duration.as_secs_f64()).clamp(0.0, 1.0) as f32,
+                    );
+                }
+                "up" => window.invoke_volume_changed((window.get_volume() + 0.05).clamp(0.0, 1.0)),
+                "down" => window.invoke_volume_changed((window.get_volume() - 0.05).clamp(0.0, 1.0)),
+                "mute" if !repeat => {
+                    let volume = window.get_volume();
+                    window.invoke_volume_changed(if volume > 0.0 { 0.0 } else { 1.0 });
+                }
+                _ => {}
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
         window.on_check_updates(move || {
             let Some(window) = weak.upgrade() else { return };
             window.set_update_available(false);
