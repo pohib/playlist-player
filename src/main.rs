@@ -263,7 +263,10 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                 playlist.get("sourceURL").and_then(serde_json::Value::as_str).is_some()
                     || playlist.get("spotifyID").and_then(serde_json::Value::as_str).is_some(),
             );
-            window.set_selected_playlist_has_custom_cover(\n                playlist.get("customCover").and_then(serde_json::Value::as_str).is_some(),\n            );\n            let title = playlist
+            window.set_selected_playlist_has_custom_cover(
+                playlist.get("customCover").and_then(serde_json::Value::as_str).is_some(),
+            );
+            let title = playlist
                 .get("title")
                 .and_then(serde_json::Value::as_str)
                 .unwrap_or("Без названия");
