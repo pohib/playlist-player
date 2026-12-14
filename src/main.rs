@@ -2550,6 +2550,8 @@ fn run_app() -> anyhow::Result<()> {
                             source_url,
                         });
                         if let Some(window) = import_window.upgrade() {
+                            window.set_import_dialog_has_folder_groups(false);
+                            window.set_import_dialog_has_loose_files(true);
                             window.set_import_dialog_title("Импорт плейлиста по ссылке".into());
                             window.set_import_new_playlist_title(title.into());
                             window.set_import_selected_playlist_id("__new__".into());
@@ -2633,6 +2635,8 @@ fn run_app() -> anyhow::Result<()> {
                             .set_library_status("В выбранных папках аудиофайлы не найдены".into());
                     }
                 } else {
+                    let has_folder_groups = !folder_groups.is_empty();
+                    let has_loose_files = !files.is_empty();
                     *pending_for_timer.borrow_mut() = Some(PendingImport {
                         files,
                         folder_groups,
@@ -2641,6 +2645,8 @@ fn run_app() -> anyhow::Result<()> {
                         source_url: None,
                     });
                     if let Some(window) = folder_window.upgrade() {
+                        window.set_import_dialog_has_folder_groups(has_folder_groups);
+                        window.set_import_dialog_has_loose_files(has_loose_files);
                         window.set_import_dialog_title("Импорт папок и файлов".into());
                         window.set_import_new_playlist_title(title.into());
                         window.set_import_selected_playlist_id("__new__".into());
