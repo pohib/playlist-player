@@ -426,6 +426,11 @@ enum PlaylistSyncEvent {
 }
 
 enum ProviderMediaEvent {
+    TrackDownloaded {
+        playlist_id: String,
+        track_id: String,
+        result: Result<PathBuf, String>,
+    },
     Single {
         playlist_id: String,
         track_id: String,
@@ -1975,6 +1980,9 @@ fn run_app() -> anyhow::Result<()> {
     let single_download_cancellation = Rc::new(RefCell::new(
         None::<playlist_player_native::download::DownloadCancellation>,
     ));
+    let manual_download_cancellation = Rc::new(RefCell::new(
+        None::<playlist_player_native::download::DownloadCancellation>,
+    ));
     let yandex_auth_busy = Rc::new(RefCell::new(false));
     let spotify_auth_busy = Rc::new(RefCell::new(false));
     let spotify_auth_busy_for_timer = Rc::clone(&spotify_auth_busy);
@@ -1988,6 +1996,7 @@ fn run_app() -> anyhow::Result<()> {
     let import_window = window.as_weak();
     let provider_playback_queue = Rc::clone(&playback_queue);
     let provider_audio_player = audio_player.clone();
+    let manual_download_cancellation_for_timer = Rc::clone(&manual_download_cancellation);
     let syncing_playlists_for_timer = Rc::clone(&syncing_playlists);
     let import_busy_for_timer = Rc::clone(&import_busy);
     let pending_for_timer = Rc::clone(&pending_import);
