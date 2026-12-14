@@ -3689,6 +3689,92 @@ fn run_app() -> anyhow::Result<()> {
     {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
+        let download_root = data_dir.join("downloads");
+        let weak = window.as_weak();
+        window.on_remove_playlist_downloads(move |playlist_id| {
+            let playlist_id = playlist_id.to_string();
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let mut model = library.borrow_mut();
+            let candidates = model
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(playlist_id.as_str())
+                })
+                .and_then(|playlist| playlist.get("tracks"))
+                .and_then(serde_json::Value::as_array)
+                .map(|tracks| {
+                    tracks
+                        .iter()
+                        .filter(|track| {
+                            matches!(
+                                track.get("source").and_then(serde_json::Value::as_str),
+                                Some("vk" | "yandex")
+                            )
+                        })
+                        .filter_map(|track| {
+                            let track_id = track.get("id")?.as_str()?.to_owned();
+                            let path = track.get("localPath")?.as_str()?.to_owned();
+                            playlist_player_native::storage::is_managed_file(
+                                &download_root,
+                                Path::new(&path),
+                            )
+                            .then_some((track_id, path))
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            if candidates.is_empty() {
+                window.set_library_status("В этом плейлисте нет управляемых офлайн-копий".into());
+                return;
+            }
+            let mut unique_paths = std::collections::HashMap::<String, String>::new();
+            let mut cleared = 0;
+            for (track_id, path) in &candidates {
+                if model.clear_downloaded_path(&playlist_id, track_id) {
+                    cleared += 1;
+                    unique_paths.entry(path.clone()).or_insert_with(|| track_id.clone());
+                }
+            }
+            let mut removed = 0;
+            let mut cleanup_errors = Vec::new();
+            for (path, track_id) in unique_paths {
+                if model.path_is_referenced(&path) {
+                    continue;
+                }
+                match storage::remove_managed_file(&download_root, Path::new(&path)) {
+                    Ok(true) => removed += 1,
+                    Ok(false) => {}
+                    Err(error) => {
+                        let _ = model.set_downloaded_path(
+                            &playlist_id,
+                            &track_id,
+                            &path,
+                            None,
+                        );
+                        cleanup_errors.push(format!("{error:#}"));
+                    }
+                }
+            }
+            persist(&model, &data_dir);
+            refresh_window(&window, &model, Some(&playlist_id));
+            if cleanup_errors.is_empty() {
+                window.set_library_status(
+                    format!("Офлайн-копии удалены: файлов {removed}, треков обновлено {cleared}").into(),
+                );
+            } else {
+                window.set_library_status(
+                    format!("Удалено файлов: {removed}. Ошибки очистки: {}", cleanup_errors.join("; ")).into(),
+                );
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
         let weak = window.as_weak();
         window.on_auto_match_from_library(move || {
             let Some(window) = weak.upgrade() else {
