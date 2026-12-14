@@ -297,11 +297,11 @@ export component AppWindow inherits Window {
     callback remove_selected_track_download();
     callback open_selected_track_source();
     callback auto_match_from_library();
-    callback remove_playlist_downloads(string playlist_id);
-    callback open_track_transfer(bool move_track);
-    callback transfer_track(string destination_playlist_id, bool move_track);
+    callback remove_playlist_downloads(string);
+    callback open_track_transfer(bool);
+    callback transfer_track(string, bool);
     callback open_vk_link_dialog();
-    callback submit_vk_track_link(string url);
+    callback submit_vk_track_link(string);
     callback delete_playlist(string);
     callback toggle_pin(string);
     callback move_playlist(string, int);
@@ -374,7 +374,7 @@ export component AppWindow inherits Window {
     callback queue_move(int, int);
     callback queue_clear();
     callback queue_add_selected(bool);
-    callback keyboard_shortcut(string key, bool control, bool repeat);
+    callback keyboard_shortcut(string, bool, bool);
 
     pure function nearest_eq_band(position: float) -> int {
         if (position < (self.eq_band_positions[0] + self.eq_band_positions[1]) / 2) { return 0; }
