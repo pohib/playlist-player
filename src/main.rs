@@ -3739,9 +3739,7 @@ fn run_app() -> anyhow::Result<()> {
                         .current()
                         .is_some_and(|queued| queued.id == track_id))
             {
-                window.set_library_status(
-                    "Остановите текущий трек перед его перемещением".into(),
-                );
+                window.set_library_status("Остановите текущий трек перед его перемещением".into());
                 return;
             }
             let mut model = library.borrow_mut();
