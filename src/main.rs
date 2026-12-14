@@ -4785,6 +4785,7 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_library_status("Сначала откройте плейлист".into());
                 return;
             }
+            window.set_failed_downloads(ModelRc::new(VecModel::from(Vec::<DownloadFailureInfo>::new())));
             // Reconcile the managed cache before starting network work. This closes
             // the small crash window between finalizing an audio file and persisting
             // its localPath in library.json.
@@ -4887,7 +4888,6 @@ fn run_app() -> anyhow::Result<()> {
             }
             let cancellation = playlist_player_native::download::DownloadCancellation::default();
             *cancellation_slot.borrow_mut() = Some(cancellation.clone());
-            window.set_failed_downloads(ModelRc::new(VecModel::from(Vec::<DownloadFailureInfo>::new())));
             window.set_playlist_download_in_progress(true);
             let initial_total = recovered + tracks.len();
             window.set_playlist_download_progress(if initial_total == 0 {
