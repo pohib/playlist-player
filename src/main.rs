@@ -3802,15 +3802,7 @@ fn run_app() -> anyhow::Result<()> {
             }).collect::<Vec<_>>();
             drop(model_snapshot);
             let mut model = library.borrow_mut();
-            let mut unique_snapshot = Vec::new();
-            let mut seen_ids = std::collections::HashSet::new();
-            for track in &tracks {
-                if let Some(track_id) = track.get("id").and_then(serde_json::Value::as_str) {
-                    if seen_ids.insert(track_id.to_owned()) {
-                        unique_snapshot.push(track.clone());
-                    }
-                }
-            }
+            let source_snapshot = tracks.clone();
             let Some(playlist_id) = model.create_playlist_from_tracks(title.as_str(), tracks) else {
                 window.set_library_status(
                     "Не удалось сохранить очередь: нет доступных треков или не задано название".into(),
@@ -3824,7 +3816,7 @@ fn run_app() -> anyhow::Result<()> {
                 .cloned()
                 .unwrap_or_default();
             let mut copy_jobs = Vec::new();
-            for (source_track, destination_track) in unique_snapshot.iter().zip(destination_tracks.iter()) {
+            for (source_track, destination_track) in source_snapshot.iter().zip(destination_tracks.iter()) {
                 let source_path = source_track.get("localPath")
                     .and_then(serde_json::Value::as_str)
                     .map(PathBuf::from)
