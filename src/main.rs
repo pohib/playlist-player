@@ -2319,7 +2319,7 @@ fn run_app() -> anyhow::Result<()> {
                             source_url,
                         });
                         if let Some(window) = import_window.upgrade() {
-                            window.set_import_dialog_title("Импорт из VK / Яндекс Музыки".into());
+                            window.set_import_dialog_title("Импорт плейлиста по ссылке".into());
                             window.set_import_new_playlist_title(title.into());
                             window.set_import_selected_playlist_id("__new__".into());
                             window.set_import_dialog_open(true);
