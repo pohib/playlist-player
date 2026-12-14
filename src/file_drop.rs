@@ -63,8 +63,9 @@ unsafe extern "system" fn drop_subclass_proc(
                 continue;
             }
             let mut buffer = vec![0_u16; length as usize + 1];
-            let written =
-                DragQueryFileW(handle, index, buffer.as_mut_ptr(), buffer.len() as u32);
+            let written = unsafe {
+                DragQueryFileW(handle, index, buffer.as_mut_ptr(), buffer.len() as u32)
+            };
             if written > 0 {
                 paths.push(PathBuf::from(OsString::from_wide(
                     &buffer[..written as usize],
@@ -80,11 +81,13 @@ unsafe extern "system" fn drop_subclass_proc(
     }
 
     if message == WM_NCDESTROY {
-        RemoveWindowSubclass(hwnd, Some(drop_subclass_proc), SUBCLASS_ID);
-        DragAcceptFiles(hwnd, 0);
-        let result = DefSubclassProc(hwnd, message, wparam, lparam);
+        unsafe {
+            RemoveWindowSubclass(hwnd, Some(drop_subclass_proc), SUBCLASS_ID);
+            DragAcceptFiles(hwnd, 0);
+        }
+        let result = unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
         if reference_data != 0 {
-            drop(Box::from_raw(reference_data as *mut DropState));
+            unsafe { drop(Box::from_raw(reference_data as *mut DropState)) };
         }
         return result;
     }
