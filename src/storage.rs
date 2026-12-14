@@ -9,6 +9,40 @@ use std::{
 const LEGACY_KV_FILES: &[&str] = &["prefs.json", "eq.json", "history.json"];
 
 /// Native writes stay isolated from the existing Electron userData directory.
+/// Remove one regular file only when it is inside a managed application directory.
+/// External music files, symlinks, directories and temporary files are never deleted.
+pub fn remove_managed_file(root: &Path, path: &Path) -> Result<bool> {
+    let Ok(canonical_root) = fs::canonicalize(root) else {
+        return Ok(false);
+    };
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error).with_context(|| format!("cannot inspect {}", path.display())),
+    };
+    if !metadata.file_type().is_file() {
+        return Ok(false);
+    }
+    let canonical = fs::canonicalize(path)
+        .with_context(|| format!("cannot resolve managed file {}", path.display()))?;
+    if !canonical.starts_with(&canonical_root) || canonical == canonical_root {
+        return Ok(false);
+    }
+    let Some(name) = canonical.file_name().and_then(|name| name.to_str()) else {
+        return Ok(false);
+    };
+    if name.starts_with('.')
+        || name.ends_with(".part")
+        || name.ends_with(".tmp")
+        || name.ends_with(".hls.part")
+    {
+        return Ok(false);
+    }
+    fs::remove_file(&canonical)
+        .with_context(|| format!("cannot remove managed file {}", canonical.display()))?;
+    Ok(true)
+}
+
 pub fn data_directory() -> Result<PathBuf> {
     let dirs = ProjectDirs::from("ru", "Pohib", "Playlist Player")
         .context("could not resolve the application data directory")?;
@@ -418,6 +452,40 @@ mod tests {
         fs::write(&path, r#"{"invalid":true}"#).unwrap();
         assert!(load_or_import_library(dir.path()).is_err());
         assert_eq!(fs::read_to_string(path).unwrap(), r#"{"invalid":true}"#);
+    }
+
+    #[test]
+    fn managed_file_removal_never_deletes_external_files_or_symlinks() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("managed");
+        fs::create_dir_all(&root).unwrap();
+        let managed = root.join("cover.png");
+        let external = directory.path().join("music.mp3");
+        fs::write(&managed, b"cover").unwrap();
+        fs::write(&external, b"audio").unwrap();
+
+        assert!(!remove_managed_file(&root, &external).unwrap());
+        assert!(external.is_file());
+        assert!(remove_managed_file(&root, &managed).unwrap());
+        assert!(!managed.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn managed_file_removal_rejects_symlink_files() {
+        use std::os::unix::fs::symlink;
+
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("managed");
+        fs::create_dir_all(&root).unwrap();
+        let external = directory.path().join("external.png");
+        fs::write(&external, b"cover").unwrap();
+        let linked = root.join("linked.png");
+        symlink(&external, &linked).unwrap();
+
+        assert!(!remove_managed_file(&root, &linked).unwrap());
+        assert!(external.is_file());
+        assert!(linked.exists());
     }
 
     #[test]
