@@ -21,7 +21,7 @@ use serde_json::json;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
+use std::sync::{mpsc, Arc, atomic::{AtomicBool, Ordering}};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{cell::RefCell, rc::Rc};
 
@@ -440,6 +440,7 @@ enum YandexAuthEvent {
         expires_in: u64,
     },
     Connected,
+    Cancelled,
     Failed(String),
 }
 
@@ -2564,6 +2565,7 @@ fn run_app() -> anyhow::Result<()> {
         None::<playlist_player_native::download::DownloadCancellation>,
     ));
     let yandex_auth_busy = Rc::new(RefCell::new(false));
+    let yandex_auth_cancel = Arc::new(AtomicBool::new(false));
     let spotify_auth_busy = Rc::new(RefCell::new(false));
     let spotify_auth_busy_for_timer = Rc::clone(&spotify_auth_busy);
     let yandex_auth_busy_for_timer = Rc::clone(&yandex_auth_busy);
@@ -2942,6 +2944,14 @@ fn run_app() -> anyhow::Result<()> {
                             window.set_yandex_account_status(
                                 format!("Подтвердите вход в течение {expires_in} сек.").into(),
                             );
+                        }
+                    }
+                    YandexAuthEvent::Cancelled => {
+                        *yandex_auth_busy_for_timer.borrow_mut() = false;
+                        if let Some(window) = import_window.upgrade() {
+                            window.set_yandex_auth_code("".into());
+                            window.set_yandex_auth_url("".into());
+                            window.set_yandex_account_status("Авторизация отменена".into());
                         }
                     }
                     YandexAuthEvent::Connected => {
@@ -6191,18 +6201,21 @@ fn run_app() -> anyhow::Result<()> {
     {
         let tx = yandex_auth_tx.clone();
         let busy = Rc::clone(&yandex_auth_busy);
+        let cancel = Arc::clone(&yandex_auth_cancel);
         let weak = window.as_weak();
         window.on_yandex_connect(move || {
             if *busy.borrow() {
                 return;
             }
             *busy.borrow_mut() = true;
+            cancel.store(false, Ordering::Relaxed);
             if let Some(window) = weak.upgrade() {
                 window.set_yandex_auth_code("Подготовка…".into());
                 window.set_yandex_auth_url("".into());
                 window.set_yandex_account_status("Ожидаем подтверждения в Яндекс ID".into());
             }
             let tx = tx.clone();
+            let cancel_worker = Arc::clone(&cancel);
             let spawn_result = std::thread::Builder::new()
                 .name("yandex-device-auth".to_owned())
                 .spawn(move || {
@@ -6224,13 +6237,23 @@ fn run_app() -> anyhow::Result<()> {
                             + Duration::from_secs(authorization.expires_in);
                         let mut interval = authorization.interval.max(2);
                         loop {
+                            if cancel_worker.load(Ordering::Relaxed) {
+                                let _ = tx.send(YandexAuthEvent::Cancelled);
+                                return Ok(());
+                            }
                             if std::time::Instant::now() >= deadline {
                                 anyhow::bail!("время подтверждения истекло");
                             }
                             match oauth.poll_device_authorization(&authorization)? {
                                 DevicePoll::Pending { interval: next } => {
                                     interval = next.max(interval).max(2);
-                                    std::thread::sleep(Duration::from_secs(interval));
+                                    for _ in 0..interval * 10 {
+                                        if cancel_worker.load(Ordering::Relaxed) {
+                                            let _ = tx.send(YandexAuthEvent::Cancelled);
+                                            return Ok(());
+                                        }
+                                        std::thread::sleep(Duration::from_millis(100));
+                                    }
                                 }
                                 DevicePoll::Authorized {
                                     access_token,
@@ -6268,6 +6291,20 @@ fn run_app() -> anyhow::Result<()> {
                         format!("Не удалось запустить авторизацию: {error}").into(),
                     );
                 }
+            }
+        });
+    }
+    {
+        let cancel = Arc::clone(&yandex_auth_cancel);
+        let busy = Rc::clone(&yandex_auth_busy);
+        let weak = window.as_weak();
+        window.on_yandex_cancel_connect(move || {
+            if !*busy.borrow() {
+                return;
+            }
+            cancel.store(true, Ordering::Relaxed);
+            if let Some(window) = weak.upgrade() {
+                window.set_yandex_account_status("Отменяем авторизацию…".into());
             }
         });
     }
