@@ -3297,6 +3297,11 @@ fn run_app() -> anyhow::Result<()> {
             }
         });
     }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let covers_dir = data_dir.join("covers");
+        let weak = window.as_weak();
         window.on_relink_selected_track(move || {
             let Some(window) = weak.upgrade() else {
                 return;
