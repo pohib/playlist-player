@@ -1350,6 +1350,49 @@ fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
     window.set_eq_output_gain(settings.output_gain_db);
 }
 
+#[cfg(windows)]
+fn read_clipboard_text() -> Option<String> {
+    use windows_sys::Win32::System::{
+        DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard, CF_UNICODETEXT},
+        Memory::{GlobalLock, GlobalUnlock},
+    };
+
+    unsafe {
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return None;
+        }
+        let handle = GetClipboardData(CF_UNICODETEXT);
+        if handle.is_null() {
+            CloseClipboard();
+            return None;
+        }
+        let pointer = GlobalLock(handle).cast::<u16>();
+        if pointer.is_null() {
+            CloseClipboard();
+            return None;
+        }
+        let mut length = 0usize;
+        while length < 16_384 && *pointer.add(length) != 0 {
+            length += 1;
+        }
+        let result = if length == 16_384 {
+            None
+        } else {
+            String::from_utf16(std::slice::from_raw_parts(pointer, length)).ok()
+                .map(|value| value.trim().to_owned())
+                .filter(|value| !value.is_empty())
+        };
+        GlobalUnlock(handle);
+        CloseClipboard();
+        result
+    }
+}
+
+#[cfg(not(windows))]
+fn read_clipboard_text() -> Option<String> {
+    None
+}
+
 fn run_app() -> anyhow::Result<()> {
     let log_path = startup_log_path();
     let writer_path = log_path.clone();
