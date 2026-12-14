@@ -161,9 +161,11 @@ impl Library {
     }
 
     pub fn set_track_cover(&mut self, playlist_id: &str, track_id: &str, path: &str) -> bool {
-        let Some(track) = self
-            .playlist_mut(playlist_id)
-            .and_then(|playlist| playlist.get_mut("tracks"))
+        let Some(index) = self.index(playlist_id) else {
+            return false;
+        };
+        let Some(track) = self.playlists[index]
+            .get_mut("tracks")
             .and_then(Value::as_array_mut)
             .and_then(|tracks| {
                 tracks.iter_mut().find(|track| {
@@ -178,9 +180,11 @@ impl Library {
     }
 
     pub fn reset_track_cover(&mut self, playlist_id: &str, track_id: &str) -> bool {
-        let Some(track) = self
-            .playlist_mut(playlist_id)
-            .and_then(|playlist| playlist.get_mut("tracks"))
+        let Some(index) = self.index(playlist_id) else {
+            return false;
+        };
+        let Some(track) = self.playlists[index]
+            .get_mut("tracks")
             .and_then(Value::as_array_mut)
             .and_then(|tracks| {
                 tracks.iter_mut().find(|track| {
