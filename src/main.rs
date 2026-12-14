@@ -3493,6 +3493,7 @@ fn run_app() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
         let audio_player = audio_player.clone();
+        let playback_queue = Rc::clone(&playback_queue);
         let weak = window.as_weak();
         window.on_transfer_track(move |destination_playlist_id, move_track| {
             let Some(window) = weak.upgrade() else {
@@ -3501,14 +3502,21 @@ fn run_app() -> anyhow::Result<()> {
             let source_playlist_id = window.get_selected_playlist_id().to_string();
             let track_id = window.get_selected_track_id().to_string();
             let destination_playlist_id = destination_playlist_id.to_string();
-            if move_track && window.get_is_playing() {
-                window.set_library_status(
-                    "Остановите воспроизведение перед перемещением текущего трека".into(),
-                );
-                return;
+            if move_track {
+                if window.get_is_playing()
+                    || playback_queue
+                        .borrow()
+                        .current()
+                        .is_some_and(|queued| queued.id == track_id)
+                {
+                    window.set_library_status(
+                        "Остановите текущий трек перед его перемещением".into(),
+                    );
+                    return;
+                }
             }
             let mut model = library.borrow_mut();
-            let Some(new_track_id) = model.transfer_track(
+            let Some(_new_track_id) = model.transfer_track(
                 &source_playlist_id,
                 &track_id,
                 &destination_playlist_id,
@@ -3520,6 +3528,7 @@ fn run_app() -> anyhow::Result<()> {
                 return;
             };
             if move_track {
+                playback_queue.borrow_mut().remove_track(&track_id);
                 if let Some(player) = &audio_player {
                     player.borrow_mut().stop();
                 }
