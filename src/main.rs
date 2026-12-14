@@ -190,6 +190,7 @@ fn spotify_playlist_rows(
 
 fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&str>) {
     window.set_selected_playlist_syncable(false);
+    window.set_selected_playlist_remove_missing(false);
     window.set_selected_playlist_has_custom_cover(false);
     window.set_selected_track_has_custom_cover(false);
     window.set_selected_track_downloadable(false);
@@ -264,6 +265,12 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
             window.set_selected_playlist_syncable(
                 playlist.get("sourceURL").and_then(serde_json::Value::as_str).is_some()
                     || playlist.get("spotifyID").and_then(serde_json::Value::as_str).is_some(),
+            );
+            window.set_selected_playlist_remove_missing(
+                playlist
+                    .get("removeMissingOnSync")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false),
             );
             window.set_selected_playlist_has_custom_cover(
                 playlist.get("customCover").and_then(serde_json::Value::as_str).is_some(),
@@ -418,6 +425,7 @@ enum PlaylistSyncEvent {
     Loaded {
         playlist_id: String,
         tracks: Vec<serde_json::Value>,
+        match_source_order: bool,
     },
     Failed {
         playlist_id: String,
@@ -2399,7 +2407,7 @@ fn run_app() -> anyhow::Result<()> {
             }
             while let Ok(event) = playlist_sync_rx.try_recv() {
                 match event {
-                    PlaylistSyncEvent::Loaded { playlist_id, tracks } => {
+                    PlaylistSyncEvent::Loaded { playlist_id, tracks, match_source_order } => {
                         let report = {
                             let mut library = import_library.borrow_mut();
                             let remove_missing = library
@@ -2416,7 +2424,7 @@ fn run_app() -> anyhow::Result<()> {
                                 &playlist_id,
                                 tracks,
                                 remove_missing,
-                                false,
+                                match_source_order,
                             );
                             persist(&library, &import_data_dir);
                             report
@@ -4225,7 +4233,7 @@ fn run_app() -> anyhow::Result<()> {
         let syncing = Rc::clone(&syncing_playlists);
         let tx = playlist_sync_tx.clone();
         let weak = window.as_weak();
-        window.on_sync_playlist(move |playlist_id| {
+        window.on_sync_playlist(move |playlist_id, match_source_order| {
             let playlist_id = playlist_id.to_string();
             if !syncing.borrow_mut().insert(playlist_id.clone()) {
                 return;
@@ -4307,6 +4315,7 @@ fn run_app() -> anyhow::Result<()> {
                         Ok(tracks) => PlaylistSyncEvent::Loaded {
                             playlist_id: sync_id,
                             tracks,
+                            match_source_order,
                         },
                         Err(error) => PlaylistSyncEvent::Failed {
                             playlist_id: sync_id,
