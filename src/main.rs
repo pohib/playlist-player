@@ -2690,13 +2690,15 @@ fn run_app() -> anyhow::Result<()> {
             let mut asset_copy_errors = Vec::new();
             let mut failed_asset_sources = Vec::new();
             while let Ok(event) = asset_copy_rx.try_recv() {
-                match event.result {
-                    Ok(Some(destination_path)) => completed_asset_copies.push((event, destination_path)),
+                match &event.result {
+                    Ok(Some(destination_path)) => {
+                        completed_asset_copies.push((event, destination_path.clone()));
+                    }
                     Ok(None) => {}
                     Err(error) => {
-                        asset_copy_errors.push(error);
-                        failed_asset_sources.push(event.source_path);
-                    },
+                        asset_copy_errors.push(error.clone());
+                        failed_asset_sources.push(event.source_path.clone());
+                    }
                 }
             }
             if !completed_asset_copies.is_empty() {
