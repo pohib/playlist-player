@@ -3258,6 +3258,40 @@ fn run_app() -> anyhow::Result<()> {
             }
         });
     }
+    {
+        let queue = Rc::clone(&playback_queue);
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_save_queue_as_playlist(move |title| {
+            let Some(window) = weak.upgrade() else { return };
+            let model_snapshot = library.borrow();
+            let tracks = queue.borrow().ordered_tracks().filter_map(|queued| {
+                model_snapshot.all().iter().find_map(|playlist| {
+                    playlist.get("tracks")
+                        .and_then(serde_json::Value::as_array)
+                        .and_then(|items| items.iter().find(|item| {
+                            item.get("id").and_then(serde_json::Value::as_str)
+                                == Some(queued.id.as_str())
+                        }))
+                        .cloned()
+                })
+            }).collect::<Vec<_>>();
+            drop(model_snapshot);
+            let mut model = library.borrow_mut();
+            let Some(playlist_id) = model.create_playlist_from_tracks(title.as_str(), tracks) else {
+                window.set_library_status(
+                    "Не удалось сохранить очередь: нет доступных треков или не задано название".into(),
+                );
+                return;
+            };
+            persist(&model, &data_dir);
+            refresh_window(&window, &model, None);
+            window.set_library_status("Очередь сохранена как новый плейлист".into());
+            drop(model);
+            window.invoke_open_playlist(playlist_id.into());
+        });
+    }
 
     for (direction, is_previous) in [(-1isize, true), (1isize, false)] {
         let library = Rc::clone(&library);
