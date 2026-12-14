@@ -402,10 +402,20 @@ export component AppWindow inherits Window {
                     root.back_to_library();
                 }
                 accept
-            } else if (event.text == Key.Right || event.text == Key.Left
-                || event.text == Key.Up || event.text == Key.Down
-                || event.text == "m" || event.text == "M") {
-                root.keyboard_shortcut(event.text, event.modifiers.control, event.repeat);
+            } else if (event.text == Key.Right) {
+                root.keyboard_shortcut("right", event.modifiers.control, event.repeat);
+                accept
+            } else if (event.text == Key.Left) {
+                root.keyboard_shortcut("left", event.modifiers.control, event.repeat);
+                accept
+            } else if (event.text == Key.Up) {
+                root.keyboard_shortcut("up", false, event.repeat);
+                accept
+            } else if (event.text == Key.Down) {
+                root.keyboard_shortcut("down", false, event.repeat);
+                accept
+            } else if (event.text == "m" || event.text == "M") {
+                root.keyboard_shortcut("mute", false, event.repeat);
                 accept
             } else {
                 reject
