@@ -2587,6 +2587,7 @@ fn run_app() -> anyhow::Result<()> {
                 let spawn_result = std::thread::Builder::new()
                     .name("playlist-file-drop-import".to_owned())
                     .spawn(move || {
+                        let mut groups = Vec::new();
                         let mut files = Vec::new();
                         let mut errors = Vec::new();
                         let mut title = "Перетащенная музыка".to_owned();
@@ -2601,9 +2602,7 @@ fn run_app() -> anyhow::Result<()> {
                                     }
                                 }
                                 match playlist_player_native::media::scan_folder(&path) {
-                                    Ok(groups) => {
-                                        files.extend(groups.into_iter().flat_map(|group| group.files));
-                                    }
+                                    Ok(found) => groups.extend(found),
                                     Err(error) => errors.push(format!("{}: {error:#}", path.display())),
                                 }
                             } else if playlist_player_native::media::is_audio_file(&path) {
@@ -2612,7 +2611,7 @@ fn run_app() -> anyhow::Result<()> {
                         }
                         files.sort();
                         files.dedup();
-                        let _ = tx.send((files, title, errors));
+                        let _ = tx.send((groups, files, title, errors));
                     });
                 if let Err(error) = spawn_result {
                     *import_busy_for_timer.borrow_mut() = false;
@@ -2623,12 +2622,12 @@ fn run_app() -> anyhow::Result<()> {
                 return;
             }
 
-            if let Ok((files, title, errors)) = folder_rx.try_recv() {
+            if let Ok((folder_groups, files, title, errors)) = folder_rx.try_recv() {
                 *import_busy_for_timer.borrow_mut() = false;
                 if !errors.is_empty() {
                     tracing::warn!(errors = ?errors, "some folders could not be scanned");
                 }
-                if files.is_empty() {
+                if files.is_empty() && folder_groups.is_empty() {
                     if let Some(window) = folder_window.upgrade() {
                         window
                             .set_library_status("В выбранных папках аудиофайлы не найдены".into());
@@ -2636,13 +2635,13 @@ fn run_app() -> anyhow::Result<()> {
                 } else {
                     *pending_for_timer.borrow_mut() = Some(PendingImport {
                         files,
-                        folder_groups: Vec::new(),
+                        folder_groups,
                         tracks: Vec::new(),
                         suggested_title: title.clone(),
                         source_url: None,
                     });
                     if let Some(window) = folder_window.upgrade() {
-                        window.set_import_dialog_title("Импорт папки с музыкой".into());
+                        window.set_import_dialog_title("Импорт папок и файлов".into());
                         window.set_import_new_playlist_title(title.into());
                         window.set_import_selected_playlist_id("__new__".into());
                         window.set_import_dialog_open(true);
