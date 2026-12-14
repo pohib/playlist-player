@@ -968,6 +968,26 @@ mod tests {
     }
 
     #[test]
+    fn discontinuity_resets_transport_state_but_preserves_extracted_audio() {
+        let mut demuxer = TsAudioDemuxer::default();
+        demuxer.output.extend_from_slice(b"audio-before-discontinuity");
+        demuxer.pmt_pid = Some(100);
+        demuxer.audio_pid = Some(200);
+        demuxer.audio_stream_type = 0x0f;
+        demuxer.started = true;
+        demuxer.packet_remainder.extend_from_slice(&[0x47, 0x00]);
+
+        demuxer.reset_transport_epoch();
+
+        assert_eq!(demuxer.output, b"audio-before-discontinuity");
+        assert_eq!(demuxer.pmt_pid, None);
+        assert_eq!(demuxer.audio_pid, None);
+        assert_eq!(demuxer.audio_stream_type, 0);
+        assert!(!demuxer.started);
+        assert!(demuxer.packet_remainder.is_empty());
+    }
+
+    #[test]
     fn seek_reset_discards_old_audio_and_transport_state() {
         let mut demuxer = TsAudioDemuxer::default();
         demuxer.output.extend_from_slice(b"old-position-audio");
