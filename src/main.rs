@@ -2034,6 +2034,43 @@ fn run_app() -> anyhow::Result<()> {
             while let Ok(event) = provider_media_rx.try_recv() {
                 let Some(window) = import_window.upgrade() else { continue };
                 match event {
+                    ProviderMediaEvent::TrackDownloaded { playlist_id, track_id, result } => {
+                        *manual_download_cancellation_for_timer.borrow_mut() = None;
+                        let selected = window.get_selected_playlist_id().as_str() == playlist_id
+                            && window.get_selected_track_id().as_str() == track_id;
+                        if selected {
+                            window.set_selected_track_download_in_progress(false);
+                        }
+                        match result {
+                            Ok(path) => {
+                                let mut model = import_library.borrow_mut();
+                                let path_text = path.to_string_lossy().to_string();
+                                if model.set_downloaded_path(
+                                    &playlist_id,
+                                    &track_id,
+                                    &path_text,
+                                    None,
+                                ) {
+                                    persist(&model, &import_data_dir);
+                                    if selected {
+                                        refresh_window(&window, &model, Some(&playlist_id));
+                                        window.set_selected_track_id(track_id.into());
+                                        window.set_library_status("Трек сохранён для офлайн-прослушивания".into());
+                                    }
+                                } else if selected {
+                                    window.set_library_status("Трек удалён из библиотеки до завершения загрузки".into());
+                                }
+                            }
+                            Err(error) if selected => {
+                                window.set_library_status(
+                                    format!("Не удалось скачать трек: {error}").into(),
+                                );
+                            }
+                            Err(error) => {
+                                tracing::warn!(%error, %playlist_id, %track_id, "single-track offline download failed");
+                            }
+                        }
+                    }
                     ProviderMediaEvent::StreamingReady { playlist_id, track_id, result } => {
                         let selected = window.get_selected_playlist_id().as_str() == playlist_id
                             && window.get_selected_track_id().as_str() == track_id;
