@@ -5864,6 +5864,10 @@ fn run_app() -> anyhow::Result<()> {
                 };
                 window.set_spectrum_levels(ModelRc::new(VecModel::from(levels.to_vec())));
                 window.set_spectrum_peaks(ModelRc::new(VecModel::from(peaks.to_vec())));
+                window.set_spectrum_pre_dbfs(ModelRc::new(VecModel::from(frame.pre_eq_dbfs.to_vec())));
+                window.set_spectrum_post_dbfs(ModelRc::new(VecModel::from(frame.post_eq_dbfs.to_vec())));
+                window.set_spectrum_pre_peak_dbfs(ModelRc::new(VecModel::from(frame.pre_peak_dbfs.to_vec())));
+                window.set_spectrum_post_peak_dbfs(ModelRc::new(VecModel::from(frame.post_peak_dbfs.to_vec())));
                 let levels = meter.snapshot();
                 let (pre, post) = (levels.pre_eq, levels.post_eq);
                 window.set_meter_pre_left(
