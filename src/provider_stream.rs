@@ -836,6 +836,10 @@ mod tests {
                 request.contains("range: bytes=5-"),
                 "unexpected request: {request}"
             );
+            assert!(
+                request.contains("accept-encoding: identity"),
+                "resumed representation must preserve byte offsets: {request}"
+            );
             third.write_all(b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 5-9/10\r\nContent-Length: 5\r\nConnection: close\r\n\r\nfghij").unwrap();
             let _ = third.flush();
         });
@@ -859,6 +863,36 @@ mod tests {
         let mut bytes = Vec::new();
         reader.read_to_end(&mut bytes).unwrap();
         assert_eq!(bytes, b"abcdefghij");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn rejects_direct_resume_when_server_returns_a_different_byte_offset() {
+        let (url, server) = serve_direct_responses(vec![
+            b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nabcde",
+            b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 4-9/10\r\nContent-Length: 6\r\nConnection: close\r\n\r\nfghijk",
+        ]);
+        let client = reqwest::blocking::Client::new();
+        let initial = send_direct_stream_request(
+            &client,
+            &url,
+            &std::collections::HashMap::new(),
+            &DownloadCancellation::default(),
+        )
+        .unwrap();
+        let mut reader = DirectResponseReader::new(
+            client,
+            url,
+            std::collections::HashMap::new(),
+            initial,
+            Some(10),
+            DownloadCancellation::default(),
+        );
+        let mut bytes = Vec::new();
+        let error = reader.read_to_end(&mut bytes).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(error.to_string().contains("Несовпадение диапазона"));
+        assert_eq!(bytes, b"abcde");
         server.join().unwrap();
     }
 
