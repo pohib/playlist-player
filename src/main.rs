@@ -4344,9 +4344,16 @@ fn run_app() -> anyhow::Result<()> {
                     .and_then(|playlist| playlist.get("tracks"))
                     .and_then(serde_json::Value::as_array)
                     .and_then(|tracks| tracks.iter().find(|existing| {
-                        source_vk_id.is_some_and(|id| existing.get("vkAudioId").and_then(serde_json::Value::as_str) == Some(id))
-                            || source_yandex_id.is_some_and(|id| existing.get("ymId").and_then(serde_json::Value::as_str) == Some(id))
-                            || source_local_path.is_some_and(|path| existing.get("localPath").and_then(serde_json::Value::as_str) == Some(path))
+                        let same_provider = if let Some(id) = source_vk_id {
+                            existing.get("vkAudioId").and_then(serde_json::Value::as_str) == Some(id)
+                        } else if let Some(id) = source_yandex_id {
+                            existing.get("ymId").and_then(serde_json::Value::as_str) == Some(id)
+                        } else {
+                            false
+                        };
+                        same_provider || source_local_path.is_some_and(|path| {
+                            existing.get("localPath").and_then(serde_json::Value::as_str) == Some(path)
+                        })
                     }))
                     .and_then(|existing| existing.get("localPath"))
                     .and_then(serde_json::Value::as_str)
