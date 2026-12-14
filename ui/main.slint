@@ -329,6 +329,7 @@ export component AppWindow inherits Window {
     callback duplicate_playlist(string);
     callback delete_track(string);
     callback toggle_track_selection(string);
+    callback select_all_tracks();
     callback delete_selected_tracks();
     callback select_track(string);
     callback update_track(string, string, string, string);
@@ -979,6 +980,7 @@ export component AppWindow inherits Window {
                             spacing: 8px;
                             Text { text: "Треки"; color: root.theme_text; font-size: 19px; font-weight: 700; vertical-alignment: center; }
                             if root.track_selection_mode : Text { text: root.selected_track_count + " выбрано"; color: root.theme_accent; font-size: 11px; vertical-alignment: center; }
+                            if root.track_selection_mode : GlassButton { accent: root.theme_accent; label: root.selected_track_count == root.tracks.length ? "Снять всё" : "Выбрать всё"; quiet: true; clicked => { root.select_all_tracks(); } }
                             GlassButton { accent: root.theme_accent; label: root.track_selection_mode ? "Готово" : "Выбрать"; quiet: true; clicked => { root.track_selection_mode = !root.track_selection_mode; if !root.track_selection_mode { root.selected_track_count = 0; root.toggle_track_selection("__clear__"); } } }
                             if root.track_selection_mode && root.selected_track_count > 0 : GlassButton { accent: root.theme_accent; label: "Копировать в…"; quiet: true; clicked => { root.open_track_transfer(false); } }
                             if root.track_selection_mode && root.selected_track_count > 0 : GlassButton { accent: root.theme_accent; label: "Переместить в…"; quiet: true; clicked => { root.open_track_transfer(true); } }
