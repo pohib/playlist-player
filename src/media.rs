@@ -66,6 +66,21 @@ fn normalize_cover(data: &[u8]) -> Result<Vec<u8>> {
     Ok(png.into_inner())
 }
 
+/// Import an image selected by the user into the managed artwork cache.
+/// Symlinks and oversized source files are rejected before decoding.
+pub fn import_cover(source: &Path, covers_dir: &Path) -> Result<String> {
+    const MAX_SOURCE_BYTES: u64 = 32 * 1024 * 1024;
+    let metadata = fs::symlink_metadata(source)
+        .with_context(|| format!("cannot inspect cover image {}", source.display()))?;
+    if !metadata.file_type().is_file() || metadata.len() == 0 || metadata.len() > MAX_SOURCE_BYTES {
+        anyhow::bail!("cover image is not a regular file or exceeds the 32 MiB limit");
+    }
+    let bytes = fs::read(source)
+        .with_context(|| format!("cannot read cover image {}", source.display()))?;
+    let destination = write_cover(covers_dir, &bytes)?;
+    Ok(destination.to_string_lossy().into_owned())
+}
+
 /// Store normalized artwork by content hash so equivalent PNG/JPEG/WebP/GIF
 /// covers reuse one file and Slint receives a predictable, supported format.
 fn write_cover(covers_dir: &Path, data: &[u8]) -> Result<PathBuf> {
