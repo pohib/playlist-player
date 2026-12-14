@@ -4340,6 +4340,7 @@ fn run_app() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
         let download_root = data_dir.join("downloads");
+        let asset_copy_tx = asset_copy_tx.clone();
         let playback_queue = Rc::clone(&playback_queue);
         let selected = Rc::clone(&selected_track_ids);
         let weak = window.as_weak();
@@ -4418,20 +4419,15 @@ fn run_app() -> anyhow::Result<()> {
                     move_track,
                 ) {
                     if let Some(source_path) = source_offline.filter(|_| !duplicate_has_valid_local_file) {
-                        match storage::copy_managed_file(
-                            &download_root,
-                            &source_path,
-                            &destination_playlist_id,
-                            &new_id,
+                        if let Err(error) = spawn_managed_asset_copy(
+                            &asset_copy_tx,
+                            download_root.clone(),
+                            source_path,
+                            destination_playlist_id.clone(),
+                            new_id.clone(),
                         ) {
-                            Ok(Some(destination_path)) => {
-                                model.set_track_downloaded_path(
-                                    &destination_playlist_id,
-                                    &new_id,
-                                    &destination_path.to_string_lossy(),
-                                );
-                            }
-                            Ok(None) | Err(_) => copy_warnings += 1,
+                            tracing::warn!(%error, "could not start transferred playlist asset copy");
+                            copy_warnings += 1;
                         }
                     }
                     if move_track {
