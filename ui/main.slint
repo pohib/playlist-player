@@ -395,6 +395,7 @@ export component AppWindow inherits Window {
         key-pressed(event) => {
             if (event.modifiers.control && event.text == "f") {
                 search_input.focus();
+                search_input.select-all();
                 accept
             } else if (event.modifiers.control && event.text == "l") {
                 root.provider_link_dialog_open = true;
