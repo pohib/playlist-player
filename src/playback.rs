@@ -281,6 +281,17 @@ impl PlaybackQueue {
         true
     }
 
+    /// Remove a queued track by stable ID. The currently playing entry is protected.
+    pub fn remove_track(&mut self, id: &str) -> bool {
+        let Some(track_index) = self.tracks.iter().position(|track| track.id == id) else {
+            return false;
+        };
+        let Some(order_index) = self.order.iter().position(|&index| index == track_index) else {
+            return false;
+        };
+        self.remove_item(order_index)
+    }
+
     /// Drop every upcoming item while retaining the current track.
     pub fn clear_upcoming(&mut self) {
         let Some(current) = self.current().cloned() else {
@@ -668,6 +679,23 @@ mod tests {
         assert_eq!(queue.current(), None);
         assert_eq!(queue.advance(), None);
     }
+    #[test]
+    fn remove_track_by_id_only_removes_upcoming_entries() {
+        let mut queue = PlaybackQueue::default();
+        queue.replace(
+            vec![
+                QueueTrack { id: "a".into(), path: "a.mp3".into() },
+                QueueTrack { id: "b".into(), path: "b.mp3".into() },
+                QueueTrack { id: "c".into(), path: "c.mp3".into() },
+            ],
+            Some("a"),
+        );
+        assert!(!queue.remove_track("a"));
+        assert!(queue.remove_track("b"));
+        assert_eq!(queue.current().unwrap().id, "a");
+        assert_eq!(queue.advance().unwrap().id, "c");
+    }
+
     #[test]
     fn queue_supports_play_next_enqueue_move_remove_and_clear_upcoming() {
         let mut queue = PlaybackQueue::default();
