@@ -288,7 +288,7 @@ mod tests {
 
     #[test]
     fn records_play_count_and_listened_time_without_counting_seek_jumps() {
-        let mut history = PlaybackHistory::new(None);
+        let history = PlaybackHistory::new(None);
         assert!(history.observe("playlist-1", &track(), true, Duration::ZERO));
         assert!(!history.observe("playlist-1", &track(), true, Duration::from_secs(1)));
         assert!(!history.observe("playlist-1", &track(), true, Duration::from_secs(2)));
