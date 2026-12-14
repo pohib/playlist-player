@@ -4221,6 +4221,7 @@ fn run_app() -> anyhow::Result<()> {
             let clipboard = read_clipboard_text().unwrap_or_default();
             let initial = match providers::ProviderLink::parse(&clipboard) {
                 Ok(providers::ProviderLink::VkTrack { .. }) => clipboard,
+                Err(_) if providers::is_vk_short_link(&clipboard) => clipboard,
                 _ => String::new(),
             };
             window.set_vk_link_url(initial.into());
