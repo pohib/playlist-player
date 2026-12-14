@@ -3270,6 +3270,7 @@ fn run_app() -> anyhow::Result<()> {
                     .and_then(serde_json::Value::as_array)
                     .cloned()
                     .unwrap_or_default();
+                let mut copy_jobs = Vec::new();
                 for (source_track, destination_track) in source_tracks.iter().zip(destination_tracks.iter()) {
                     let source_path = source_track.get("localPath")
                         .and_then(serde_json::Value::as_str)
@@ -3279,15 +3280,14 @@ fn run_app() -> anyhow::Result<()> {
                         source_path,
                         destination_track.get("id").and_then(serde_json::Value::as_str),
                     ) else { continue };
-                    if let Err(error) = spawn_managed_asset_copy(
-                        &asset_copy_tx,
-                        download_root.clone(),
+                    copy_jobs.push(ManagedAssetCopyJob {
+                        playlist_id: new_playlist_id.clone(),
+                        track_id: destination_track_id.to_owned(),
                         source_path,
-                        new_playlist_id.clone(),
-                        destination_track_id.to_owned(),
-                    ) {
-                        tracing::warn!(%error, "could not start duplicated playlist asset copy");
-                    }
+                    });
+                }
+                if let Err(error) = spawn_managed_asset_copies(&asset_copy_tx, download_root.clone(), copy_jobs) {
+                    tracing::warn!(%error, "could not start duplicated playlist asset copies");
                 }
                 persist(&model, &data_dir);
                 if let Some(window) = weak.upgrade() {
@@ -3785,6 +3785,7 @@ fn run_app() -> anyhow::Result<()> {
                 .and_then(serde_json::Value::as_array)
                 .cloned()
                 .unwrap_or_default();
+            let mut copy_jobs = Vec::new();
             for (source_track, destination_track) in unique_snapshot.iter().zip(destination_tracks.iter()) {
                 let source_path = source_track.get("localPath")
                     .and_then(serde_json::Value::as_str)
@@ -3792,15 +3793,14 @@ fn run_app() -> anyhow::Result<()> {
                     .filter(|path| storage::is_managed_file(&download_root, path));
                 let Some(source_path) = source_path else { continue };
                 let Some(destination_track_id) = destination_track.get("id").and_then(serde_json::Value::as_str) else { continue };
-                if let Err(error) = spawn_managed_asset_copy(
-                    &asset_copy_tx,
-                    download_root.clone(),
+                copy_jobs.push(ManagedAssetCopyJob {
+                    playlist_id: playlist_id.clone(),
+                    track_id: destination_track_id.to_owned(),
                     source_path,
-                    playlist_id.clone(),
-                    destination_track_id.to_owned(),
-                ) {
-                    window.set_library_status(format!("Не удалось запустить копирование офлайн-файла: {error}").into());
-                }
+                });
+            }
+            if let Err(error) = spawn_managed_asset_copies(&asset_copy_tx, download_root.clone(), copy_jobs) {
+                window.set_library_status(format!("Не удалось запустить копирование офлайн-файлов: {error}").into());
             }
             persist(&model, &data_dir);
             let current_playlist = window.get_selected_playlist_id().to_string();
@@ -4410,6 +4410,7 @@ fn run_app() -> anyhow::Result<()> {
                 .unwrap_or_default();
             let mut transferred = 0usize;
             let mut asset_paths = Vec::new();
+            let mut copy_jobs = Vec::new();
             let mut copy_warnings = 0usize;
             for track_id in ordered_ids.iter().rev() {
                 let source_track = model.all().iter()
@@ -4455,22 +4456,22 @@ fn run_app() -> anyhow::Result<()> {
                     move_track,
                 ) {
                     if let Some(source_path) = source_offline.filter(|_| !duplicate_has_valid_local_file) {
-                        if let Err(error) = spawn_managed_asset_copy(
-                            &asset_copy_tx,
-                            download_root.clone(),
+                        copy_jobs.push(ManagedAssetCopyJob {
+                            playlist_id: destination_playlist_id.clone(),
+                            track_id: new_id.clone(),
                             source_path,
-                            destination_playlist_id.clone(),
-                            new_id.clone(),
-                        ) {
-                            tracing::warn!(%error, "could not start transferred playlist asset copy");
-                            copy_warnings += 1;
-                        }
+                        });
                     }
                     if move_track {
                         playback_queue.borrow_mut().remove_track(track_id);
                     }
                     transferred += 1;
                 }
+            }
+            let copy_job_count = copy_jobs.len();
+            if let Err(error) = spawn_managed_asset_copies(&asset_copy_tx, download_root.clone(), copy_jobs) {
+                tracing::warn!(%error, "could not start bulk transferred playlist asset copies");
+                copy_warnings += copy_job_count;
             }
             cleanup_unreferenced_assets(&model, &data_dir, &asset_paths);
             if transferred == 0 {
