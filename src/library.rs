@@ -1215,6 +1215,43 @@ mod tests {
     }
 
     #[test]
+    fn relink_uses_relaxed_titles_but_rejects_duration_mismatches() {
+        let directory = tempfile::tempdir().unwrap();
+        let recovered = directory.path().join("remastered.mp3");
+        std::fs::write(&recovered, b"audio").unwrap();
+        let mut lib = Library::new(vec![json!({
+            "id":"p1","tracks":[
+                {"id":"a","source":"local","title":"Song (Remastered)","artist":"Original Artist","duration":180,"localPath":"missing-a.mp3"},
+                {"id":"b","source":"local","title":"Song","artist":"Other Artist","duration":240,"localPath":"missing-b.mp3"}
+            ]
+        })]);
+        let candidates = vec![
+            LocalTrackCandidate {
+                title: "Song [Remastered]".into(),
+                artist: "Different Artist".into(),
+                duration: 182,
+                path: recovered.to_string_lossy().into_owned(),
+                cover_path: None,
+            },
+            LocalTrackCandidate {
+                title: "Song feat. Guest".into(),
+                artist: "Other Artist".into(),
+                duration: 180,
+                path: "wrong-duration.mp3".into(),
+                cover_path: None,
+            },
+        ];
+
+        assert_eq!(lib.relink_missing_local_files(&candidates), 1);
+        let tracks = lib.all()[0]["tracks"].as_array().unwrap();
+        assert_eq!(
+            tracks[0]["localPath"],
+            recovered.to_string_lossy().as_ref()
+        );
+        assert_eq!(tracks[1]["localPath"], "missing-b.mp3");
+    }
+
+    #[test]
     fn create_rename_delete_playlist() {
         let mut lib = sample();
         let id = lib.create_playlist(" New ");
