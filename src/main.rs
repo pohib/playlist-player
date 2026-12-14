@@ -645,6 +645,33 @@ fn refresh_queue_view(window: &AppWindow, library: &Library, queue: &PlaybackQue
     window.set_queue_items(ModelRc::new(VecModel::from(items)));
 }
 
+fn track_asset_paths(track: &serde_json::Value) -> Vec<String> {
+    ["localPath", "coverPath", "customCoverPath"]
+        .iter()
+        .filter_map(|field| {
+            track
+                .get(*field)
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned)
+        })
+        .collect()
+}
+
+fn playlist_asset_paths(playlist: &serde_json::Value) -> Vec<String> {
+    let mut paths = playlist
+        .get("customCover")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned)
+        .into_iter()
+        .collect::<Vec<_>>();
+    if let Some(tracks) = playlist.get("tracks").and_then(serde_json::Value::as_array) {
+        for track in tracks {
+            paths.extend(track_asset_paths(track));
+        }
+    }
+    paths
+}
+
 fn cleanup_unreferenced_assets(library: &Library, data_dir: &std::path::Path, paths: &[String]) {
     let roots = [data_dir.join("downloads"), data_dir.join("covers")];
     let mut seen = std::collections::HashSet::new();
@@ -2736,7 +2763,17 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         window.on_delete_playlist(move |id| {
             let mut model = library.borrow_mut();
+            let assets = model
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(id.as_str())
+                })
+                .map(playlist_asset_paths)
+                .unwrap_or_default();
             if model.delete_playlist(id.as_str()) {
+                cleanup_unreferenced_assets(&model, &data_dir, &assets);
                 persist(&model, &data_dir);
                 if let Some(window) = weak.upgrade() {
                     refresh_window(&window, &model, None);
@@ -2803,7 +2840,25 @@ fn run_app() -> anyhow::Result<()> {
                 .upgrade()
                 .map(|w| w.get_selected_playlist_id().to_string())
                 .unwrap_or_default();
+            let assets = model
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(selected.as_str())
+                })
+                .and_then(|playlist| playlist.get("tracks"))
+                .and_then(serde_json::Value::as_array)
+                .and_then(|tracks| {
+                    tracks.iter().find(|track| {
+                        track.get("id").and_then(serde_json::Value::as_str)
+                            == Some(track_id.as_str())
+                    })
+                })
+                .map(track_asset_paths)
+                .unwrap_or_default();
             if model.delete_track(&selected, track_id.as_str()) {
+                cleanup_unreferenced_assets(&model, &data_dir, &assets);
                 persist(&model, &data_dir);
                 if let Some(window) = weak.upgrade() {
                     if track_id == window.get_selected_track_id().as_str() {
