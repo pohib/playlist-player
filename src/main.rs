@@ -4242,6 +4242,7 @@ fn run_app() -> anyhow::Result<()> {
             }
             match providers::ProviderLink::parse(&link) {
                 Ok(providers::ProviderLink::VkTrack { .. }) => {}
+                Err(_) if providers::is_vk_short_link(&link) => {}
                 Ok(_) => {
                     window.set_library_status("Нужна ссылка на отдельный аудиотрек VK".into());
                     return;
