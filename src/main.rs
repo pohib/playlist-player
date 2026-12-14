@@ -4429,7 +4429,7 @@ fn run_app() -> anyhow::Result<()> {
             let destination_playlist_id = destination_playlist_id.to_string();
             if ids.is_empty() { return; }
             let current_id = playback_queue.borrow().current().map(|track| track.id.clone());
-            if move_track && ids.iter().any(|id| {
+            if move_track && window.get_is_playing() && ids.iter().any(|id| {
                 current_id.as_deref() == Some(id.as_str())
             }) {
                 window.set_library_status("Остановите текущий трек перед его перемещением".into());
