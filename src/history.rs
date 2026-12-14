@@ -288,7 +288,7 @@ mod tests {
 
     #[test]
     fn records_play_count_and_listened_time_without_counting_seek_jumps() {
-        let history = PlaybackHistory::new(None);
+        let mut history = PlaybackHistory::new(None);
         assert!(history.observe("playlist-1", &track(), true, Duration::ZERO));
         assert!(!history.observe("playlist-1", &track(), true, Duration::from_secs(1)));
         assert!(!history.observe("playlist-1", &track(), true, Duration::from_secs(2)));
@@ -304,7 +304,7 @@ mod tests {
 
     #[test]
     fn weekly_summary_includes_exactly_today_and_the_previous_six_days() {
-        let mut history = PlaybackHistory::new(Some(json!({
+        let history = PlaybackHistory::new(Some(json!({
             "nativePlaybackStats": {
                 "days": {
                     "100": {"listeningSeconds": 60, "trackCount": 1},
