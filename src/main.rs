@@ -4272,10 +4272,20 @@ fn run_app() -> anyhow::Result<()> {
                 return;
             }
             let mut model = library.borrow_mut();
+            let selected_set = ids.iter().cloned().collect::<std::collections::HashSet<_>>();
+            let ordered_ids = model.all().iter()
+                .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(source_playlist_id.as_str()))
+                .and_then(|playlist| playlist.get("tracks"))
+                .and_then(serde_json::Value::as_array)
+                .map(|tracks| tracks.iter().filter_map(|track| {
+                    let id = track.get("id").and_then(serde_json::Value::as_str)?;
+                    selected_set.contains(id).then(|| id.to_owned())
+                }).collect::<Vec<_>>())
+                .unwrap_or_default();
             let mut transferred = 0usize;
             let mut asset_paths = Vec::new();
             let mut copy_warnings = 0usize;
-            for track_id in &ids {
+            for track_id in ordered_ids.iter().rev() {
                 let source_track = model.all().iter()
                     .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(source_playlist_id.as_str()))
                     .and_then(|playlist| playlist.get("tracks"))
