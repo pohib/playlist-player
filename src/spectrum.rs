@@ -76,6 +76,8 @@ pub struct SpectrumFrame {
     pub post_peaks: [f32; SPECTRUM_BARS],
     pub pre_eq_dbfs: [f32; SPECTRUM_BARS],
     pub post_eq_dbfs: [f32; SPECTRUM_BARS],
+    pub pre_peak_dbfs: [f32; SPECTRUM_BARS],
+    pub post_peak_dbfs: [f32; SPECTRUM_BARS],
     pub sample_rate: u32,
     pub fft_size: u32,
 }
@@ -88,6 +90,8 @@ impl Default for SpectrumFrame {
             post_peaks: [0.0; SPECTRUM_BARS],
             pre_eq_dbfs: [-192.0; SPECTRUM_BARS],
             post_eq_dbfs: [-192.0; SPECTRUM_BARS],
+            pre_peak_dbfs: [-192.0; SPECTRUM_BARS],
+            post_peak_dbfs: [-192.0; SPECTRUM_BARS],
             sample_rate: 48_000,
             fft_size: DEFAULT_FFT_SIZE as u32,
         }
@@ -268,6 +272,8 @@ impl SpectrumAnalyzer {
                             let span = 192.0 + sensitivity;
                             latest.pre_eq_dbfs = std::array::from_fn(|index| pre_smooth[index] * span - span);
                             latest.post_eq_dbfs = std::array::from_fn(|index| post_smooth[index] * span - span);
+                            latest.pre_peak_dbfs = std::array::from_fn(|index| pre_peaks[index] * span - span);
+                            latest.post_peak_dbfs = std::array::from_fn(|index| post_peaks[index] * span - span);
                             latest.sample_rate = rate;
                             latest.fft_size = resolution as u32;
                         }
