@@ -1049,6 +1049,24 @@ mod tests {
     }
 
     #[test]
+    fn clearing_offline_path_preserves_shared_files_until_last_reference_is_removed() {
+        let path = "downloads/p1/track-1.mp3";
+        let mut lib = Library::new(vec![json!({
+            "id":"p1",
+            "tracks":[
+                {"id":"track-1","source":"yandex","ymId":"1","localPath":path,"coverPath":"covers/1.png"},
+                {"id":"track-2","source":"yandex","ymId":"1","localPath":path}
+            ]
+        })]);
+        assert!(lib.local_path_is_referenced(path));
+        assert!(lib.clear_downloaded_path("p1", "track-1"));
+        assert!(lib.local_path_is_referenced(path));
+        assert!(lib.clear_downloaded_path("p1", "track-2"));
+        assert!(!lib.local_path_is_referenced(path));
+        assert!(lib.all()[0]["tracks"][0].get("coverPath").is_none());
+    }
+
+    #[test]
     fn provider_source_url_is_persisted_on_the_target_playlist() {
         let mut lib = Library::new(vec![json!({"id":"p1","tracks":[]} )]);
         assert!(lib.set_source_url("p1", "https://music.yandex.ru/users/demo/playlists/3"));
