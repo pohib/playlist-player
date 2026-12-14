@@ -21,7 +21,7 @@ const RELEASE_API: &str =
     "https://api.github.com/repos/pohib/playlist-player/releases/tags/pc-rust-latest";
 const TAG_API: &str =
     "https://api.github.com/repos/pohib/playlist-player/git/ref/tags/pc-rust-latest";
-const INSTALLER_ASSET: &str = "Playlist.Player.PC.Rust.Setup.exe";
+const INSTALLER_ASSET: &str = "Playlist Player PC Rust Setup.exe";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UpdateInfo {
@@ -143,7 +143,7 @@ pub fn download_installer(installer_url: &str, expected_sha256: &str) -> Result<
             }
             total += count as u64;
             if total > MAX_INSTALLER_BYTES {
-                bail!("installer exceeds the 64 MiB safety limit");
+                bail!("installer exceeds the 500 MiB safety limit");
             }
             hasher.update(&buffer[..count]);
             file.write_all(&buffer[..count])
@@ -242,7 +242,7 @@ mod tests {
             "html_url": "https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest",
             "assets": [{
                 "name": INSTALLER_ASSET,
-                "browser_download_url": "https://github.com/pohib/playlist-player/releases/download/pc-rust-latest/Playlist.Player.PC.Rust.Setup.exe",
+                "browser_download_url": "https://github.com/pohib/playlist-player/releases/download/pc-rust-latest/Playlist%20Player%20PC%20Rust%20Setup.exe",
                 "digest": "sha256:4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7"
             }]
         });
@@ -259,6 +259,29 @@ mod tests {
             "assets": []
         });
         assert!(parse_release(&missing).is_err());
+    }
+
+    #[test]
+    fn release_asset_name_matches_the_installer_published_by_windows_ci() {
+        let release = serde_json::json!({
+            "html_url": "https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest",
+            "assets": [{
+                "name": "Playlist Player PC Rust Setup.exe",
+                "browser_download_url": "https://github.com/pohib/playlist-player/releases/download/pc-rust-latest/Playlist%20Player%20PC%20Rust%20Setup.exe",
+                "digest": "sha256:4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7"
+            }]
+        });
+        assert!(parse_release(&release).is_ok());
+
+        let mismatched = serde_json::json!({
+            "html_url": "https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest",
+            "assets": [{
+                "name": "Playlist.Player.PC.Rust.Setup.exe",
+                "browser_download_url": "https://github.com/pohib/playlist-player/releases/download/pc-rust-latest/Playlist.Player.PC.Rust.Setup.exe",
+                "digest": "sha256:4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7"
+            }]
+        });
+        assert!(parse_release(&mismatched).is_err());
     }
 
     #[test]
