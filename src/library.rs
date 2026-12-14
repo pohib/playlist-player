@@ -27,6 +27,15 @@ fn local_path_identity(path: &str) -> String {
 }
 
 #[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
+pub struct LocalTrackCandidate {
+    pub title: String,
+    pub artist: String,
+    pub duration: u64,
+    pub path: String,
+    pub cover_path: Option<String>,
+}
+
 pub struct Library {
     playlists: Vec<Value>,
 }
@@ -829,13 +838,13 @@ impl Library {
         report
     }
 
-    /// Repair missing local tracks using a unique title/artist match in the
-    /// rest of the library. Ambiguous candidates are intentionally ignored.
+    /// Repair missing local tracks using a unique strict or relaxed match
+    /// against files already present elsewhere in the library.
     pub fn auto_match_from_library(&mut self, playlist_id: &str) -> usize {
         let Some(target_index) = self.index(playlist_id) else {
             return 0;
         };
-        let mut candidates = HashMap::<String, HashMap<PathBuf, Option<String>>>::new();
+        let mut candidates_by_path = HashMap::<PathBuf, LocalTrackCandidate>::new();
         for (index, playlist) in self.playlists.iter().enumerate() {
             if index == target_index {
                 continue;
@@ -854,21 +863,22 @@ impl Library {
                 else {
                     continue;
                 };
-                let Some(key) = local_track_match_key(track) else {
-                    continue;
-                };
-                let cover = track
-                    .get("customCoverPath")
-                    .or_else(|| track.get("coverPath"))
-                    .and_then(Value::as_str)
-                    .map(str::to_owned);
-                candidates
-                    .entry(key)
-                    .or_default()
-                    .insert(PathBuf::from(path), cover);
+                candidates_by_path.entry(PathBuf::from(path)).or_insert_with(|| {
+                    LocalTrackCandidate {
+                        title: text(track, "title").to_owned(),
+                        artist: text(track, "artist").to_owned(),
+                        duration: track.get("duration").and_then(Value::as_u64).unwrap_or(0),
+                        path: path.to_owned(),
+                        cover_path: track
+                            .get("customCoverPath")
+                            .or_else(|| track.get("coverPath"))
+                            .and_then(Value::as_str)
+                            .map(str::to_owned),
+                    }
+                });
             }
         }
-
+        let candidates = candidates_by_path.into_values().collect::<Vec<_>>();
         let Some(tracks) = self.playlists[target_index]
             .get_mut("tracks")
             .and_then(Value::as_array_mut)
@@ -877,27 +887,19 @@ impl Library {
         };
         let mut matched = 0;
         for track in tracks {
-            if track.get("source").and_then(Value::as_str) != Some("local") {
-                continue;
-            }
-            if track
-                .get("localPath")
-                .and_then(Value::as_str)
-                .is_some_and(|path| Path::new(path).is_file())
+            if track.get("source").and_then(Value::as_str) != Some("local")
+                || track
+                    .get("localPath")
+                    .and_then(Value::as_str)
+                    .is_some_and(|path| Path::new(path).is_file())
             {
                 continue;
             }
-            let Some(key) = local_track_match_key(track) else {
+            let Some(candidate) = unique_local_match(track, &candidates) else {
                 continue;
             };
-            let Some(matches) = candidates.get(&key).filter(|matches| matches.len() == 1) else {
-                continue;
-            };
-            let Some((path, cover)) = matches.iter().next() else {
-                continue;
-            };
-            track["localPath"] = json!(path.to_string_lossy());
-            if let Some(cover) = cover {
+            track["localPath"] = json!(candidate.path);
+            if let Some(cover) = candidate.cover_path.as_deref() {
                 track["coverPath"] = json!(cover);
             }
             matched += 1;
@@ -905,53 +907,53 @@ impl Library {
         matched
     }
 
-    /// Repair missing local references by exact title/artist metadata matches.
-    /// Ambiguous matches are deliberately skipped; no files are moved or deleted.
+    /// Relink missing local references to files discovered in a selected folder.
+    /// Strict metadata matches are preferred; relaxed title matches require a
+    /// unique candidate within three seconds of the original duration.
     pub fn relink_missing_local_files(
         &mut self,
-        candidates: &[(String, String, String, Option<String>)],
+        candidates: &[LocalTrackCandidate],
     ) -> usize {
-        let mut by_metadata: std::collections::HashMap<String, Vec<(String, Option<String>)>> =
-            std::collections::HashMap::new();
-        for (title, artist, path, cover) in candidates {
-            let key = format!(
-                "{}|{}",
-                title.trim().to_lowercase(),
-                artist.trim().to_lowercase()
-            );
-            by_metadata
-                .entry(key)
-                .or_default()
-                .push((path.clone(), cover.clone()));
+        let mut unique_candidates = HashMap::<PathBuf, LocalTrackCandidate>::new();
+        for candidate in candidates {
+            unique_candidates
+                .entry(PathBuf::from(&candidate.path))
+                .or_insert_with(|| candidate.clone());
         }
-
+        let candidates = unique_candidates.into_values().collect::<Vec<_>>();
         let mut repaired = 0;
         for playlist in &mut self.playlists {
             let Some(tracks) = playlist.get_mut("tracks").and_then(Value::as_array_mut) else {
                 continue;
             };
             for track in tracks {
-                let Some(old_path) = track.get("localPath").and_then(Value::as_str) else {
-                    continue;
+                let source = text(track, "source");
+                let provider_playable = match source {
+                    "vk" => !text(track, "vkAudioId").is_empty(),
+                    "yandex" => {
+                        !text(track, "ymId").is_empty() || !text(track, "yandexId").is_empty()
+                    }
+                    "spotify" => !text(track, "spotifyID").is_empty(),
+                    _ => false,
                 };
-                if old_path.trim().is_empty() || std::path::Path::new(old_path).is_file() {
+                if provider_playable {
                     continue;
                 }
-                let key = format!(
-                    "{}|{}",
-                    text(track, "title").trim().to_lowercase(),
-                    text(track, "artist").trim().to_lowercase()
-                );
-                let Some(matches) = by_metadata.get(&key).filter(|matches| matches.len() == 1)
-                else {
+                if track
+                    .get("localPath")
+                    .and_then(Value::as_str)
+                    .is_some_and(|path| Path::new(path).is_file())
+                {
+                    continue;
+                }
+                if source != "local" && track.get("localPath").is_none() {
+                    continue;
+                }
+                let Some(candidate) = unique_local_match(track, &candidates) else {
                     continue;
                 };
-                track["localPath"] = json!(matches[0].0);
-                if let Some(cover) = matches[0]
-                    .1
-                    .as_deref()
-                    .filter(|value| !value.trim().is_empty())
-                {
+                track["localPath"] = json!(candidate.path);
+                if let Some(cover) = candidate.cover_path.as_deref() {
                     track["coverPath"] = json!(cover);
                 }
                 repaired += 1;
@@ -986,6 +988,81 @@ impl Library {
 
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
+}
+
+fn matcher_fold(value: &str) -> String {
+    value
+        .replace(['ё', 'Ё'], "е")
+        .to_lowercase()
+        .chars()
+        .filter(|character| character.is_alphanumeric())
+        .collect()
+}
+
+fn matcher_strip_feat(value: &str) -> &str {
+    let lower = value.to_lowercase();
+    [" feat", " ft", " featuring"]
+        .iter()
+        .filter_map(|marker| lower.find(marker))
+        .min()
+        .map_or(value, |index| &value[..index])
+}
+
+fn matcher_relaxed_title(value: &str) -> String {
+    let mut cleaned = String::with_capacity(value.len());
+    let mut depth = 0usize;
+    for character in value.chars() {
+        match character {
+            '(' | '[' => depth += 1,
+            ')' | ']' => depth = depth.saturating_sub(1),
+            _ if depth == 0 => cleaned.push(character),
+            _ => {}
+        }
+    }
+    matcher_fold(matcher_strip_feat(&cleaned))
+}
+
+fn matcher_duration_close(left: u64, right: u64) -> bool {
+    left == 0 || right == 0 || left.abs_diff(right) <= 3
+}
+
+fn unique_local_match<'a>(
+    track: &Value,
+    candidates: &'a [LocalTrackCandidate],
+) -> Option<&'a LocalTrackCandidate> {
+    let title = text(track, "title");
+    let artist = text(track, "artist");
+    if title.trim().is_empty() {
+        return None;
+    }
+    let duration = track.get("duration").and_then(Value::as_u64).unwrap_or(0);
+    let strict_key = format!("{}|{}", matcher_fold(artist), matcher_fold(title));
+    let strict = candidates
+        .iter()
+        .filter(|candidate| {
+            format!(
+                "{}|{}",
+                matcher_fold(&candidate.artist),
+                matcher_fold(&candidate.title)
+            ) == strict_key
+                && matcher_duration_close(duration, candidate.duration)
+        })
+        .collect::<Vec<_>>();
+    if strict.len() == 1 {
+        return strict.first().copied();
+    }
+    if strict.len() > 1 {
+        return None;
+    }
+    let relaxed_title = matcher_relaxed_title(title);
+    let relaxed = candidates
+        .iter()
+        .filter(|candidate| {
+            matcher_relaxed_title(&candidate.title) == relaxed_title
+                && matcher_duration_close(duration, candidate.duration)
+        })
+        .collect::<Vec<_>>();
+    (relaxed.len() == 1).then(|| relaxed[0])
 }
 
 fn local_track_match_key(track: &Value) -> Option<String> {
