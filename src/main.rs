@@ -1367,6 +1367,7 @@ fn run_app() -> anyhow::Result<()> {
     );
 
     let playback_queue = Rc::new(RefCell::new(PlaybackQueue::default()));
+    let selected_track_ids = Rc::new(RefCell::new(Vec::<String>::new()));
     let sleep_timer = Rc::new(RefCell::new(SleepTimer::default()));
     let audio_player = match AudioPlayer::new() {
         Ok(player) => Some(Rc::new(RefCell::new(player))),
@@ -2929,6 +2930,66 @@ fn run_app() -> anyhow::Result<()> {
                     refresh_window(&window, &model, None);
                 }
             }
+        });
+    }
+    {
+        let selected = Rc::clone(&selected_track_ids);
+        let weak = window.as_weak();
+        window.on_toggle_track_selection(move |track_id| {
+            let Some(window) = weak.upgrade() else { return };
+            let mut ids = selected.borrow_mut();
+            if track_id.as_str() == "__clear__" {
+                ids.clear();
+            } else if let Some(index) = ids.iter().position(|id| id == track_id.as_str()) {
+                ids.remove(index);
+            } else {
+                ids.push(track_id.to_string());
+            }
+            window.set_selected_track_count(ids.len() as i32);
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let selected = Rc::clone(&selected_track_ids);
+        let data_dir = data_dir.clone();
+        let queue = Rc::clone(&playback_queue);
+        let weak = window.as_weak();
+        window.on_delete_selected_tracks(move || {
+            let Some(window) = weak.upgrade() else { return };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let ids = std::mem::take(&mut *selected.borrow_mut());
+            if ids.is_empty() { return; }
+            let protected_id = queue.borrow().current().map(|track| track.id.clone());
+            let mut model = library.borrow_mut();
+            let mut deleted = 0usize;
+            let mut protected = 0usize;
+            let mut assets = Vec::new();
+            for track_id in ids {
+                if protected_id.as_deref() == Some(track_id.as_str()) {
+                    protected += 1;
+                    continue;
+                }
+                if let Some(track) = model.all().iter()
+                    .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id.as_str()))
+                    .and_then(|playlist| playlist.get("tracks"))
+                    .and_then(serde_json::Value::as_array)
+                    .and_then(|tracks| tracks.iter().find(|track| track.get("id").and_then(serde_json::Value::as_str) == Some(track_id.as_str()))) {
+                    assets.extend(track_asset_paths(track));
+                }
+                if model.delete_track(&playlist_id, &track_id) {
+                    queue.borrow_mut().remove_track(&track_id);
+                    deleted += 1;
+                }
+            }
+            cleanup_unreferenced_assets(&model, &data_dir, &assets);
+            persist(&model, &data_dir);
+            window.set_selected_track_count(0);
+            refresh_window(&window, &model, Some(&playlist_id));
+            window.set_library_status(if protected > 0 {
+                format!("Удалено треков: {deleted}; текущий трек пропущен")
+            } else {
+                format!("Удалено треков: {deleted}")
+            }.into());
         });
     }
     {
