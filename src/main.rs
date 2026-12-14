@@ -3193,6 +3193,104 @@ fn run_app() -> anyhow::Result<()> {
         let data_dir = data_dir.clone();
         let covers_dir = data_dir.join("covers");
         let weak = window.as_weak();
+        window.on_pick_playlist_cover(move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let Some(source) = rfd::FileDialog::new()
+                .add_filter("Изображения", &["png", "jpg", "jpeg", "webp", "gif"])
+                .pick_file()
+            else {
+                return;
+            };
+            match playlist_player_native::media::import_cover(&source, &covers_dir) {
+                Ok(path) => {
+                    let mut model = library.borrow_mut();
+                    if model.set_playlist_cover(&playlist_id, &path) {
+                        persist(&model, &data_dir);
+                        refresh_window(&window, &model, Some(&playlist_id));
+                        window.set_library_status("Обложка плейлиста обновлена".into());
+                    }
+                }
+                Err(error) => window.set_library_status(
+                    format!("Не удалось установить обложку: {error:#}").into(),
+                ),
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_reset_playlist_cover(move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let mut model = library.borrow_mut();
+            if model.reset_playlist_cover(&playlist_id) {
+                persist(&model, &data_dir);
+                refresh_window(&window, &model, Some(&playlist_id));
+                window.set_library_status("Пользовательская обложка плейлиста сброшена".into());
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let covers_dir = data_dir.join("covers");
+        let weak = window.as_weak();
+        window.on_pick_track_cover(move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let track_id = window.get_selected_track_id().to_string();
+            if playlist_id.is_empty() || track_id.is_empty() {
+                return;
+            }
+            let Some(source) = rfd::FileDialog::new()
+                .add_filter("Изображения", &["png", "jpg", "jpeg", "webp", "gif"])
+                .pick_file()
+            else {
+                return;
+            };
+            match playlist_player_native::media::import_cover(&source, &covers_dir) {
+                Ok(path) => {
+                    let mut model = library.borrow_mut();
+                    if model.set_track_cover(&playlist_id, &track_id, &path) {
+                        persist(&model, &data_dir);
+                        refresh_window(&window, &model, Some(&playlist_id));
+                        window.set_selected_track_id(track_id.into());
+                        window.set_library_status("Обложка трека обновлена".into());
+                    }
+                }
+                Err(error) => window.set_library_status(
+                    format!("Не удалось установить обложку трека: {error:#}").into(),
+                ),
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let weak = window.as_weak();
+        window.on_reset_track_cover(move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let track_id = window.get_selected_track_id().to_string();
+            let mut model = library.borrow_mut();
+            if model.reset_track_cover(&playlist_id, &track_id) {
+                persist(&model, &data_dir);
+                refresh_window(&window, &model, Some(&playlist_id));
+                window.set_selected_track_id(track_id.into());
+                window.set_library_status("Пользовательская обложка трека сброшена".into());
+            }
+        });
+    }
         window.on_relink_selected_track(move || {
             let Some(window) = weak.upgrade() else {
                 return;
