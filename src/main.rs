@@ -2704,6 +2704,8 @@ fn run_app() -> anyhow::Result<()> {
             }
             if let Some(window) = import_window.upgrade() {
                 window.set_import_dialog_open(false);
+                window.set_import_dialog_has_folder_groups(false);
+                window.set_import_dialog_has_loose_files(true);
                 refresh_window(&window, &model, selected_destination.as_deref());
                 window.set_library_status(
                     format!(
@@ -4541,6 +4543,8 @@ fn run_app() -> anyhow::Result<()> {
             });
             if let Some(window) = weak.upgrade() {
                 let current = window.get_selected_playlist_id().to_string();
+                window.set_import_dialog_has_folder_groups(false);
+                window.set_import_dialog_has_loose_files(true);
                 window.set_import_dialog_title("Импорт аудиофайлов".into());
                 window.set_import_new_playlist_title("Импортированная музыка".into());
                 window.set_import_selected_playlist_id(if current.is_empty() {
@@ -4578,6 +4582,8 @@ fn run_app() -> anyhow::Result<()> {
                 source_url: None,
             });
             if let Some(window) = weak.upgrade() {
+                window.set_import_dialog_has_folder_groups(false);
+                window.set_import_dialog_has_loose_files(true);
                 window.set_import_dialog_title("Добавить аудиофайлы".into());
                 window.set_import_new_playlist_title("Новая музыка".into());
                 window.set_import_selected_playlist_id(playlist_id);
