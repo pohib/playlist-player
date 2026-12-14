@@ -992,7 +992,8 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
 
 fn matcher_fold(value: &str) -> String {
     value
-        .replace(['ё', 'Ё'], "е")
+        .replace('ё', "е")
+        .replace('Ё', "Е")
         .to_lowercase()
         .chars()
         .filter(|character| character.is_alphanumeric())
@@ -1000,7 +1001,7 @@ fn matcher_fold(value: &str) -> String {
 }
 
 fn matcher_strip_feat(value: &str) -> &str {
-    let lower = value.to_lowercase();
+    let lower = value.to_ascii_lowercase();
     [" feat", " ft", " featuring"]
         .iter()
         .filter_map(|marker| lower.find(marker))
@@ -1063,22 +1064,6 @@ fn unique_local_match<'a>(
         })
         .collect::<Vec<_>>();
     (relaxed.len() == 1).then(|| relaxed[0])
-}
-
-fn local_track_match_key(track: &Value) -> Option<String> {
-    let title = track.get("title").and_then(Value::as_str)?;
-    let artist = track.get("artist").and_then(Value::as_str)?;
-    let normalize = |value: &str| {
-        value
-            .trim()
-            .to_lowercase()
-            .chars()
-            .filter(|character| character.is_alphanumeric())
-            .collect::<String>()
-    };
-    let title = normalize(title);
-    let artist = normalize(artist);
-    (!title.is_empty() && !artist.is_empty()).then(|| format!("{artist}|{title}"))
 }
 
 fn provider_key(track: &Value) -> String {
@@ -1196,24 +1181,27 @@ mod tests {
             ]
         })]);
         let candidates = vec![
-            (
-                "Song".to_owned(),
-                "Artist".to_owned(),
-                recovered.to_string_lossy().into_owned(),
-                Some("cover.jpg".to_owned()),
-            ),
-            (
-                "Ambiguous".to_owned(),
-                "Artist".to_owned(),
-                "one.mp3".to_owned(),
-                None,
-            ),
-            (
-                "Ambiguous".to_owned(),
-                "Artist".to_owned(),
-                "two.mp3".to_owned(),
-                None,
-            ),
+            LocalTrackCandidate {
+                title: "Song".to_owned(),
+                artist: "Artist".to_owned(),
+                duration: 180,
+                path: recovered.to_string_lossy().into_owned(),
+                cover_path: Some("cover.jpg".to_owned()),
+            },
+            LocalTrackCandidate {
+                title: "Ambiguous".to_owned(),
+                artist: "Artist".to_owned(),
+                duration: 180,
+                path: "one.mp3".to_owned(),
+                cover_path: None,
+            },
+            LocalTrackCandidate {
+                title: "Ambiguous".to_owned(),
+                artist: "Artist".to_owned(),
+                duration: 180,
+                path: "two.mp3".to_owned(),
+                cover_path: None,
+            },
         ];
         assert_eq!(lib.relink_missing_local_files(&candidates), 1);
         let tracks = lib.all()[0]["tracks"].as_array().unwrap();
