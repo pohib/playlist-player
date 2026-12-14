@@ -268,12 +268,18 @@ export component AppWindow inherits Window {
     in-out property <bool> playlist_download_in_progress: false;
     in-out property <float> playlist_download_progress: 0.0;
     in-out property <bool> selected_playlist_syncable: false;
+    in-out property <bool> selected_playlist_has_custom_cover: false;
+    in-out property <bool> selected_track_has_custom_cover: false;
 
     callback open_playlist(string);
     callback back_to_library();
     callback create_playlist(string);
     callback rename_playlist(string, string);
     callback sync_playlist(string);
+    callback pick_playlist_cover();
+    callback reset_playlist_cover();
+    callback pick_track_cover();
+    callback reset_track_cover();
     callback delete_playlist(string);
     callback toggle_pin(string);
     callback move_playlist(string, int);
@@ -821,6 +827,11 @@ export component AppWindow inherits Window {
                                     GlassButton { accent: root.theme_accent; label: "Сохранить"; icon_image: @image-url("icons/check.svg"); quiet: true; clicked => { root.rename_playlist(root.selected_playlist_id, root.rename_playlist_title); } }
                                     GlassButton { accent: root.theme_accent; label: "Удалить"; icon_image: @image-url("icons/trash.svg"); danger: true; clicked => { root.delete_playlist(root.selected_playlist_id); } }
                                 }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    GlassButton { accent: root.theme_accent; label: "Обложка"; quiet: true; clicked => { root.pick_playlist_cover(); } }
+                                    if root.selected_playlist_has_custom_cover : GlassButton { accent: root.theme_accent; label: "Сбросить обложку"; quiet: true; clicked => { root.reset_playlist_cover(); } }
+                                }
                                 LineEdit {
                                     text <=> root.rename_playlist_title;
                                     placeholder-text: "Новое название плейлиста";
@@ -864,6 +875,8 @@ export component AppWindow inherits Window {
                                     quiet: true;
                                     clicked => { root.relink_selected_track(); }
                                 }
+                                GlassButton { accent: root.theme_accent; label: "Обложка"; quiet: true; clicked => { root.pick_track_cover(); } }
+                                if root.selected_track_has_custom_cover : GlassButton { accent: root.theme_accent; label: "Сбросить"; quiet: true; clicked => { root.reset_track_cover(); } }
                                 GlassButton {
                                     accent: root.theme_accent;
                                     label: "Проверить файлы";
