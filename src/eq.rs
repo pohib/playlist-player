@@ -366,6 +366,21 @@ impl EqSettings {
         path
     }
 
+    /// Conservative preamp headroom recommendation. Positive active band gains
+    /// are summed so overlapping boosts cannot clip even when their exact
+    /// center frequencies coincide. This intentionally favors safety over
+    /// underestimating headroom.
+    pub fn recommended_headroom_db(&self) -> f32 {
+        if !self.enabled {
+            return 0.0;
+        }
+        let positive_boost = self.bands.iter()
+            .filter(|band| band.active && !band.bypassed)
+            .map(|band| band.gain_db.max(0.0))
+            .sum::<f32>();
+        -(positive_boost + self.output_gain_db.max(0.0)).clamp(0.0, 36.0)
+    }
+
     /// Summarize opposing EQ moves across the audible spectrum.
     /// This diagnostic runs on the UI thread, never in the real-time audio callback.
     pub fn interaction_diagnostic(&self) -> String {
@@ -1429,6 +1444,18 @@ mod tests {
         let response = settings.band_response_path(2, 18.0);
         assert_ne!(response, "M 0 150 L 1000 150");
         assert!(response.contains("L "));
+    }
+
+    #[test]
+    fn headroom_recommendation_accounts_for_overlapping_boosts_and_bypass() {
+        let mut settings = EqSettings::default();
+        settings.bands[3].gain_db = 6.0;
+        settings.bands[4].gain_db = 4.0;
+        assert_eq!(settings.recommended_headroom_db(), -10.0);
+        settings.bands[4].bypassed = true;
+        assert_eq!(settings.recommended_headroom_db(), -6.0);
+        settings.enabled = false;
+        assert_eq!(settings.recommended_headroom_db(), 0.0);
     }
 
     #[test]
