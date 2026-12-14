@@ -13,7 +13,10 @@ use std::{
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
     UI::{
-        Shell::{\n            DefSubclassProc, DragAcceptFiles, DragFinish, DragQueryFileW, HDROP,\n            RemoveWindowSubclass, SetWindowSubclass,\n        },
+        Shell::{
+            DefSubclassProc, DragAcceptFiles, DragFinish, DragQueryFileW, HDROP,
+            RemoveWindowSubclass, SetWindowSubclass,
+        },
         WindowsAndMessaging::{WM_DROPFILES, WM_NCDESTROY},
     },
 };
