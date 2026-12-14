@@ -450,6 +450,7 @@ struct PendingImport {
     files: Vec<PathBuf>,
     tracks: Vec<serde_json::Value>,
     suggested_title: String,
+    source_url: Option<String>,
 }
 
 fn import_audio_paths(
@@ -1894,13 +1895,19 @@ fn run_app() -> anyhow::Result<()> {
             .start_analyzer()
     });
     let pending_import = Rc::new(RefCell::new(None::<PendingImport>));
+    let provider_import_source = Rc::new(RefCell::new(None::<String>));
     let import_busy = Rc::new(RefCell::new(false));
     let spotify_playlists_state = Rc::new(RefCell::new(
         Vec::<providers::spotify::SpotifyPlaylist>::new(),
     ));
     let spotify_selected_ids = Rc::new(RefCell::new(std::collections::HashSet::<String>::new()));
-    let (import_tx, import_rx) =
-        mpsc::channel::<(String, String, Vec<serde_json::Value>, Vec<String>)>();
+    let (import_tx, import_rx) = mpsc::channel::<(
+        String,
+        String,
+        Vec<serde_json::Value>,
+        Vec<String>,
+        Option<String>,
+    )>();
     let (folder_tx, folder_rx) = mpsc::channel::<(Vec<PathBuf>, String, Vec<String>)>();
     let (dropped_files_tx, dropped_files_rx) = mpsc::channel::<Vec<PathBuf>>();
     let (provider_tx, provider_rx) =
@@ -1934,6 +1941,7 @@ fn run_app() -> anyhow::Result<()> {
     let syncing_playlists_for_timer = Rc::clone(&syncing_playlists);
     let import_busy_for_timer = Rc::clone(&import_busy);
     let pending_for_timer = Rc::clone(&pending_import);
+    let provider_import_source_for_timer = Rc::clone(&provider_import_source);
     let folder_window = window.as_weak();
     let playlist_download_cancellation_for_timer = Rc::clone(&playlist_download_cancellation);
     let spotify_playlists_state_for_timer = Rc::clone(&spotify_playlists_state);
@@ -2303,10 +2311,12 @@ fn run_app() -> anyhow::Result<()> {
                 *import_busy_for_timer.borrow_mut() = false;
                 match result {
                     Ok((title, tracks)) if !tracks.is_empty() => {
+                        let source_url = provider_import_source_for_timer.borrow_mut().take();
                         *pending_for_timer.borrow_mut() = Some(PendingImport {
                             files: Vec::new(),
                             tracks,
                             suggested_title: title.clone(),
+                            source_url,
                         });
                         if let Some(window) = import_window.upgrade() {
                             window.set_import_dialog_title("Импорт из VK / Яндекс Музыки".into());
@@ -2316,11 +2326,13 @@ fn run_app() -> anyhow::Result<()> {
                         }
                     }
                     Ok(_) => {
+                        provider_import_source_for_timer.borrow_mut().take();
                         if let Some(window) = import_window.upgrade() {
                             window.set_library_status("Источник не вернул композиций".into());
                         }
                     }
                     Err(error) => {
+                        provider_import_source_for_timer.borrow_mut().take();
                         if let Some(window) = import_window.upgrade() {
                             window.set_library_status(format!("Ошибка импорта: {error}").into());
                         }
@@ -3729,6 +3741,7 @@ fn run_app() -> anyhow::Result<()> {
                 files: paths,
                 tracks: Vec::new(),
                 suggested_title: "Импортированная музыка".to_owned(),
+                source_url: None,
             });
             if let Some(window) = weak.upgrade() {
                 let current = window.get_selected_playlist_id().to_string();
@@ -3765,6 +3778,7 @@ fn run_app() -> anyhow::Result<()> {
                 files: paths,
                 tracks: Vec::new(),
                 suggested_title: "Новая музыка".to_owned(),
+                source_url: None,
             });
             if let Some(window) = weak.upgrade() {
                 window.set_import_dialog_title("Добавить аудиофайлы".into());
@@ -3929,11 +3943,22 @@ fn run_app() -> anyhow::Result<()> {
         let busy = Rc::clone(&import_busy);
         let tx = provider_tx.clone();
         let weak = window.as_weak();
+        let import_source = Rc::clone(&provider_import_source);
         window.on_import_provider_link(move |link| {
             let link = link.trim().to_owned();
             if link.is_empty() || *busy.borrow() {
                 return;
             }
+            let source_url = match providers::ProviderLink::parse(&link) {
+                Ok(
+                    providers::ProviderLink::VkPlaylist { .. }
+                    | providers::ProviderLink::YandexPlaylist { .. }
+                    | providers::ProviderLink::YandexUuidPlaylist { .. }
+                    | providers::ProviderLink::SpotifyPlaylist { .. },
+                ) => Some(link.clone()),
+                _ => None,
+            };
+            *import_source.borrow_mut() = source_url;
             *busy.borrow_mut() = true;
             if let Some(window) = weak.upgrade() {
                 window.set_library_status("Получаем метаданные из VK / Яндекс Музыки…".into());
