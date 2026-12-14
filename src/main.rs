@@ -1368,6 +1368,7 @@ fn run_app() -> anyhow::Result<()> {
 
     let playback_queue = Rc::new(RefCell::new(PlaybackQueue::default()));
     let selected_track_ids = Rc::new(RefCell::new(Vec::<String>::new()));
+    let eq_band_clipboard = Rc::new(RefCell::new(None::<EqBand>));
     let sleep_timer = Rc::new(RefCell::new(SleepTimer::default()));
     let audio_player = match AudioPlayer::new() {
         Ok(player) => Some(Rc::new(RefCell::new(player))),
@@ -1789,6 +1790,84 @@ fn run_app() -> anyhow::Result<()> {
                 }
             } else if let Some(window) = weak.upgrade() {
                 window.set_library_status("Достигнут лимит: максимум 16 активных полос".into());
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        let clipboard = Rc::clone(&eq_band_clipboard);
+        window.on_eq_copy_band(move || {
+            let Some(player) = &eq_player else { return };
+            let settings = player.borrow().eq_controller().settings();
+            let index = weak.upgrade().map(|window| window.get_eq_selected_band() as usize).unwrap_or(0);
+            if let Some(band) = settings.bands.get(index).filter(|band| band.active).copied() {
+                *clipboard.borrow_mut() = Some(band);
+                if let Some(window) = weak.upgrade() {
+                    window.set_library_status(format!("Полоса B{} скопирована", index + 1).into());
+                }
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        let clipboard = Rc::clone(&eq_band_clipboard);
+        window.on_eq_paste_band(move || {
+            let Some(player) = &eq_player else { return };
+            let Some(mut copied) = *clipboard.borrow() else {
+                if let Some(window) = weak.upgrade() {
+                    window.set_library_status("Сначала скопируйте полосу EQ".into());
+                }
+                return;
+            };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            let index = weak.upgrade().map(|window| window.get_eq_selected_band() as usize).unwrap_or(0);
+            if let Some(target) = settings.bands.get_mut(index) {
+                copied.active = true;
+                *target = copied;
+                controller.update(settings);
+                if let Some(window) = weak.upgrade() {
+                    sync_eq_controls(&window, controller.settings());
+                    window.set_library_status(format!("Параметры вставлены в B{}", index + 1).into());
+                    window.invoke_preferences_changed();
+                }
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_reset_selected_band(move || {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            let index = weak.upgrade().map(|window| window.get_eq_selected_band() as usize).unwrap_or(0);
+            if let Some(target) = settings.bands.get_mut(index) {
+                let frequency = target.frequency_hz;
+                *target = EqBand::new(frequency, 0.0, 1.0);
+                controller.update(settings);
+                if let Some(window) = weak.upgrade() {
+                    sync_eq_controls(&window, controller.settings());
+                    window.set_library_status(format!("Полоса B{} сброшена", index + 1).into());
+                    window.invoke_preferences_changed();
+                }
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_adjust_selected_band(move |frequency_steps, gain_steps| {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            let index = weak.upgrade().map(|window| window.get_eq_selected_band() as usize).unwrap_or(0);
+            if let Some(band) = settings.bands.get_mut(index).filter(|band| band.active) {
+                if frequency_steps != 0 {
+                    band.frequency_hz = (band.frequency_hz * 2.0_f32.powf(frequency_steps as f32 / 12.0)).clamp(20.0, 20_000.0);
+                }
+                if gain_steps.abs() > 0.001 {
+                    band.gain_db = (band.gain_db + gain_steps).clamp(-18.0, 18.0);
+                }
+                controller.update(settings);
+                if let Some(window) = weak.upgrade() {
+                    sync_eq_controls(&window, controller.settings());
+                    window.invoke_preferences_changed();
+                }
             }
         });
         let weak = window.as_weak();
