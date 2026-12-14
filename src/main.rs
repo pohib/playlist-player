@@ -3481,6 +3481,62 @@ fn run_app() -> anyhow::Result<()> {
         });
     }
     {
+        let weak = window.as_weak();
+        window.on_open_track_transfer(move |move_track| {
+            if let Some(window) = weak.upgrade() {
+                window.set_track_transfer_move(move_track);
+                window.set_track_transfer_open(true);
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let audio_player = audio_player.clone();
+        let weak = window.as_weak();
+        window.on_transfer_track(move |destination_playlist_id, move_track| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let source_playlist_id = window.get_selected_playlist_id().to_string();
+            let track_id = window.get_selected_track_id().to_string();
+            let destination_playlist_id = destination_playlist_id.to_string();
+            if move_track && window.get_is_playing() {
+                window.set_library_status(
+                    "Остановите воспроизведение перед перемещением текущего трека".into(),
+                );
+                return;
+            }
+            let mut model = library.borrow_mut();
+            let Some(new_track_id) = model.transfer_track(
+                &source_playlist_id,
+                &track_id,
+                &destination_playlist_id,
+                move_track,
+            ) else {
+                window.set_library_status(
+                    "Трек уже есть в целевом плейлисте или перенос невозможен".into(),
+                );
+                return;
+            };
+            if move_track {
+                if let Some(player) = &audio_player {
+                    player.borrow_mut().stop();
+                }
+                window.set_is_playing(false);
+                window.set_playback_progress(0.0);
+                refresh_window(&window, &model, Some(&source_playlist_id));
+                window.set_selected_track_id("".into());
+                window.set_library_status("Трек перемещён в другой плейлист".into());
+            } else {
+                persist(&model, &data_dir);
+                refresh_window(&window, &model, Some(&source_playlist_id));
+                window.set_library_status("Копия трека добавлена в целевой плейлист".into());
+            }
+            persist(&model, &data_dir);
+        });
+    }
+    {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
         let weak = window.as_weak();
