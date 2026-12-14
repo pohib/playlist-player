@@ -3,6 +3,7 @@
 //! This deliberately accepts only direct track and playlist links. In
 //! particular, VK profile/audio-wall URLs are not treated as import targets.
 
+use anyhow::Context;
 use url::Url;
 
 pub mod spotify;
