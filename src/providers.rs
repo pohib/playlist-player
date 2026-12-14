@@ -41,10 +41,56 @@ pub enum ProviderLink {
     },
 }
 
+/// VK short links are expanded before normal provider parsing. The redirect
+/// target is accepted only when it remains on an official VK web host.
+pub fn is_vk_short_link(input: &str) -> bool {
+    let normalized = if input.starts_with("http://") || input.starts_with("https://") {
+        input.to_owned()
+    } else {
+        format!("https://{input}")
+    };
+    Url::parse(&normalized).ok().is_some_and(|url| {
+        url.scheme() == "https"
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.host_str().is_some_and(|host| {
+                host.trim_start_matches("www.").eq_ignore_ascii_case("vk.cc")
+            })
+    })
+}
+
+fn expand_vk_short_link(input: &str) -> anyhow::Result<String> {
+    if !is_vk_short_link(input) {
+        return Ok(input.trim().to_owned());
+    }
+    let normalized = if input.starts_with("http://") || input.starts_with("https://") {
+        input.to_owned()
+    } else {
+        format!("https://{input}")
+    };
+    let client = reqwest::blocking::Client::builder()
+        .redirect(reqwest::redirect::Policy::limited(8))
+        .timeout(std::time::Duration::from_secs(10))
+        .build()?;
+    let response = client.get(&normalized).send()
+        .context("Не удалось раскрыть короткую ссылку VK")?
+        .error_for_status()
+        .context("Короткая ссылка VK вернула ошибку")?;
+    let target = response.url();
+    let host = target.host_str().unwrap_or_default().trim_start_matches("www.");
+    if target.scheme() != "https"
+        || !matches!(host, "vk.com" | "vk.ru" | "m.vk.com" | "m.vk.ru")
+    {
+        anyhow::bail!("Короткая ссылка ведёт не на официальный сайт VK");
+    }
+    Ok(target.to_string())
+}
+
 /// Fetch metadata for a supported public VK/Yandex link.
 pub fn import_link(input: &str) -> anyhow::Result<(String, Vec<serde_json::Value>)> {
     use anyhow::Context;
-    let link = ProviderLink::parse(input).map_err(anyhow::Error::msg)?;
+    let expanded = expand_vk_short_link(input)?;
+    let link = ProviderLink::parse(&expanded).map_err(anyhow::Error::msg)?;
     match link {
         ProviderLink::VkTrack {
             owner_id,
@@ -289,6 +335,14 @@ fn parse_vk_playlist(value: &str) -> Result<ProviderLink, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recognizes_only_https_vk_short_links_for_expansion() {
+        assert!(is_vk_short_link("https://vk.cc/abc123"));
+        assert!(!is_vk_short_link("http://vk.cc/abc123"));
+        assert!(!is_vk_short_link("https://example.com/abc123"));
+        assert!(!is_vk_short_link("https://vk.cc.evil.example/abc123"));
+    }
 
     #[test]
     fn parses_vk_track_and_public_playlist_links() {
