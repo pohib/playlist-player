@@ -3086,6 +3086,14 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         window.on_delete_playlist(move |id| {
             let mut model = library.borrow_mut();
+            let source_track = model.all().iter()
+                .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(selected.as_str()))
+                .and_then(|playlist| playlist.get("tracks"))
+                .and_then(serde_json::Value::as_array)
+                .and_then(|tracks| tracks.iter().find(|track| {
+                    track.get("id").and_then(serde_json::Value::as_str) == Some(track_id.as_str())
+                }))
+                .cloned();
             let assets = model
                 .all()
                 .iter()
@@ -4821,6 +4829,7 @@ fn run_app() -> anyhow::Result<()> {
     {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
+        let download_root = data_dir.join("downloads");
         let weak = window.as_weak();
         window.on_toggle_favorite(move |track_id| {
             let selected = weak
@@ -4846,7 +4855,35 @@ fn run_app() -> anyhow::Result<()> {
                 .map(track_asset_paths)
                 .unwrap_or_default();
             if let Some(added) = model.toggle_favorite(&selected, track_id.as_str()) {
-                if !added {
+                if added {
+                    let source_path = source_track.as_ref()
+                        .and_then(|track| track.get("localPath"))
+                        .and_then(serde_json::Value::as_str)
+                        .map(PathBuf::from)
+                        .filter(|path| storage::is_managed_file(&download_root, path));
+                    let favorite_track_id = model.all().iter()
+                        .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(FAVORITES_ID))
+                        .and_then(|playlist| playlist.get("tracks"))
+                        .and_then(serde_json::Value::as_array)
+                        .and_then(|tracks| tracks.first())
+                        .and_then(|track| track.get("id"))
+                        .and_then(serde_json::Value::as_str);
+                    if let (Some(source_path), Some(favorite_track_id)) = (source_path, favorite_track_id) {
+                        if let Ok(Some(destination_path)) = storage::copy_managed_file(
+                            &download_root,
+                            &source_path,
+                            FAVORITES_ID,
+                            favorite_track_id,
+                        ) {
+                            model.set_downloaded_path(
+                                FAVORITES_ID,
+                                favorite_track_id,
+                                &destination_path.to_string_lossy(),
+                                None,
+                            );
+                        }
+                    }
+                } else {
                     cleanup_unreferenced_assets(&model, &data_dir, &assets);
                 }
                 persist(&model, &data_dir);
