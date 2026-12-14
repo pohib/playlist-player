@@ -2649,35 +2649,62 @@ fn run_app() -> anyhow::Result<()> {
                 }
                 return;
             }
-            let Ok((destination, new_title, tracks, errors, source_url)) = import_rx.try_recv() else {
+            let Ok((destination, new_title, tracks, errors, source_url, folder_tracks)) =
+                import_rx.try_recv()
+            else {
                 return;
             };
             *import_busy_for_timer.borrow_mut() = false;
             let mut model = import_library.borrow_mut();
-            let destination_id = if destination == "__new__" {
-                let id = model.create_playlist(if new_title.trim().is_empty() {
-                    "Импортированная музыка"
-                } else {
-                    new_title.as_str()
-                });
-                if let Some(source_url) = source_url.as_deref() {
-                    model.set_source_url(&id, source_url);
+            let mut added = 0;
+            let mut created_playlists = 0;
+            for (group_title, group_tracks) in folder_tracks {
+                if group_tracks.is_empty() {
+                    continue;
                 }
-                id
+                let id = model.create_playlist(&group_title);
+                let group_added = model.add_local_tracks(&id, group_tracks);
+                if group_added > 0 {
+                    added += group_added;
+                    created_playlists += 1;
+                } else {
+                    model.delete_playlist(&id);
+                }
+            }
+
+            let selected_destination = if tracks.is_empty() {
+                None
             } else {
-                destination
+                let id = if destination == "__new__" {
+                    let id = model.create_playlist(if new_title.trim().is_empty() {
+                        "Импортированная музыка"
+                    } else {
+                        new_title.as_str()
+                    });
+                    if let Some(source_url) = source_url.as_deref() {
+                        model.set_source_url(&id, source_url);
+                    }
+                    id
+                } else {
+                    destination
+                };
+                let added_local = model.add_local_tracks(&id, tracks.clone());
+                let added_provider = model.add_provider_tracks(&id, tracks);
+                added += added_local + added_provider;
+                Some(id)
             };
-            let added_local = model.add_local_tracks(&destination_id, tracks.clone());
-            let added_provider = model.add_provider_tracks(&destination_id, tracks);
-            let added = added_local + added_provider;
             if added > 0 {
                 persist(&model, &import_data_dir);
             }
             if let Some(window) = import_window.upgrade() {
                 window.set_import_dialog_open(false);
-                refresh_window(&window, &model, Some(&destination_id));
+                refresh_window(&window, &model, selected_destination.as_deref());
                 window.set_library_status(
-                    format!("Добавлено: {added} · ошибок: {}", errors.len()).into(),
+                    format!(
+                        "Добавлено треков: {added} · создано плейлистов: {created_playlists} · ошибок: {}",
+                        errors.len()
+                    )
+                    .into(),
                 );
             }
             if !errors.is_empty() {
