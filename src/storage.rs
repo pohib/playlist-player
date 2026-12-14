@@ -9,6 +9,31 @@ use std::{
 const LEGACY_KV_FILES: &[&str] = &["prefs.json", "eq.json", "history.json"];
 
 /// Native writes stay isolated from the existing Electron userData directory.
+pub fn is_managed_file(root: &Path, path: &Path) -> bool {
+    let Ok(canonical_root) = fs::canonicalize(root) else {
+        return false;
+    };
+    let Ok(metadata) = fs::symlink_metadata(path) else {
+        return false;
+    };
+    if !metadata.file_type().is_file() {
+        return false;
+    }
+    let Ok(canonical) = fs::canonicalize(path) else {
+        return false;
+    };
+    if !canonical.starts_with(&canonical_root) || canonical == canonical_root {
+        return false;
+    }
+    let Some(name) = canonical.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    !name.starts_with('.')
+        && !name.ends_with(".part")
+        && !name.ends_with(".tmp")
+        && !name.ends_with(".hls.part")
+}
+
 /// Remove one regular file only when it is inside a managed application directory.
 /// External music files, symlinks, directories and temporary files are never deleted.
 pub fn remove_managed_file(root: &Path, path: &Path) -> Result<bool> {
