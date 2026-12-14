@@ -386,6 +386,8 @@ export component AppWindow inherits Window {
     callback eq_save_user_preset(string);
     callback eq_apply_user_preset(string);
     callback eq_delete_user_preset(string);
+    callback eq_export_json();
+    callback eq_import_json();
     callback eq_reset();
     callback eq_capture_ab(int);
     callback eq_select_ab(int);
@@ -1245,6 +1247,11 @@ VerticalLayout {
                             Text { text: "16 независимых полос · realtime DSP"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
                             GlassButton { accent: root.theme_accent; label: "Сбросить EQ"; icon_image: @image-url("icons/repeat.svg"); danger: true; clicked => { root.eq_reset(); } }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            GlassButton { accent: root.theme_accent; label: "Импорт JSON"; quiet: true; clicked => { root.eq_import_json(); } }
+                            GlassButton { accent: root.theme_accent; label: "Экспорт JSON"; quiet: true; clicked => { root.eq_export_json(); } }
+                        }
                         }
                     }
                 }
