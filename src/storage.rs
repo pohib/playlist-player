@@ -554,6 +554,9 @@ mod tests {
         assert_eq!(copied, root.join("destination").join("new-id.mp3"));
         assert_eq!(std::fs::read(&copied).unwrap(), b"audio-bytes");
         assert_eq!(std::fs::read(&source).unwrap(), b"audio-bytes");
+        assert!(copy_managed_file(&root, &source, "../outside", "escape")
+            .unwrap()
+            .is_none());
 
         let external = directory.path().join("outside.mp3");
         std::fs::write(&external, b"external").unwrap();
