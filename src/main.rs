@@ -4502,6 +4502,7 @@ fn run_app() -> anyhow::Result<()> {
             }
             *pending.borrow_mut() = Some(PendingImport {
                 files: paths,
+                folder_groups: Vec::new(),
                 tracks: Vec::new(),
                 suggested_title: "Импортированная музыка".to_owned(),
                 source_url: None,
