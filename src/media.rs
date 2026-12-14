@@ -241,10 +241,43 @@ mod tests {
     }
 
     #[test]
+    fn jpeg_webp_and_gif_embedded_covers_are_converted_to_slint_friendly_png() {
+        let directory = tempfile::tempdir().unwrap();
+        let source = image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+            4,
+            3,
+            image::Rgb([24, 96, 180]),
+        ));
+        for format in [
+            image::ImageFormat::Jpeg,
+            image::ImageFormat::WebP,
+            image::ImageFormat::Gif,
+        ] {
+            let mut encoded = std::io::Cursor::new(Vec::new());
+            source.write_to(&mut encoded, format).unwrap();
+            let cover = write_cover(directory.path(), &encoded.into_inner()).unwrap();
+            assert_eq!(cover.extension().and_then(|value| value.to_str()), Some("png"));
+            let decoded = image::open(cover).unwrap();
+            assert_eq!((decoded.width(), decoded.height()), (4, 3));
+        }
+    }
+
+    #[test]
+    fn embedded_cover_dimensions_are_bounded() {
+        let directory = tempfile::tempdir().unwrap();
+        let oversized = image::DynamicImage::ImageRgb8(image::RgbImage::new(8_193, 1));
+        let mut encoded = std::io::Cursor::new(Vec::new());
+        oversized.write_to(&mut encoded, image::ImageFormat::Png).unwrap();
+        assert!(write_cover(directory.path(), &encoded.into_inner()).is_err());
+        assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 0);
+    }
+
+    #[test]
     fn corrupt_or_oversized_embedded_artwork_is_rejected_without_publishing_a_file() {
         let directory = tempfile::tempdir().unwrap();
         assert!(write_cover(directory.path(), b"not an image").is_err());
-        assert!(write_cover(directory.path(), &vec![0_u8; 32 * 1024 * 1024 + 1]).is_err());
+        let oversized = vec![0_u8; 32 * 1024 * 1024 + 1];
+        assert!(write_cover(directory.path(), &oversized).is_err());
         assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 0);
     }
 
