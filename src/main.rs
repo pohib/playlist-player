@@ -18,7 +18,7 @@ use playlist_player_native::{
     TrackInfo, YandexPlaylistInfo,
 };
 use serde_json::json;
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -3086,10 +3086,14 @@ fn run_app() -> anyhow::Result<()> {
             } else {
                 ids.push(track_id.to_string());
             }
-            let tracks = window.get_tracks().iter().map(|mut track| {
-                track.is_selected = ids.iter().any(|id| id == track.id.as_str());
-                track
-            }).collect::<Vec<_>>();
+            let track_model = window.get_tracks();
+            let tracks = (0..track_model.row_count())
+                .filter_map(|index| track_model.row_data(index))
+                .map(|mut track| {
+                    track.is_selected = ids.iter().any(|id| id.as_str() == track.id.as_str());
+                    track
+                })
+                .collect::<Vec<_>>();
             window.set_tracks(ModelRc::new(VecModel::from(tracks)));
             window.set_selected_track_count(ids.len() as i32);
         });
