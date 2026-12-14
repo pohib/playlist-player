@@ -1311,7 +1311,6 @@ VerticalLayout {
                         property <float> drag_frequency: 20;
                         property <float> drag_gain: 0;
                         property <bool> drag_changed: false;
-                        enabled: root.eq_enabled;
                         mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
                         pointer-event(event) => {
                             if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
@@ -1331,7 +1330,7 @@ VerticalLayout {
                             }
                         }
                         moved => {
-                            if (self.enabled && self.pressed) {
+                            if (self.pressed) {
                                 self.drag_changed = true;
                                 root.eq_drag_changed(
                                     self.drag_band,
