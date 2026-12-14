@@ -420,7 +420,7 @@ impl Library {
         let destination_index = self.index(destination_playlist_id)?;
         self.playlists[destination_index]["tracks"]
             .as_array_mut()?
-            .push(track);
+            .insert(0, track);
         Some(new_id)
     }
 
