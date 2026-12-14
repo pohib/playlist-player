@@ -512,6 +512,7 @@ enum ProviderMediaEvent {
 struct PendingImport {
     files: Vec<PathBuf>,
     folder_groups: Vec<playlist_player_native::media::FolderGroup>,
+    preflight_errors: Vec<String>,
     tracks: Vec<serde_json::Value>,
     suggested_title: String,
     source_url: Option<String>,
@@ -2545,6 +2546,7 @@ fn run_app() -> anyhow::Result<()> {
                         *pending_for_timer.borrow_mut() = Some(PendingImport {
                             files: Vec::new(),
                             folder_groups: Vec::new(),
+                            preflight_errors: Vec::new(),
                             tracks,
                             suggested_title: title.clone(),
                             source_url,
@@ -2640,6 +2642,7 @@ fn run_app() -> anyhow::Result<()> {
                     *pending_for_timer.borrow_mut() = Some(PendingImport {
                         files,
                         folder_groups,
+                        preflight_errors: errors,
                         tracks: Vec::new(),
                         suggested_title: title.clone(),
                         source_url: None,
@@ -4548,6 +4551,7 @@ fn run_app() -> anyhow::Result<()> {
             *pending.borrow_mut() = Some(PendingImport {
                 files: paths,
                 folder_groups: Vec::new(),
+                preflight_errors: Vec::new(),
                 tracks: Vec::new(),
                 suggested_title: "Импортированная музыка".to_owned(),
                 source_url: None,
@@ -5394,6 +5398,7 @@ fn run_app() -> anyhow::Result<()> {
             let provider_tracks = job.tracks;
             let files = job.files;
             let folder_groups = job.folder_groups;
+            let mut preflight_errors = job.preflight_errors;
             let source_url = job.source_url;
             let new_title = if new_title.trim().is_empty() {
                 job.suggested_title
@@ -5410,7 +5415,9 @@ fn run_app() -> anyhow::Result<()> {
             let spawn_result = std::thread::Builder::new()
                 .name("playlist-import".to_owned())
                 .spawn(move || {
-                    let (mut tracks, mut errors) = import_audio_paths(&files, &covers_dir);
+                    let (mut tracks, file_errors) = import_audio_paths(&files, &covers_dir);
+                    preflight_errors.extend(file_errors);
+                    let mut errors = preflight_errors;
                     let mut folder_tracks = Vec::new();
                     for group in folder_groups {
                         let (group_tracks, mut group_errors) =
