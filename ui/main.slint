@@ -1260,7 +1260,7 @@ VerticalLayout {
                     HorizontalLayout {
                         height: 28px; spacing: 8px;
                         Rectangle { horizontal-stretch: 1; background: transparent; }
-                        GlassButton { accent: root.theme_accent; label: "Спектр: после EQ"; quiet: true; }
+                        GlassButton { accent: root.theme_accent; label: root.spectrum_pre_eq ? "Спектр: до EQ" : "Спектр: после EQ"; quiet: !root.spectrum_pre_eq; clicked => { root.spectrum_pre_eq = !root.spectrum_pre_eq; root.preferences_changed(); } }
                         GlassButton { accent: root.theme_accent; label: root.eq_phase_visible ? "Фаза: вкл" : "Фаза: выкл"; quiet: !root.eq_phase_visible; clicked => { root.eq_phase_visible = !root.eq_phase_visible; } }
                     }
                 }
