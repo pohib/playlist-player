@@ -3511,10 +3511,15 @@ fn run_app() -> anyhow::Result<()> {
                 return;
             };
             persist(&model, &data_dir);
-            refresh_window(&window, &model, None);
-            window.set_library_status("Очередь сохранена как новый плейлист".into());
+            let current_playlist = window.get_selected_playlist_id().to_string();
+            refresh_window(
+                &window,
+                &model,
+                (!current_playlist.is_empty()).then_some(current_playlist.as_str()),
+            );
+            window.set_library_status(format!("Очередь сохранена как «{}»", title.trim()).into());
             drop(model);
-            window.invoke_open_playlist(playlist_id.into());
+            let _ = playlist_id;
         });
     }
 
