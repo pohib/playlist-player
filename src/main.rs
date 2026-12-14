@@ -356,6 +356,7 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                                 .is_some_and(|path| {
                                     !path.trim().is_empty() && !Path::new(path).is_file()
                                 }),
+                        is_selected: false,
                     }
                 })
                 .collect::<Vec<_>>();
@@ -3085,6 +3086,11 @@ fn run_app() -> anyhow::Result<()> {
             } else {
                 ids.push(track_id.to_string());
             }
+            let tracks = window.get_tracks().iter().map(|mut track| {
+                track.is_selected = ids.iter().any(|id| id == track.id.as_str());
+                track
+            }).collect::<Vec<_>>();
+            window.set_tracks(ModelRc::new(VecModel::from(tracks)));
             window.set_selected_track_count(ids.len() as i32);
         });
     }
