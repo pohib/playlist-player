@@ -866,6 +866,69 @@ mod tests {
     }
 
     #[test]
+    fn provider_sync_preserves_offline_metadata_and_inserts_new_tracks_in_source_order() {
+        let mut lib = Library::new(vec![json!({
+            "id":"p1",
+            "tracks":[
+                {"id":"local-a","source":"yandex","ymId":"1","title":"Old title","artist":"Artist","localPath":"cache/a.mp3","isOfflineDownload":true,"customCoverPath":"covers/a.png","futureField":"keep"},
+                {"id":"local-b","source":"yandex","ymId":"2","title":"Second","artist":"Artist"},
+                {"id":"manual","source":"local","title":"Manual","artist":"Artist","addedManually":true}
+            ]
+        })]);
+
+        let report = lib.sync_provider_tracks(
+            "p1",
+            vec![
+                json!({"source":"yandex","ymId":"1","title":"Updated title","artist":"Artist"}),
+                json!({"source":"yandex","ymId":"3","title":"New track","artist":"Artist"}),
+                json!({"source":"yandex","ymId":"2","title":"Second updated","artist":"Artist"})
+            ],
+            false,
+            true,
+        );
+
+        assert_eq!(report, SyncReport { added: 1, removed: 0 });
+        let tracks = lib.all()[0]["tracks"].as_array().unwrap();
+        assert_eq!(tracks.len(), 4);
+        assert_eq!(tracks[0]["id"], "local-a");
+        assert_eq!(tracks[0]["title"], "Updated title");
+        assert_eq!(tracks[0]["localPath"], "cache/a.mp3");
+        assert_eq!(tracks[0]["isOfflineDownload"], true);
+        assert_eq!(tracks[0]["customCoverPath"], "covers/a.png");
+        assert_eq!(tracks[0]["futureField"], "keep");
+        assert_eq!(tracks[1]["ymId"], "3");
+        assert_eq!(tracks[2]["id"], "local-b");
+        assert_eq!(tracks[2]["title"], "Second updated");
+        assert_eq!(tracks[3]["id"], "manual");
+    }
+
+    #[test]
+    fn provider_sync_can_remove_missing_remote_tracks_but_keeps_manual_additions() {
+        let mut lib = Library::new(vec![json!({
+            "id":"p1",
+            "tracks":[
+                {"id":"keep","source":"vk","vkAudioId":"-10_1_oldkey","title":"Keep","artist":"Artist"},
+                {"id":"remove","source":"yandex","ymId":"2","title":"Remove","artist":"Artist"},
+                {"id":"manual","source":"local","title":"Manual","artist":"Artist","addedManually":true}
+            ]
+        })]);
+
+        let report = lib.sync_provider_tracks(
+            "p1",
+            vec![json!({"source":"vk","vkAudioId":"-10_1_newkey","title":"Updated","artist":"Artist"})],
+            true,
+            false,
+        );
+
+        assert_eq!(report, SyncReport { added: 0, removed: 1 });
+        let tracks = lib.all()[0]["tracks"].as_array().unwrap();
+        assert_eq!(tracks.len(), 2);
+        assert_eq!(tracks[0]["id"], "keep");
+        assert_eq!(tracks[0]["title"], "Updated");
+        assert_eq!(tracks[1]["id"], "manual");
+    }
+
+    #[test]
     fn downloaded_path_attaches_to_original_provider_track_without_losing_metadata() {
         let mut lib = Library::new(vec![json!({
             "id":"p1","title":"VK","tracks":[{
