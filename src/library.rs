@@ -143,6 +143,58 @@ impl Library {
         id
     }
 
+    pub fn set_playlist_cover(&mut self, id: &str, path: &str) -> bool {
+        let Some(index) = self.index(id) else {
+            return false;
+        };
+        self.playlists[index]["customCover"] = json!(path);
+        true
+    }
+
+    pub fn reset_playlist_cover(&mut self, id: &str) -> bool {
+        let Some(index) = self.index(id) else {
+            return false;
+        };
+        self.playlists[index]
+            .as_object_mut()
+            .is_some_and(|playlist| playlist.remove("customCover").is_some())
+    }
+
+    pub fn set_track_cover(&mut self, playlist_id: &str, track_id: &str, path: &str) -> bool {
+        let Some(track) = self
+            .playlist_mut(playlist_id)
+            .and_then(|playlist| playlist.get_mut("tracks"))
+            .and_then(Value::as_array_mut)
+            .and_then(|tracks| {
+                tracks.iter_mut().find(|track| {
+                    track.get("id").and_then(Value::as_str) == Some(track_id)
+                })
+            })
+        else {
+            return false;
+        };
+        track["customCoverPath"] = json!(path);
+        true
+    }
+
+    pub fn reset_track_cover(&mut self, playlist_id: &str, track_id: &str) -> bool {
+        let Some(track) = self
+            .playlist_mut(playlist_id)
+            .and_then(|playlist| playlist.get_mut("tracks"))
+            .and_then(Value::as_array_mut)
+            .and_then(|tracks| {
+                tracks.iter_mut().find(|track| {
+                    track.get("id").and_then(Value::as_str) == Some(track_id)
+                })
+            })
+        else {
+            return false;
+        };
+        track
+            .as_object_mut()
+            .is_some_and(|track| track.remove("customCoverPath").is_some())
+    }
+
     pub fn rename_playlist(&mut self, id: &str, title: &str) -> bool {
         if title.trim().is_empty() {
             return false;
@@ -926,6 +978,22 @@ mod tests {
         assert_eq!(tracks[0]["id"], "keep");
         assert_eq!(tracks[0]["title"], "Updated");
         assert_eq!(tracks[1]["id"], "manual");
+    }
+
+    #[test]
+    fn playlist_and_track_cover_paths_can_be_set_and_reset() {
+        let mut lib = Library::new(vec![json!({
+            "id":"p1",
+            "tracks":[{"id":"t1","title":"Song","artist":"Artist"}]
+        })]);
+        assert!(lib.set_playlist_cover("p1", "covers/playlist.png"));
+        assert!(lib.set_track_cover("p1", "t1", "covers/track.png"));
+        assert_eq!(lib.all()[0]["customCover"], "covers/playlist.png");
+        assert_eq!(lib.all()[0]["tracks"][0]["customCoverPath"], "covers/track.png");
+        assert!(lib.reset_playlist_cover("p1"));
+        assert!(lib.reset_track_cover("p1", "t1"));
+        assert!(lib.all()[0].get("customCover").is_none());
+        assert!(lib.all()[0]["tracks"][0].get("customCoverPath").is_none());
     }
 
     #[test]
