@@ -394,18 +394,24 @@ impl Library {
             .get("localPath")
             .and_then(Value::as_str)
             .map(str::to_owned);
-        let duplicate = self.playlists[destination_index]
+        let duplicate_id = self.playlists[destination_index]
             .get("tracks")
             .and_then(Value::as_array)
-            .is_some_and(|tracks| {
-                tracks.iter().any(|existing| {
-                    (key != "unknown" && provider_key(existing) == key)
-                        || local_path.as_deref().is_some_and(|path| {
-                            existing.get("localPath").and_then(Value::as_str) == Some(path)
-                        })
-                })
-            });
-        if duplicate {
+            .and_then(|tracks| tracks.iter().find(|existing| {
+                (key != "unknown" && provider_key(existing) == key)
+                    || local_path.as_deref().is_some_and(|path| {
+                        existing.get("localPath").and_then(Value::as_str) == Some(path)
+                    })
+            }))
+            .and_then(|existing| existing.get("id").and_then(Value::as_str))
+            .map(str::to_owned);
+        if let Some(duplicate_id) = duplicate_id {
+            if move_track {
+                self.playlists[source_index]["tracks"]
+                    .as_array_mut()?
+                    .remove(track_index);
+                return Some(duplicate_id);
+            }
             return None;
         }
 
@@ -1782,10 +1788,12 @@ mod tests {
         assert_eq!(lib.all()[1]["tracks"][0]["id"], copied_id);
         assert_eq!(lib.all()[1]["tracks"][0]["localPath"], path);
 
-        assert!(lib
-            .transfer_track("source", "track", "destination", true)
-            .is_none());
-        assert_eq!(lib.all()[0]["tracks"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            lib.transfer_track("source", "track", "destination", true),
+            Some(copied_id)
+        );
+        assert!(lib.all()[0]["tracks"].as_array().unwrap().is_empty());
+        assert_eq!(lib.all()[1]["tracks"].as_array().unwrap().len(), 1);
     }
 
     #[test]
