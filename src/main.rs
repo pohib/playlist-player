@@ -703,9 +703,10 @@ fn playlist_asset_paths(playlist: &serde_json::Value) -> Vec<String> {
 
 fn cleanup_unreferenced_assets(library: &Library, data_dir: &std::path::Path, paths: &[String]) {
     let roots = [data_dir.join("downloads"), data_dir.join("covers")];
+    let referenced = library.referenced_asset_paths();
     let mut seen = std::collections::HashSet::new();
     for path in paths {
-        if path.is_empty() || !seen.insert(path.as_str()) || library.path_is_referenced(path) {
+        if path.is_empty() || !seen.insert(path.as_str()) || referenced.contains(path) {
             continue;
         }
         for root in &roots {
