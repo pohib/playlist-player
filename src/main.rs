@@ -2425,6 +2425,7 @@ fn run_app() -> anyhow::Result<()> {
                             if window.get_selected_playlist_id().as_str() == event.playlist_id {
                                 refresh_window(&window, &model, Some(&event.playlist_id));
                             }
+                            refresh_queue_view(&window, &model, &provider_playback_queue.borrow());
                         } else {
                             let _ = storage::remove_managed_file(
                                 &asset_copy_data_dir.join("downloads"),
