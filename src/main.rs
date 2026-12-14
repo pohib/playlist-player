@@ -4114,12 +4114,15 @@ fn run_app() -> anyhow::Result<()> {
     {
         let tx = provider_tx.clone();
         let busy = Rc::clone(&import_busy);
+        let import_source = Rc::clone(&provider_import_source);
         let weak = window.as_weak();
         window.on_spotify_import_playlist(move |playlist_id| {
             let playlist_id = playlist_id.to_string();
             if playlist_id.is_empty() || *busy.borrow() {
                 return;
             }
+            *import_source.borrow_mut() =
+                Some(format!("https://open.spotify.com/playlist/{playlist_id}"));
             *busy.borrow_mut() = true;
             if let Some(window) = weak.upgrade() {
                 window.set_library_status("Загружаем треки плейлиста Spotify…".into());
@@ -4135,6 +4138,7 @@ fn run_app() -> anyhow::Result<()> {
                 });
             if let Err(error) = spawn_result {
                 *busy.borrow_mut() = false;
+                import_source.borrow_mut().take();
                 if let Some(window) = weak.upgrade() {
                     window.set_library_status(
                         format!("Не удалось запустить импорт Spotify: {error}").into(),
