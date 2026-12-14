@@ -3817,19 +3817,20 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_library_status("В этом плейлисте нет управляемых офлайн-копий".into());
                 return;
             }
-            let mut unique_paths = std::collections::HashMap::<String, String>::new();
+            let mut track_ids_by_path = std::collections::HashMap::<String, Vec<String>>::new();
             let mut cleared = 0;
             for (track_id, path) in &candidates {
                 if model.clear_downloaded_path(&playlist_id, track_id) {
                     cleared += 1;
-                    unique_paths
+                    track_ids_by_path
                         .entry(path.clone())
-                        .or_insert_with(|| track_id.clone());
+                        .or_default()
+                        .push(track_id.clone());
                 }
             }
             let mut removed = 0;
             let mut cleanup_errors = Vec::new();
-            for (path, track_id) in unique_paths {
+            for (path, track_ids) in track_ids_by_path {
                 if model.path_is_referenced(&path) {
                     continue;
                 }
@@ -3837,7 +3838,12 @@ fn run_app() -> anyhow::Result<()> {
                     Ok(true) => removed += 1,
                     Ok(false) => {}
                     Err(error) => {
-                        let _ = model.set_downloaded_path(&playlist_id, &track_id, &path, None);
+                        // Restore every track that shared this cache file. A
+                        // failed deletion must not leave some entries offline
+                        // and others falsely marked as uncached.
+                        for track_id in track_ids {
+                            let _ = model.set_downloaded_path(&playlist_id, &track_id, &path, None);
+                        }
                         cleanup_errors.push(format!("{error:#}"));
                     }
                 }
