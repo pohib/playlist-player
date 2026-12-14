@@ -274,6 +274,8 @@ export component AppWindow inherits Window {
     in-out property <bool> selected_track_downloadable: false;
     in-out property <bool> selected_track_is_offline: false;
     in-out property <bool> selected_track_download_in_progress: false;
+    in-out property <bool> track_transfer_open: false;
+    in-out property <bool> track_transfer_move: false;
 
     callback open_playlist(string);
     callback back_to_library();
@@ -290,6 +292,8 @@ export component AppWindow inherits Window {
     callback remove_selected_track_download();
     callback open_selected_track_source();
     callback auto_match_from_library();
+    callback open_track_transfer(bool move_track);
+    callback transfer_track(string destination_playlist_id, bool move_track);
     callback delete_playlist(string);
     callback toggle_pin(string);
     callback move_playlist(string, int);
@@ -909,6 +913,8 @@ export component AppWindow inherits Window {
                                     clicked => { root.remove_selected_track_download(); }
                                 }
                                 GlassButton { accent: root.theme_accent; label: "Источник"; quiet: true; clicked => { root.open_selected_track_source(); } }
+                                GlassButton { accent: root.theme_accent; label: "Копировать в…"; quiet: true; clicked => { root.open_track_transfer(false); } }
+                                GlassButton { accent: root.theme_accent; label: "Переместить в…"; quiet: true; clicked => { root.open_track_transfer(true); } }
                                 GlassButton { accent: root.theme_accent; label: "Обложка"; quiet: true; clicked => { root.pick_track_cover(); } }
                                 if root.selected_track_has_custom_cover : GlassButton { accent: root.theme_accent; label: "Сбросить"; quiet: true; clicked => { root.reset_track_cover(); } }
                                 GlassButton {
