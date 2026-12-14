@@ -1364,7 +1364,7 @@ VerticalLayout {
                         }
                         moved => {
                             if (self.pressed) {
-                                root.eq_q_changed(band, clamp(self.drag_q * pow(2, (self.mouse-x - self.pressed-x) / 28), 0.1, 18));
+                                root.eq_q_changed(band, clamp(self.drag_q * pow(2, ((self.mouse-x - self.pressed-x) / 1px) / 28), 0.1, 18));
                             }
                         }
                     }
