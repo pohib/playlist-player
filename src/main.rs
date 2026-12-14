@@ -3916,6 +3916,10 @@ fn run_app() -> anyhow::Result<()> {
                                     .fetch_uuid_playlist(&uuid)
                                     .map(|(_, tracks)| tracks)
                             }
+                            providers::ProviderLink::SpotifyPlaylist { id } => {
+                                let mut client = providers::spotify::SpotifyClient::new()?;
+                                client.fetch_playlist(&id).map(|(_, tracks)| tracks)
+                            }
                             _ => anyhow::bail!("Ссылка источника не является поддерживаемым плейлистом"),
                         }
                     })()
