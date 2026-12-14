@@ -2924,8 +2924,8 @@ fn run_app() -> anyhow::Result<()> {
                 *import_busy_for_timer.borrow_mut() = false;
                 match result {
                     Ok((title, tracks, expanded_source_url)) if !tracks.is_empty() => {
-                        let source_url = expanded_source_url
-                            .or_else(|| provider_import_source_for_timer.borrow_mut().take());
+                        let pending_source_url = provider_import_source_for_timer.borrow_mut().take();
+                        let source_url = expanded_source_url.or(pending_source_url);
                         *pending_for_timer.borrow_mut() = Some(PendingImport {
                             files: Vec::new(),
                             folder_groups: Vec::new(),
