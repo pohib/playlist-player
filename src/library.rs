@@ -1805,6 +1805,24 @@ mod tests {
     }
 
     #[test]
+    fn transfer_insert_at_front_can_preserve_source_order_for_bulk_operations() {
+        let mut library = Library::new(vec![
+            json!({"id":"source","tracks":[
+                {"id":"a","source":"local","title":"A"},
+                {"id":"b","source":"local","title":"B"}
+            ]}),
+            json!({"id":"destination","tracks":[]}),
+        ]);
+        assert!(library.transfer_track("source", "b", "destination", false).is_some());
+        assert!(library.transfer_track("source", "a", "destination", false).is_some());
+        let titles = library.all()[1]["tracks"].as_array().unwrap()
+            .iter()
+            .map(|track| track["title"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(titles, vec!["A", "B"]);
+    }
+
+    #[test]
     fn provider_source_url_is_persisted_on_the_target_playlist() {
         let mut lib = Library::new(vec![json!({"id":"p1","tracks":[]} )]);
         assert!(lib.set_source_url("p1", "https://music.yandex.ru/users/demo/playlists/3"));
