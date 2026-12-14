@@ -263,7 +263,11 @@ pub fn scan_folder(root: &Path) -> Result<Vec<FolderGroup>> {
     }
     let mut result = Vec::with_capacity(groups.len());
     for (folder, mut files) in groups {
-        files.sort_by(|a, b| {\n            let left = a.file_name().unwrap_or_default().to_string_lossy();\n            let right = b.file_name().unwrap_or_default().to_string_lossy();\n            natural_filename_cmp(&left, &right)\n        });
+        files.sort_by(|a, b| {
+            let left = a.file_name().unwrap_or_default().to_string_lossy();
+            let right = b.file_name().unwrap_or_default().to_string_lossy();
+            natural_filename_cmp(&left, &right)
+        });
         let name = folder
             .file_name()
             .and_then(|s| s.to_str())
