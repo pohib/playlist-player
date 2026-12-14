@@ -3512,11 +3512,23 @@ fn run_app() -> anyhow::Result<()> {
             };
             persist(&model, &data_dir);
             let current_playlist = window.get_selected_playlist_id().to_string();
+            let current_track = (
+                window.get_selected_track_id(),
+                window.get_selected_track_title(),
+                window.get_selected_track_artist(),
+                window.get_selected_track_cover(),
+            );
             refresh_window(
                 &window,
                 &model,
                 (!current_playlist.is_empty()).then_some(current_playlist.as_str()),
             );
+            if current_playlist.is_empty() {
+                window.set_selected_track_id(current_track.0);
+                window.set_selected_track_title(current_track.1);
+                window.set_selected_track_artist(current_track.2);
+                window.set_selected_track_cover(current_track.3);
+            }
             window.set_library_status(format!("Очередь сохранена как «{}»", title.trim()).into());
             drop(model);
             let _ = playlist_id;
