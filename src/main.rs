@@ -6962,6 +6962,9 @@ mod eq_preference_migration_tests {
             output_gain_db: -3.5,
             ..EqSettings::default()
         };
+        for band in &mut settings.bands {
+            band.active = false;
+        }
         settings.bands[0] = EqBand::with_options(80.0, -4.0, 0.8, EqFilterType::HighPass, false)
             .with_slope(24).with_active(true);
         settings.bands[5] = EqBand::with_options(1200.0, 5.5, 1.4, EqFilterType::Peaking, true)
