@@ -26,7 +26,6 @@ fn local_path_identity(path: &str) -> String {
     }
 }
 
-#[derive(Clone, Debug, Default)]
 #[derive(Clone, Debug)]
 pub struct LocalTrackCandidate {
     pub title: String,
@@ -36,6 +35,7 @@ pub struct LocalTrackCandidate {
     pub cover_path: Option<String>,
 }
 
+#[derive(Clone, Debug, Default)]
 pub struct Library {
     playlists: Vec<Value>,
 }
