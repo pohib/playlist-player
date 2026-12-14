@@ -3482,6 +3482,7 @@ fn run_app() -> anyhow::Result<()> {
     }
     {
         let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
         let weak = window.as_weak();
         window.on_auto_match_from_library(move || {
             let Some(window) = weak.upgrade() else {
