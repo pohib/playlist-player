@@ -3845,54 +3845,56 @@ fn run_app() -> anyhow::Result<()> {
     {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
-        let audio_player = audio_player.clone();
         let playback_queue = Rc::clone(&playback_queue);
+        let selected = Rc::clone(&selected_track_ids);
         let weak = window.as_weak();
         window.on_transfer_track(move |destination_playlist_id, move_track| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
+            let Some(window) = weak.upgrade() else { return };
             let source_playlist_id = window.get_selected_playlist_id().to_string();
-            let track_id = window.get_selected_track_id().to_string();
+            let single_id = window.get_selected_track_id().to_string();
+            let ids = {
+                let mut selected = selected.borrow_mut();
+                if selected.is_empty() { vec![single_id] } else { std::mem::take(&mut *selected) }
+            };
             let destination_playlist_id = destination_playlist_id.to_string();
-            if move_track
-                && (window.get_is_playing()
-                    || playback_queue
-                        .borrow()
-                        .current()
-                        .is_some_and(|queued| queued.id == track_id))
-            {
+            if ids.is_empty() { return; }
+            let current_id = playback_queue.borrow().current().map(|track| track.id.clone());
+            if move_track && ids.iter().any(|id| {
+                current_id.as_deref() == Some(id.as_str())
+                    || (window.get_is_playing() && single_id == *id)
+            }) {
                 window.set_library_status("Остановите текущий трек перед его перемещением".into());
                 return;
             }
             let mut model = library.borrow_mut();
-            let Some(_new_track_id) = model.transfer_track(
-                &source_playlist_id,
-                &track_id,
-                &destination_playlist_id,
-                move_track,
-            ) else {
+            let mut transferred = 0usize;
+            for track_id in &ids {
+                if model.transfer_track(
+                    &source_playlist_id,
+                    track_id,
+                    &destination_playlist_id,
+                    move_track,
+                ).is_some() {
+                    if move_track {
+                        playback_queue.borrow_mut().remove_track(track_id);
+                    }
+                    transferred += 1;
+                }
+            }
+            if transferred == 0 {
                 window.set_library_status(
-                    "Трек уже есть в целевом плейлисте или перенос невозможен".into(),
+                    "Выбранные треки уже есть в целевом плейлисте или перенос невозможен".into(),
                 );
                 return;
-            };
-            if move_track {
-                playback_queue.borrow_mut().remove_track(&track_id);
-                if let Some(player) = &audio_player {
-                    player.borrow_mut().stop();
-                }
-                window.set_is_playing(false);
-                window.set_playback_progress(0.0);
-                refresh_window(&window, &model, Some(&source_playlist_id));
-                window.set_selected_track_id("".into());
-                window.set_library_status("Трек перемещён в другой плейлист".into());
-            } else {
-                persist(&model, &data_dir);
-                refresh_window(&window, &model, Some(&source_playlist_id));
-                window.set_library_status("Копия трека добавлена в целевой плейлист".into());
             }
             persist(&model, &data_dir);
+            refresh_window(&window, &model, Some(&source_playlist_id));
+            window.set_selected_track_count(0);
+            window.set_library_status(if move_track {
+                format!("Перемещено треков: {transferred}")
+            } else {
+                format!("Скопировано треков: {transferred}")
+            }.into());
         });
     }
     {
