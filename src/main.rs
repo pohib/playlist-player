@@ -4293,8 +4293,8 @@ fn run_app() -> anyhow::Result<()> {
             let source_playlist_id = window.get_selected_playlist_id().to_string();
             let single_id = window.get_selected_track_id().to_string();
             let ids = {
-                let mut selected = selected.borrow_mut();
-                if selected.is_empty() { vec![single_id] } else { std::mem::take(&mut *selected) }
+                let selected = selected.borrow();
+                if selected.is_empty() { vec![single_id] } else { selected.clone() }
             };
             let destination_playlist_id = destination_playlist_id.to_string();
             if ids.is_empty() { return; }
@@ -4373,6 +4373,7 @@ fn run_app() -> anyhow::Result<()> {
                 return;
             }
             persist(&model, &data_dir);
+            selected.borrow_mut().clear();
             refresh_window(&window, &model, Some(&source_playlist_id));
             window.set_selected_track_count(0);
             window.set_library_status(if copy_warnings > 0 {
