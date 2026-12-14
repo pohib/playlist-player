@@ -34,6 +34,64 @@ pub fn is_managed_file(root: &Path, path: &Path) -> bool {
         && !name.ends_with(".hls.part")
 }
 
+/// Copy a managed offline audio file into the destination playlist directory.
+/// External local files and unsafe paths are deliberately left shared and untouched.
+pub fn copy_managed_file(
+    root: &Path,
+    source: &Path,
+    destination_playlist_id: &str,
+    destination_track_id: &str,
+) -> Result<Option<PathBuf>> {
+    let valid_component = |value: &str| {
+        !value.is_empty()
+            && value.len() <= 200
+            && value.bytes().all(|byte| {
+                byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')
+            })
+    };
+    if !valid_component(destination_playlist_id) || !valid_component(destination_track_id) {
+        return Ok(None);
+    }
+    if !is_managed_file(root, source) {
+        return Ok(None);
+    }
+    let canonical_source = fs::canonicalize(source)
+        .with_context(|| format!("cannot resolve source audio {}", source.display()))?;
+    let extension = canonical_source.extension()
+        .and_then(|value| value.to_str())
+        .filter(|value| !value.is_empty() && value.len() <= 10 && value.bytes().all(|byte| byte.is_ascii_alphanumeric()))
+        .context("managed audio file has no safe extension")?;
+    let destination_dir = root.join(destination_playlist_id);
+    fs::create_dir_all(&destination_dir)
+        .with_context(|| format!("cannot create {}", destination_dir.display()))?;
+    let destination = destination_dir.join(format!("{destination_track_id}.{extension}"));
+    if destination.exists() {
+        if is_managed_file(root, &destination) {
+            return Ok(Some(destination));
+        }
+        anyhow::bail!("destination audio path already exists and is not a managed file");
+    }
+    let temporary = destination_dir.join(format!(
+        ".{destination_track_id}.{}.part",
+        uuid::Uuid::new_v4()
+    ));
+    let result = (|| -> Result<()> {
+        fs::copy(&canonical_source, &temporary)
+            .with_context(|| format!("cannot copy managed audio {}", canonical_source.display()))?;
+        fs::OpenOptions::new().read(true).write(true).open(&temporary)?
+            .sync_all()
+            .context("cannot flush copied audio")?;
+        fs::rename(&temporary, &destination)
+            .with_context(|| format!("cannot publish {}", destination.display()))?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result?;
+    Ok(Some(destination))
+}
+
 /// Remove one regular file only when it is inside a managed application directory.
 /// External music files, symlinks, directories and temporary files are never deleted.
 pub fn remove_managed_file(root: &Path, path: &Path) -> Result<bool> {
@@ -479,6 +537,30 @@ mod tests {
         fs::write(&path, r#"{"invalid":true}"#).unwrap();
         assert!(load_or_import_library(dir.path()).is_err());
         assert_eq!(fs::read_to_string(path).unwrap(), r#"{"invalid":true}"#);
+    }
+
+    #[test]
+    fn managed_audio_copy_uses_destination_playlist_and_never_touches_external_source() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("downloads");
+        let source_dir = root.join("source");
+        std::fs::create_dir_all(&source_dir).unwrap();
+        let source = source_dir.join("old-id.mp3");
+        std::fs::write(&source, b"audio-bytes").unwrap();
+
+        let copied = copy_managed_file(&root, &source, "destination", "new-id")
+            .unwrap()
+            .unwrap();
+        assert_eq!(copied, root.join("destination").join("new-id.mp3"));
+        assert_eq!(std::fs::read(&copied).unwrap(), b"audio-bytes");
+        assert_eq!(std::fs::read(&source).unwrap(), b"audio-bytes");
+
+        let external = directory.path().join("outside.mp3");
+        std::fs::write(&external, b"external").unwrap();
+        assert!(copy_managed_file(&root, &external, "destination", "external-id")
+            .unwrap()
+            .is_none());
+        assert_eq!(std::fs::read(external).unwrap(), b"external");
     }
 
     #[test]
