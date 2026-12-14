@@ -1396,7 +1396,7 @@ fn read_clipboard_text() -> Option<String> {
 struct ManagedAssetCopyEvent {
     playlist_id: String,
     track_id: String,
-    source_path: PathBuf,
+    source_path: String,
     result: Result<Option<PathBuf>, String>,
 }
 
@@ -1429,7 +1429,7 @@ fn spawn_managed_asset_copies(
                 if sender.send(ManagedAssetCopyEvent {
                     playlist_id: job.playlist_id,
                     track_id: job.track_id,
-                    source_path: job.source_path,
+                    source_path: job.source_path.to_string_lossy().into_owned(),
                     result,
                 }).is_err() {
                     if let Some(path) = orphaned_copy {
