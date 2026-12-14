@@ -321,6 +321,62 @@ impl Library {
         Some(new_id)
     }
 
+    /// Copy or move a track between playlists. Offline paths are shared safely;
+    /// cache removal checks all remaining library references before deleting files.
+    pub fn transfer_track(
+        &mut self,
+        source_playlist_id: &str,
+        track_id: &str,
+        destination_playlist_id: &str,
+        move_track: bool,
+    ) -> Option<String> {
+        if source_playlist_id == destination_playlist_id {
+            return None;
+        }
+        let source_index = self.index(source_playlist_id)?;
+        let destination_index = self.index(destination_playlist_id)?;
+        let source_tracks = self.playlists[source_index]
+            .get("tracks")
+            .and_then(Value::as_array)?;
+        let track_index = source_tracks.iter().position(|track| {
+            track.get("id").and_then(Value::as_str) == Some(track_id)
+        })?;
+        let mut track = source_tracks[track_index].clone();
+        let key = provider_key(&track);
+        let local_path = track
+            .get("localPath")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let duplicate = self.playlists[destination_index]
+            .get("tracks")
+            .and_then(Value::as_array)
+            .is_some_and(|tracks| {
+                tracks.iter().any(|existing| {
+                    (key != "unknown" && provider_key(existing) == key)
+                        || local_path.as_deref().is_some_and(|path| {
+                            existing.get("localPath").and_then(Value::as_str) == Some(path)
+                        })
+                })
+            });
+        if duplicate {
+            return None;
+        }
+
+        if move_track {
+            self.playlists[source_index]["tracks"]
+                .as_array_mut()?
+                .remove(track_index);
+        } else {
+            track["id"] = json!(Uuid::new_v4().to_string());
+        }
+        let new_id = track.get("id").and_then(Value::as_str)?.to_owned();
+        let destination_index = self.index(destination_playlist_id)?;
+        self.playlists[destination_index]["tracks"]
+            .as_array_mut()?
+            .push(track);
+        Some(new_id)
+    }
+
     pub fn delete_track(&mut self, playlist_id: &str, track_id: &str) -> bool {
         let Some(index) = self.index(playlist_id) else {
             return false;
@@ -1208,6 +1264,46 @@ mod tests {
         assert!(lib.set_remove_missing_on_sync("p1", false));
         assert_eq!(lib.all()[0]["removeMissingOnSync"], false);
         assert!(!lib.set_remove_missing_on_sync("missing", true));
+    }
+
+    #[test]
+    fn track_transfer_copies_or_moves_without_breaking_offline_paths() {
+        let path = "downloads/source/track.mp3";
+        let mut lib = Library::new(vec![
+            json!({"id":"source","tracks":[
+                {"id":"track","source":"yandex","ymId":"123","title":"Song","artist":"Artist","localPath":path}
+            ]}),
+            json!({"id":"destination","tracks":[]}),
+        ]);
+
+        let copied_id = lib
+            .transfer_track("source", "track", "destination", false)
+            .unwrap();
+        assert_ne!(copied_id, "track");
+        assert_eq!(lib.all()[0]["tracks"].as_array().unwrap().len(), 1);
+        assert_eq!(lib.all()[1]["tracks"][0]["id"], copied_id);
+        assert_eq!(lib.all()[1]["tracks"][0]["localPath"], path);
+
+        assert!(lib
+            .transfer_track("source", "track", "destination", true)
+            .is_none());
+        assert_eq!(lib.all()[0]["tracks"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn track_transfer_moves_unique_tracks_and_preserves_their_ids() {
+        let mut lib = Library::new(vec![
+            json!({"id":"source","tracks":[
+                {"id":"track","source":"local","title":"Song","artist":"Artist"}
+            ]}),
+            json!({"id":"destination","tracks":[]}),
+        ]);
+        assert_eq!(
+            lib.transfer_track("source", "track", "destination", true),
+            Some("track".to_owned())
+        );
+        assert!(lib.all()[0]["tracks"].as_array().unwrap().is_empty());
+        assert_eq!(lib.all()[1]["tracks"][0]["id"], "track");
     }
 
     #[test]
