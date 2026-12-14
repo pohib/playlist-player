@@ -486,7 +486,6 @@ mod tests {
     }
 
     #[test]
-    #[test]
     fn managed_download_removal_rejects_paths_outside_the_track_cache() {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path().join("downloads");
@@ -503,6 +502,7 @@ mod tests {
         assert!(!managed.exists());
     }
 
+    #[test]
     fn rejects_path_traversal_and_unsafe_provider_urls() {
         assert!(validate_component("../outside", "track").is_err());
         assert!(validate_component("track/child", "track").is_err());
