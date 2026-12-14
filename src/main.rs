@@ -4066,6 +4066,64 @@ fn run_app() -> anyhow::Result<()> {
     }
     {
         let weak = window.as_weak();
+        window.on_open_vk_link_dialog(move || {
+            let Some(window) = weak.upgrade() else { return };
+            if window.get_selected_track_id().is_empty() || window.get_selected_playlist_id().is_empty() {
+                window.set_library_status("Сначала выберите трек в плейлисте".into());
+                return;
+            }
+            window.set_vk_link_url("".into());
+            window.set_vk_link_dialog_open(true);
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let tx = provider_media_tx.clone();
+        window.on_submit_vk_track_link(move |input| {
+            let Some(window) = weak.upgrade() else { return };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let track_id = window.get_selected_track_id().to_string();
+            let link = input.to_string();
+            if playlist_id.is_empty() || track_id.is_empty() {
+                window.set_library_status("Сначала выберите трек в плейлисте".into());
+                window.set_vk_link_dialog_open(false);
+                return;
+            }
+            let parsed = match providers::ProviderLink::parse(&link) {
+                Ok(providers::ProviderLink::VkTrack { .. }) => true,
+                Ok(_) => {
+                    window.set_library_status("Нужна ссылка на отдельный аудиотрек VK".into());
+                    return;
+                }
+                Err(error) => {
+                    window.set_library_status(error.into());
+                    return;
+                }
+            };
+            if !parsed { return; }
+            window.set_vk_link_dialog_open(false);
+            window.set_library_status("Получаем метаданные трека VK…".into());
+            let tx = tx.clone();
+            let spawn = std::thread::Builder::new()
+                .name("vk-track-link-import".into())
+                .spawn(move || {
+                    let result = providers::import_link(&link)
+                        .and_then(|(_, tracks)| tracks.into_iter().next()
+                            .context("VK не вернул метаданные трека"))
+                        .map_err(|error| format!("{error:#}"));
+                    let _ = tx.send(ProviderMediaEvent::VkTrackImported {
+                        playlist_id,
+                        track_id,
+                        result,
+                    });
+                });
+            if let Err(error) = spawn {
+                window.set_library_status(format!("Не удалось запустить импорт VK: {error}").into());
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
         window.on_open_track_transfer(move |move_track| {
             if let Some(window) = weak.upgrade() {
                 window.set_track_transfer_move(move_track);
