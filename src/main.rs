@@ -2869,8 +2869,10 @@ fn run_app() -> anyhow::Result<()> {
     {
         let library = Rc::clone(&library);
         let queue = Rc::clone(&playback_queue);
+        let selected = Rc::clone(&selected_track_ids);
         let weak = window.as_weak();
         window.on_open_playlist(move |id| {
+            selected.borrow_mut().clear();
             let model = library.borrow();
             {
                 let mut playback_queue = queue.borrow_mut();
@@ -2882,6 +2884,8 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_selected_track_title("".into());
                 window.set_selected_track_artist("".into());
                 window.set_selected_track_cover(slint::Image::default());
+                window.set_selected_track_count(0);
+                window.set_track_selection_mode(false);
                 window.set_is_playing(false);
                 window.set_playback_progress(0.0);
                 refresh_window(&window, &model, Some(id.as_str()));
