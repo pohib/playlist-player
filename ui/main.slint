@@ -19,6 +19,7 @@ export struct TrackInfo {
     duration: string,
     cover: image,
     is_missing: bool,
+    is_selected: bool,
 }
 
 export struct RecentTrackInfo {
@@ -1066,9 +1067,9 @@ VerticalLayout {
                                 spacing: 5px;
                                 for track[i] in tracks : Rectangle {
                                     height: 72px;
-                                    background: root.selected_track_id == track.id ? root.theme_accent_soft : #ffffff14;
+                                    background: track.is_selected ? root.theme_accent_soft : root.selected_track_id == track.id ? root.theme_accent_soft : #ffffff14;
                                     border-width: 1px;
-                                    border-color: root.selected_track_id == track.id ? root.theme_accent : root.theme_border;
+                                    border-color: track.is_selected ? root.theme_accent : root.selected_track_id == track.id ? root.theme_accent : root.theme_border;
                                     border-radius: 14px;
                                     HorizontalLayout {
                                         padding-left: 14px; padding-right: 14px; padding-top: 10px; padding-bottom: 10px;
