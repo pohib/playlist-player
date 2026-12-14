@@ -3720,6 +3720,7 @@ fn run_app() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
         let download_root = data_dir.join("downloads");
+        let asset_copy_tx = asset_copy_tx.clone();
         let weak = window.as_weak();
         window.on_save_queue_as_playlist(move |title| {
             let Some(window) = weak.upgrade() else { return };
@@ -3746,7 +3747,7 @@ fn run_app() -> anyhow::Result<()> {
                     }
                 }
             }
-            let Some(_playlist_id) = model.create_playlist_from_tracks(title.as_str(), tracks) else {
+            let Some(playlist_id) = model.create_playlist_from_tracks(title.as_str(), tracks) else {
                 window.set_library_status(
                     "Не удалось сохранить очередь: нет доступных треков или не задано название".into(),
                 );
@@ -3765,17 +3766,14 @@ fn run_app() -> anyhow::Result<()> {
                     .filter(|path| storage::is_managed_file(&download_root, path));
                 let Some(source_path) = source_path else { continue };
                 let Some(destination_track_id) = destination_track.get("id").and_then(serde_json::Value::as_str) else { continue };
-                if let Ok(Some(destination_path)) = storage::copy_managed_file(
-                    &download_root,
-                    &source_path,
-                    &playlist_id,
-                    destination_track_id,
+                if let Err(error) = spawn_managed_asset_copy(
+                    &asset_copy_tx,
+                    download_root.clone(),
+                    source_path,
+                    playlist_id.clone(),
+                    destination_track_id.to_owned(),
                 ) {
-                    model.set_track_downloaded_path(
-                        &playlist_id,
-                        destination_track_id,
-                        &destination_path.to_string_lossy(),
-                    );
+                    window.set_library_status(format!("Не удалось запустить копирование офлайн-файла: {error}").into());
                 }
             }
             persist(&model, &data_dir);
