@@ -100,7 +100,7 @@ pub fn import_link(input: &str) -> anyhow::Result<(String, Vec<serde_json::Value
         } => {
             let mut client = vk::VkClient::new()?;
             let track = client
-                .fetch_track(owner_id, track_id, access_key.as_deref(), Some(input))
+                 .fetch_track(owner_id, track_id, access_key.as_deref(), Some(&expanded))
                 .context("Не удалось импортировать трек VK")?;
             let title = track
                 .get("title")
@@ -117,7 +117,7 @@ pub fn import_link(input: &str) -> anyhow::Result<(String, Vec<serde_json::Value
             owner_id,
             playlist_id,
             access_key.as_deref(),
-            Some(input),
+            Some(&expanded),
         ),
         ProviderLink::YandexTrack { track_id, album_id } => {
             let track = yandex::YandexClient::new("")?
