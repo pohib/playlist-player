@@ -4456,6 +4456,13 @@ fn run_app() -> anyhow::Result<()> {
                     move_track,
                 ) {
                     if let Some(source_path) = source_offline.filter(|_| !duplicate_has_valid_local_file) {
+                        // Keep the source file referenced until the background copy
+                        // completes; if spawning/copying fails, playback still works.
+                        model.set_track_downloaded_path(
+                            &destination_playlist_id,
+                            &new_id,
+                            &source_path.to_string_lossy(),
+                        );
                         copy_jobs.push(ManagedAssetCopyJob {
                             playlist_id: destination_playlist_id.clone(),
                             track_id: new_id.clone(),
