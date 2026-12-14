@@ -5785,6 +5785,7 @@ fn run_app() -> anyhow::Result<()> {
                 .spawn(move || {
                     let result = providers::spotify::SpotifyClient::new()
                         .and_then(|mut client| client.fetch_playlist(&playlist_id))
+                        .map(|(title, tracks)| (title, tracks, None))
                         .map_err(|error| format!("{error:#}"));
                     let _ = tx.send(result);
                 });
@@ -5864,6 +5865,7 @@ fn run_app() -> anyhow::Result<()> {
                 .spawn(move || {
                     let result = providers::spotify::SpotifyClient::new()
                         .and_then(|mut client| client.fetch_playlists(&ids))
+                        .map(|(title, tracks)| (title, tracks, None))
                         .map_err(|error| format!("{error:#}"));
                     let _ = tx.send(result);
                 });
@@ -5895,6 +5897,7 @@ fn run_app() -> anyhow::Result<()> {
                 .spawn(move || {
                     let result = providers::spotify::SpotifyClient::new()
                         .and_then(|mut client| client.saved_tracks())
+                        .map(|(title, tracks)| (title, tracks, None))
                         .map_err(|error| format!("{error:#}"));
                     let _ = tx.send(result);
                 });
@@ -6062,6 +6065,7 @@ fn run_app() -> anyhow::Result<()> {
                         providers::yandex::YandexClient::new(tokens.access_token)?
                             .fetch_liked_tracks()
                     })()
+                    .map(|(title, tracks)| (title, tracks, None))
                     .map_err(|error| format!("{error:#}"));
                     if tx.send(result).is_err() {
                         tracing::debug!("Yandex liked-tracks result receiver was dropped");
@@ -6195,6 +6199,7 @@ fn run_app() -> anyhow::Result<()> {
                         providers::yandex::YandexClient::new(tokens.access_token)?
                             .fetch_playlist(&owner, kind)
                     })()
+                    .map(|(title, tracks)| (title, tracks, None))
                     .map_err(|error| format!("{error:#}"));
                     if tx.send(result).is_err() {
                         tracing::debug!("Yandex account playlist import receiver was dropped");
