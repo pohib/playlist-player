@@ -526,6 +526,59 @@ impl Library {
     /// Relink a local file and propagate the new path to every reference that
     /// pointed at the same old file. This keeps duplicated playlist entries in
     /// sync while preserving provider IDs and all unrelated metadata.
+    pub fn link_vk_track(
+        &mut self,
+        playlist_id: &str,
+        track_id: &str,
+        remote_track: &Value,
+    ) -> bool {
+        let Some(vk_audio_id) = remote_track
+            .get("vkAudioId")
+            .and_then(Value::as_str)
+            .filter(|value| !value.trim().is_empty())
+        else {
+            return false;
+        };
+        let Some(index) = self.index(playlist_id) else {
+            return false;
+        };
+        let Some(track) = self.playlists[index]
+            .get_mut("tracks")
+            .and_then(Value::as_array_mut)
+            .and_then(|tracks| {
+                tracks.iter_mut().find(|track| {
+                    track.get("id").and_then(Value::as_str) == Some(track_id)
+                })
+            })
+        else {
+            return false;
+        };
+        track["vkAudioId"] = json!(vk_audio_id);
+        if track
+            .get("duration")
+            .and_then(Value::as_u64)
+            .is_none_or(|duration| duration == 0)
+        {
+            if let Some(duration) = remote_track.get("duration").and_then(Value::as_u64) {
+                track["duration"] = json!(duration);
+            }
+        }
+        if track
+            .get("coverURL")
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+        {
+            if let Some(cover) = remote_track
+                .get("coverURL")
+                .and_then(Value::as_str)
+                .filter(|cover| !cover.trim().is_empty())
+            {
+                track["coverURL"] = json!(cover);
+            }
+        }
+        true
+    }
+
     pub fn relink_local_file(
         &mut self,
         playlist_id: &str,
@@ -1234,6 +1287,29 @@ mod tests {
         assert_eq!(tracks[0]["coverPath"], json!("cover.jpg"));
         assert_eq!(tracks[0]["providerId"], json!("keep"));
         assert_eq!(tracks[1]["localPath"], json!("Z:/old/ambiguous.mp3"));
+    }
+
+    #[test]
+    fn linking_vk_audio_preserves_track_metadata_and_fills_missing_fields() {
+        let mut lib = Library::new(vec![json!({
+            "id":"p1",
+            "tracks":[
+                {"id":"local","source":"local","title":"My title","artist":"My artist","duration":0}
+            ]
+        })]);
+        let remote = json!({
+            "vkAudioId":"-123_456_key",
+            "duration":211,
+            "coverURL":"https://vk.example/cover.jpg",
+            "title":"Different remote title"
+        });
+        assert!(lib.link_vk_track("p1", "local", &remote));
+        let track = &lib.all()[0]["tracks"][0];
+        assert_eq!(track["vkAudioId"], "-123_456_key");
+        assert_eq!(track["duration"], 211);
+        assert_eq!(track["coverURL"], "https://vk.example/cover.jpg");
+        assert_eq!(track["title"], "My title");
+        assert_eq!(track["source"], "local");
     }
 
     #[test]
