@@ -1747,6 +1747,48 @@ fn run_app() -> anyhow::Result<()> {
         });
         let weak = window.as_weak();
         let eq_player = audio_player.clone();
+        window.on_eq_add_low_cut(move || {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            if let Some(index) = settings.add_band() {
+                settings.bands[index] = EqBand::with_options(
+                    30.0, 0.0, std::f32::consts::FRAC_1_SQRT_2, EqFilterType::HighPass, false,
+                ).with_slope(24);
+                controller.update(settings);
+                if let Some(window) = weak.upgrade() {
+                    window.set_eq_selected_band(index as i32);
+                    sync_eq_controls(&window, controller.settings());
+                    window.set_library_status(format!("Добавлен Low-cut B{} · 24 dB/oct", index + 1).into());
+                    window.invoke_preferences_changed();
+                }
+            } else if let Some(window) = weak.upgrade() {
+                window.set_library_status("Достигнут лимит: максимум 16 активных полос".into());
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
+        window.on_eq_add_high_cut(move || {
+            let Some(player) = &eq_player else { return };
+            let controller = player.borrow().eq_controller();
+            let mut settings = controller.settings();
+            if let Some(index) = settings.add_band() {
+                settings.bands[index] = EqBand::with_options(
+                    18_000.0, 0.0, std::f32::consts::FRAC_1_SQRT_2, EqFilterType::LowPass, false,
+                ).with_slope(24);
+                controller.update(settings);
+                if let Some(window) = weak.upgrade() {
+                    window.set_eq_selected_band(index as i32);
+                    sync_eq_controls(&window, controller.settings());
+                    window.set_library_status(format!("Добавлен High-cut B{} · 24 dB/oct", index + 1).into());
+                    window.invoke_preferences_changed();
+                }
+            } else if let Some(window) = weak.upgrade() {
+                window.set_library_status("Достигнут лимит: максимум 16 активных полос".into());
+            }
+        });
+        let weak = window.as_weak();
+        let eq_player = audio_player.clone();
         window.on_eq_remove_band(move |index| {
             let Some(player) = &eq_player else { return };
             let controller = player.borrow().eq_controller();
