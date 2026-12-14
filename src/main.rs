@@ -1252,7 +1252,25 @@ fn run_app() -> anyhow::Result<()> {
                             Ok(path) => {
                                 #[cfg(windows)]
                                 match std::process::Command::new(&path).spawn() {
-                                    Ok(_) => window.set_update_status("SHA-256 совпадает. Установщик запущен — подтвердите установку в Windows.".into()),
+                                    Ok(mut child) => {
+                                        let cleanup_path = path.clone();
+                                        if let Err(error) = std::thread::Builder::new()
+                                            .name("native-updater-cleanup".to_owned())
+                                            .spawn(move || {
+                                                if let Err(error) = child.wait() {
+                                                    tracing::debug!(%error, "could not wait for native installer before cleanup");
+                                                }
+                                                match std::fs::remove_file(&cleanup_path) {
+                                                    Ok(()) => tracing::debug!(path = %cleanup_path.display(), "removed completed temporary installer"),
+                                                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                                                    Err(error) => tracing::warn!(%error, path = %cleanup_path.display(), "could not remove completed temporary installer"),
+                                                }
+                                            })
+                                        {
+                                            tracing::warn!(%error, "could not start temporary installer cleanup worker");
+                                        }
+                                        window.set_update_status("SHA-256 совпадает. Установщик запущен — подтвердите установку в Windows.".into());
+                                    }
                                     Err(error) => window.set_update_status(format!("Файл проверен и сохранён: {}. Не удалось запустить: {error}", path.display()).into()),
                                 }
                                 #[cfg(not(windows))]
