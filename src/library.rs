@@ -143,6 +143,14 @@ impl Library {
         id
     }
 
+    pub fn set_remove_missing_on_sync(&mut self, id: &str, enabled: bool) -> bool {
+        let Some(index) = self.index(id) else {
+            return false;
+        };
+        self.playlists[index]["removeMissingOnSync"] = json!(enabled);
+        true
+    }
+
     pub fn set_source_url(&mut self, id: &str, source_url: &str) -> bool {
         let Some(index) = self.index(id) else {
             return false;
@@ -1063,6 +1071,16 @@ mod tests {
         assert!(lib.clear_downloaded_path("p1", "track-2"));
         assert!(!lib.local_path_is_referenced(path));
         assert_eq!(lib.all()[0]["tracks"][0]["coverPath"], "covers/1.png");
+    }
+
+    #[test]
+    fn remove_missing_on_sync_preference_is_stored_per_playlist() {
+        let mut lib = Library::new(vec![json!({"id":"p1","tracks":[]})]);
+        assert!(lib.set_remove_missing_on_sync("p1", true));
+        assert_eq!(lib.all()[0]["removeMissingOnSync"], true);
+        assert!(lib.set_remove_missing_on_sync("p1", false));
+        assert_eq!(lib.all()[0]["removeMissingOnSync"], false);
+        assert!(!lib.set_remove_missing_on_sync("missing", true));
     }
 
     #[test]
