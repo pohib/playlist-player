@@ -703,12 +703,9 @@ fn open_external_url(value: &str) -> anyhow::Result<()> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
-        use windows_sys::Win32::{
-            Foundation::HWND,
-            UI::{
-                Shell::ShellExecuteW,
-                WindowsAndMessaging::SW_SHOWNORMAL,
-            },
+        use windows_sys::Win32::UI::{
+            Shell::ShellExecuteW,
+            WindowsAndMessaging::SW_SHOWNORMAL,
         };
         let operation = "open\0".encode_utf16().collect::<Vec<_>>();
         let target = std::ffi::OsStr::new(url.as_str())
@@ -717,7 +714,7 @@ fn open_external_url(value: &str) -> anyhow::Result<()> {
             .collect::<Vec<_>>();
         let result = unsafe {
             ShellExecuteW(
-                std::ptr::null_mut::<HWND>(),
+                std::ptr::null_mut(),
                 operation.as_ptr(),
                 target.as_ptr(),
                 std::ptr::null(),
