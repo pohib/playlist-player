@@ -3111,7 +3111,7 @@ fn run_app() -> anyhow::Result<()> {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            if let Some(previous) = manual_cancellation_for_selection.borrow_mut().take() {
+            if let Some(previous) = manual_cancellation_for_selection.borrow().as_ref() {
                 previous.cancel();
             }
             window.set_selected_track_download_in_progress(false);
