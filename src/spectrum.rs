@@ -270,10 +270,14 @@ impl SpectrumAnalyzer {
                             latest.pre_peaks = pre_peaks;
                             latest.post_peaks = post_peaks;
                             let span = 192.0 + sensitivity;
-                            latest.pre_eq_dbfs = std::array::from_fn(|index| pre_smooth[index] * span - span);
-                            latest.post_eq_dbfs = std::array::from_fn(|index| post_smooth[index] * span - span);
-                            latest.pre_peak_dbfs = std::array::from_fn(|index| pre_peaks[index] * span - span);
-                            latest.post_peak_dbfs = std::array::from_fn(|index| post_peaks[index] * span - span);
+                            latest.pre_eq_dbfs =
+                                std::array::from_fn(|index| pre_smooth[index] * span - span);
+                            latest.post_eq_dbfs =
+                                std::array::from_fn(|index| post_smooth[index] * span - span);
+                            latest.pre_peak_dbfs =
+                                std::array::from_fn(|index| pre_peaks[index] * span - span);
+                            latest.post_peak_dbfs =
+                                std::array::from_fn(|index| post_peaks[index] * span - span);
                             latest.sample_rate = rate;
                             latest.fft_size = resolution as u32;
                         }

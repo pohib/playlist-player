@@ -145,7 +145,11 @@ impl Library {
 
     /// Create a playlist from a snapshot of queue metadata. Track IDs are
     /// regenerated so the new playlist owns independent library entries.
-    pub fn create_playlist_from_tracks(&mut self, title: &str, tracks: Vec<Value>) -> Option<String> {
+    pub fn create_playlist_from_tracks(
+        &mut self,
+        title: &str,
+        tracks: Vec<Value>,
+    ) -> Option<String> {
         let title = title.trim();
         if title.is_empty() || tracks.is_empty() {
             return None;
@@ -396,12 +400,14 @@ impl Library {
         let duplicate_id = self.playlists[destination_index]
             .get("tracks")
             .and_then(Value::as_array)
-            .and_then(|tracks| tracks.iter().find(|existing| {
-                (key != "unknown" && provider_key(existing) == key)
-                    || local_path.as_deref().is_some_and(|path| {
-                        existing.get("localPath").and_then(Value::as_str) == Some(path)
-                    })
-            }))
+            .and_then(|tracks| {
+                tracks.iter().find(|existing| {
+                    (key != "unknown" && provider_key(existing) == key)
+                        || local_path.as_deref().is_some_and(|path| {
+                            existing.get("localPath").and_then(Value::as_str) == Some(path)
+                        })
+                })
+            })
             .and_then(|existing| existing.get("id").and_then(Value::as_str))
             .map(str::to_owned);
         if let Some(duplicate_id) = duplicate_id {
@@ -600,17 +606,17 @@ impl Library {
         let Some(track) = self.playlists[index]
             .get_mut("tracks")
             .and_then(Value::as_array_mut)
-            .and_then(|tracks| tracks.iter_mut().find(|track| {
-                track.get("id").and_then(Value::as_str) == Some(track_id)
-            }))
+            .and_then(|tracks| {
+                tracks
+                    .iter_mut()
+                    .find(|track| track.get("id").and_then(Value::as_str) == Some(track_id))
+            })
         else {
             return false;
         };
         track["localPath"] = json!(local_path);
         true
     }
-
-
 
     /// Relink a local file and propagate the new path to every reference that
     /// pointed at the same old file. This keeps duplicated playlist entries in
@@ -1436,14 +1442,18 @@ mod tests {
                 "customField": "preserved"
             })],
         );
-        let source = library.all().iter()
+        let source = library
+            .all()
+            .iter()
             .find(|playlist| playlist["id"] == source_id)
-            .unwrap()["tracks"][0].clone();
-        let created = library.create_playlist_from_tracks(
-            " Queue snapshot ",
-            vec![source.clone(), source],
-        ).unwrap();
-        let snapshot = library.all().iter()
+            .unwrap()["tracks"][0]
+            .clone();
+        let created = library
+            .create_playlist_from_tracks(" Queue snapshot ", vec![source.clone(), source])
+            .unwrap();
+        let snapshot = library
+            .all()
+            .iter()
             .find(|playlist| playlist["id"] == created)
             .unwrap();
         let copied = snapshot["tracks"].as_array().unwrap();
@@ -1884,9 +1894,15 @@ mod tests {
             ]}),
             json!({"id":"destination","tracks":[]}),
         ]);
-        assert!(library.transfer_track("source", "b", "destination", false).is_some());
-        assert!(library.transfer_track("source", "a", "destination", false).is_some());
-        let titles = library.all()[1]["tracks"].as_array().unwrap()
+        assert!(library
+            .transfer_track("source", "b", "destination", false)
+            .is_some());
+        assert!(library
+            .transfer_track("source", "a", "destination", false)
+            .is_some());
+        let titles = library.all()[1]["tracks"]
+            .as_array()
+            .unwrap()
             .iter()
             .map(|track| track["title"].as_str().unwrap())
             .collect::<Vec<_>>();

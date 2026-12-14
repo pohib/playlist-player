@@ -55,7 +55,8 @@ pub fn is_vk_short_link(input: &str) -> bool {
             && url.username().is_empty()
             && url.password().is_none()
             && url.host_str().is_some_and(|host| {
-                host.trim_start_matches("www.").eq_ignore_ascii_case("vk.cc")
+                host.trim_start_matches("www.")
+                    .eq_ignore_ascii_case("vk.cc")
             })
     })
 }
@@ -72,7 +73,10 @@ pub fn expand_vk_short_link(input: &str) -> anyhow::Result<String> {
     let client = reqwest::blocking::Client::builder()
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
             let url = attempt.url();
-            let host = url.host_str().unwrap_or_default().trim_start_matches("www.");
+            let host = url
+                .host_str()
+                .unwrap_or_default()
+                .trim_start_matches("www.");
             let allowed = if host.eq_ignore_ascii_case("vk.cc") {
                 matches!(url.scheme(), "http" | "https")
             } else {
@@ -87,15 +91,18 @@ pub fn expand_vk_short_link(input: &str) -> anyhow::Result<String> {
         }))
         .timeout(std::time::Duration::from_secs(10))
         .build()?;
-    let response = client.get(&normalized).send()
+    let response = client
+        .get(&normalized)
+        .send()
         .context("Не удалось раскрыть короткую ссылку VK")?
         .error_for_status()
         .context("Короткая ссылка VK вернула ошибку")?;
     let target = response.url();
-    let host = target.host_str().unwrap_or_default().trim_start_matches("www.");
-    if target.scheme() != "https"
-        || !matches!(host, "vk.com" | "vk.ru" | "m.vk.com" | "m.vk.ru")
-    {
+    let host = target
+        .host_str()
+        .unwrap_or_default()
+        .trim_start_matches("www.");
+    if target.scheme() != "https" || !matches!(host, "vk.com" | "vk.ru" | "m.vk.com" | "m.vk.ru") {
         anyhow::bail!("Короткая ссылка ведёт не на официальный сайт VK");
     }
     Ok(target.to_string())
@@ -114,7 +121,7 @@ pub fn import_link(input: &str) -> anyhow::Result<(String, Vec<serde_json::Value
         } => {
             let mut client = vk::VkClient::new()?;
             let track = client
-                 .fetch_track(owner_id, track_id, access_key.as_deref(), Some(&expanded))
+                .fetch_track(owner_id, track_id, access_key.as_deref(), Some(&expanded))
                 .context("Не удалось импортировать трек VK")?;
             let title = track
                 .get("title")

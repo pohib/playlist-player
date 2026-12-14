@@ -14,8 +14,8 @@ use playlist_player_native::{
         self,
         yandex_oauth::{DevicePoll, YandexOAuth},
     },
-    storage, updater, AppWindow, DownloadFailureInfo, PlaylistInfo, QueueItemInfo, RecentTrackInfo, SpotifyPlaylistInfo,
-    TrackInfo, YandexPlaylistInfo,
+    storage, updater, AppWindow, DownloadFailureInfo, PlaylistInfo, QueueItemInfo, RecentTrackInfo,
+    SpotifyPlaylistInfo, TrackInfo, YandexPlaylistInfo,
 };
 use serde_json::json;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
@@ -1345,7 +1345,8 @@ fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
             peak_hz,
             valley_db,
             valley_hz,
-        ).into(),
+        )
+        .into(),
     );
     window.set_eq_enabled(settings.enabled);
     window.set_eq_output_gain(settings.output_gain_db);
@@ -1379,7 +1380,8 @@ fn read_clipboard_text() -> Option<String> {
         let result = if length == 16_384 {
             None
         } else {
-            String::from_utf16(std::slice::from_raw_parts(pointer, length)).ok()
+            String::from_utf16(std::slice::from_raw_parts(pointer, length))
+                .ok()
                 .map(|value| value.trim().to_owned())
                 .filter(|value| !value.is_empty())
         };
@@ -1425,13 +1427,17 @@ fn spawn_managed_asset_copies(
                     &job.source_path,
                     &job.playlist_id,
                     &job.track_id,
-                ).map_err(|error| format!("{error:#}"));
-                if sender.send(ManagedAssetCopyEvent {
-                    playlist_id: job.playlist_id,
-                    track_id: job.track_id,
-                    source_path: job.source_path.to_string_lossy().into_owned(),
-                    result,
-                }).is_err() {
+                )
+                .map_err(|error| format!("{error:#}"));
+                if sender
+                    .send(ManagedAssetCopyEvent {
+                        playlist_id: job.playlist_id,
+                        track_id: job.track_id,
+                        source_path: job.source_path.to_string_lossy().into_owned(),
+                        result,
+                    })
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -1492,7 +1498,8 @@ fn run_app() -> anyhow::Result<()> {
 
     let playback_queue = Rc::new(RefCell::new(PlaybackQueue::default()));
     let selected_track_ids = Rc::new(RefCell::new(Vec::<String>::new()));
-    let failed_download_retry_ids = Rc::new(RefCell::new(None::<std::collections::HashSet<String>>));
+    let failed_download_retry_ids =
+        Rc::new(RefCell::new(None::<std::collections::HashSet<String>>));
     let eq_band_clipboard = Rc::new(RefCell::new(None::<EqBand>));
     let sleep_timer = Rc::new(RefCell::new(SleepTimer::default()));
     let audio_player = match AudioPlayer::new() {
@@ -1665,9 +1672,24 @@ fn run_app() -> anyhow::Result<()> {
         window.set_spectrum_full(preferences["spectrumFull"].as_bool().unwrap_or(true));
         window.set_spectrum_compare(preferences["spectrumCompare"].as_bool().unwrap_or(false));
         window.set_spectrum_pre_eq(preferences["spectrumPreEq"].as_bool().unwrap_or(false));
-        window.set_spectrum_full_range_db(preferences["spectrumFullRangeDb"].as_i64().unwrap_or(96).clamp(60, 120) as i32);
-        window.set_spectrum_list_range_db(preferences["spectrumListRangeDb"].as_i64().unwrap_or(96).clamp(60, 120) as i32);
-        window.set_spectrum_mini_range_db(preferences["spectrumMiniRangeDb"].as_i64().unwrap_or(96).clamp(60, 120) as i32);
+        window.set_spectrum_full_range_db(
+            preferences["spectrumFullRangeDb"]
+                .as_i64()
+                .unwrap_or(96)
+                .clamp(60, 120) as i32,
+        );
+        window.set_spectrum_list_range_db(
+            preferences["spectrumListRangeDb"]
+                .as_i64()
+                .unwrap_or(96)
+                .clamp(60, 120) as i32,
+        );
+        window.set_spectrum_mini_range_db(
+            preferences["spectrumMiniRangeDb"]
+                .as_i64()
+                .unwrap_or(96)
+                .clamp(60, 120) as i32,
+        );
         window.set_spectrum_resolution(
             preferences["spectrumResolution"]
                 .as_i64()
@@ -1884,13 +1906,20 @@ fn run_app() -> anyhow::Result<()> {
             let mut settings = controller.settings();
             if let Some(index) = settings.add_band() {
                 settings.bands[index] = EqBand::with_options(
-                    30.0, 0.0, std::f32::consts::FRAC_1_SQRT_2, EqFilterType::HighPass, false,
-                ).with_slope(24);
+                    30.0,
+                    0.0,
+                    std::f32::consts::FRAC_1_SQRT_2,
+                    EqFilterType::HighPass,
+                    false,
+                )
+                .with_slope(24);
                 controller.update(settings);
                 if let Some(window) = weak.upgrade() {
                     window.set_eq_selected_band(index as i32);
                     sync_eq_controls(&window, controller.settings());
-                    window.set_library_status(format!("Добавлен Low-cut B{} · 24 dB/oct", index + 1).into());
+                    window.set_library_status(
+                        format!("Добавлен Low-cut B{} · 24 dB/oct", index + 1).into(),
+                    );
                     window.invoke_preferences_changed();
                 }
             } else if let Some(window) = weak.upgrade() {
@@ -1905,13 +1934,20 @@ fn run_app() -> anyhow::Result<()> {
             let mut settings = controller.settings();
             if let Some(index) = settings.add_band() {
                 settings.bands[index] = EqBand::with_options(
-                    18_000.0, 0.0, std::f32::consts::FRAC_1_SQRT_2, EqFilterType::LowPass, false,
-                ).with_slope(24);
+                    18_000.0,
+                    0.0,
+                    std::f32::consts::FRAC_1_SQRT_2,
+                    EqFilterType::LowPass,
+                    false,
+                )
+                .with_slope(24);
                 controller.update(settings);
                 if let Some(window) = weak.upgrade() {
                     window.set_eq_selected_band(index as i32);
                     sync_eq_controls(&window, controller.settings());
-                    window.set_library_status(format!("Добавлен High-cut B{} · 24 dB/oct", index + 1).into());
+                    window.set_library_status(
+                        format!("Добавлен High-cut B{} · 24 dB/oct", index + 1).into(),
+                    );
                     window.invoke_preferences_changed();
                 }
             } else if let Some(window) = weak.upgrade() {
@@ -1924,8 +1960,16 @@ fn run_app() -> anyhow::Result<()> {
         window.on_eq_copy_band(move || {
             let Some(player) = &eq_player else { return };
             let settings = player.borrow().eq_controller().settings();
-            let index = weak.upgrade().map(|window| window.get_eq_selected_band() as usize).unwrap_or(0);
-            if let Some(band) = settings.bands.get(index).filter(|band| band.active).copied() {
+            let index = weak
+                .upgrade()
+                .map(|window| window.get_eq_selected_band() as usize)
+                .unwrap_or(0);
+            if let Some(band) = settings
+                .bands
+                .get(index)
+                .filter(|band| band.active)
+                .copied()
+            {
                 *clipboard.borrow_mut() = Some(band);
                 if let Some(window) = weak.upgrade() {
                     window.set_library_status(format!("Полоса B{} скопирована", index + 1).into());
@@ -1945,14 +1989,18 @@ fn run_app() -> anyhow::Result<()> {
             };
             let controller = player.borrow().eq_controller();
             let mut settings = controller.settings();
-            let index = weak.upgrade().map(|window| window.get_eq_selected_band() as usize).unwrap_or(0);
+            let index = weak
+                .upgrade()
+                .map(|window| window.get_eq_selected_band() as usize)
+                .unwrap_or(0);
             if let Some(target) = settings.bands.get_mut(index) {
                 copied.active = true;
                 *target = copied;
                 controller.update(settings);
                 if let Some(window) = weak.upgrade() {
                     sync_eq_controls(&window, controller.settings());
-                    window.set_library_status(format!("Параметры вставлены в B{}", index + 1).into());
+                    window
+                        .set_library_status(format!("Параметры вставлены в B{}", index + 1).into());
                     window.invoke_preferences_changed();
                 }
             }
@@ -1963,7 +2011,10 @@ fn run_app() -> anyhow::Result<()> {
             let Some(player) = &eq_player else { return };
             let controller = player.borrow().eq_controller();
             let mut settings = controller.settings();
-            let index = weak.upgrade().map(|window| window.get_eq_selected_band() as usize).unwrap_or(0);
+            let index = weak
+                .upgrade()
+                .map(|window| window.get_eq_selected_band() as usize)
+                .unwrap_or(0);
             if let Some(target) = settings.bands.get_mut(index) {
                 let frequency = target.frequency_hz;
                 *target = EqBand::new(frequency, 0.0, 1.0);
@@ -1981,10 +2032,15 @@ fn run_app() -> anyhow::Result<()> {
             let Some(player) = &eq_player else { return };
             let controller = player.borrow().eq_controller();
             let mut settings = controller.settings();
-            let index = weak.upgrade().map(|window| window.get_eq_selected_band() as usize).unwrap_or(0);
+            let index = weak
+                .upgrade()
+                .map(|window| window.get_eq_selected_band() as usize)
+                .unwrap_or(0);
             if let Some(band) = settings.bands.get_mut(index).filter(|band| band.active) {
                 if frequency_steps != 0 {
-                    band.frequency_hz = (band.frequency_hz * 2.0_f32.powf(frequency_steps as f32 / 12.0)).clamp(20.0, 20_000.0);
+                    band.frequency_hz = (band.frequency_hz
+                        * 2.0_f32.powf(frequency_steps as f32 / 12.0))
+                    .clamp(20.0, 20_000.0);
                 }
                 if gain_steps.abs() > 0.001 {
                     band.gain_db = (band.gain_db + gain_steps).clamp(-18.0, 18.0);
@@ -3185,7 +3241,9 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_selected_track_cover(slint::Image::default());
                 window.set_selected_track_count(0);
                 window.set_track_selection_mode(false);
-                window.set_failed_downloads(ModelRc::new(VecModel::from(Vec::<DownloadFailureInfo>::new())));
+                window.set_failed_downloads(ModelRc::new(VecModel::from(
+                    Vec::<DownloadFailureInfo>::new(),
+                )));
                 window.set_is_playing(false);
                 window.set_playback_progress(0.0);
                 refresh_window(&window, &model, Some(id.as_str()));
@@ -3212,13 +3270,21 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         window.on_delete_playlist(move |id| {
             let mut model = library.borrow_mut();
-            let source_track = model.all().iter()
-                .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(selected.as_str()))
+            let source_track = model
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(selected.as_str())
+                })
                 .and_then(|playlist| playlist.get("tracks"))
                 .and_then(serde_json::Value::as_array)
-                .and_then(|tracks| tracks.iter().find(|track| {
-                    track.get("id").and_then(serde_json::Value::as_str) == Some(track_id.as_str())
-                }))
+                .and_then(|tracks| {
+                    tracks.iter().find(|track| {
+                        track.get("id").and_then(serde_json::Value::as_str)
+                            == Some(track_id.as_str())
+                    })
+                })
                 .cloned();
             let assets = model
                 .all()
@@ -3280,42 +3346,62 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         window.on_duplicate_playlist(move |id| {
             let mut model = library.borrow_mut();
-            let source_tracks = model.all().iter()
-                .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(id.as_str()))
+            let source_tracks = model
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str) == Some(id.as_str())
+                })
                 .and_then(|playlist| playlist.get("tracks"))
                 .and_then(serde_json::Value::as_array)
                 .cloned()
                 .unwrap_or_default();
             if let Some(new_playlist_id) = model.duplicate_playlist(id.as_str()) {
-                let destination_tracks = model.all().iter()
-                    .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(new_playlist_id.as_str()))
+                let destination_tracks = model
+                    .all()
+                    .iter()
+                    .find(|playlist| {
+                        playlist.get("id").and_then(serde_json::Value::as_str)
+                            == Some(new_playlist_id.as_str())
+                    })
                     .and_then(|playlist| playlist.get("tracks"))
                     .and_then(serde_json::Value::as_array)
                     .cloned()
                     .unwrap_or_default();
                 let mut copy_jobs = Vec::new();
-                for (source_track, destination_track) in source_tracks.iter().zip(destination_tracks.iter()) {
-                    let source_path = source_track.get("localPath")
+                for (source_track, destination_track) in
+                    source_tracks.iter().zip(destination_tracks.iter())
+                {
+                    let source_path = source_track
+                        .get("localPath")
                         .and_then(serde_json::Value::as_str)
                         .map(PathBuf::from)
                         .filter(|path| storage::is_managed_file(&download_root, path));
                     let (Some(source_path), Some(destination_track_id)) = (
                         source_path,
-                        destination_track.get("id").and_then(serde_json::Value::as_str),
-                    ) else { continue };
+                        destination_track
+                            .get("id")
+                            .and_then(serde_json::Value::as_str),
+                    ) else {
+                        continue;
+                    };
                     copy_jobs.push(ManagedAssetCopyJob {
                         playlist_id: new_playlist_id.clone(),
                         track_id: destination_track_id.to_owned(),
                         source_path,
                     });
                 }
-                if let Err(error) = spawn_managed_asset_copies(&asset_copy_tx, download_root.clone(), copy_jobs) {
+                if let Err(error) =
+                    spawn_managed_asset_copies(&asset_copy_tx, download_root.clone(), copy_jobs)
+                {
                     tracing::warn!(%error, "could not start duplicated playlist asset copies");
                 }
                 persist(&model, &data_dir);
                 if let Some(window) = weak.upgrade() {
                     refresh_window(&window, &model, None);
-                    window.set_library_status("Плейлист продублирован; офлайн-копии переносятся в фоне".into());
+                    window.set_library_status(
+                        "Плейлист продублирован; офлайн-копии переносятся в фоне".into(),
+                    );
                 }
             }
         });
@@ -3353,13 +3439,26 @@ fn run_app() -> anyhow::Result<()> {
             let Some(window) = weak.upgrade() else { return };
             let playlist_id = window.get_selected_playlist_id().to_string();
             let model = library.borrow();
-            let ids = model.all().iter()
-                .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id.as_str()))
+            let ids = model
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(playlist_id.as_str())
+                })
                 .and_then(|playlist| playlist.get("tracks"))
                 .and_then(serde_json::Value::as_array)
-                .map(|tracks| tracks.iter()
-                    .filter_map(|track| track.get("id").and_then(serde_json::Value::as_str).map(str::to_owned))
-                    .collect::<Vec<_>>())
+                .map(|tracks| {
+                    tracks
+                        .iter()
+                        .filter_map(|track| {
+                            track
+                                .get("id")
+                                .and_then(serde_json::Value::as_str)
+                                .map(str::to_owned)
+                        })
+                        .collect::<Vec<_>>()
+                })
                 .unwrap_or_default();
             let mut selected = selected.borrow_mut();
             if selected.len() == ids.len() && !ids.is_empty() {
@@ -3389,7 +3488,9 @@ fn run_app() -> anyhow::Result<()> {
             let Some(window) = weak.upgrade() else { return };
             let playlist_id = window.get_selected_playlist_id().to_string();
             let ids = std::mem::take(&mut *selected.borrow_mut());
-            if ids.is_empty() { return; }
+            if ids.is_empty() {
+                return;
+            }
             let protected_id = queue.borrow().current().map(|track| track.id.clone());
             let mut model = library.borrow_mut();
             let mut deleted = 0usize;
@@ -3400,11 +3501,22 @@ fn run_app() -> anyhow::Result<()> {
                     protected += 1;
                     continue;
                 }
-                if let Some(track) = model.all().iter()
-                    .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id.as_str()))
+                if let Some(track) = model
+                    .all()
+                    .iter()
+                    .find(|playlist| {
+                        playlist.get("id").and_then(serde_json::Value::as_str)
+                            == Some(playlist_id.as_str())
+                    })
                     .and_then(|playlist| playlist.get("tracks"))
                     .and_then(serde_json::Value::as_array)
-                    .and_then(|tracks| tracks.iter().find(|track| track.get("id").and_then(serde_json::Value::as_str) == Some(track_id.as_str()))) {
+                    .and_then(|tracks| {
+                        tracks.iter().find(|track| {
+                            track.get("id").and_then(serde_json::Value::as_str)
+                                == Some(track_id.as_str())
+                        })
+                    })
+                {
                     assets.extend(track_asset_paths(track));
                 }
                 if model.delete_track(&playlist_id, &track_id) {
@@ -3416,11 +3528,14 @@ fn run_app() -> anyhow::Result<()> {
             persist(&model, &data_dir);
             window.set_selected_track_count(0);
             refresh_window(&window, &model, Some(&playlist_id));
-            window.set_library_status(if protected > 0 {
-                format!("Удалено треков: {deleted}; текущий трек пропущен")
-            } else {
-                format!("Удалено треков: {deleted}")
-            }.into());
+            window.set_library_status(
+                if protected > 0 {
+                    format!("Удалено треков: {deleted}; текущий трек пропущен")
+                } else {
+                    format!("Удалено треков: {deleted}")
+                }
+                .into(),
+            );
         });
     }
     {
@@ -3774,48 +3889,76 @@ fn run_app() -> anyhow::Result<()> {
         window.on_save_queue_as_playlist(move |title| {
             let Some(window) = weak.upgrade() else { return };
             let model_snapshot = library.borrow();
-            let tracks = queue.borrow().ordered_tracks().filter_map(|queued| {
-                model_snapshot.all().iter().find_map(|playlist| {
-                    playlist.get("tracks")
-                        .and_then(serde_json::Value::as_array)
-                        .and_then(|items| items.iter().find(|item| {
-                            item.get("id").and_then(serde_json::Value::as_str)
-                                == Some(queued.id.as_str())
-                        }))
-                        .cloned()
+            let tracks = queue
+                .borrow()
+                .ordered_tracks()
+                .filter_map(|queued| {
+                    model_snapshot.all().iter().find_map(|playlist| {
+                        playlist
+                            .get("tracks")
+                            .and_then(serde_json::Value::as_array)
+                            .and_then(|items| {
+                                items.iter().find(|item| {
+                                    item.get("id").and_then(serde_json::Value::as_str)
+                                        == Some(queued.id.as_str())
+                                })
+                            })
+                            .cloned()
+                    })
                 })
-            }).collect::<Vec<_>>();
+                .collect::<Vec<_>>();
             drop(model_snapshot);
             let mut model = library.borrow_mut();
             let source_snapshot = tracks.clone();
-            let Some(playlist_id) = model.create_playlist_from_tracks(title.as_str(), tracks) else {
+            let Some(playlist_id) = model.create_playlist_from_tracks(title.as_str(), tracks)
+            else {
                 window.set_library_status(
-                    "Не удалось сохранить очередь: нет доступных треков или не задано название".into(),
+                    "Не удалось сохранить очередь: нет доступных треков или не задано название"
+                        .into(),
                 );
                 return;
             };
-            let destination_tracks = model.all().iter()
-                .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id.as_str()))
+            let destination_tracks = model
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(playlist_id.as_str())
+                })
                 .and_then(|playlist| playlist.get("tracks"))
                 .and_then(serde_json::Value::as_array)
                 .cloned()
                 .unwrap_or_default();
             let mut copy_jobs = Vec::new();
-            for (source_track, destination_track) in source_snapshot.iter().zip(destination_tracks.iter()) {
-                let source_path = source_track.get("localPath")
+            for (source_track, destination_track) in
+                source_snapshot.iter().zip(destination_tracks.iter())
+            {
+                let source_path = source_track
+                    .get("localPath")
                     .and_then(serde_json::Value::as_str)
                     .map(PathBuf::from)
                     .filter(|path| storage::is_managed_file(&download_root, path));
-                let Some(source_path) = source_path else { continue };
-                let Some(destination_track_id) = destination_track.get("id").and_then(serde_json::Value::as_str) else { continue };
+                let Some(source_path) = source_path else {
+                    continue;
+                };
+                let Some(destination_track_id) = destination_track
+                    .get("id")
+                    .and_then(serde_json::Value::as_str)
+                else {
+                    continue;
+                };
                 copy_jobs.push(ManagedAssetCopyJob {
                     playlist_id: playlist_id.clone(),
                     track_id: destination_track_id.to_owned(),
                     source_path,
                 });
             }
-            if let Err(error) = spawn_managed_asset_copies(&asset_copy_tx, download_root.clone(), copy_jobs) {
-                window.set_library_status(format!("Не удалось запустить копирование офлайн-файлов: {error}").into());
+            if let Err(error) =
+                spawn_managed_asset_copies(&asset_copy_tx, download_root.clone(), copy_jobs)
+            {
+                window.set_library_status(
+                    format!("Не удалось запустить копирование офлайн-файлов: {error}").into(),
+                );
             }
             persist(&model, &data_dir);
             let current_playlist = window.get_selected_playlist_id().to_string();
@@ -4318,7 +4461,9 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         window.on_open_vk_link_dialog(move || {
             let Some(window) = weak.upgrade() else { return };
-            if window.get_selected_track_id().is_empty() || window.get_selected_playlist_id().is_empty() {
+            if window.get_selected_track_id().is_empty()
+                || window.get_selected_playlist_id().is_empty()
+            {
                 window.set_library_status("Сначала выберите трек в плейлисте".into());
                 return;
             }
@@ -4364,8 +4509,12 @@ fn run_app() -> anyhow::Result<()> {
                 .name("vk-track-link-import".into())
                 .spawn(move || {
                     let result = providers::import_link(&link)
-                        .and_then(|(_, tracks)| tracks.into_iter().next()
-                            .context("VK не вернул метаданные трека"))
+                        .and_then(|(_, tracks)| {
+                            tracks
+                                .into_iter()
+                                .next()
+                                .context("VK не вернул метаданные трека")
+                        })
                         .map_err(|error| format!("{error:#}"));
                     let _ = tx.send(ProviderMediaEvent::VkTrackImported {
                         playlist_id,
@@ -4374,7 +4523,8 @@ fn run_app() -> anyhow::Result<()> {
                     });
                 });
             if let Err(error) = spawn {
-                window.set_library_status(format!("Не удалось запустить импорт VK: {error}").into());
+                window
+                    .set_library_status(format!("Не удалось запустить импорт VK: {error}").into());
             }
         });
     }
@@ -5033,19 +5183,27 @@ fn run_app() -> anyhow::Result<()> {
                 .unwrap_or_default();
             if let Some(added) = model.toggle_favorite(&selected, track_id.as_str()) {
                 if added {
-                    let source_path = source_track.as_ref()
+                    let source_path = source_track
+                        .as_ref()
                         .and_then(|track| track.get("localPath"))
                         .and_then(serde_json::Value::as_str)
                         .map(PathBuf::from)
                         .filter(|path| storage::is_managed_file(&download_root, path));
-                    let favorite_track_id = model.all().iter()
-                        .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(FAVORITES_ID))
+                    let favorite_track_id = model
+                        .all()
+                        .iter()
+                        .find(|playlist| {
+                            playlist.get("id").and_then(serde_json::Value::as_str)
+                                == Some(FAVORITES_ID)
+                        })
                         .and_then(|playlist| playlist.get("tracks"))
                         .and_then(serde_json::Value::as_array)
                         .and_then(|tracks| tracks.first())
                         .and_then(|track| track.get("id"))
                         .and_then(serde_json::Value::as_str);
-                    if let (Some(source_path), Some(favorite_track_id)) = (source_path, favorite_track_id) {
+                    if let (Some(source_path), Some(favorite_track_id)) =
+                        (source_path, favorite_track_id)
+                    {
                         if let Err(error) = spawn_managed_asset_copy(
                             &asset_copy_tx,
                             download_root.clone(),
@@ -5134,7 +5292,9 @@ fn run_app() -> anyhow::Result<()> {
                 window.set_library_status("Сначала откройте плейлист".into());
                 return;
             }
-            window.set_failed_downloads(ModelRc::new(VecModel::from(Vec::<DownloadFailureInfo>::new())));
+            window.set_failed_downloads(ModelRc::new(VecModel::from(
+                Vec::<DownloadFailureInfo>::new(),
+            )));
             // Reconcile the managed cache before starting network work. This closes
             // the small crash window between finalizing an audio file and persisting
             // its localPath in library.json.
@@ -5206,10 +5366,15 @@ fn run_app() -> anyhow::Result<()> {
                 pending
             };
             let tracks = if let Some(requested) = requested_retry {
-                tracks.into_iter().filter(|track| {
-                    track.get("id").and_then(serde_json::Value::as_str)
-                        .is_some_and(|id| requested.contains(id))
-                }).collect::<Vec<_>>()
+                tracks
+                    .into_iter()
+                    .filter(|track| {
+                        track
+                            .get("id")
+                            .and_then(serde_json::Value::as_str)
+                            .is_some_and(|id| requested.contains(id))
+                    })
+                    .collect::<Vec<_>>()
             } else {
                 tracks
             };
@@ -5312,7 +5477,9 @@ fn run_app() -> anyhow::Result<()> {
         window.on_retry_failed_download(move |track_id| {
             let Some(window) = weak.upgrade() else { return };
             let track_id = track_id.to_string();
-            if track_id.is_empty() { return; }
+            if track_id.is_empty() {
+                return;
+            }
             *retry_ids.borrow_mut() = Some(std::collections::HashSet::from([track_id]));
             window.invoke_download_playlist();
         });
@@ -6500,10 +6667,18 @@ fn run_app() -> anyhow::Result<()> {
                 };
                 window.set_spectrum_levels(ModelRc::new(VecModel::from(levels.to_vec())));
                 window.set_spectrum_peaks(ModelRc::new(VecModel::from(peaks.to_vec())));
-                window.set_spectrum_pre_dbfs(ModelRc::new(VecModel::from(frame.pre_eq_dbfs.to_vec())));
-                window.set_spectrum_post_dbfs(ModelRc::new(VecModel::from(frame.post_eq_dbfs.to_vec())));
-                window.set_spectrum_pre_peak_dbfs(ModelRc::new(VecModel::from(frame.pre_peak_dbfs.to_vec())));
-                window.set_spectrum_post_peak_dbfs(ModelRc::new(VecModel::from(frame.post_peak_dbfs.to_vec())));
+                window.set_spectrum_pre_dbfs(ModelRc::new(VecModel::from(
+                    frame.pre_eq_dbfs.to_vec(),
+                )));
+                window.set_spectrum_post_dbfs(ModelRc::new(VecModel::from(
+                    frame.post_eq_dbfs.to_vec(),
+                )));
+                window.set_spectrum_pre_peak_dbfs(ModelRc::new(VecModel::from(
+                    frame.pre_peak_dbfs.to_vec(),
+                )));
+                window.set_spectrum_post_peak_dbfs(ModelRc::new(VecModel::from(
+                    frame.post_peak_dbfs.to_vec(),
+                )));
                 let levels = meter.snapshot();
                 let (pre, post) = (levels.pre_eq, levels.post_eq);
                 window.set_meter_pre_left(

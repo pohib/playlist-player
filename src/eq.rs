@@ -371,7 +371,8 @@ impl EqSettings {
     pub fn response_extrema(&self) -> ((f32, f32), (f32, f32)) {
         const SCALE: f32 = 24.0;
         const HEIGHT: f32 = 300.0;
-        let values = self.response_path(SCALE)
+        let values = self
+            .response_path(SCALE)
             .split_whitespace()
             .filter_map(|value| value.parse::<f32>().ok())
             .collect::<Vec<_>>();
@@ -400,12 +401,12 @@ impl EqSettings {
         if !self.enabled {
             return 0.0;
         }
-        let positive_boost = self.bands.iter()
+        let positive_boost = self
+            .bands
+            .iter()
             .enumerate()
             .filter(|(index, band)| {
-                band.active
-                    && !band.bypassed
-                    && self.solo_band.is_none_or(|solo| solo == *index)
+                band.active && !band.bypassed && self.solo_band.is_none_or(|solo| solo == *index)
             })
             .map(|(_, band)| band.gain_db.max(0.0))
             .sum::<f32>();
@@ -1306,14 +1307,16 @@ mod tests {
             std::f32::consts::FRAC_1_SQRT_2,
             EqFilterType::HighPass,
             false,
-        ).with_slope(24);
+        )
+        .with_slope(24);
         let high_cut = EqBand::with_options(
             18_000.0,
             0.0,
             std::f32::consts::FRAC_1_SQRT_2,
             EqFilterType::LowPass,
             false,
-        ).with_slope(48);
+        )
+        .with_slope(48);
 
         assert_eq!(low_cut.filter_type, EqFilterType::HighPass);
         assert_eq!(low_cut.frequency_hz, 30.0);

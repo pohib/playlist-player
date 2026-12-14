@@ -45,9 +45,9 @@ pub fn copy_managed_file(
     let valid_component = |value: &str| {
         !value.is_empty()
             && value.len() <= 200
-            && value.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')
-            })
+            && value
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
     };
     if !valid_component(destination_playlist_id) || !valid_component(destination_track_id) {
         return Ok(None);
@@ -57,9 +57,14 @@ pub fn copy_managed_file(
     }
     let canonical_source = fs::canonicalize(source)
         .with_context(|| format!("cannot resolve source audio {}", source.display()))?;
-    let extension = canonical_source.extension()
+    let extension = canonical_source
+        .extension()
         .and_then(|value| value.to_str())
-        .filter(|value| !value.is_empty() && value.len() <= 10 && value.bytes().all(|byte| byte.is_ascii_alphanumeric()))
+        .filter(|value| {
+            !value.is_empty()
+                && value.len() <= 10
+                && value.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        })
         .context("managed audio file has no safe extension")?;
     let destination_dir = root.join(destination_playlist_id);
     fs::create_dir_all(&destination_dir)
@@ -78,7 +83,10 @@ pub fn copy_managed_file(
     let result = (|| -> Result<()> {
         fs::copy(&canonical_source, &temporary)
             .with_context(|| format!("cannot copy managed audio {}", canonical_source.display()))?;
-        fs::OpenOptions::new().read(true).write(true).open(&temporary)?
+        fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&temporary)?
             .sync_all()
             .context("cannot flush copied audio")?;
         fs::rename(&temporary, &destination)
@@ -560,9 +568,11 @@ mod tests {
 
         let external = directory.path().join("outside.mp3");
         std::fs::write(&external, b"external").unwrap();
-        assert!(copy_managed_file(&root, &external, "destination", "external-id")
-            .unwrap()
-            .is_none());
+        assert!(
+            copy_managed_file(&root, &external, "destination", "external-id")
+                .unwrap()
+                .is_none()
+        );
         assert_eq!(std::fs::read(external).unwrap(), b"external");
     }
 
