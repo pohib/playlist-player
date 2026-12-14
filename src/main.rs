@@ -4336,13 +4336,28 @@ fn run_app() -> anyhow::Result<()> {
                     .and_then(serde_json::Value::as_str)
                     .map(PathBuf::from)
                     .filter(|path| storage::is_managed_file(&download_root, path));
+                let source_vk_id = source_track.get("vkAudioId").and_then(serde_json::Value::as_str);
+                let source_yandex_id = source_track.get("ymId").and_then(serde_json::Value::as_str);
+                let source_local_path = source_track.get("localPath").and_then(serde_json::Value::as_str);
+                let duplicate_has_valid_local_file = model.all().iter()
+                    .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(destination_playlist_id.as_str()))
+                    .and_then(|playlist| playlist.get("tracks"))
+                    .and_then(serde_json::Value::as_array)
+                    .and_then(|tracks| tracks.iter().find(|existing| {
+                        source_vk_id.is_some_and(|id| existing.get("vkAudioId").and_then(serde_json::Value::as_str) == Some(id))
+                            || source_yandex_id.is_some_and(|id| existing.get("ymId").and_then(serde_json::Value::as_str) == Some(id))
+                            || source_local_path.is_some_and(|path| existing.get("localPath").and_then(serde_json::Value::as_str) == Some(path))
+                    }))
+                    .and_then(|existing| existing.get("localPath"))
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|path| Path::new(path).is_file());
                 if let Some(new_id) = model.transfer_track(
                     &source_playlist_id,
                     track_id,
                     &destination_playlist_id,
                     move_track,
                 ) {
-                    if let Some(source_path) = source_offline {
+                    if let Some(source_path) = source_offline.filter(|_| !duplicate_has_valid_local_file) {
                         match storage::copy_managed_file(
                             &download_root,
                             &source_path,
