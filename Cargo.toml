@@ -20,6 +20,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 lofty = "0.22"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 rodio = "0.20.1"
 symphonia = { version = "0.5", features = ["aac", "flac", "isomp4", "mp3", "ogg", "wav"] }
 rfd = "0.15"

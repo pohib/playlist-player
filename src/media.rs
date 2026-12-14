@@ -37,22 +37,39 @@ pub fn is_audio_file(path: &Path) -> bool {
         })
 }
 
-fn cover_extension(mime: &str) -> &'static str {
-    let mime = mime.to_ascii_lowercase();
-    if mime.contains("png") {
-        "png"
-    } else if mime.contains("webp") {
-        "webp"
-    } else {
-        "jpg"
+/// Decode embedded artwork and normalize it to PNG. Provider tags frequently
+/// report missing or incorrect MIME types; decoding the payload is more reliable
+/// than choosing an extension from metadata alone.
+fn normalize_cover(data: &[u8]) -> Result<Vec<u8>> {
+    const MAX_EMBEDDED_COVER_BYTES: usize = 32 * 1024 * 1024;
+    const MAX_COVER_DIMENSION: u32 = 8_192;
+    const MAX_COVER_PIXELS: u64 = 32 * 1024 * 1024;
+    if data.is_empty() || data.len() > MAX_EMBEDDED_COVER_BYTES {
+        anyhow::bail!("embedded artwork is empty or exceeds the 32 MiB limit");
     }
+    let decoded = image::load_from_memory(data).context("unsupported or corrupt embedded artwork")?;
+    let (width, height) = (decoded.width(), decoded.height());
+    if width == 0
+        || height == 0
+        || width > MAX_COVER_DIMENSION
+        || height > MAX_COVER_DIMENSION
+        || u64::from(width) * u64::from(height) > MAX_COVER_PIXELS
+    {
+        anyhow::bail!("embedded artwork dimensions exceed the supported limit");
+    }
+    let mut png = std::io::Cursor::new(Vec::new());
+    decoded
+        .write_to(&mut png, image::ImageFormat::Png)
+        .context("could not normalize embedded artwork to PNG")?;
+    Ok(png.into_inner())
 }
 
-/// Store artwork by content hash so repeated imports and tracks sharing the
-/// same embedded image reuse one file instead of creating UUID duplicates.
-fn write_cover(covers_dir: &Path, data: &[u8], mime: &str) -> Result<PathBuf> {
-    let digest = format!("{:x}", Sha256::digest(data));
-    let cover = covers_dir.join(format!("{digest}.{}", cover_extension(mime)));
+/// Store normalized artwork by content hash so equivalent PNG/JPEG/WebP/GIF
+/// covers reuse one file and Slint receives a predictable, supported format.
+fn write_cover(covers_dir: &Path, data: &[u8]) -> Result<PathBuf> {
+    let data = normalize_cover(data)?;
+    let digest = format!("{:x}", Sha256::digest(&data));
+    let cover = covers_dir.join(format!("{digest}.png"));
     if cover.is_file() {
         return Ok(cover);
     }
@@ -121,8 +138,10 @@ pub fn read_metadata(path: &Path, covers_dir: &Path) -> Result<AudioMetadata> {
                     .mime_type()
                     .map(|value| value.to_string())
                     .unwrap_or_default();
-                let cover = write_cover(covers_dir, picture.data(), &mime)?;
-                cover_path = Some(cover.to_string_lossy().into_owned());
+                match write_cover(covers_dir, picture.data()) {
+                    Ok(cover) => cover_path = Some(cover.to_string_lossy().into_owned()),
+                    Err(error) => tracing::warn!(%error, %mime, path = %canonical.display(), "ignoring invalid embedded artwork while retaining audio track"),
+                }
             }
         }
     }
@@ -199,11 +218,41 @@ mod tests {
         assert!(!is_audio_file(Path::new("notes.txt")));
     }
 
+    fn test_png() -> Vec<u8> {
+        test_png_with_color(0, 128, 255)
+    }
+
+    fn test_png_with_color(red: u8, green: u8, blue: u8) -> Vec<u8> {
+        let image = image::RgbImage::from_pixel(2, 2, image::Rgb([red, green, blue]));
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgb8(image)
+            .write_to(&mut bytes, image::ImageFormat::Png)
+            .unwrap();
+        bytes.into_inner()
+    }
+
+    #[test]
+    fn embedded_artwork_is_normalized_to_png_even_when_mime_is_missing_or_wrong() {
+        let directory = tempfile::tempdir().unwrap();
+        let cover = write_cover(directory.path(), &test_png()).unwrap();
+        assert_eq!(cover.extension().and_then(|value| value.to_str()), Some("png"));
+        let decoded = image::open(cover).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (2, 2));
+    }
+
+    #[test]
+    fn corrupt_or_oversized_embedded_artwork_is_rejected_without_publishing_a_file() {
+        let directory = tempfile::tempdir().unwrap();
+        assert!(write_cover(directory.path(), b"not an image").is_err());
+        assert!(write_cover(directory.path(), &vec![0_u8; 32 * 1024 * 1024 + 1]).is_err());
+        assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 0);
+    }
+
     #[test]
     fn embedded_artwork_cache_is_content_addressed_and_reused() {
         let directory = tempfile::tempdir().unwrap();
         let image = b"same embedded image bytes";
-        let first = write_cover(directory.path(), image, "image/jpeg").unwrap();
+        let first = write_cover(directory.path(), &test_png()).unwrap();
         let second = write_cover(directory.path(), image, "image/jpeg").unwrap();
 
         assert_eq!(first, second);
@@ -218,8 +267,8 @@ mod tests {
     #[test]
     fn embedded_artwork_cache_separates_different_images() {
         let directory = tempfile::tempdir().unwrap();
-        let first = write_cover(directory.path(), b"first image", "image/jpeg").unwrap();
-        let second = write_cover(directory.path(), b"second image", "image/jpeg").unwrap();
+        let first = write_cover(directory.path(), &test_png()).unwrap();
+        let second = write_cover(directory.path(), &test_png_with_color(255, 0, 0)).unwrap();
 
         assert_ne!(first, second);
         assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 2);
