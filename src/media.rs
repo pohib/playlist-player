@@ -251,12 +251,13 @@ mod tests {
     #[test]
     fn embedded_artwork_cache_is_content_addressed_and_reused() {
         let directory = tempfile::tempdir().unwrap();
-        let image = b"same embedded image bytes";
-        let first = write_cover(directory.path(), &test_png()).unwrap();
-        let second = write_cover(directory.path(), image, "image/jpeg").unwrap();
+        let image = test_png();
+        let first = write_cover(directory.path(), &image).unwrap();
+        let second = write_cover(directory.path(), &image).unwrap();
 
         assert_eq!(first, second);
-        assert_eq!(std::fs::read(&first).unwrap(), image);
+        let decoded = image::open(&first).unwrap();
+        assert_eq!(decoded.to_rgb8().get_pixel(0, 0), &image::Rgb([0, 128, 255]));
         assert_eq!(
             std::fs::read_dir(directory.path()).unwrap().count(),
             1,
