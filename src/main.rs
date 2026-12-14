@@ -1393,6 +1393,40 @@ fn read_clipboard_text() -> Option<String> {
     None
 }
 
+struct ManagedAssetCopyEvent {
+    playlist_id: String,
+    track_id: String,
+    source_path: PathBuf,
+    result: Result<Option<PathBuf>, String>,
+}
+
+fn spawn_managed_asset_copy(
+    sender: &mpsc::Sender<ManagedAssetCopyEvent>,
+    root: PathBuf,
+    source_path: PathBuf,
+    playlist_id: String,
+    track_id: String,
+) -> anyhow::Result<()> {
+    let sender = sender.clone();
+    std::thread::Builder::new()
+        .name("playlist-managed-asset-copy".into())
+        .spawn(move || {
+            let result = storage::copy_managed_file(
+                &root,
+                &source_path,
+                &playlist_id,
+                &track_id,
+            ).map_err(|error| format!("{error:#}"));
+            let _ = sender.send(ManagedAssetCopyEvent {
+                playlist_id,
+                track_id,
+                source_path,
+                result,
+            });
+        })?;
+    Ok(())
+}
+
 fn run_app() -> anyhow::Result<()> {
     let log_path = startup_log_path();
     let writer_path = log_path.clone();
@@ -2309,6 +2343,7 @@ fn run_app() -> anyhow::Result<()> {
     let (spotify_playlist_tx, spotify_playlist_rx) = mpsc::channel::<SpotifyPlaylistEvent>();
     let (yandex_playlist_tx, yandex_playlist_rx) = mpsc::channel::<YandexPlaylistEvent>();
     let (provider_media_tx, provider_media_rx) = mpsc::channel::<ProviderMediaEvent>();
+    let (asset_copy_tx, asset_copy_rx) = mpsc::channel::<ManagedAssetCopyEvent>();
     let (playlist_sync_tx, playlist_sync_rx) = mpsc::channel::<PlaylistSyncEvent>();
     let syncing_playlists = Rc::new(RefCell::new(std::collections::HashSet::<String>::new()));
     let playlist_download_cancellation = Rc::new(RefCell::new(
@@ -2332,6 +2367,8 @@ fn run_app() -> anyhow::Result<()> {
     let import_data_dir = data_dir.clone();
     let import_window = window.as_weak();
     let provider_playback_queue = Rc::clone(&playback_queue);
+    let asset_copy_library = Rc::clone(&library);
+    let asset_copy_data_dir = data_dir.clone();
     let provider_audio_player = audio_player.clone();
     let manual_download_cancellation_for_timer = Rc::clone(&manual_download_cancellation);
     let syncing_playlists_for_timer = Rc::clone(&syncing_playlists);
@@ -2364,6 +2401,36 @@ fn run_app() -> anyhow::Result<()> {
                                 tracing::warn!(%error, "could not enable Windows Explorer file drops");
                             }
                         }
+                    }
+                }
+            }
+
+            while let Ok(event) = asset_copy_rx.try_recv() {
+                let Some(window) = import_window.upgrade() else { continue };
+                match event.result {
+                    Ok(Some(destination_path)) => {
+                        let mut model = asset_copy_library.borrow_mut();
+                        if model.set_track_downloaded_path(
+                            &event.playlist_id,
+                            &event.track_id,
+                            &destination_path.to_string_lossy(),
+                        ) {
+                            cleanup_unreferenced_assets(
+                                &model,
+                                &asset_copy_data_dir,
+                                std::slice::from_ref(&event.source_path),
+                            );
+                            persist(&model, &asset_copy_data_dir);
+                            if window.get_selected_playlist_id().as_str() == event.playlist_id {
+                                refresh_window(&window, &model, Some(&event.playlist_id));
+                            }
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(error) => {
+                        window.set_library_status(
+                            format!("Не удалось скопировать офлайн-файл: {error}").into(),
+                        );
                     }
                 }
             }
