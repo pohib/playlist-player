@@ -4301,7 +4301,6 @@ fn run_app() -> anyhow::Result<()> {
             let current_id = playback_queue.borrow().current().map(|track| track.id.clone());
             if move_track && ids.iter().any(|id| {
                 current_id.as_deref() == Some(id.as_str())
-                    || (window.get_is_playing() && single_id == *id)
             }) {
                 window.set_library_status("Остановите текущий трек перед его перемещением".into());
                 return;
