@@ -208,6 +208,14 @@ export component AppWindow inherits Window {
     in-out property <bool> eq_phase_visible: false;
     in property <[float]> spectrum_levels: [0.0];
     in property <[float]> spectrum_peaks: [0.0];
+    in property <[float]> spectrum_pre_dbfs: [-192.0];
+    in property <[float]> spectrum_post_dbfs: [-192.0];
+    in property <[float]> spectrum_pre_peak_dbfs: [-192.0];
+    in property <[float]> spectrum_post_peak_dbfs: [-192.0];
+    in-out property <bool> spectrum_compare: false;
+    in-out property <int> spectrum_full_range_db: 96;
+    in-out property <int> spectrum_list_range_db: 96;
+    in-out property <int> spectrum_mini_range_db: 96;
     in property <float> meter_pre_l: 0.0;
     in property <float> meter_pre_r: 0.0;
     in property <float> meter_post_l: 0.0;
@@ -1558,6 +1566,35 @@ VerticalLayout {
                             padding: 14px; spacing: 9px;
                             Text { text: "СПЕКТРОАНАЛИЗАТОР · FFT"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
                             Text { text: "Разрешение FFT"; color: root.theme_text; font-size: 12px; }
+                            Text { text: "Диапазон dBFS · полный плеер"; color: root.theme_text; font-size: 11px; }
+                            HorizontalLayout {
+                                spacing: 4px;
+                                for range in [60, 72, 84, 96, 108, 120] : GlassButton {
+                                    horizontal-stretch: 1; accent: root.theme_accent;
+                                    label: "−" + range + "";
+                                    quiet: root.spectrum_full_range_db != range;
+                                    clicked => { root.spectrum_full_range_db = range; root.preferences_changed(); }
+                                }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Диапазон списка"; color: root.theme_muted; font-size: 10px; }
+                                Rectangle { horizontal-stretch: 1; background: transparent; }
+                                for range in [60, 72, 84, 96, 108, 120] : GlassButton {
+                                    accent: root.theme_accent; label: "−" + range + "";
+                                    quiet: root.spectrum_list_range_db != range;
+                                    clicked => { root.spectrum_list_range_db = range; root.preferences_changed(); }
+                                }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Диапазон мини-плеера"; color: root.theme_muted; font-size: 10px; }
+                                Rectangle { horizontal-stretch: 1; background: transparent; }
+                                for range in [60, 72, 84, 96, 108, 120] : GlassButton {
+                                    accent: root.theme_accent; label: "−" + range + "";
+                                    quiet: root.spectrum_mini_range_db != range;
+                                    clicked => { root.spectrum_mini_range_db = range; root.preferences_changed(); }
+                                }
+                            }
+
                             HorizontalLayout {
                                 spacing: 5px;
                                 GlassButton { horizontal-stretch: 1; accent: root.theme_accent; label: "2K"; quiet: root.spectrum_resolution != 2048; clicked => { root.spectrum_resolution = 2048; root.preferences_changed(); } }
@@ -2039,6 +2076,7 @@ VerticalLayout {
                         HorizontalLayout {
                             Text { text: "СПЕКТР · 96 ПОЛОС"; color: root.theme_muted; font-size: 9px; font-weight: 750; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
+                            GlassButton { accent: root.theme_accent; label: root.spectrum_compare ? "Сравнение: вкл" : "Сравнить до/после"; quiet: !root.spectrum_compare; clicked => { root.spectrum_compare = !root.spectrum_compare; } }
                             GlassButton { accent: root.theme_accent; label: root.spectrum_pre_eq ? "До EQ" : "После EQ"; quiet: !root.spectrum_pre_eq; clicked => { root.spectrum_pre_eq = !root.spectrum_pre_eq; } }
                         }
                         Rectangle {
@@ -2048,20 +2086,29 @@ VerticalLayout {
                                 width: max(1px, parent.width / 96 - 1px);
                                 height: 100%;
                                 background: transparent;
-                                Rectangle {
+                                if root.spectrum_compare : Rectangle {
                                     x: 0px;
-                                    y: parent.height - max(2px, 78px * (root.spectrum_levels.length > bar ? root.spectrum_levels[bar] : 0.0));
-                                    width: 100%;
-                                    height: max(2px, 78px * (root.spectrum_levels.length > bar ? root.spectrum_levels[bar] : 0.0));
+                                    width: 48%;
+                                    height: max(2px, 78px * clamp((root.spectrum_pre_dbfs.length > bar ? root.spectrum_pre_dbfs[bar] : -192.0) / root.spectrum_full_range_db + 1.0, 0.0, 1.0));
+                                    y: parent.height - self.height;
                                     background: root.theme_accent;
                                     border-radius: 2px;
                                 }
-                                Rectangle {
+                                if root.spectrum_compare : Rectangle {
+                                    x: parent.width / 2;
+                                    width: 48%;
+                                    height: max(2px, 78px * clamp((root.spectrum_post_dbfs.length > bar ? root.spectrum_post_dbfs[bar] : -192.0) / root.spectrum_full_range_db + 1.0, 0.0, 1.0));
+                                    y: parent.height - self.height;
+                                    background: #f0c779;
+                                    border-radius: 2px;
+                                }
+                                if !root.spectrum_compare : Rectangle {
                                     x: 0px;
-                                    y: parent.height - 78px * (root.spectrum_peaks.length > bar ? root.spectrum_peaks[bar] : 0.0);
-                                    width: 100%; height: 2px;
-                                    background: #fffaff;
-                                    opacity: 0.9;
+                                    y: parent.height - max(2px, 78px * clamp(((root.spectrum_pre_eq ? (root.spectrum_pre_dbfs.length > bar ? root.spectrum_pre_dbfs[bar] : -192.0) : (root.spectrum_post_dbfs.length > bar ? root.spectrum_post_dbfs[bar] : -192.0)) / root.spectrum_full_range_db) + 1.0, 0.0, 1.0));
+                                    width: 100%;
+                                    height: max(2px, 78px * clamp(((root.spectrum_pre_eq ? (root.spectrum_pre_dbfs.length > bar ? root.spectrum_pre_dbfs[bar] : -192.0) : (root.spectrum_post_dbfs.length > bar ? root.spectrum_post_dbfs[bar] : -192.0)) / root.spectrum_full_range_db) + 1.0, 0.0, 1.0));
+                                    background: root.theme_accent;
+                                    border-radius: 2px;
                                 }
                             }
                         }
