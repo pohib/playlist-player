@@ -407,6 +407,7 @@ export component AppWindow inherits Window {
     callback save_queue_as_playlist(string);
     callback queue_add_selected(bool);
     callback keyboard_shortcut(string, bool, bool);
+    callback fill_provider_link_from_clipboard();
 
     pure function nearest_eq_band(position: float) -> int {
         if (position < (self.eq_band_positions[0] + self.eq_band_positions[1]) / 2) { return 0; }
@@ -459,6 +460,7 @@ export component AppWindow inherits Window {
                 search_input.select-all();
                 accept
             } else if (event.modifiers.control && event.text == "l") {
+                root.fill_provider_link_from_clipboard();
                 root.provider_link_dialog_open = true;
                 accept
             } else if (event.modifiers.control && event.text == "e") {
