@@ -181,7 +181,7 @@ export component AppWindow inherits Window {
     in-out property <float> playback_progress: 0;
     in property <string> playback_position_label: "0:00";
     in property <string> playback_duration_label: "—:—";
-    in-out property <float> volume: 0.8;
+    in-out property <float> volume: 1.0;
     in-out property <string> playback_speed_label: "1.00×";
     in-out property <int> sleep_timer_mode: 0;
     in-out property <int> eq_point_count: 16;
@@ -248,8 +248,8 @@ export component AppWindow inherits Window {
     out property <color> theme_text: appearance_choice == 2 ? #302b32 : #fffaff;
     out property <color> theme_muted: appearance_choice == 2 ? #706773 : #aaa4b4;
     in-out property <bool> cover_animation: true;
-    in-out property <bool> spectrum_list: true;
-    in-out property <bool> spectrum_mini: true;
+    in-out property <bool> spectrum_list: false;
+    in-out property <bool> spectrum_mini: false;
     in-out property <bool> spectrum_full: true;
     in-out property <bool> recent_section: false;
     in-out property <bool> play_time_section: false;
