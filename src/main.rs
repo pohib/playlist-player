@@ -3894,23 +3894,26 @@ fn run_app() -> anyhow::Result<()> {
             };
             let playlist_id = window.get_selected_playlist_id().to_string();
             let track_id = window.get_selected_track_id().to_string();
-            let track = library
-                .borrow()
-                .all()
-                .iter()
-                .find(|playlist| {
-                    playlist.get("id").and_then(serde_json::Value::as_str)
-                        == Some(playlist_id.as_str())
-                })
-                .and_then(|playlist| playlist.get("tracks"))
-                .and_then(serde_json::Value::as_array)
-                .and_then(|tracks| {
-                    tracks.iter().find(|track| {
-                        track.get("id").and_then(serde_json::Value::as_str)
-                            == Some(track_id.as_str())
+            let track = {
+                let model = library.borrow();
+                model
+                    .all()
+                    .iter()
+                    .find(|playlist| {
+                        playlist.get("id").and_then(serde_json::Value::as_str)
+                            == Some(playlist_id.as_str())
                     })
-                });
-            let source = track.and_then(|track| {
+                    .and_then(|playlist| playlist.get("tracks"))
+                    .and_then(serde_json::Value::as_array)
+                    .and_then(|tracks| {
+                        tracks.iter().find(|track| {
+                            track.get("id").and_then(serde_json::Value::as_str)
+                                == Some(track_id.as_str())
+                        })
+                    })
+                    .cloned()
+            };
+            let source = track.as_ref().and_then(|track| {
                 match track.get("source").and_then(serde_json::Value::as_str)? {
                     "vk" => track
                         .get("vkAudioId")
