@@ -2162,7 +2162,7 @@ VerticalLayout {
                             Text { text: "СПЕКТР · 96 ПОЛОС"; color: root.theme_muted; font-size: 9px; font-weight: 750; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
                             GlassButton { accent: root.theme_accent; label: root.spectrum_compare ? "Сравнение: вкл" : "Сравнить до/после"; quiet: !root.spectrum_compare; clicked => { root.spectrum_compare = !root.spectrum_compare; root.preferences_changed(); } }
-                            GlassButton { accent: root.theme_accent; label: root.spectrum_pre_eq ? "До EQ" : "После EQ"; quiet: !root.spectrum_pre_eq; clicked => { root.spectrum_pre_eq = !root.spectrum_pre_eq; } }
+                            GlassButton { accent: root.theme_accent; label: root.spectrum_pre_eq ? "До EQ" : "После EQ"; quiet: !root.spectrum_pre_eq; clicked => { root.spectrum_pre_eq = !root.spectrum_pre_eq; root.preferences_changed(); } }
                         }
                         Rectangle {
                             height: 82px; background: transparent; clip: true;
