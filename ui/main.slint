@@ -410,6 +410,8 @@ export component AppWindow inherits Window {
             } else if (event.text == Key.Escape) {
                 if (root.provider_link_dialog_open) {
                     root.provider_link_dialog_open = false;
+                } else if (root.track_transfer_open) {
+                    root.track_transfer_open = false;
                 } else if (root.import_dialog_open) {
                     root.cancel_import();
                 } else if (root.settings_open) {
