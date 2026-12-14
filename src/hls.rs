@@ -988,6 +988,62 @@ mod tests {
     }
 
     #[test]
+    fn hls_seek_plan_rejects_timeline_gaps_instead_of_snapping_to_next_segment() {
+        let playlist = MediaPlaylist {
+            segments: vec![
+                Segment {
+                    url: "https://cdn.example/one.ts".into(),
+                    sequence: 1,
+                    key: None,
+                    byte_range: None,
+                    start: Duration::ZERO,
+                    duration: Duration::from_secs(2),
+                    discontinuity: false,
+                },
+                Segment {
+                    url: "https://cdn.example/two.ts".into(),
+                    sequence: 2,
+                    key: None,
+                    byte_range: None,
+                    start: Duration::from_secs(5),
+                    duration: Duration::from_secs(2),
+                    discontinuity: true,
+                },
+            ],
+            duration_seconds: 7.0,
+        };
+
+        assert_eq!(playlist.seek_plan(Duration::from_secs(3)), None);
+        assert_eq!(
+            playlist.seek_plan(Duration::from_secs(5)),
+            Some(HlsSeekPlan {
+                segment_index: 1,
+                segment_offset: Duration::ZERO,
+                segment_start: Duration::from_secs(5),
+            })
+        );
+    }
+
+    #[test]
+    fn hls_seek_plan_rejects_segment_timeline_overflow() {
+        let playlist = MediaPlaylist {
+            segments: vec![Segment {
+                url: "https://cdn.example/overflow.ts".into(),
+                sequence: 1,
+                key: None,
+                byte_range: None,
+                start: Duration::MAX,
+                duration: Duration::from_secs(1),
+                discontinuity: false,
+            }],
+            duration_seconds: 1.0,
+        };
+
+        assert_eq!(playlist.segment_at_time(Duration::MAX), None);
+        assert_eq!(playlist.seek_plan(Duration::MAX), None);
+    }
+
+    #[test]
     fn rejects_invalid_hls_segment_durations() {
         assert!(
             parse_media_playlist("#EXTINF:nan,\none.ts", "https://cdn.example/list.m3u8",).is_err()
