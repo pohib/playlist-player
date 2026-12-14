@@ -5434,6 +5434,8 @@ fn run_app() -> anyhow::Result<()> {
             pending.borrow_mut().take();
             if let Some(window) = weak.upgrade() {
                 window.set_import_dialog_open(false);
+                window.set_import_dialog_has_folder_groups(false);
+                window.set_import_dialog_has_loose_files(true);
             }
         });
     }
