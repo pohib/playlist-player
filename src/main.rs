@@ -471,6 +471,11 @@ enum PlaylistSyncEvent {
 }
 
 enum ProviderMediaEvent {
+    VkTrackImported {
+        playlist_id: String,
+        track_id: String,
+        result: Result<serde_json::Value, String>,
+    },
     TrackDownloaded {
         playlist_id: String,
         track_id: String,
