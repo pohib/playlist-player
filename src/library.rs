@@ -996,6 +996,17 @@ mod tests {
     }
 
     #[test]
+    fn provider_source_url_is_persisted_on_the_target_playlist() {
+        let mut lib = Library::new(vec![json!({"id":"p1","tracks":[]} )]);
+        assert!(lib.set_source_url("p1", "https://music.yandex.ru/users/demo/playlists/3"));
+        assert_eq!(
+            lib.all()[0]["sourceURL"],
+            "https://music.yandex.ru/users/demo/playlists/3"
+        );
+        assert!(!lib.set_source_url("missing", "https://example.com/playlist"));
+    }
+
+    #[test]
     fn playlist_and_track_cover_paths_can_be_set_and_reset() {
         let mut lib = Library::new(vec![json!({
             "id":"p1",
