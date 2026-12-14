@@ -1333,7 +1333,14 @@ fn run_app() -> anyhow::Result<()> {
                                         }
                                         window.set_update_status("SHA-256 совпадает. Установщик запущен — подтвердите установку в Windows.".into());
                                     }
-                                    Err(error) => window.set_update_status(format!("Файл проверен и сохранён: {}. Не удалось запустить: {error}", path.display()).into()),
+                                    Err(error) => {
+                                        if let Err(cleanup_error) = std::fs::remove_file(&path) {
+                                            if cleanup_error.kind() != std::io::ErrorKind::NotFound {
+                                                tracing::debug!(%cleanup_error, path = %path.display(), "could not remove installer after launch failure");
+                                            }
+                                        }
+                                        window.set_update_status(format!("Не удалось запустить установщик: {error}").into());
+                                    },
                                 }
                                 #[cfg(not(windows))]
                                 window.set_update_status(format!("Файл проверен и сохранён: {}", path.display()).into());
