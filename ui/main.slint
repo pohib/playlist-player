@@ -370,6 +370,10 @@ export component AppWindow inherits Window {
     callback eq_add_band();
     callback eq_add_low_cut();
     callback eq_add_high_cut();
+    callback eq_copy_band();
+    callback eq_paste_band();
+    callback eq_reset_selected_band();
+    callback eq_adjust_selected_band(int, float);
     callback eq_remove_band(int);
     callback eq_toggle_bypass(int);
     callback eq_toggle_solo(int);
@@ -426,7 +430,28 @@ export component AppWindow inherits Window {
         focus-on-click: true;
         focus-on-tab-navigation: false;
         key-pressed(event) => {
-            if (event.modifiers.control && event.text == "f") {
+            if (root.eq_open && event.modifiers.control && event.text == "c") {
+                root.eq_copy_band();
+                accept
+            } else if (root.eq_open && event.modifiers.control && event.text == "v") {
+                root.eq_paste_band();
+                accept
+            } else if (root.eq_open && event.text == Key.Delete) {
+                root.eq_reset_selected_band();
+                accept
+            } else if (root.eq_open && event.text == Key.LeftArrow) {
+                root.eq_adjust_selected_band(-1, 0.0);
+                accept
+            } else if (root.eq_open && event.text == Key.RightArrow) {
+                root.eq_adjust_selected_band(1, 0.0);
+                accept
+            } else if (root.eq_open && event.text == Key.UpArrow) {
+                root.eq_adjust_selected_band(0, 1.0);
+                accept
+            } else if (root.eq_open && event.text == Key.DownArrow) {
+                root.eq_adjust_selected_band(0, -1.0);
+                accept
+            } else if (event.modifiers.control && event.text == "f") {
                 search_input.focus();
                 search_input.select-all();
                 accept
@@ -1317,6 +1342,9 @@ VerticalLayout {
                     GlassButton { accent: root.theme_accent; label: "＋ Добавить точку"; quiet: true; clicked => { root.eq_add_band(); } }
                     GlassButton { accent: root.theme_accent; label: "Low-cut"; quiet: true; clicked => { root.eq_add_low_cut(); } }
                     GlassButton { accent: root.theme_accent; label: "High-cut"; quiet: true; clicked => { root.eq_add_high_cut(); } }
+                    GlassButton { accent: root.theme_accent; label: "Копировать"; quiet: true; clicked => { root.eq_copy_band(); } }
+                    GlassButton { accent: root.theme_accent; label: "Вставить"; quiet: true; clicked => { root.eq_paste_band(); } }
+                    GlassButton { accent: root.theme_accent; label: "Сбросить точку"; quiet: true; clicked => { root.eq_reset_selected_band(); } }
                     GlassButton { accent: root.theme_accent; label: "Удалить выбранную"; danger: true; quiet: true; clicked => { root.eq_remove_band(root.eq_selected_band); } }
                 }
                 HorizontalLayout {
