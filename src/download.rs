@@ -114,8 +114,13 @@ pub fn remove_managed_download(
 ) -> Result<bool> {
     validate_component(playlist_id, "playlist")?;
     validate_component(track_id, "track")?;
-    let playlist_directory = fs::canonicalize(root.join(playlist_id))
+    let canonical_root = fs::canonicalize(root)
+        .context("managed download root does not exist")?;
+    let playlist_directory = fs::canonicalize(canonical_root.join(playlist_id))
         .context("managed playlist download directory does not exist")?;
+    if !playlist_directory.starts_with(&canonical_root) {
+        bail!("managed playlist directory is outside the download root");
+    }
     let metadata = fs::symlink_metadata(local_path)
         .with_context(|| format!("cannot inspect offline file {}", local_path.display()))?;
     if !metadata.file_type().is_file() {
@@ -500,6 +505,26 @@ mod tests {
         assert!(outside.is_file());
         assert!(remove_managed_download(&root, "playlist-1", "track-1", &managed).unwrap());
         assert!(!managed.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn managed_download_removal_rejects_symlinked_playlist_directories() {
+        use std::os::unix::fs::symlink;
+
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("downloads");
+        fs::create_dir_all(&root).unwrap();
+        let outside = directory.path().join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        let audio = outside.join("track-1.mp3");
+        fs::write(&audio, b"audio").unwrap();
+        symlink(&outside, root.join("playlist-1")).unwrap();
+
+        assert!(
+            remove_managed_download(&root, "playlist-1", "track-1", &audio).is_err()
+        );
+        assert!(audio.is_file());
     }
 
     #[test]
