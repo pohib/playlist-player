@@ -425,14 +425,12 @@ impl SpotifyClient {
                     .and_then(Value::as_str)
                     .map(str::to_owned);
                 // Cache only a bounded initial batch so opening the account
-                // view never triggers an unbounded burst of image downloads.
-                let cover_path = if cover_index < 8 {
-                    cover_url
-                        .as_deref()
-                        .and_then(|url| self.cache_playlist_cover(url))
-                } else {
-                    None
-                };
+                // Fetch every playlist thumbnail through the shared client.
+                // The playlist request is already paginated and this avoids the
+                // previous first-eight-only artwork regression in the native UI.
+                let cover_path = cover_url
+                    .as_deref()
+                    .and_then(|url| self.cache_playlist_cover(url));
                 cover_index += 1;
                 Some(SpotifyPlaylist {
                     id,
