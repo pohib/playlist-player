@@ -355,6 +355,7 @@ export component AppWindow inherits Window {
     callback spotify_clear_selection();
     callback spotify_disconnect();
     callback download_playlist();
+    callback retry_failed_download(string);
     callback cancel_playlist_download();
     callback import_files_to_playlist(string);
     callback confirm_import(string, string);
@@ -1057,6 +1058,7 @@ export component AppWindow inherits Window {
                                             spacing: 1px;
                                             Text { text: failure.title + " — " + failure.artist; color: root.theme_text; font-size: 10px; }
                                             Text { text: failure.message; color: root.theme_muted; font-size: 9px; wrap: word-wrap; }
+                                            GlassButton { accent: root.theme_accent; label: "Повторить"; quiet: true; clicked => { root.retry_failed_download(failure.track_id); } }
                                         }
                                     }
                                 }
