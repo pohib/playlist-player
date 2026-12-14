@@ -645,6 +645,26 @@ fn refresh_queue_view(window: &AppWindow, library: &Library, queue: &PlaybackQue
     window.set_queue_items(ModelRc::new(VecModel::from(items)));
 }
 
+fn cleanup_unreferenced_assets(library: &Library, data_dir: &std::path::Path, paths: &[String]) {
+    let roots = [data_dir.join("downloads"), data_dir.join("covers")];
+    let mut seen = std::collections::HashSet::new();
+    for path in paths {
+        if path.is_empty() || !seen.insert(path.as_str()) || library.path_is_referenced(path) {
+            continue;
+        }
+        for root in &roots {
+            match storage::remove_managed_file(root, Path::new(path)) {
+                Ok(true) => break,
+                Ok(false) => {}
+                Err(error) => {
+                    tracing::warn!(%error, path, "could not clean up unreferenced managed asset");
+                    break;
+                }
+            }
+        }
+    }
+}
+
 fn persist(library: &Library, data_dir: &std::path::Path) {
     if let Err(error) = storage::save_library(data_dir, library.all()) {
         tracing::error!(%error, "could not save library");
