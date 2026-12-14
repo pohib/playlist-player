@@ -188,6 +188,18 @@ fn spotify_playlist_rows(
         .collect()
 }
 
+fn is_syncable_provider_playlist_url(value: &str) -> bool {
+    matches!(
+        providers::ProviderLink::parse(value),
+        Ok(
+            providers::ProviderLink::VkPlaylist { .. }
+                | providers::ProviderLink::YandexPlaylist { .. }
+                | providers::ProviderLink::YandexUuidPlaylist { .. }
+                | providers::ProviderLink::SpotifyPlaylist { .. }
+        )
+    )
+}
+
 fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&str>) {
     window.set_selected_playlist_syncable(false);
     window.set_selected_playlist_remove_missing(false);
@@ -263,7 +275,10 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
             .find(|p| p.get("id").and_then(serde_json::Value::as_str) == Some(id))
         {
             window.set_selected_playlist_syncable(
-                playlist.get("sourceURL").and_then(serde_json::Value::as_str).is_some()
+                playlist
+                    .get("sourceURL")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(is_syncable_provider_playlist_url)
                     || playlist.get("spotifyID").and_then(serde_json::Value::as_str).is_some(),
             );
             window.set_selected_playlist_remove_missing(
