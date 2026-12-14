@@ -886,7 +886,8 @@ impl Library {
             }
         }
 
-        let mut reconciled = Vec::with_capacity(remote_order.len() + existing_by_key.len() + manual.len());
+        let mut reconciled =
+            Vec::with_capacity(remote_order.len() + existing_by_key.len() + manual.len());
         if match_source_order {
             reconciled.extend(remote_order.into_iter().map(|(_, track)| track));
             if remove_missing {
@@ -904,7 +905,10 @@ impl Library {
             let mut last_existing_key: Option<String> = None;
             let mut updated_by_key = HashMap::new();
             for (key, track) in remote_order {
-                if existing_order.iter().any(|existing_key| existing_key == &key) {
+                if existing_order
+                    .iter()
+                    .any(|existing_key| existing_key == &key)
+                {
                     last_existing_key = Some(key.clone());
                     updated_by_key.insert(key, track);
                 } else if let Some(anchor) = last_existing_key.as_ref() {
@@ -1609,7 +1613,8 @@ mod tests {
     }
 
     #[test]
-    fn provider_sync_preserves_existing_order_without_source_order_and_keeps_offline_path_on_null() {
+    fn provider_sync_preserves_existing_order_without_source_order_and_keeps_offline_path_on_null()
+    {
         let mut lib = Library::new(vec![json!({
             "id":"p1",
             "tracks":[
