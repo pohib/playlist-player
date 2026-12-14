@@ -51,7 +51,7 @@ pub fn is_vk_short_link(input: &str) -> bool {
         format!("https://{input}")
     };
     Url::parse(&normalized).ok().is_some_and(|url| {
-        url.scheme() == "https"
+        matches!(url.scheme(), "http" | "https")
             && url.username().is_empty()
             && url.password().is_none()
             && url.host_str().is_some_and(|host| {
@@ -340,7 +340,7 @@ mod tests {
     #[test]
     fn recognizes_only_https_vk_short_links_for_expansion() {
         assert!(is_vk_short_link("https://vk.cc/abc123"));
-        assert!(!is_vk_short_link("http://vk.cc/abc123"));
+        assert!(is_vk_short_link("http://vk.cc/abc123"));
         assert!(!is_vk_short_link("https://example.com/abc123"));
         assert!(!is_vk_short_link("https://vk.cc.evil.example/abc123"));
     }
