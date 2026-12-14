@@ -4947,6 +4947,7 @@ fn run_app() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
         let download_root = data_dir.join("downloads");
+        let asset_copy_tx = asset_copy_tx.clone();
         let weak = window.as_weak();
         window.on_toggle_favorite(move |track_id| {
             let selected = weak
@@ -4986,17 +4987,14 @@ fn run_app() -> anyhow::Result<()> {
                         .and_then(|track| track.get("id"))
                         .and_then(serde_json::Value::as_str);
                     if let (Some(source_path), Some(favorite_track_id)) = (source_path, favorite_track_id) {
-                        if let Ok(Some(destination_path)) = storage::copy_managed_file(
-                            &download_root,
-                            &source_path,
-                            FAVORITES_ID,
-                            favorite_track_id,
+                        if let Err(error) = spawn_managed_asset_copy(
+                            &asset_copy_tx,
+                            download_root.clone(),
+                            source_path,
+                            FAVORITES_ID.to_owned(),
+                            favorite_track_id.to_owned(),
                         ) {
-                            model.set_track_downloaded_path(
-                                FAVORITES_ID,
-                                favorite_track_id,
-                                &destination_path.to_string_lossy(),
-                            );
+                            tracing::warn!(%error, "could not start favorite offline asset copy");
                         }
                     }
                 } else {
