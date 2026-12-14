@@ -849,10 +849,6 @@ impl Library {
             }
         }
 
-        let existing_key_set = existing_order
-            .iter()
-            .cloned()
-            .collect::<std::collections::HashSet<_>>();
         let mut report = SyncReport::default();
         let mut remote_order = Vec::with_capacity(incoming.len());
         let mut seen = std::collections::HashSet::new();
