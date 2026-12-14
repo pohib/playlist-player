@@ -70,7 +70,21 @@ pub fn expand_vk_short_link(input: &str) -> anyhow::Result<String> {
         format!("https://{input}")
     };
     let client = reqwest::blocking::Client::builder()
-        .redirect(reqwest::redirect::Policy::limited(8))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            let url = attempt.url();
+            let host = url.host_str().unwrap_or_default().trim_start_matches("www.");
+            let allowed = if host.eq_ignore_ascii_case("vk.cc") {
+                matches!(url.scheme(), "http" | "https")
+            } else {
+                url.scheme() == "https"
+                    && matches!(host, "vk.com" | "vk.ru" | "m.vk.com" | "m.vk.ru")
+            };
+            if allowed && attempt.previous().len() < 8 {
+                attempt.follow()
+            } else {
+                attempt.stop()
+            }
+        }))
         .timeout(std::time::Duration::from_secs(10))
         .build()?;
     let response = client.get(&normalized).send()
