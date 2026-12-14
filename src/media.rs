@@ -47,7 +47,8 @@ fn normalize_cover(data: &[u8]) -> Result<Vec<u8>> {
     if data.is_empty() || data.len() > MAX_EMBEDDED_COVER_BYTES {
         anyhow::bail!("embedded artwork is empty or exceeds the 32 MiB limit");
     }
-    let decoded = image::load_from_memory(data).context("unsupported or corrupt embedded artwork")?;
+    let decoded =
+        image::load_from_memory(data).context("unsupported or corrupt embedded artwork")?;
     let (width, height) = (decoded.width(), decoded.height());
     if width == 0
         || height == 0
@@ -140,7 +141,9 @@ pub fn read_metadata(path: &Path, covers_dir: &Path) -> Result<AudioMetadata> {
                     .unwrap_or_default();
                 match write_cover(covers_dir, picture.data()) {
                     Ok(cover) => cover_path = Some(cover.to_string_lossy().into_owned()),
-                    Err(error) => tracing::warn!(%error, %mime, path = %canonical.display(), "ignoring invalid embedded artwork while retaining audio track"),
+                    Err(error) => {
+                        tracing::warn!(%error, %mime, path = %canonical.display(), "ignoring invalid embedded artwork while retaining audio track")
+                    }
                 }
             }
         }
@@ -235,7 +238,10 @@ mod tests {
     fn embedded_artwork_is_normalized_to_png_even_when_mime_is_missing_or_wrong() {
         let directory = tempfile::tempdir().unwrap();
         let cover = write_cover(directory.path(), &test_png()).unwrap();
-        assert_eq!(cover.extension().and_then(|value| value.to_str()), Some("png"));
+        assert_eq!(
+            cover.extension().and_then(|value| value.to_str()),
+            Some("png")
+        );
         let decoded = image::open(cover).unwrap();
         assert_eq!((decoded.width(), decoded.height()), (2, 2));
     }
@@ -256,7 +262,10 @@ mod tests {
             let mut encoded = std::io::Cursor::new(Vec::new());
             source.write_to(&mut encoded, format).unwrap();
             let cover = write_cover(directory.path(), &encoded.into_inner()).unwrap();
-            assert_eq!(cover.extension().and_then(|value| value.to_str()), Some("png"));
+            assert_eq!(
+                cover.extension().and_then(|value| value.to_str()),
+                Some("png")
+            );
             let decoded = image::open(cover).unwrap();
             assert_eq!((decoded.width(), decoded.height()), (4, 3));
         }
@@ -267,7 +276,9 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let oversized = image::DynamicImage::ImageRgb8(image::RgbImage::new(8_193, 1));
         let mut encoded = std::io::Cursor::new(Vec::new());
-        oversized.write_to(&mut encoded, image::ImageFormat::Png).unwrap();
+        oversized
+            .write_to(&mut encoded, image::ImageFormat::Png)
+            .unwrap();
         assert!(write_cover(directory.path(), &encoded.into_inner()).is_err());
         assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 0);
     }
@@ -290,7 +301,10 @@ mod tests {
 
         assert_eq!(first, second);
         let decoded = image::open(&first).unwrap();
-        assert_eq!(decoded.to_rgb8().get_pixel(0, 0), &image::Rgb([0, 128, 255]));
+        assert_eq!(
+            decoded.to_rgb8().get_pixel(0, 0),
+            &image::Rgb([0, 128, 255])
+        );
         assert_eq!(
             std::fs::read_dir(directory.path()).unwrap().count(),
             1,
