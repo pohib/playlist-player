@@ -3653,6 +3653,7 @@ fn run_app() -> anyhow::Result<()> {
         let queue = Rc::clone(&playback_queue);
         let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
+        let download_root = data_dir.join("downloads");
         let weak = window.as_weak();
         window.on_save_queue_as_playlist(move |title| {
             let Some(window) = weak.upgrade() else { return };
@@ -3670,12 +3671,48 @@ fn run_app() -> anyhow::Result<()> {
             }).collect::<Vec<_>>();
             drop(model_snapshot);
             let mut model = library.borrow_mut();
+            let mut unique_snapshot = Vec::new();
+            let mut seen_ids = std::collections::HashSet::new();
+            for track in &tracks {
+                if let Some(track_id) = track.get("id").and_then(serde_json::Value::as_str) {
+                    if seen_ids.insert(track_id.to_owned()) {
+                        unique_snapshot.push(track.clone());
+                    }
+                }
+            }
             let Some(playlist_id) = model.create_playlist_from_tracks(title.as_str(), tracks) else {
                 window.set_library_status(
                     "Не удалось сохранить очередь: нет доступных треков или не задано название".into(),
                 );
                 return;
             };
+            let destination_tracks = model.all().iter()
+                .find(|playlist| playlist.get("id").and_then(serde_json::Value::as_str) == Some(playlist_id.as_str()))
+                .and_then(|playlist| playlist.get("tracks"))
+                .and_then(serde_json::Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            for (source_track, destination_track) in unique_snapshot.iter().zip(destination_tracks.iter()) {
+                let source_path = source_track.get("localPath")
+                    .and_then(serde_json::Value::as_str)
+                    .map(PathBuf::from)
+                    .filter(|path| storage::is_managed_file(&download_root, path));
+                let Some(source_path) = source_path else { continue };
+                let Some(destination_track_id) = destination_track.get("id").and_then(serde_json::Value::as_str) else { continue };
+                if let Ok(Some(destination_path)) = storage::copy_managed_file(
+                    &download_root,
+                    &source_path,
+                    &playlist_id,
+                    destination_track_id,
+                ) {
+                    model.set_downloaded_path(
+                        &playlist_id,
+                        destination_track_id,
+                        &destination_path.to_string_lossy(),
+                        None,
+                    );
+                }
+            }
             persist(&model, &data_dir);
             let current_playlist = window.get_selected_playlist_id().to_string();
             let current_track = (
