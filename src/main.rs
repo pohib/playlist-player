@@ -189,6 +189,7 @@ fn spotify_playlist_rows(
 }
 
 fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&str>) {
+    window.set_selected_playlist_syncable(false);
     let query = window.get_search_query().trim().to_lowercase();
     let playlists = library
         .ordered()
@@ -256,6 +257,10 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
             .iter()
             .find(|p| p.get("id").and_then(serde_json::Value::as_str) == Some(id))
         {
+            window.set_selected_playlist_syncable(
+                playlist.get("sourceURL").and_then(serde_json::Value::as_str).is_some()
+                    || playlist.get("spotifyID").and_then(serde_json::Value::as_str).is_some(),
+            );
             let title = playlist
                 .get("title")
                 .and_then(serde_json::Value::as_str)
@@ -369,6 +374,17 @@ enum SpotifyPlaylistEvent {
 enum YandexPlaylistEvent {
     Loaded(Vec<serde_json::Value>),
     Failed(String),
+}
+
+enum PlaylistSyncEvent {
+    Loaded {
+        playlist_id: String,
+        tracks: Vec<serde_json::Value>,
+    },
+    Failed {
+        playlist_id: String,
+        error: String,
+    },
 }
 
 enum ProviderMediaEvent {
@@ -1874,6 +1890,8 @@ fn run_app() -> anyhow::Result<()> {
     let (spotify_playlist_tx, spotify_playlist_rx) = mpsc::channel::<SpotifyPlaylistEvent>();
     let (yandex_playlist_tx, yandex_playlist_rx) = mpsc::channel::<YandexPlaylistEvent>();
     let (provider_media_tx, provider_media_rx) = mpsc::channel::<ProviderMediaEvent>();
+    let (playlist_sync_tx, playlist_sync_rx) = mpsc::channel::<PlaylistSyncEvent>();
+    let syncing_playlists = Rc::new(RefCell::new(std::collections::HashSet::<String>::new()));
     let playlist_download_cancellation = Rc::new(RefCell::new(
         None::<playlist_player_native::download::DownloadCancellation>,
     ));
@@ -1893,6 +1911,7 @@ fn run_app() -> anyhow::Result<()> {
     let import_window = window.as_weak();
     let provider_playback_queue = Rc::clone(&playback_queue);
     let provider_audio_player = audio_player.clone();
+    let syncing_playlists_for_timer = Rc::clone(&syncing_playlists);
     let import_busy_for_timer = Rc::clone(&import_busy);
     let pending_for_timer = Rc::clone(&pending_import);
     let folder_window = window.as_weak();
