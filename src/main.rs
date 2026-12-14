@@ -21,7 +21,10 @@ use serde_json::json;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{mpsc, Arc, atomic::{AtomicBool, Ordering}};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    mpsc, Arc,
+};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{cell::RefCell, rc::Rc};
 
@@ -1214,7 +1217,12 @@ fn eq_settings_to_preferences(settings: EqSettings) -> serde_json::Value {
 }
 
 fn eq_settings_to_external_json(settings: EqSettings) -> serde_json::Value {
-    let mut bands = settings.bands.iter().filter(|band| band.active).copied().collect::<Vec<_>>();
+    let mut bands = settings
+        .bands
+        .iter()
+        .filter(|band| band.active)
+        .copied()
+        .collect::<Vec<_>>();
     bands.sort_by(|left, right| left.frequency_hz.total_cmp(&right.frequency_hz));
     json!({
         "format": "playlist-player-eq",
@@ -1237,20 +1245,47 @@ fn eq_settings_to_external_json(settings: EqSettings) -> serde_json::Value {
 
 fn eq_settings_from_external_json(value: &serde_json::Value) -> anyhow::Result<EqSettings> {
     use anyhow::{bail, ensure};
-    ensure!(value["format"] == "playlist-player-eq" && value["version"] == 1,
-        "Неподдерживаемый формат EQ JSON");
-    let gains = value["gains"].as_array().context("В EQ JSON отсутствуют gains")?;
+    ensure!(
+        value["format"] == "playlist-player-eq" && value["version"] == 1,
+        "Неподдерживаемый формат EQ JSON"
+    );
+    let gains = value["gains"]
+        .as_array()
+        .context("В EQ JSON отсутствуют gains")?;
     let count = gains.len();
-    ensure!((1..=MAX_EQ_BANDS).contains(&count), "Недопустимое количество полос EQ");
-    let freqs = value["freqs"].as_array().context("В EQ JSON отсутствуют freqs")?;
+    ensure!(
+        (1..=MAX_EQ_BANDS).contains(&count),
+        "Недопустимое количество полос EQ"
+    );
+    let freqs = value["freqs"]
+        .as_array()
+        .context("В EQ JSON отсутствуют freqs")?;
     let qs = value["q"].as_array().context("В EQ JSON отсутствуют q")?;
-    let types = value["types"].as_array().context("В EQ JSON отсутствуют types")?;
-    let slopes = value["slopes"].as_array().context("В EQ JSON отсутствуют slopes")?;
-    let bypassed = value["bypassed"].as_array().context("В EQ JSON отсутствуют bypassed")?;
-    ensure!([freqs.len(), qs.len(), types.len(), slopes.len(), bypassed.len()].iter().all(|len| *len == count),
-        "Массивы параметров EQ имеют разную длину");
+    let types = value["types"]
+        .as_array()
+        .context("В EQ JSON отсутствуют types")?;
+    let slopes = value["slopes"]
+        .as_array()
+        .context("В EQ JSON отсутствуют slopes")?;
+    let bypassed = value["bypassed"]
+        .as_array()
+        .context("В EQ JSON отсутствуют bypassed")?;
+    ensure!(
+        [
+            freqs.len(),
+            qs.len(),
+            types.len(),
+            slopes.len(),
+            bypassed.len()
+        ]
+        .iter()
+        .all(|len| *len == count),
+        "Массивы параметров EQ имеют разную длину"
+    );
     let number = |array: &[serde_json::Value], index: usize, name: &str| -> anyhow::Result<f32> {
-        let value = array[index].as_f64().context(format!("Некорректное значение {name}"))? as f32;
+        let value = array[index]
+            .as_f64()
+            .context(format!("Некорректное значение {name}"))? as f32;
         ensure!(value.is_finite(), "Некорректное значение {name}");
         Ok(value)
     };
@@ -1264,27 +1299,47 @@ fn eq_settings_from_external_json(value: &serde_json::Value) -> anyhow::Result<E
         let gain = number(gains, index, "gain")?;
         let q = number(qs, index, "Q")?;
         let slope_value = slopes[index].as_u64().context("Некорректный slope")?;
-        ensure!(matches!(slope_value, 12 | 24 | 36 | 48), "Недопустимый наклон фильтра EQ");
+        ensure!(
+            matches!(slope_value, 12 | 24 | 36 | 48),
+            "Недопустимый наклон фильтра EQ"
+        );
         let slope = slope_value as u8;
         let bypass = bypassed[index].as_bool().context("Некорректный bypass")?;
-        ensure!((20.0..=20_000.0).contains(&frequency) && frequency > previous_frequency,
-            "Частоты EQ должны строго возрастать и находиться в диапазоне 20–20000 Гц");
-        ensure!((-18.0..=18.0).contains(&gain), "Gain EQ должен быть в диапазоне -18…18 dB");
-        ensure!((0.1..=18.0).contains(&q), "Q EQ должен быть в диапазоне 0.1…18");
-        let filter_type = match types[index].as_str().context("Некорректный тип фильтра")? {
-            "peaking" => EqFilterType::Peaking, "lowshelf" => EqFilterType::LowShelf,
-            "highshelf" => EqFilterType::HighShelf, "notch" => EqFilterType::Notch,
-            "bandpass" => EqFilterType::BandPass, "allpass" => EqFilterType::AllPass,
-            "lowpass" => EqFilterType::LowPass, "highpass" => EqFilterType::HighPass,
+        ensure!(
+            (20.0..=20_000.0).contains(&frequency) && frequency > previous_frequency,
+            "Частоты EQ должны строго возрастать и находиться в диапазоне 20–20000 Гц"
+        );
+        ensure!(
+            (-18.0..=18.0).contains(&gain),
+            "Gain EQ должен быть в диапазоне -18…18 dB"
+        );
+        ensure!(
+            (0.1..=18.0).contains(&q),
+            "Q EQ должен быть в диапазоне 0.1…18"
+        );
+        let filter_type = match types[index].as_str().context("Некорректный тип фильтра")?
+        {
+            "peaking" => EqFilterType::Peaking,
+            "lowshelf" => EqFilterType::LowShelf,
+            "highshelf" => EqFilterType::HighShelf,
+            "notch" => EqFilterType::Notch,
+            "bandpass" => EqFilterType::BandPass,
+            "allpass" => EqFilterType::AllPass,
+            "lowpass" => EqFilterType::LowPass,
+            "highpass" => EqFilterType::HighPass,
             _ => bail!("Неизвестный тип фильтра EQ"),
         };
         settings.bands[index] = EqBand::with_options(frequency, gain, q, filter_type, bypass)
-            .with_slope(slope).with_active(true);
+            .with_slope(slope)
+            .with_active(true);
         previous_frequency = frequency;
     }
     settings.enabled = value["enabled"].as_bool().unwrap_or(true);
     settings.output_gain_db = number(std::slice::from_ref(&value["outputGain"]), 0, "outputGain")?;
-    ensure!((-18.0..=18.0).contains(&settings.output_gain_db), "Output gain должен быть в диапазоне -18…18 dB");
+    ensure!(
+        (-18.0..=18.0).contains(&settings.output_gain_db),
+        "Output gain должен быть в диапазоне -18…18 dB"
+    );
     settings.solo_band = None;
     Ok(settings)
 }
@@ -2321,11 +2376,19 @@ fn run_app() -> anyhow::Result<()> {
                     .set_title("Экспорт настроек EQ")
                     .set_file_name("playlist-player-eq.json")
                     .add_filter("JSON", &["json"])
-                    .save_file() else { return };
-                let value = eq_settings_to_external_json(player.borrow().eq_controller().settings());
+                    .save_file()
+                else {
+                    return;
+                };
+                let value =
+                    eq_settings_to_external_json(player.borrow().eq_controller().settings());
                 match std::fs::write(&path, serde_json::to_vec_pretty(&value).unwrap_or_default()) {
-                    Ok(()) => window.set_library_status(format!("Настройки EQ экспортированы: {}", path.display()).into()),
-                    Err(error) => window.set_library_status(format!("Не удалось экспортировать EQ: {error}").into()),
+                    Ok(()) => window.set_library_status(
+                        format!("Настройки EQ экспортированы: {}", path.display()).into(),
+                    ),
+                    Err(error) => window.set_library_status(
+                        format!("Не удалось экспортировать EQ: {error}").into(),
+                    ),
                 }
             });
         }
@@ -2337,7 +2400,10 @@ fn run_app() -> anyhow::Result<()> {
                 let Some(path) = rfd::FileDialog::new()
                     .set_title("Импорт настроек EQ")
                     .add_filter("JSON", &["json"])
-                    .pick_file() else { return };
+                    .pick_file()
+                else {
+                    return;
+                };
                 let result = (|| -> anyhow::Result<EqSettings> {
                     let bytes = std::fs::read(&path)?;
                     anyhow::ensure!(bytes.len() <= 256 * 1024, "Файл EQ JSON слишком большой");
@@ -2355,7 +2421,9 @@ fn run_app() -> anyhow::Result<()> {
                             window.invoke_preferences_changed();
                         }
                     }
-                    Err(error) => window.set_library_status(format!("Не удалось импортировать EQ: {error:#}").into()),
+                    Err(error) => window.set_library_status(
+                        format!("Не удалось импортировать EQ: {error:#}").into(),
+                    ),
                 }
             });
         }
@@ -7006,11 +7074,14 @@ mod eq_preference_migration_tests {
             band.active = false;
         }
         settings.bands[0] = EqBand::with_options(80.0, -4.0, 0.8, EqFilterType::HighPass, false)
-            .with_slope(24).with_active(true);
+            .with_slope(24)
+            .with_active(true);
         settings.bands[5] = EqBand::with_options(1200.0, 5.5, 1.4, EqFilterType::Peaking, true)
-            .with_slope(12).with_active(true);
+            .with_slope(12)
+            .with_active(true);
         settings.bands[9] = EqBand::with_options(9000.0, 2.0, 0.7, EqFilterType::HighShelf, false)
-            .with_slope(36).with_active(true);
+            .with_slope(36)
+            .with_active(true);
         let document = eq_settings_to_external_json(settings);
         let restored = eq_settings_from_external_json(&document).unwrap();
         assert!(!restored.enabled);
