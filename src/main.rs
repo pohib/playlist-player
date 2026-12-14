@@ -2475,13 +2475,6 @@ fn run_app() -> anyhow::Result<()> {
                         }
                         refresh_queue_view(&window, &model, &provider_playback_queue.borrow());
                     }
-                } else {
-                    for (_, destination_path) in completed_asset_copies {
-                        let _ = storage::remove_managed_file(
-                            &asset_copy_data_dir.join("downloads"),
-                            &destination_path,
-                        );
-                    }
                 }
             }
             if !failed_asset_sources.is_empty() {
