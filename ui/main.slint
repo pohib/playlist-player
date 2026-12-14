@@ -806,7 +806,7 @@ export component AppWindow inherits Window {
                                         clicked => { root.cancel_playlist_download(); }
                                     }
                                     if root.selected_playlist_syncable : GlassButton {
-                                        accent: root.theme_accent; label: "Обновить"; icon_image: @image-url("icons/refresh.svg"); quiet: true;
+                                        accent: root.theme_accent; label: "Обновить"; icon_image: @image-url("icons/playlist.svg"); quiet: true;
                                         clicked => { root.sync_playlist(root.selected_playlist_id); }
                                     }
                                     if !root.playlist_download_in_progress : GlassButton {
