@@ -3424,6 +3424,171 @@ fn run_app() -> anyhow::Result<()> {
     }
     {
         let library = Rc::clone(&library);
+        let download_root = download_root.clone();
+        let cancellation = Rc::clone(&manual_download_cancellation);
+        let tx = provider_media_tx.clone();
+        let weak = window.as_weak();
+        window.on_download_selected_track(move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let track_id = window.get_selected_track_id().to_string();
+            if playlist_id.is_empty() || track_id.is_empty() || cancellation.borrow().is_some() {
+                return;
+            }
+            let track = library
+                .borrow()
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(playlist_id.as_str())
+                })
+                .and_then(|playlist| playlist.get("tracks"))
+                .and_then(serde_json::Value::as_array)
+                .and_then(|tracks| {
+                    tracks.iter().find(|track| {
+                        track.get("id").and_then(serde_json::Value::as_str)
+                            == Some(track_id.as_str())
+                    })
+                })
+                .cloned();
+            let Some(track) = track else {
+                return;
+            };
+            if !matches!(
+                track.get("source").and_then(serde_json::Value::as_str),
+                Some("vk" | "yandex")
+            ) {
+                window.set_library_status("Офлайн-загрузка доступна для треков VK и Яндекс Музыки".into());
+                return;
+            }
+            if track
+                .get("localPath")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|path| Path::new(path).is_file())
+            {
+                window.set_library_status("Трек уже доступен офлайн".into());
+                return;
+            }
+            let token = playlist_player_native::download::DownloadCancellation::default();
+            *cancellation.borrow_mut() = Some(token.clone());
+            window.set_selected_track_download_in_progress(true);
+            window.set_library_status("Скачиваем трек для офлайн-прослушивания…".into());
+            let tx = tx.clone();
+            let playlist_snapshot = playlist_id.clone();
+            let track_snapshot = track_id.clone();
+            let root = download_root.clone();
+            let spawn_result = std::thread::Builder::new()
+                .name("single-track-offline-download".to_owned())
+                .spawn(move || {
+                    let result = playlist_player_native::provider_media::download_track(
+                        &track,
+                        &root,
+                        &playlist_snapshot,
+                        &track_snapshot,
+                        &token,
+                    )
+                    .map(|downloaded| downloaded.path)
+                    .map_err(|error| format!("{error:#}"));
+                    let _ = tx.send(ProviderMediaEvent::TrackDownloaded {
+                        playlist_id: playlist_snapshot,
+                        track_id: track_snapshot,
+                        result,
+                    });
+                });
+            if let Err(error) = spawn_result {
+                *cancellation.borrow_mut() = None;
+                window.set_selected_track_download_in_progress(false);
+                window.set_library_status(
+                    format!("Не удалось запустить офлайн-загрузку: {error}").into(),
+                );
+            }
+        });
+    }
+    {
+        let cancellation = Rc::clone(&manual_download_cancellation);
+        let weak = window.as_weak();
+        window.on_cancel_selected_track_download(move || {
+            if let Some(token) = cancellation.borrow().as_ref() {
+                token.cancel();
+                if let Some(window) = weak.upgrade() {
+                    window.set_library_status("Отменяем загрузку трека…".into());
+                }
+            }
+        });
+    }
+    {
+        let library = Rc::clone(&library);
+        let data_dir = data_dir.clone();
+        let download_root = download_root.clone();
+        let weak = window.as_weak();
+        window.on_remove_selected_track_download(move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let track_id = window.get_selected_track_id().to_string();
+            let local_path = library
+                .borrow()
+                .all()
+                .iter()
+                .find(|playlist| {
+                    playlist.get("id").and_then(serde_json::Value::as_str)
+                        == Some(playlist_id.as_str())
+                })
+                .and_then(|playlist| playlist.get("tracks"))
+                .and_then(serde_json::Value::as_array)
+                .and_then(|tracks| {
+                    tracks.iter().find(|track| {
+                        track.get("id").and_then(serde_json::Value::as_str)
+                            == Some(track_id.as_str())
+                    })
+                })
+                .filter(|track| {
+                    matches!(
+                        track.get("source").and_then(serde_json::Value::as_str),
+                        Some("vk" | "yandex")
+                    )
+                })
+                .and_then(|track| track.get("localPath"))
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned);
+            let Some(local_path) = local_path else {
+                return;
+            };
+            let mut model = library.borrow_mut();
+            if !model.clear_downloaded_path(&playlist_id, &track_id) {
+                return;
+            }
+            if !model.local_path_is_referenced(&local_path) {
+                if let Err(error) = playlist_player_native::download::remove_managed_download(
+                    &download_root,
+                    &playlist_id,
+                    &track_id,
+                    Path::new(&local_path),
+                ) {
+                    let _ = model.set_downloaded_path(
+                        &playlist_id,
+                        &track_id,
+                        &local_path,
+                        None,
+                    );
+                    window.set_library_status(
+                        format!("Не удалось удалить офлайн-файл: {error:#}").into(),
+                    );
+                    return;
+                }
+            }
+            persist(&model, &data_dir);
+            refresh_window(&window, &model, Some(&playlist_id));
+            window.set_selected_track_id(track_id.into());
+            window.set_library_status("Офлайн-копия удалена; потоковый источник сохранён".into());
+        });
+    }
+    {
+        let library = Rc::clone(&library);
         let data_dir = data_dir.clone();
         let covers_dir = data_dir.join("covers");
         let weak = window.as_weak();
