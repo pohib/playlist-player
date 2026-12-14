@@ -1609,6 +1609,38 @@ mod tests {
     }
 
     #[test]
+    fn provider_sync_preserves_existing_order_without_source_order_and_keeps_offline_path_on_null() {
+        let mut lib = Library::new(vec![json!({
+            "id":"p1",
+            "tracks":[
+                {"id":"first","source":"yandex","ymId":"1","title":"First","localPath":"cache/first.mp3"},
+                {"id":"second","source":"yandex","ymId":"2","title":"Second"},
+                {"id":"manual","source":"local","title":"Manual"}
+            ]
+        })]);
+
+        let report = lib.sync_provider_tracks(
+            "p1",
+            vec![
+                json!({"source":"yandex","ymId":"2","title":"Second updated"}),
+                json!({"source":"yandex","ymId":"3","title":"Inserted after second"}),
+                json!({"source":"yandex","ymId":"1","title":"First updated","localPath":null}),
+            ],
+            false,
+            false,
+        );
+
+        assert_eq!(report.added, 1);
+        let tracks = lib.all()[0]["tracks"].as_array().unwrap();
+        assert_eq!(tracks[0]["id"], "first");
+        assert_eq!(tracks[0]["title"], "First updated");
+        assert_eq!(tracks[0]["localPath"], "cache/first.mp3");
+        assert_eq!(tracks[1]["id"], "second");
+        assert_eq!(tracks[2]["ymId"], "3");
+        assert_eq!(tracks[3]["id"], "manual");
+    }
+
+    #[test]
     fn provider_sync_can_remove_missing_remote_tracks_but_keeps_manual_additions() {
         let mut lib = Library::new(vec![json!({
             "id":"p1",
