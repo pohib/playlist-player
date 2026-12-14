@@ -1146,6 +1146,20 @@ mod tests {
     }
 
     #[test]
+    fn local_file_report_counts_tracks_without_a_path_as_missing() {
+        let lib = Library::new(vec![json!({
+            "id":"p1",
+            "tracks":[
+                {"id":"a","source":"local","title":"Missing path"},
+                {"id":"b","source":"vk","vkAudioId":"-1_2"}
+            ]
+        })]);
+        let report = lib.local_file_report();
+        assert_eq!(report.tracked, 1);
+        assert_eq!(report.missing, 1);
+    }
+
+    #[test]
     fn auto_match_from_library_repairs_only_unique_title_artist_matches() {
         let directory = tempfile::tempdir().unwrap();
         let unique = directory.path().join("unique.mp3");
