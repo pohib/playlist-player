@@ -1,11 +1,17 @@
 use serde_json::{json, Value};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     path::{Path, PathBuf},
 };
 use uuid::Uuid;
 
 pub const FAVORITES_ID: &str = "favorites";
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SyncReport {
+    pub added: usize,
+    pub removed: usize,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LocalFileReport {
@@ -802,6 +808,83 @@ impl Library {
         count
     }
 
+    /// Reconcile a provider playlist snapshot while retaining local-only metadata.
+    /// Remote entries are emitted in provider order; manual/local additions stay at the end.
+    pub fn sync_provider_tracks(
+        &mut self,
+        playlist_id: &str,
+        incoming: Vec<Value>,
+        remove_missing: bool,
+        preserve_manual: bool,
+    ) -> SyncReport {
+        let Some(index) = self.index(playlist_id) else {
+            return SyncReport::default();
+        };
+        let existing = self.playlists[index]
+            .get("tracks")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+
+        let mut existing_by_key = HashMap::new();
+        let mut manual = Vec::new();
+        for track in existing {
+            let source = text(&track, "source");
+            let is_manual = source == "local"
+                || track.get("addedManually").and_then(Value::as_bool) == Some(true)
+                || provider_key(&track) == "unknown";
+            if is_manual {
+                if preserve_manual {
+                    manual.push(track);
+                }
+                continue;
+            }
+            let key = sync_provider_key(&track);
+            if key != "unknown" {
+                existing_by_key.insert(key, track);
+            }
+        }
+
+        let mut report = SyncReport::default();
+        let mut reconciled = Vec::with_capacity(incoming.len() + manual.len());
+        let mut seen = std::collections::HashSet::new();
+        for mut remote in incoming {
+            if !remote.is_object() {
+                continue;
+            }
+            let key = sync_provider_key(&remote);
+            if key == "unknown" || !seen.insert(key.clone()) {
+                continue;
+            }
+            if let Some(mut old) = existing_by_key.remove(&key) {
+                if let (Some(old_map), Some(new_map)) =
+                    (old.as_object_mut(), remote.as_object())
+                {
+                    for (field, value) in new_map {
+                        if field != "id" {
+                            old_map.insert(field.clone(), value.clone());
+                        }
+                    }
+                }
+                reconciled.push(old);
+            } else {
+                if remote.get("id").and_then(Value::as_str).is_none() {
+                    remote["id"] = json!(Uuid::new_v4().to_string());
+                }
+                reconciled.push(remote);
+                report.added += 1;
+            }
+        }
+        if !remove_missing {
+            reconciled.extend(existing_by_key.into_values());
+        } else {
+            report.removed = existing_by_key.len();
+        }
+        reconciled.extend(manual);
+        self.playlists[index]["tracks"] = Value::Array(reconciled);
+        report
+    }
+
     pub fn add_local_tracks(&mut self, playlist_id: &str, tracks: Vec<Value>) -> usize {
         let Some(index) = self.index(playlist_id) else {
             return 0;
@@ -1125,6 +1208,17 @@ fn unique_local_match<'a>(
 fn provider_key(track: &Value) -> String {
     if let Some(id) = track.get("vkAudioId").and_then(Value::as_str) {
         return format!("vk:{id}");
+    }
+    if let Some(id) = track.get("ymId").and_then(Value::as_str) {
+        return format!("yandex:{id}");
+    }
+    "unknown".to_owned()
+}
+
+fn sync_provider_key(track: &Value) -> String {
+    if let Some(id) = track.get("vkAudioId").and_then(Value::as_str) {
+        let stable = id.split('_').take(2).collect::<Vec<_>>().join("_");
+        return format!("vk:{stable}");
     }
     if let Some(id) = track.get("ymId").and_then(Value::as_str) {
         return format!("yandex:{id}");
