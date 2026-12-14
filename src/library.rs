@@ -815,7 +815,7 @@ impl Library {
         playlist_id: &str,
         incoming: Vec<Value>,
         remove_missing: bool,
-        preserve_manual: bool,
+        _preserve_manual: bool,
     ) -> SyncReport {
         let Some(index) = self.index(playlist_id) else {
             return SyncReport::default();
@@ -834,9 +834,9 @@ impl Library {
                 || track.get("addedManually").and_then(Value::as_bool) == Some(true)
                 || provider_key(&track) == "unknown";
             if is_manual {
-                if preserve_manual {
-                    manual.push(track);
-                }
+                // Local/manual additions are user-owned library data. A provider
+                // snapshot must never delete them, even when source-order mode is off.
+                manual.push(track);
                 continue;
             }
             let key = sync_provider_key(&track);
@@ -1137,15 +1137,6 @@ fn matcher_fold(value: &str) -> String {
         .collect()
 }
 
-fn matcher_strip_feat(value: &str) -> &str {
-    let lower = value.to_ascii_lowercase();
-    [" feat", " ft", " featuring"]
-        .iter()
-        .filter_map(|marker| lower.find(marker))
-        .min()
-        .map_or(value, |index| &value[..index])
-}
-
 fn matcher_relaxed_title(value: &str) -> String {
     let mut cleaned = String::with_capacity(value.len());
     let mut depth = 0usize;
@@ -1157,7 +1148,18 @@ fn matcher_relaxed_title(value: &str) -> String {
             _ => {}
         }
     }
-    matcher_fold(matcher_strip_feat(&cleaned))
+
+    // Treat featured-artist suffixes as non-identifying title metadata.
+    // Token-based matching avoids byte-offset slicing around UTF-8 titles.
+    let main_title = cleaned
+        .split_whitespace()
+        .take_while(|token| {
+            let marker = token.trim_matches(|character: char| !character.is_alphanumeric());
+            !matches!(marker.to_lowercase().as_str(), "feat" | "ft" | "featuring")
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    matcher_fold(&main_title)
 }
 
 fn matcher_duration_close(left: u64, right: u64) -> bool {
