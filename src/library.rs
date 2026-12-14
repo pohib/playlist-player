@@ -588,6 +588,7 @@ impl Library {
         else {
             return false;
         };
+        track["source"] = json!("vk");
         track["vkAudioId"] = json!(vk_audio_id);
         if track
             .get("duration")
@@ -1541,7 +1542,7 @@ mod tests {
         assert_eq!(track["duration"], 211);
         assert_eq!(track["coverURL"], "https://vk.example/cover.jpg");
         assert_eq!(track["title"], "My title");
-        assert_eq!(track["source"], "local");
+        assert_eq!(track["source"], "vk");
     }
 
     #[test]
