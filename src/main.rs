@@ -1259,13 +1259,14 @@ fn eq_settings_from_external_json(value: &serde_json::Value) -> anyhow::Result<E
         let frequency = number(freqs, index, "frequency")?;
         let gain = number(gains, index, "gain")?;
         let q = number(qs, index, "Q")?;
-        let slope = slopes[index].as_u64().context("Некорректный slope")? as u8;
+        let slope_value = slopes[index].as_u64().context("Некорректный slope")?;
+        ensure!(matches!(slope_value, 12 | 24 | 36 | 48), "Недопустимый наклон фильтра EQ");
+        let slope = slope_value as u8;
         let bypass = bypassed[index].as_bool().context("Некорректный bypass")?;
         ensure!((20.0..=20_000.0).contains(&frequency) && frequency > previous_frequency,
             "Частоты EQ должны строго возрастать и находиться в диапазоне 20–20000 Гц");
         ensure!((-18.0..=18.0).contains(&gain), "Gain EQ должен быть в диапазоне -18…18 dB");
         ensure!((0.1..=18.0).contains(&q), "Q EQ должен быть в диапазоне 0.1…18");
-        ensure!(matches!(slope, 12 | 24 | 36 | 48), "Недопустимый наклон фильтра EQ");
         let filter_type = match types[index].as_str().context("Некорректный тип фильтра")? {
             "peaking" => EqFilterType::Peaking, "lowshelf" => EqFilterType::LowShelf,
             "highshelf" => EqFilterType::HighShelf, "notch" => EqFilterType::Notch,
@@ -6952,6 +6953,38 @@ mod eq_preference_migration_tests {
             .bands
             .windows(2)
             .all(|pair| { pair[0].frequency_hz <= pair[1].frequency_hz }));
+    }
+
+    #[test]
+    fn electron_eq_json_round_trips_active_bands_and_rejects_malformed_input() {
+        let mut settings = EqSettings {
+            enabled: false,
+            output_gain_db: -3.5,
+            ..EqSettings::default()
+        };
+        settings.bands[0] = EqBand::with_options(80.0, -4.0, 0.8, EqFilterType::HighPass, false)
+            .with_slope(24).with_active(true);
+        settings.bands[5] = EqBand::with_options(1200.0, 5.5, 1.4, EqFilterType::Peaking, true)
+            .with_slope(12).with_active(true);
+        settings.bands[9] = EqBand::with_options(9000.0, 2.0, 0.7, EqFilterType::HighShelf, false)
+            .with_slope(36).with_active(true);
+        let document = eq_settings_to_external_json(settings);
+        let restored = eq_settings_from_external_json(&document).unwrap();
+        assert!(!restored.enabled);
+        assert_eq!(restored.output_gain_db, -3.5);
+        assert_eq!(restored.bands.iter().filter(|band| band.active).count(), 3);
+        assert_eq!(restored.bands[0].filter_type, EqFilterType::HighPass);
+        assert_eq!(restored.bands[1].gain_db, 5.5);
+        assert_eq!(restored.bands[1].slope, 12);
+        assert_eq!(restored.bands[1].q, 1.4);
+        assert_eq!(restored.bands[2].filter_type, EqFilterType::HighShelf);
+
+        let mut malformed = document.clone();
+        malformed["slopes"][0] = serde_json::json!(268);
+        assert!(eq_settings_from_external_json(&malformed).is_err());
+        let mut mismatched = document;
+        mismatched["q"].as_array_mut().unwrap().pop();
+        assert!(eq_settings_from_external_json(&mismatched).is_err());
     }
 
     #[test]
