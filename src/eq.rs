@@ -1253,6 +1253,31 @@ mod tests {
     }
 
     #[test]
+    fn low_cut_and_high_cut_points_use_real_filter_types_and_configurable_slope() {
+        let low_cut = EqBand::with_options(
+            30.0,
+            0.0,
+            std::f32::consts::FRAC_1_SQRT_2,
+            EqFilterType::HighPass,
+            false,
+        ).with_slope(24);
+        let high_cut = EqBand::with_options(
+            18_000.0,
+            0.0,
+            std::f32::consts::FRAC_1_SQRT_2,
+            EqFilterType::LowPass,
+            false,
+        ).with_slope(48);
+
+        assert_eq!(low_cut.filter_type, EqFilterType::HighPass);
+        assert_eq!(low_cut.frequency_hz, 30.0);
+        assert_eq!(low_cut.slope, 24);
+        assert_eq!(high_cut.filter_type, EqFilterType::LowPass);
+        assert_eq!(high_cut.frequency_hz, 18_000.0);
+        assert_eq!(high_cut.slope, 48);
+    }
+
+    #[test]
     fn equalizer_preserves_source_seek_support_and_resets_filter_history() {
         let controller = EqController::default();
         let source = SeekableSamples {
