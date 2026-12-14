@@ -269,6 +269,7 @@ export component AppWindow inherits Window {
     in-out property <float> playlist_download_progress: 0.0;
     in-out property <bool> selected_playlist_syncable: false;
     in-out property <bool> selected_playlist_remove_missing: false;
+    in-out property <bool> selected_playlist_has_downloads: false;
     in-out property <bool> selected_playlist_has_custom_cover: false;
     in-out property <bool> selected_track_has_custom_cover: false;
     in-out property <bool> selected_track_downloadable: false;
@@ -292,6 +293,7 @@ export component AppWindow inherits Window {
     callback remove_selected_track_download();
     callback open_selected_track_source();
     callback auto_match_from_library();
+    callback remove_playlist_downloads(string playlist_id);
     callback open_track_transfer(bool move_track);
     callback transfer_track(string destination_playlist_id, bool move_track);
     callback delete_playlist(string);
@@ -866,6 +868,10 @@ export component AppWindow inherits Window {
                                     GlassButton {
                                         accent: root.theme_accent; label: "Дублировать"; icon_image: @image-url("icons/playlist.svg"); quiet: true;
                                         clicked => { root.duplicate_playlist(root.selected_playlist_id); }
+                                    }
+                                    if root.selected_playlist_has_downloads : GlassButton {
+                                        accent: root.theme_accent; label: "Удалить офлайн-копии"; danger: true; quiet: true;
+                                        clicked => { root.remove_playlist_downloads(root.selected_playlist_id); }
                                     }
                                     if root.selected_playlist_syncable : GlassButton {
                                         accent: root.theme_accent; label: "Обновить"; icon_image: @image-url("icons/playlist.svg"); quiet: true;
