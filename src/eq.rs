@@ -235,7 +235,7 @@ impl EqSettings {
                     for (stage, q) in stages.iter().enumerate() {
                         coefficients[index][stage] = biquad_coefficients(
                             sample_rate,
-                            EqBand { q: *q, ..*band },
+                            EqBand { q: *q * band.q, ..*band },
                             band.filter_type,
                         );
                     }
@@ -326,7 +326,7 @@ impl EqSettings {
         };
         for (stage, q) in stages.iter().enumerate() {
             coefficients[stage] =
-                biquad_coefficients(sample_rate, EqBand { q: *q, ..band }, response_type);
+                biquad_coefficients(sample_rate, EqBand { q: *q * band.q, ..band }, response_type);
         }
         let gain_db = if !solo
             && matches!(
@@ -452,7 +452,7 @@ impl EqSettings {
                     for (stage, q) in stages.iter().enumerate() {
                         coefficients[index][stage] = biquad_coefficients(
                             sample_rate,
-                            EqBand { q: *q, ..*band },
+                            EqBand { q: *q * band.q, ..*band },
                             band.filter_type,
                         );
                     }
@@ -559,7 +559,7 @@ impl EqSettings {
                     for (stage, q) in stages.iter().enumerate() {
                         coefficients[index][stage] = biquad_coefficients(
                             sample_rate,
-                            EqBand { q: *q, ..*band },
+                            EqBand { q: *q * band.q, ..*band },
                             band.filter_type,
                         );
                     }
@@ -1139,7 +1139,7 @@ where
                     for (stage, q) in butterworth_stage_q(band.slope).iter().enumerate() {
                         self.coefficients[index][stage] = biquad_coefficients(
                             sample_rate,
-                            EqBand { q: *q, ..band },
+                            EqBand { q: *q * band.q, ..band },
                             band.filter_type,
                         );
                     }
