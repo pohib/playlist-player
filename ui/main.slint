@@ -1472,7 +1472,7 @@ VerticalLayout {
                                 spacing: 5px;
                                 GlassButton { accent: root.theme_accent; label: root.eq_band_bypassed[band] ? "Включить" : "Bypass"; quiet: !root.eq_band_bypassed[band]; clicked => { root.eq_toggle_bypass(band); } }
                                 GlassButton { accent: root.theme_accent; label: "Solo"; quiet: true; clicked => { root.eq_toggle_solo(band); } }
-                                GlassButton { accent: root.theme_accent; label: ["Bell", "Low", "High", "Notch", "Band", "All", "LP", "HP"][root.eq_band_types[band]]; quiet: true; clicked => { root.eq_cycle_type(band); } }
+                                GlassButton { accent: root.theme_accent; label: ["Bell", "Low shelf", "High shelf", "Notch", "Band-pass", "All-pass", "High-cut", "Low-cut"][root.eq_band_types[band]]; quiet: true; clicked => { root.eq_cycle_type(band); } }
                                 if root.eq_band_types[band] == 6 || root.eq_band_types[band] == 7 : GlassButton {
                                     accent: root.theme_accent;
                                     label: root.eq_band_slopes[band] + " dB/oct";
