@@ -207,6 +207,18 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("pub fn load_state", storage)
         self.assertIn("pub fn save_state", storage)
 
+    def test_offline_panel_uses_native_progress_and_theme_accent(self):
+        for token in (
+            "offline_downloaded_count", "offline_total_count",
+            "offline_download_progress", "Офлайн-режим", "✓ Всё скачано",
+            "root.remove_playlist_downloads(root.selected_playlist_id)",
+            "root.download_playlist()",
+        ):
+            self.assertIn(token, SLINT)
+        main = (ROOT / "src" / "main.rs").read_text(encoding="utf-8")
+        self.assertIn("window.set_offline_downloaded_count(offline_counts.1)", main)
+        self.assertIn("window.set_offline_download_progress", main)
+
     def test_track_context_menu_has_native_actions_and_escape_close(self):
         self.assertIn("track_context_menu_open", SLINT)
         self.assertIn("root.context_menu_track_id = track.id", SLINT)
