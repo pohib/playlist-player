@@ -1688,6 +1688,12 @@ fn run_app() -> anyhow::Result<()> {
     let empty_capture = capture_arguments
         .iter()
         .any(|argument| argument == "--empty");
+    let offline_failed_capture = capture_arguments
+        .iter()
+        .any(|argument| argument == "--offline-failed");
+    let offline_complete_capture = capture_arguments
+        .iter()
+        .any(|argument| argument == "--offline-complete");
     let visual_theme = capture_arguments
         .iter()
         .find_map(|argument| argument.strip_prefix("--visual-theme="))
@@ -1707,13 +1713,19 @@ fn run_app() -> anyhow::Result<()> {
                 let cover_key = format!("PLAYLIST_PLAYER_VISUAL_COVER_{}", index % 4);
                 let mut track = json!({
                     "id": format!("visual-track-{}", index + 1),
-                    "source": "local",
+                    "source": "vk",
                     "title": format!("Трек номер {}", index + 1),
                     "artist": artists[index % artists.len()],
                     "duration": 200 + index as u64
                 });
                 if let Some(path) = std::env::var_os(&cover_key) {
                     track["coverPath"] = json!(PathBuf::from(path).to_string_lossy().to_string());
+                }
+                if offline_complete_capture {
+                    let audio_path = std::env::temp_dir()
+                        .join(format!("playlist-player-visual-track-{}.wav", index + 1));
+                    let _ = std::fs::write(&audio_path, b"visual offline fixture");
+                    track["localPath"] = json!(audio_path.to_string_lossy().to_string());
                 }
                 track
             })
@@ -3645,7 +3657,7 @@ fn run_app() -> anyhow::Result<()> {
     );
     refresh_window(&window, &library.borrow(), None);
     if visual_capture_mode {
-        if playlist_capture {
+        if playlist_capture || offline_failed_capture || offline_complete_capture || edit_capture {
             refresh_window(&window, &library.borrow(), Some("visual-playlist"));
         }
         if let Some(theme) = visual_theme {
@@ -3701,6 +3713,23 @@ fn run_app() -> anyhow::Result<()> {
         if edit_capture {
             window.set_track_selection_mode(true);
             window.set_selected_track_count(2);
+        }
+        if offline_failed_capture {
+            window.set_failed_downloads(ModelRc::new(VecModel::from(vec![
+                DownloadFailureInfo {
+                    track_id: "visual-track-4".into(),
+                    title: "Трек номер 4".into(),
+                    artist: "Мот".into(),
+                    message: "Сервер временно недоступен".into(),
+                },
+                DownloadFailureInfo {
+                    track_id: "visual-track-8".into(),
+                    title: "Трек номер 8".into(),
+                    artist: "Zivert".into(),
+                    message: "Не удалось получить аудиофайл".into(),
+                },
+            ])));
+            window.set_playlist_download_progress(1.0);
         }
     }
 
