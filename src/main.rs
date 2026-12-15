@@ -1977,6 +1977,8 @@ fn run_app() -> anyhow::Result<()> {
                 let report = json!({
                     "format": "playlist-player-native-performance",
                     "version": 1,
+                    "targetFps": 120,
+                    "targetFrameIntervalMs": 1000.0 / 120.0,
                     "elapsedMs": elapsed_ms,
                     "frameSamples": intervals.len(),
                     "averageFps": average_fps,
