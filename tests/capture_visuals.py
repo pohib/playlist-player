@@ -468,6 +468,8 @@ def main() -> None:
     # The Electron scenario includes a failure-state screenshot outside its
     # accent matrix. Rust now supplies the same two deterministic failed items.
     failed_reference = args.electron_dir / "10-offline-panel-failed.png"
+    if not failed_reference.is_file():
+        raise FileNotFoundError(f"Missing Electron failure-state screenshot: {failed_reference}")
     if failed_reference.is_file():
         capture_pair(
             "10-offline-panel-failed.png", failed_reference,
@@ -493,6 +495,14 @@ def main() -> None:
         "unexpected_captures": sorted(captured - expected),
         "electron_raw_failure_state": failed_reference.is_file(),
     }
+    if report["missing_states"] or report["coverage"]["missing_electron_files"]:
+        raise RuntimeError(
+            "Rust visual capture is incomplete: "
+            + json.dumps({
+                "missing_states": report["missing_states"],
+                "missing_files": report["coverage"]["missing_electron_files"],
+            }, ensure_ascii=False)
+        )
     report_path = args.output_dir / "visual-diff-report.json"
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
