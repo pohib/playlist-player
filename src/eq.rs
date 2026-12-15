@@ -235,7 +235,10 @@ impl EqSettings {
                     for (stage, q) in stages.iter().enumerate() {
                         coefficients[index][stage] = biquad_coefficients(
                             sample_rate,
-                            EqBand { q: *q * band.q, ..*band },
+                            EqBand {
+                                q: *q * band.q,
+                                ..*band
+                            },
                             band.filter_type,
                         );
                     }
@@ -325,8 +328,14 @@ impl EqSettings {
             &[band.q][..]
         };
         for (stage, q) in stages.iter().enumerate() {
-            coefficients[stage] =
-                biquad_coefficients(sample_rate, EqBand { q: *q * band.q, ..band }, response_type);
+            coefficients[stage] = biquad_coefficients(
+                sample_rate,
+                EqBand {
+                    q: *q * band.q,
+                    ..band
+                },
+                response_type,
+            );
         }
         let gain_db = if !solo
             && matches!(
@@ -452,7 +461,10 @@ impl EqSettings {
                     for (stage, q) in stages.iter().enumerate() {
                         coefficients[index][stage] = biquad_coefficients(
                             sample_rate,
-                            EqBand { q: *q * band.q, ..*band },
+                            EqBand {
+                                q: *q * band.q,
+                                ..*band
+                            },
                             band.filter_type,
                         );
                     }
@@ -559,7 +571,10 @@ impl EqSettings {
                     for (stage, q) in stages.iter().enumerate() {
                         coefficients[index][stage] = biquad_coefficients(
                             sample_rate,
-                            EqBand { q: *q * band.q, ..*band },
+                            EqBand {
+                                q: *q * band.q,
+                                ..*band
+                            },
                             band.filter_type,
                         );
                     }
@@ -1139,7 +1154,10 @@ where
                     for (stage, q) in butterworth_stage_q(band.slope).iter().enumerate() {
                         self.coefficients[index][stage] = biquad_coefficients(
                             sample_rate,
-                            EqBand { q: *q * band.q, ..band },
+                            EqBand {
+                                q: *q * band.q,
+                                ..band
+                            },
                             band.filter_type,
                         );
                     }
@@ -1330,8 +1348,7 @@ mod tests {
     fn cut_filter_q_changes_resonance_response_without_changing_slope() {
         let mut settings = EqSettings::default();
         settings.bands[0] =
-            EqBand::with_options(1_000.0, 0.0, 1.0, EqFilterType::LowPass, false)
-                .with_slope(24);
+            EqBand::with_options(1_000.0, 0.0, 1.0, EqFilterType::LowPass, false).with_slope(24);
         let neutral_q = settings.band_response_path(0, 18.0);
         settings.bands[0].q = 2.0;
         let boosted_q = settings.band_response_path(0, 18.0);
