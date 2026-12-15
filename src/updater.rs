@@ -28,6 +28,7 @@ pub struct UpdateInfo {
     pub current_commit: String,
     pub latest_commit: String,
     pub release_url: String,
+    pub release_notes: String,
     pub installer_url: String,
     pub installer_sha256: String,
 }
@@ -48,7 +49,7 @@ fn parse_tag_commit(document: &Value) -> Result<String> {
     Ok(sha.to_ascii_lowercase())
 }
 
-fn parse_release(document: &Value) -> Result<(String, String, String)> {
+fn parse_release(document: &Value) -> Result<(String, String, String, String)> {
     let release_url = document
         .get("html_url")
         .and_then(Value::as_str)
@@ -77,7 +78,9 @@ fn parse_release(document: &Value) -> Result<(String, String, String)> {
         .context(
             "The latest native release does not contain a SHA-256 verified Windows installer",
         )?;
-    Ok((release_url, installer_url.0, installer_url.1))
+    let release_notes = document.get("body").and_then(Value::as_str).unwrap_or_default()
+        .trim().chars().take(2400).collect::<String>();
+    Ok((release_url, release_notes, installer_url.0, installer_url.1))
 }
 
 /// Download the installer to a unique temporary file and verify GitHub's
@@ -209,7 +212,7 @@ pub fn check_for_updates() -> Result<UpdateStatus> {
         .context("could not read the native release metadata")?
         .json()
         .context("native release metadata was invalid")?;
-    let (release_url, installer_url, installer_sha256) = parse_release(&release)?;
+    let (release_url, release_notes, installer_url, installer_sha256) = parse_release(&release)?;
     if release_url.is_empty() || installer_url.is_empty() {
         bail!("native release is missing a verified installer asset");
     }
@@ -218,6 +221,7 @@ pub fn check_for_updates() -> Result<UpdateStatus> {
         current_commit,
         latest_commit,
         release_url,
+        release_notes,
         installer_url,
         installer_sha256,
     }))
@@ -248,7 +252,7 @@ mod tests {
                 "digest": "sha256:4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7"
             }]
         });
-        let (page, installer, digest) = parse_release(&release).unwrap();
+        let (page, _notes, installer, digest) = parse_release(&release).unwrap();
         assert!(page.ends_with("pc-rust-latest"));
         assert!(installer.ends_with("Playlist%20Player%20PC%20Rust%20Setup.exe"));
         assert_eq!(
