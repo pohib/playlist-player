@@ -1217,13 +1217,9 @@ fn eq_settings_to_preferences(settings: EqSettings) -> serde_json::Value {
 }
 
 fn eq_settings_to_external_json(settings: EqSettings) -> serde_json::Value {
-    let mut bands = settings
-        .bands
-        .iter()
-        .filter(|band| band.active)
-        .copied()
-        .collect::<Vec<_>>();
-    bands.sort_by(|left, right| left.frequency_hz.total_cmp(&right.frequency_hz));
+    // Electron's interchange format stores the complete fixed-size band arrays,
+    // including slots that are currently inactive in the native editor.
+    let bands = settings.bands.to_vec();
     json!({
         "format": "playlist-player-eq",
         "version": 1,
@@ -1310,10 +1306,6 @@ fn eq_settings_from_external_json(value: &serde_json::Value) -> anyhow::Result<E
             "Частоты EQ должны строго возрастать и находиться в диапазоне 20–20000 Гц"
         );
         ensure!(
-            (-18.0..=18.0).contains(&gain),
-            "Gain EQ должен быть в диапазоне -18…18 dB"
-        );
-        ensure!(
             (0.1..=18.0).contains(&q),
             "Q EQ должен быть в диапазоне 0.1…18"
         );
@@ -1329,17 +1321,20 @@ fn eq_settings_from_external_json(value: &serde_json::Value) -> anyhow::Result<E
             "highpass" => EqFilterType::HighPass,
             _ => bail!("Неизвестный тип фильтра EQ"),
         };
-        settings.bands[index] = EqBand::with_options(frequency, gain, q, filter_type, bypass)
-            .with_slope(slope)
-            .with_active(true);
+        settings.bands[index] = EqBand::with_options(
+            frequency,
+            gain.clamp(-18.0, 18.0),
+            q,
+            filter_type,
+            bypass,
+        )
+        .with_slope(slope)
+        .with_active(true);
         previous_frequency = frequency;
     }
     settings.enabled = value["enabled"].as_bool().unwrap_or(true);
     settings.output_gain_db = number(std::slice::from_ref(&value["outputGain"]), 0, "outputGain")?;
-    ensure!(
-        (-18.0..=18.0).contains(&settings.output_gain_db),
-        "Output gain должен быть в диапазоне -18…18 dB"
-    );
+    settings.output_gain_db = settings.output_gain_db.clamp(-18.0, 18.0);
     settings.solo_band = None;
     Ok(settings)
 }
