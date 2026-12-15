@@ -1878,7 +1878,9 @@ fn run_app() -> anyhow::Result<()> {
         ));
         let capture_for_start = Rc::clone(&capture);
         let weak = window.as_weak();
-        let diagnostics_dir = data_dir.join("diagnostics");
+        let diagnostics_dir = std::env::var_os("PLAYLIST_PLAYER_DIAGNOSTICS_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| data_dir.join("diagnostics"));
         window.on_start_performance_diagnostic(move || {
             if capture_for_start.borrow().is_some() {
                 if let Some(window) = weak.upgrade() {
@@ -1971,6 +1973,9 @@ fn run_app() -> anyhow::Result<()> {
                 }
             });
         });
+        if std::env::var_os("PLAYLIST_PLAYER_AUTODIAG").is_some() {
+            window.invoke_start_performance_diagnostic();
+        }
     }
     if credential_store::load_spotify_tokens()?.is_some() {
         window.set_spotify_account_status("Аккаунт Spotify подключён".into());
