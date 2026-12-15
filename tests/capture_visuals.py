@@ -279,7 +279,7 @@ def main() -> None:
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
     if args.electron_dir:
-        main_reference = args.electron_dir / "06-home-default.png"
+        main_reference = args.electron_dir / "06-library-home-default.png"
         settings_reference = args.electron_dir / "08-settings-default.png"
     else:
         main_reference = args.baseline_dir / "electron-version.png"
@@ -290,9 +290,9 @@ def main() -> None:
     fixtures = extract_visual_fixtures(main_reference, args.output_dir)
 
     references = {
-        "playlist": args.electron_dir / "03-mini-default.png" if args.electron_dir else None,
-        "full": args.electron_dir / "04-full-default.png" if args.electron_dir else None,
-        "eq": args.electron_dir / "05-eq-default.png" if args.electron_dir else None,
+        "playlist": args.electron_dir / "03-mini-player-default.png" if args.electron_dir else None,
+        "full": args.electron_dir / "04-full-player-default.png" if args.electron_dir else None,
+        "eq": args.electron_dir / "05-equalizer-default.png" if args.electron_dir else None,
     }
     captures = [
         ("main", main_reference, [], 8091, {
