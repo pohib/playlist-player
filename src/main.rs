@@ -797,7 +797,7 @@ fn open_external_url(value: &str) -> anyhow::Result<()> {
     if url.scheme() != "https"
         || !matches!(
             url.host_str(),
-            Some("vk.com" | "music.yandex.ru" | "open.spotify.com")
+            Some("vk.com" | "music.yandex.ru" | "open.spotify.com" | "ya.ru" | "passport.yandex.ru" | "oauth.yandex.ru")
         )
     {
         anyhow::bail!("Недопустимый адрес внешнего источника");
@@ -6922,6 +6922,21 @@ fn run_app() -> anyhow::Result<()> {
                         format!("Не удалось запустить пакетный импорт: {error}").into(),
                     );
                 }
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_yandex_open_auth_url(move || {
+            let Some(window) = weak.upgrade() else { return };
+            let url = window.get_yandex_auth_url().to_string();
+            if url.is_empty() {
+                window.set_yandex_account_status("Ссылка авторизации отсутствует".into());
+                return;
+            }
+            match open_external_url(&url) {
+                Ok(()) => window.set_yandex_account_status("Открыта страница подтверждения Яндекс ID".into()),
+                Err(error) => window.set_yandex_account_status(format!("Не удалось открыть страницу подтверждения: {error:#}").into()),
             }
         });
     }
