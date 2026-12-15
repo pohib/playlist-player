@@ -66,11 +66,24 @@ jobs:
           if (JSON.stringify(manifest.themes) !== JSON.stringify(expectedThemes)) {
             throw new Error('Screenshot theme matrix is incomplete');
           }
-          if (manifest.states.length < 10) throw new Error('Expected at least 10 primary UI states');
+          const requiredStates = [
+            '01-empty', '02-playlist', '03-mini-player', '04-full-player',
+            '05-equalizer', '06-library-home', '07-add-menu', '08-settings',
+            '09-playlist-edit', '10-offline-panel', '11-track-context-menu'
+          ];
+          const missingStates = requiredStates.filter((state) => !manifest.states.includes(state));
+          if (missingStates.length) throw new Error('Missing Electron UI states: ' + missingStates.join(', '));
+          const requiredAppearanceStates = ['08-settings', '12-queue'];
+          const missingAppearanceStates = requiredAppearanceStates.filter((state) => !manifest.appearanceStates.includes(state));
+          if (missingAppearanceStates.length) throw new Error('Missing appearance matrices: ' + missingAppearanceStates.join(', '));
           if (manifest.files.length !== manifest.states.length * manifest.themes.length) {
             throw new Error('Screenshot matrix has missing or duplicate captures');
           }
-          for (const file of manifest.files) {
+          if (manifest.appearanceFiles.length !== manifest.appearanceStates.length * manifest.appearances.length * manifest.themes.length) {
+            throw new Error('Appearance matrix has missing or duplicate captures');
+          }
+          const allScreenshots = [...manifest.files, ...manifest.appearanceFiles, '10-offline-panel-failed.png'];
+          for (const file of allScreenshots) {
             if (!fs.existsSync(dir + '/' + file) || fs.statSync(dir + '/' + file).size < 10_000) {
               throw new Error('Missing or suspiciously small screenshot: ' + file);
             }
