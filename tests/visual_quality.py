@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Focused visual/performance contract checks; deliberately excludes product behavior tests."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SLINT = (ROOT / "ui" / "main.slint").read_text(encoding="utf-8")
+MAIN = (ROOT / "src" / "main.rs").read_text(encoding="utf-8")
+SPECTRUM = (ROOT / "src" / "spectrum.rs").read_text(encoding="utf-8")
+CAPTURE = (ROOT / "tests" / "capture_visuals.py").read_text(encoding="utf-8")
+WORKFLOW = (ROOT / ".github" / "workflows" / "build-rust-windows.yml").read_text(encoding="utf-8")
+
+checks = {
+    "glass surfaces use increased translucency": " : #21182dc0;" in SLINT and "#fffaf5c8" in SLINT,
+    "glass borders are softer": "appearance_choice == 0 ? #ffffff1b" in SLINT,
+    "native controls use Segoe UI typography": 'font-family: "Segoe UI";' in SLINT,
+    "buttons use softer rounded geometry": "border-radius: 13px;" in SLINT,
+    "playlist rows use translucent surfaces": "root.theme_accent_soft : #ffffff0a" in SLINT,
+    "track-list spectrum has animated interpolation": "animate height { duration: 80ms;" in SLINT,
+    "mini-player spectrum has animated interpolation": "animate height { duration: 76ms;" in SLINT,
+    "full-player spectrum has animated interpolation": "animate height { duration: 72ms;" in SLINT,
+    "spectrum UI refresh is 60 Hz": "Duration::from_millis(16)," in MAIN[MAIN.index("let spectrum_timer"):],
+    "FFT worker refresh is 60 Hz": "thread::sleep(Duration::from_millis(16));" in SPECTRUM,
+    "spectrum smoothing is normalized for 16 ms frames": "let frame_scale = 1.0_f32;" in SPECTRUM,
+    "CI captures current Electron reference screenshots": '"06-home-default.png"' in CAPTURE and '"08-settings-default.png"' in CAPTURE,
+    "CI capture uses isolated deterministic fixtures": '"PLAYLIST_PLAYER_VISUAL_CAPTURE": "1"' in CAPTURE,
+    "automatic performance diagnostics are supported": 'PLAYLIST_PLAYER_AUTODIAG' in MAIN and 'PLAYLIST_PLAYER_DIAGNOSTICS_DIR' in MAIN,
+    "release packaging and publication are explicitly disabled": "release-build-and-publish-disabled:\n    if: false" in WORKFLOW,
+    "visual job builds only the debug UI executable": "cargo build --target x86_64-pc-windows-msvc" in WORKFLOW,
+}
+failures = [name for name, passed in checks.items() if not passed]
+report = {"status": "failed" if failures else "passed", "checks": checks, "failures": failures}
+print(json.dumps(report, indent=2))
+if failures:
+    raise SystemExit(1)
