@@ -356,6 +356,7 @@ export component AppWindow inherits Window {
     callback yandex_import_selected();
     callback yandex_clear_selection();
     callback yandex_copy_auth_code();
+    callback yandex_open_auth_url();
     callback yandex_disconnect();
     callback spotify_connect(string);
     callback spotify_import_likes();
@@ -1785,9 +1786,17 @@ VerticalLayout {
                                     quiet: true; clicked => { root.yandex_copy_auth_code(); }
                                 }
                             }
-                            if root.yandex_auth_url != "" : Text {
-                                text: "Откройте " + root.yandex_auth_url + " и введите код выше.";
-                                color: root.theme_muted; font-size: 10px; wrap: word-wrap;
+                            if root.yandex_auth_url != "" : HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: "Откройте " + root.yandex_auth_url + " и введите код выше.";
+                                    color: root.theme_muted; font-size: 10px; wrap: word-wrap;
+                                    horizontal-stretch: 1;
+                                }
+                                GlassButton {
+                                    accent: root.theme_accent; label: "Открыть";
+                                    quiet: true; clicked => { root.yandex_open_auth_url(); }
+                                }
                             }
                             HorizontalLayout {
                                 spacing: 8px;
