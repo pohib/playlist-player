@@ -142,7 +142,7 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("Fixed tile geometry", card)
         self.assertRegex(
             card,
-            r"background:\\s*@linear-gradient\\(145deg,\\s*#ffffff[0-9a-f]{2},\\s*#ffffff[0-9a-f]{2}\\)",
+            r"background:\s*@linear-gradient\(145deg,\s*#ffffff[0-9a-f]{2},\s*#ffffff[0-9a-f]{2}\)",
         )
         self.assertIn("max-width: 1336px", SLINT)
         self.assertIn("padding-left: 28px", SLINT)
