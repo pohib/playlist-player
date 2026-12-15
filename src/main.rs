@@ -1662,7 +1662,11 @@ fn run_app() -> anyhow::Result<()> {
         .init();
 
     let visual_capture_mode = std::env::var_os("PLAYLIST_PLAYER_VISUAL_CAPTURE").is_some();
-    let settings_capture = std::env::args().any(|argument| argument == "--settings");
+    let capture_arguments = std::env::args().collect::<Vec<_>>();
+    let settings_capture = capture_arguments.iter().any(|argument| argument == "--settings");
+    let playlist_capture = capture_arguments.iter().any(|argument| argument == "--playlist");
+    let full_player_capture = capture_arguments.iter().any(|argument| argument == "--full-player");
+    let eq_capture = capture_arguments.iter().any(|argument| argument == "--eq");
     let data_dir = storage::data_directory()?;
     std::fs::create_dir_all(&data_dir)?;
     let loaded = if visual_capture_mode {
@@ -3604,6 +3608,9 @@ fn run_app() -> anyhow::Result<()> {
     );
     refresh_window(&window, &library.borrow(), None);
     if visual_capture_mode {
+        if playlist_capture {
+            refresh_window(&window, &library.borrow(), Some("visual-playlist"));
+        }
         window.set_spectrum_list(true);
         window.set_spectrum_mini(true);
         window.set_selected_track_id("visual-track-4".into());
@@ -3629,6 +3636,12 @@ fn run_app() -> anyhow::Result<()> {
         window.set_spectrum_post_peak_dbfs(ModelRc::new(VecModel::from(peaks)));
         if settings_capture {
             window.set_settings_open(true);
+        }
+        if full_player_capture {
+            window.set_full_player_open(true);
+        }
+        if eq_capture {
+            window.set_eq_open(true);
         }
     }
 
