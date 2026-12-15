@@ -2300,14 +2300,20 @@ VerticalLayout {
                                     width: 48%;
                                     height: max(2px, 78px * clamp((root.spectrum_pre_dbfs.length > bar ? root.spectrum_pre_dbfs[bar] : -192.0) / root.spectrum_full_range_db + 1.0, 0.0, 1.0));
                                     y: parent.height - self.height;
+                                    animate height { duration: 72ms; easing: ease-out; }
+                                    animate y { duration: 72ms; easing: ease-out; }
                                     background: root.theme_accent;
-                                    border-radius: 2px;
+                                    border-radius: 3px;
+                                    animate height { duration: 72ms; easing: ease-out; }
+                                    animate y { duration: 72ms; easing: ease-out; }
                                 }
                                 if root.spectrum_compare : Rectangle {
                                     x: parent.width / 2;
                                     width: 48%;
                                     height: max(2px, 78px * clamp((root.spectrum_post_dbfs.length > bar ? root.spectrum_post_dbfs[bar] : -192.0) / root.spectrum_full_range_db + 1.0, 0.0, 1.0));
                                     y: parent.height - self.height;
+                                    animate height { duration: 72ms; easing: ease-out; }
+                                    animate y { duration: 72ms; easing: ease-out; }
                                     background: #f0c779;
                                     border-radius: 2px;
                                 }
@@ -2317,7 +2323,9 @@ VerticalLayout {
                                     width: 100%;
                                     height: max(2px, 78px * clamp(((root.spectrum_pre_eq ? (root.spectrum_pre_dbfs.length > bar ? root.spectrum_pre_dbfs[bar] : -192.0) : (root.spectrum_post_dbfs.length > bar ? root.spectrum_post_dbfs[bar] : -192.0)) / root.spectrum_full_range_db) + 1.0, 0.0, 1.0));
                                     background: root.theme_accent;
-                                    border-radius: 2px;
+                                    border-radius: 3px;
+                                    animate height { duration: 72ms; easing: ease-out; }
+                                    animate y { duration: 72ms; easing: ease-out; }
                                 }
                                 if root.spectrum_compare : Rectangle {
                                     x: 0px;
