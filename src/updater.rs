@@ -22,6 +22,7 @@ const RELEASE_API: &str =
 const TAG_API: &str =
     "https://api.github.com/repos/pohib/playlist-player/git/ref/tags/pc-rust-latest";
 const INSTALLER_ASSET: &str = "Playlist Player PC Rust Setup.exe";
+const PORTABLE_ASSET: &str = "Playlist Player PC Rust.exe";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UpdateInfo {
@@ -29,6 +30,7 @@ pub struct UpdateInfo {
     pub latest_commit: String,
     pub release_url: String,
     pub release_notes: String,
+    pub portable: bool,
     pub installer_url: String,
     pub installer_sha256: String,
 }
@@ -49,7 +51,8 @@ fn parse_tag_commit(document: &Value) -> Result<String> {
     Ok(sha.to_ascii_lowercase())
 }
 
-fn parse_release(document: &Value) -> Result<(String, String, String, String)> {
+fn parse_release(document: &Value, portable: bool) -> Result<(String, String, String, String)> {
+    let expected_asset = if portable { PORTABLE_ASSET } else { INSTALLER_ASSET };
     let release_url = document
         .get("html_url")
         .and_then(Value::as_str)
@@ -65,7 +68,7 @@ fn parse_release(document: &Value) -> Result<(String, String, String, String)> {
                 let url = asset.get("browser_download_url").and_then(Value::as_str)?;
                 let digest = asset.get("digest").and_then(Value::as_str)?;
                 let expected_asset_url_name = INSTALLER_ASSET.replace(' ', "%20");
-                (name == INSTALLER_ASSET
+                (name == expected_asset
                     && url
                         .starts_with("https://github.com/pohib/playlist-player/releases/download/")
                     && url.rsplit('/').next() == Some(expected_asset_url_name.as_str())
@@ -226,7 +229,9 @@ pub fn check_for_updates() -> Result<UpdateStatus> {
         .context("could not read the native release metadata")?
         .json()
         .context("native release metadata was invalid")?;
-    let (release_url, release_notes, installer_url, installer_sha256) = parse_release(&release)?;
+    let portable = std::env::var_os("PORTABLE_EXECUTABLE_FILE").is_some()
+        || std::env::current_exe().ok().and_then(|path| path.parent().map(|parent| !parent.join("unins000.exe").exists())).unwrap_or(true);
+    let (release_url, release_notes, installer_url, installer_sha256) = parse_release(&release, portable)?;
     if release_url.is_empty() || installer_url.is_empty() {
         bail!("native release is missing a verified installer asset");
     }
@@ -236,6 +241,7 @@ pub fn check_for_updates() -> Result<UpdateStatus> {
         latest_commit,
         release_url,
         release_notes,
+        portable,
         installer_url,
         installer_sha256,
     }))
@@ -266,7 +272,7 @@ mod tests {
                 "digest": "sha256:4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7"
             }]
         });
-        let (page, _notes, installer, digest) = parse_release(&release).unwrap();
+        let (page, _notes, installer, digest) = parse_release(&release, false).unwrap();
         assert!(page.ends_with("pc-rust-latest"));
         assert!(installer.ends_with("Playlist%20Player%20PC%20Rust%20Setup.exe"));
         assert_eq!(
