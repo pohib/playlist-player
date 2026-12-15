@@ -3760,6 +3760,15 @@ fn run_app() -> anyhow::Result<()> {
             window.set_context_menu_track_id("visual-track-2".into());
             window.set_track_context_menu_open(true);
         }
+        if queue_capture {
+            let queue = build_playback_queue(
+                &library.borrow(),
+                "visual-playlist",
+                Some("visual-track-4"),
+            );
+            *playback_queue.borrow_mut() = queue;
+            refresh_queue_view(&window, &library.borrow(), &playback_queue.borrow());
+        }
     }
 
     {
