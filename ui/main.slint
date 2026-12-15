@@ -306,6 +306,8 @@ export component AppWindow inherits Window {
     in-out property <bool> selected_track_is_offline: false;
     in-out property <bool> selected_track_download_in_progress: false;
     in-out property <bool> track_selection_mode: false;
+    in-out property <bool> track_context_menu_open: false;
+    in-out property <string> context_menu_track_id: "";
     in-out property <int> selected_track_count: 0;
     in-out property <bool> track_transfer_open: false;
     in-out property <bool> track_transfer_move: false;
@@ -1150,6 +1152,25 @@ VerticalLayout {
                                         if !root.track_selection_mode : IconButton { icon_image: @image-url("icons/down.svg"); quiet: true; clicked => { root.move_track(track.id, 1); } }
                                         if !root.track_selection_mode : IconButton { icon_image: @image-url("icons/heart.svg"); quiet: true; clicked => { root.toggle_favorite(track.id); } }
                                         if !root.track_selection_mode : IconButton { icon_image: @image-url("icons/trash.svg"); quiet: true; clicked => { root.delete_track(track.id); } }
+                                        if !root.track_selection_mode : Rectangle {
+                                            width: 30px; height: 30px;
+                                            background: root.theme_surface;
+                                            border-width: 1px; border-color: root.theme_border;
+                                            border-radius: 9px;
+                                            Text {
+                                                text: "···"; color: root.theme_muted;
+                                                font-size: 16px; font-weight: 800;
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                            }
+                                            TouchArea {
+                                                width: 100%; height: 100%;
+                                                clicked => {
+                                                    root.context_menu_track_id = track.id;
+                                                    root.track_context_menu_open = true;
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1235,6 +1256,58 @@ VerticalLayout {
                 HorizontalLayout {
                     LineEdit { text <=> root.new_playlist_title; placeholder-text: "Новый плейлист"; font-size: 12px; }
                     GlassButton { accent: root.theme_accent; label: "Создать"; clicked => { root.create_playlist(root.new_playlist_title); root.add_menu_open = false; } }
+                }
+            }
+        }
+
+        if track_context_menu_open : Rectangle {
+            x: root.width - 304px; y: 118px; width: 276px; height: 286px;
+            background: @linear-gradient(155deg, #21192ee8, #151321e8);
+            border-width: 1px; border-color: #ffffff20; border-radius: 18px;
+            VerticalLayout {
+                padding: 14px; spacing: 8px;
+                Text {
+                    text: "Действия с треком";
+                    color: root.theme_text; font-size: 13px; font-weight: 750;
+                }
+                GlassButton {
+                    accent: root.theme_accent; label: "Воспроизвести";
+                    clicked => {
+                        root.select_track(root.context_menu_track_id);
+                        root.track_context_menu_open = false;
+                    }
+                }
+                GlassButton {
+                    accent: root.theme_accent; label: "Добавить в избранное"; quiet: true;
+                    clicked => {
+                        root.toggle_favorite(root.context_menu_track_id);
+                        root.track_context_menu_open = false;
+                    }
+                }
+                GlassButton {
+                    accent: root.theme_accent; label: "Переместить выше"; quiet: true;
+                    clicked => {
+                        root.move_track(root.context_menu_track_id, -1);
+                        root.track_context_menu_open = false;
+                    }
+                }
+                GlassButton {
+                    accent: root.theme_accent; label: "Переместить ниже"; quiet: true;
+                    clicked => {
+                        root.move_track(root.context_menu_track_id, 1);
+                        root.track_context_menu_open = false;
+                    }
+                }
+                GlassButton {
+                    accent: root.theme_accent; label: "Удалить трек"; danger: true; quiet: true;
+                    clicked => {
+                        root.delete_track(root.context_menu_track_id);
+                        root.track_context_menu_open = false;
+                    }
+                }
+                GlassButton {
+                    accent: root.theme_accent; label: "Закрыть"; quiet: true;
+                    clicked => { root.track_context_menu_open = false; }
                 }
             }
         }
