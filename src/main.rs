@@ -1663,9 +1663,15 @@ fn run_app() -> anyhow::Result<()> {
 
     let visual_capture_mode = std::env::var_os("PLAYLIST_PLAYER_VISUAL_CAPTURE").is_some();
     let capture_arguments = std::env::args().collect::<Vec<_>>();
-    let settings_capture = capture_arguments.iter().any(|argument| argument == "--settings");
-    let playlist_capture = capture_arguments.iter().any(|argument| argument == "--playlist");
-    let full_player_capture = capture_arguments.iter().any(|argument| argument == "--full-player");
+    let settings_capture = capture_arguments
+        .iter()
+        .any(|argument| argument == "--settings");
+    let playlist_capture = capture_arguments
+        .iter()
+        .any(|argument| argument == "--playlist");
+    let full_player_capture = capture_arguments
+        .iter()
+        .any(|argument| argument == "--full-player");
     let eq_capture = capture_arguments.iter().any(|argument| argument == "--eq");
     let data_dir = storage::data_directory()?;
     std::fs::create_dir_all(&data_dir)?;
@@ -3631,7 +3637,10 @@ fn run_app() -> anyhow::Result<()> {
         let spectrum = (0..96)
             .map(|index| -72.0 + ((index as f32 * 0.31).sin().abs() * 48.0))
             .collect::<Vec<_>>();
-        let peaks = spectrum.iter().map(|value| (value + 5.0).min(0.0)).collect::<Vec<_>>();
+        let peaks = spectrum
+            .iter()
+            .map(|value| (value + 5.0).min(0.0))
+            .collect::<Vec<_>>();
         window.set_spectrum_pre_dbfs(ModelRc::new(VecModel::from(spectrum.clone())));
         window.set_spectrum_post_dbfs(ModelRc::new(VecModel::from(spectrum)));
         window.set_spectrum_pre_peak_dbfs(ModelRc::new(VecModel::from(peaks.clone())));
