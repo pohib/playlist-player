@@ -123,7 +123,11 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("flex-wrap: wrap", block)
         # Regression guard: the wrapping container must receive a real content
         # width instead of collapsing to the intrinsic width of one playlist tile.
-        self.assertIn("width: 1280px", block)
+        # The native grid must use the live viewport width. A fixed
+        # 1280px canvas collapses or clips cards at smaller window sizes.
+        self.assertIn("width: 100%;", block)
+        self.assertNotIn("width: 1280px", block)
+        self.assertIn("max-width: 1336px", SLINT)
         card_start = SLINT.index("for playlist[i] in playlists")
         card_end = SLINT.index("if selected_playlist_id !=", card_start)
         card = SLINT[card_start:card_end]
