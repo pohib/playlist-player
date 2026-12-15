@@ -40,6 +40,12 @@ jobs:
         with:
           ref: rust-pc-port
 
+      - name: Checkout Electron source for visual contract audit
+        uses: actions/checkout@v4
+        with:
+          ref: pc-port
+          path: electron-reference
+
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
