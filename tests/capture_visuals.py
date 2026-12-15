@@ -487,9 +487,9 @@ def main() -> None:
     report["native_only_files"] = [manager_path.name]
 
     captured = set(report["captured_files"])
-    expected = expected_files | expected_appearance_files
+    expected = expected_files | expected_appearance_files | {"10-offline-panel-failed.png"}
     report["coverage"] = {
-        "expected_electron_matrix_files": len(expected),
+        "expected_electron_screenshot_files": len(expected),
         "captured_matching_files": len(captured & expected),
         "missing_electron_files": sorted(expected - captured),
         "unexpected_captures": sorted(captured - expected),
