@@ -1688,6 +1688,9 @@ fn run_app() -> anyhow::Result<()> {
     let edit_capture = capture_arguments
         .iter()
         .any(|argument| argument == "--edit");
+    let track_context_menu_capture = capture_arguments
+        .iter()
+        .any(|argument| argument == "--track-context-menu");
     let empty_capture = capture_arguments
         .iter()
         .any(|argument| argument == "--empty");
@@ -3661,7 +3664,7 @@ fn run_app() -> anyhow::Result<()> {
     refresh_window(&window, &library.borrow(), None);
     if visual_capture_mode {
         if playlist_capture || mini_player_capture || offline_failed_capture
-            || offline_complete_capture || edit_capture
+            || offline_complete_capture || edit_capture || track_context_menu_capture
         {
             refresh_window(&window, &library.borrow(), Some("visual-playlist"));
         }
@@ -3752,6 +3755,10 @@ fn run_app() -> anyhow::Result<()> {
                 },
             ])));
             window.set_playlist_download_progress(1.0);
+        }
+        if track_context_menu_capture {
+            window.set_context_menu_track_id("visual-track-2".into());
+            window.set_track_context_menu_open(true);
         }
     }
 
