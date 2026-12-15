@@ -70,7 +70,9 @@ jobs:
       # packaging, installer creation, EXE upload and GitHub release are disabled below.
       - name: Build native UI for visual capture only
         shell: pwsh
-        run: cargo build --target x86_64-pc-windows-msvc
+        env:
+          SLINT_EMIT_DEBUG_INFO: "1"
+        run: cargo build --target x86_64-pc-windows-msvc --features slint/mcp,slint/renderer-software
 
       - name: Set up Python visual tooling
         uses: actions/setup-python@v5
