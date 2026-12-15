@@ -86,6 +86,14 @@ fn parse_release(document: &Value) -> Result<(String, String, String, String)> {
 /// Download the installer to a unique temporary file and verify GitHub's
 /// release-asset SHA-256 digest before making it executable.
 pub fn download_installer(installer_url: &str, expected_sha256: &str) -> Result<PathBuf> {
+    download_installer_with_progress(installer_url, expected_sha256, |_, _| {})
+}
+
+pub fn download_installer_with_progress(
+    installer_url: &str,
+    expected_sha256: &str,
+    mut progress: impl FnMut(u64, Option<u64>),
+) -> Result<PathBuf> {
     if !installer_url.starts_with("https://github.com/pohib/playlist-player/releases/download/") {
         bail!("installer URL is outside the official repository");
     }
@@ -119,9 +127,8 @@ pub fn download_installer(installer_url: &str, expected_sha256: &str) -> Result<
     {
         bail!("installer download redirected to an untrusted host");
     }
-    if response
-        .content_length()
-        .is_some_and(|length| length > MAX_INSTALLER_BYTES)
+    let expected_bytes = response.content_length();
+    if expected_bytes.is_some_and(|length| length > MAX_INSTALLER_BYTES)
     {
         bail!("installer exceeds the 500 MiB safety limit");
     }
@@ -138,6 +145,7 @@ pub fn download_installer(installer_url: &str, expected_sha256: &str) -> Result<
             .context("could not create temporary installer file")?;
         let mut hasher = Sha256::new();
         let mut total = 0_u64;
+        let mut last_progress = 0_u64;
         let mut buffer = [0_u8; 64 * 1024];
         loop {
             let count = response
@@ -153,6 +161,12 @@ pub fn download_installer(installer_url: &str, expected_sha256: &str) -> Result<
             hasher.update(&buffer[..count]);
             file.write_all(&buffer[..count])
                 .context("could not write installer data")?;
+            if total.saturating_sub(last_progress) >= 512 * 1024
+                || expected_bytes.is_some_and(|expected| total == expected)
+            {
+                progress(total, expected_bytes);
+                last_progress = total;
+            }
         }
         file.sync_all()
             .context("could not flush downloaded installer")?;
