@@ -1704,11 +1704,15 @@ fn run_app() -> anyhow::Result<()> {
         Rc::new(RefCell::new(None::<std::collections::HashSet<String>>));
     let eq_band_clipboard = Rc::new(RefCell::new(None::<EqBand>));
     let sleep_timer = Rc::new(RefCell::new(SleepTimer::default()));
-    let audio_player = match AudioPlayer::new() {
-        Ok(player) => Some(Rc::new(RefCell::new(player))),
-        Err(error) => {
-            tracing::warn!(%error, "audio output unavailable; library remains usable");
-            None
+    let audio_player = if visual_capture_mode {
+        None
+    } else {
+        match AudioPlayer::new() {
+            Ok(player) => Some(Rc::new(RefCell::new(player))),
+            Err(error) => {
+                tracing::warn!(%error, "audio output unavailable; library remains usable");
+                None
+            }
         }
     };
     let window = AppWindow::new()?;
