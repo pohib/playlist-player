@@ -1869,6 +1869,7 @@ fn run_app() -> anyhow::Result<()> {
             }
             let capture_tick = Rc::clone(&capture_for_start);
             let weak_tick = weak.clone();
+            let timer_weak_for_tick = diagnostic_timer_weak.clone();
             let diagnostics_dir = diagnostics_dir.clone();
             diagnostic_timer.start(slint::TimerMode::Repeated, Duration::from_millis(16), move || {
                 let completed = {
@@ -1887,7 +1888,7 @@ fn run_app() -> anyhow::Result<()> {
                     }
                 };
                 let Some((started, _, mut intervals)) = completed else { return };
-                if let Some(timer) = diagnostic_timer_weak.upgrade() {
+                if let Some(timer) = timer_weak_for_tick.upgrade() {
                     timer.stop();
                 }
                 let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
