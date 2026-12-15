@@ -67,7 +67,7 @@ fn parse_release(document: &Value, portable: bool) -> Result<(String, String, St
                 let name = asset.get("name").and_then(Value::as_str)?;
                 let url = asset.get("browser_download_url").and_then(Value::as_str)?;
                 let digest = asset.get("digest").and_then(Value::as_str)?;
-                let expected_asset_url_name = INSTALLER_ASSET.replace(' ', "%20");
+                let expected_asset_url_name = expected_asset.replace(' ', "%20");
                 (name == expected_asset
                     && url
                         .starts_with("https://github.com/pohib/playlist-player/releases/download/")
