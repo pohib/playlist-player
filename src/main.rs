@@ -1673,6 +1673,13 @@ fn run_app() -> anyhow::Result<()> {
         .iter()
         .any(|argument| argument == "--full-player");
     let eq_capture = capture_arguments.iter().any(|argument| argument == "--eq");
+    let add_menu_capture = capture_arguments.iter().any(|argument| argument == "--add-menu");
+    let playlist_manager_capture = capture_arguments.iter().any(|argument| argument == "--playlist-manager");
+    let queue_capture = capture_arguments.iter().any(|argument| argument == "--queue");
+    let edit_capture = capture_arguments.iter().any(|argument| argument == "--edit");
+    let empty_capture = capture_arguments.iter().any(|argument| argument == "--empty");
+    let visual_theme = capture_arguments.iter().find_map(|argument| argument.strip_prefix("--visual-theme=")).and_then(|value| value.parse::<i32>().ok()).filter(|value| (0..=4).contains(value));
+    let visual_appearance = capture_arguments.iter().find_map(|argument| argument.strip_prefix("--visual-appearance=")).and_then(|value| value.parse::<i32>().ok()).filter(|value| (0..=2).contains(value));
     let data_dir = storage::data_directory()?;
     std::fs::create_dir_all(&data_dir)?;
     let loaded = if visual_capture_mode {
@@ -1693,11 +1700,15 @@ fn run_app() -> anyhow::Result<()> {
                 track
             })
             .collect::<Vec<_>>();
-        vec![json!({
-            "id": "visual-playlist",
-            "title": "Тестовый VK",
-            "tracks": tracks
-        })]
+        if empty_capture {
+            Vec::new()
+        } else {
+            vec![json!({
+                "id": "visual-playlist",
+                "title": "Тестовый VK",
+                "tracks": tracks
+            })]
+        }
     } else {
         storage::load_or_import_library(&data_dir)?
     };
@@ -3619,6 +3630,12 @@ fn run_app() -> anyhow::Result<()> {
         if playlist_capture {
             refresh_window(&window, &library.borrow(), Some("visual-playlist"));
         }
+        if let Some(theme) = visual_theme {
+            window.set_theme_choice(theme);
+        }
+        if let Some(appearance) = visual_appearance {
+            window.set_appearance_choice(appearance);
+        }
         window.set_spectrum_list(true);
         window.set_spectrum_mini(true);
         window.set_selected_track_id("visual-track-4".into());
@@ -3653,6 +3670,19 @@ fn run_app() -> anyhow::Result<()> {
         }
         if eq_capture {
             window.set_eq_open(true);
+        }
+        if add_menu_capture {
+            window.set_add_menu_open(true);
+        }
+        if playlist_manager_capture {
+            window.set_playlist_manager_open(true);
+        }
+        if queue_capture {
+            window.set_queue_open(true);
+        }
+        if edit_capture {
+            window.set_track_selection_mode(true);
+            window.set_selected_track_count(2);
         }
     }
 
