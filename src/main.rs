@@ -797,7 +797,14 @@ fn open_external_url(value: &str) -> anyhow::Result<()> {
     if url.scheme() != "https"
         || !matches!(
             url.host_str(),
-            Some("vk.com" | "music.yandex.ru" | "open.spotify.com" | "ya.ru" | "passport.yandex.ru" | "oauth.yandex.ru")
+            Some(
+                "vk.com"
+                    | "music.yandex.ru"
+                    | "open.spotify.com"
+                    | "ya.ru"
+                    | "passport.yandex.ru"
+                    | "oauth.yandex.ru"
+            )
         )
     {
         anyhow::bail!("Недопустимый адрес внешнего источника");
@@ -1510,9 +1517,7 @@ fn process_working_set_bytes() -> Option<u64> {
     };
     let mut counters: PROCESS_MEMORY_COUNTERS = unsafe { std::mem::zeroed() };
     counters.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
-    let result = unsafe {
-        GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, counters.cb)
-    };
+    let result = unsafe { GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, counters.cb) };
     (result != 0).then_some(counters.WorkingSetSize as u64)
 }
 
@@ -6395,7 +6400,9 @@ fn run_app() -> anyhow::Result<()> {
             if *busy.borrow() {
                 return;
             }
-            let ids = playlists.borrow().iter()
+            let ids = playlists
+                .borrow()
+                .iter()
                 .filter(|playlist| selected.borrow().contains(playlist.id.as_str()))
                 .map(|playlist| playlist.id.to_string())
                 .collect::<Vec<_>>();
@@ -6939,8 +6946,11 @@ fn run_app() -> anyhow::Result<()> {
                 return;
             }
             match open_external_url(&url) {
-                Ok(()) => window.set_yandex_account_status("Открыта страница подтверждения Яндекс ID".into()),
-                Err(error) => window.set_yandex_account_status(format!("Не удалось открыть страницу подтверждения: {error:#}").into()),
+                Ok(()) => window
+                    .set_yandex_account_status("Открыта страница подтверждения Яндекс ID".into()),
+                Err(error) => window.set_yandex_account_status(
+                    format!("Не удалось открыть страницу подтверждения: {error:#}").into(),
+                ),
             }
         });
     }
