@@ -24,12 +24,26 @@ checks = {
     "spectrum UI presentation polls at 120 Hz": "Duration::from_millis(8)," in MAIN[MAIN.index("let spectrum_timer"):],
     "FFT worker refresh is 60 Hz": "thread::sleep(Duration::from_millis(16));" in SPECTRUM,
     "spectrum smoothing is normalized for 16 ms frames": "let frame_scale = 1.0_f32;" in SPECTRUM,
-    "CI captures current Electron reference screenshots": '"06-home-default.png"' in CAPTURE and '"08-settings-default.png"' in CAPTURE,
-    "CI compares playlist, full-player and EQ states": all(name in CAPTURE for name in ['"03-mini-default.png"', '"04-full-default.png"', '"05-eq-default.png"', '"--playlist"', '"--full-player"', '"--eq"']),
+    "CI captures current Electron reference screenshots": all(
+        name in CAPTURE for name in (
+            "06-library-home-default.png",
+            "08-settings-default.png",
+        )
+    ),
+    "CI compares playlist, full-player and EQ states": all(
+        name in CAPTURE for name in (
+            "03-mini-player-default.png",
+            "04-full-player-default.png",
+            "05-equalizer-default.png",
+            '"--playlist"',
+            '"--full-player"',
+            '"--eq"',
+        )
+    ),
     "CI capture uses isolated deterministic fixtures": '"PLAYLIST_PLAYER_VISUAL_CAPTURE": "1"' in CAPTURE,
     "automatic 120 Hz performance diagnostics are supported": 'PLAYLIST_PLAYER_AUTODIAG' in MAIN and 'PLAYLIST_PLAYER_DIAGNOSTICS_DIR' in MAIN and '"targetFps": 120' in MAIN,
     "spectrum UI skips duplicate FFT frames": "if frame.sequence == last_sequence" in MAIN,
-    "release packaging and publication are explicitly disabled": "release-build-and-publish-disabled:\n    if: false" in WORKFLOW,
+    "release packaging and publication are explicitly disabled": "release-build-and-publish-disabled:\\n    if: false" in WORKFLOW,
     "visual job builds only the debug UI executable": "cargo build --target x86_64-pc-windows-msvc" in WORKFLOW,
 }
 failures = [name for name, passed in checks.items() if not passed]
