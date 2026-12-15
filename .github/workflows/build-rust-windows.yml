@@ -131,6 +131,7 @@ jobs:
             artifacts/rust-visual/
             performance-summary.md
             electron-reference/artifacts/electron-reference/manifest.json
+            electron-reference/artifacts/electron-reference/*.png
           if-no-files-found: warn
           retention-days: 90
 
