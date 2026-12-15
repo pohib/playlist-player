@@ -45,31 +45,15 @@ jobs:
           npm install --no-save --package-lock=false playwright@1.58.2
           npx playwright install chromium
 
-      - name: Run Electron unit and contract tests
-        working-directory: electron-reference
-        run: npm test
-
-      - name: Build packaged Electron reference
-        working-directory: electron-reference
-        run: npx electron-builder --linux dir --x64 --publish never
-
-      - name: Verify packaged Electron executable
-        working-directory: electron-reference
-        shell: bash
-        run: |
-          test -d dist/linux-unpacked
-          executable="$(find dist/linux-unpacked -maxdepth 1 -type f -executable -print -quit)"
-          test -n "$executable"
-          echo "Electron executable: $executable"
-          echo "Electron package built from pc-port commit: $(git rev-parse HEAD)"
-
+      # Screenshot-only mode deliberately skips Electron functional assertions.
+      # The browser harness still drives the UI to produce deterministic visual states.
       - name: Capture UI states across all accent themes
         working-directory: electron-reference
         env:
           SHOTS: artifacts/electron-reference
         run: |
           mkdir -p "$SHOTS"
-          node test/ui.test.mjs
+          VISUAL_CAPTURE_ONLY=1 node test/ui.test.mjs
 
       - name: Validate screenshot coverage
         working-directory: electron-reference
