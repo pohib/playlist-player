@@ -954,17 +954,9 @@ export component AppWindow inherits Window {
                                 HorizontalLayout {
                                     spacing: 8px;
                                     GlassButton { accent: root.theme_accent; label: "Добавить файлы"; icon_image: @image-url("icons/file-audio.svg"); clicked => { root.import_files_to_playlist(root.selected_playlist_id); } }
-                                    if root.playlist_download_in_progress : GlassButton {
-                                        accent: root.theme_accent; label: "Отменить загрузку"; danger: true; quiet: true;
-                                        clicked => { root.cancel_playlist_download(); }
-                                    }
                                     GlassButton {
                                         accent: root.theme_accent; label: "Дублировать"; icon_image: @image-url("icons/playlist.svg"); quiet: true;
                                         clicked => { root.duplicate_playlist(root.selected_playlist_id); }
-                                    }
-                                    if root.selected_playlist_has_downloads : GlassButton {
-                                        accent: root.theme_accent; label: "Удалить офлайн-копии"; danger: true; quiet: true;
-                                        clicked => { root.remove_playlist_downloads(root.selected_playlist_id); }
                                     }
                                     if root.selected_playlist_syncable : GlassButton {
                                         accent: root.theme_accent; label: "Обновить"; icon_image: @image-url("icons/playlist.svg"); quiet: true;
@@ -979,16 +971,6 @@ export component AppWindow inherits Window {
                                         label: root.selected_playlist_remove_missing ? "Удалять пропавшие: да" : "Удалять пропавшие: нет";
                                         quiet: true;
                                         clicked => { root.toggle_remove_missing_on_sync(root.selected_playlist_id); }
-                                    }
-                                    if !root.playlist_download_in_progress : GlassButton {
-                                        accent: root.theme_accent; label: "Скачать офлайн"; icon_image: @image-url("icons/down.svg"); quiet: true;
-                                        clicked => { root.download_playlist(); }
-                                    }
-                                    if root.failed_downloads.length > 0 && !root.playlist_download_in_progress : GlassButton {
-                                        accent: root.theme_accent;
-                                        label: "Повторить ошибки (" + root.failed_downloads.length + ")";
-                                        quiet: true;
-                                        clicked => { root.download_playlist(); }
                                     }
                                     GlassButton { accent: root.theme_accent; label: "Сохранить"; icon_image: @image-url("icons/check.svg"); quiet: true; clicked => { root.rename_playlist(root.selected_playlist_id, root.rename_playlist_title); } }
                                     GlassButton { accent: root.theme_accent; label: "Удалить"; icon_image: @image-url("icons/trash.svg"); danger: true; clicked => { root.delete_playlist(root.selected_playlist_id); } }
