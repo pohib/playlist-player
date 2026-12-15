@@ -1913,10 +1913,6 @@ fn run_app() -> anyhow::Result<()> {
     }
     {
         let diagnostic_timer = Rc::new(slint::Timer::default());
-        // Keep the timer alive for as long as the window owns this callback.
-        // A weak-only reference lets the local Rc drop at the end of this block,
-        // silently stopping the 20-second diagnostics before it can emit a report.
-        let diagnostic_timer_for_start = Rc::clone(&diagnostic_timer);
         let diagnostic_timer_weak = Rc::downgrade(&diagnostic_timer);
         let capture = Rc::new(RefCell::new(
             None::<(std::time::Instant, std::time::Instant, Vec<f64>)>,
@@ -1927,7 +1923,6 @@ fn run_app() -> anyhow::Result<()> {
             .map(PathBuf::from)
             .unwrap_or_else(|| data_dir.join("diagnostics"));
         window.on_start_performance_diagnostic(move || {
-            let _keep_timer_alive = &diagnostic_timer_for_start;
             if capture_for_start.borrow().is_some() {
                 if let Some(window) = weak.upgrade() {
                     window.set_performance_diagnostic_status("Диагностика уже выполняется…".into());
