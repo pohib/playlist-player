@@ -1756,7 +1756,24 @@ fn run_app() -> anyhow::Result<()> {
             std::thread::Builder::new()
                 .name("native-updater-download".to_owned())
                 .spawn(move || {
-                    let result = updater::download_installer(&url, &sha256);
+                    let progress_window = weak.clone();
+                    let result = updater::download_installer_with_progress(&url, &sha256, move |downloaded, total| {
+                        let weak = progress_window.clone();
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(window) = weak.upgrade() {
+                                let status = if let Some(total) = total.filter(|total| *total > 0) {
+                                    format!("Загрузка установщика: {:.0}% · {:.1} / {:.1} MiB",
+                                        downloaded as f64 * 100.0 / total as f64,
+                                        downloaded as f64 / 1_048_576.0,
+                                        total as f64 / 1_048_576.0)
+                                } else {
+                                    format!("Загрузка установщика: {:.1} MiB",
+                                        downloaded as f64 / 1_048_576.0)
+                                };
+                                window.set_update_status(status.into());
+                            }
+                        });
+                    });
                     let _ = slint::invoke_from_event_loop(move || {
                         let Some(window) = weak.upgrade() else { return };
                         match result {
