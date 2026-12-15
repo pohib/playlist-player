@@ -361,9 +361,11 @@ def main() -> None:
         "06-library-home": [],
         "07-add-menu": ["--add-menu"],
         "08-settings": ["--settings"],
-        "10-offline-panel": ["--offline-complete"],
-        "09-playlist-edit": ["--edit"],
-        "11-track-context-menu": ["--offline-complete", "--track-context-menu"],
+        "10-offline-panel": ["--offline-complete", "--visual-appearance=2"],
+        "09-playlist-edit": ["--edit", "--visual-appearance=2"],
+        "11-track-context-menu": [
+            "--offline-complete", "--track-context-menu", "--visual-appearance=2"
+        ],
     }
     regions_by_state = {
         "01-empty": {"empty_state": (0, 0, 1360, 900)},
@@ -473,7 +475,7 @@ def main() -> None:
     if failed_reference.is_file():
         capture_pair(
             "10-offline-panel-failed.png", failed_reference,
-            ["--offline-failed", "--visual-theme=0"],
+            ["--offline-failed", "--visual-theme=0", "--visual-appearance=2"],
             regions_by_state["10-offline-panel"],
         )
 
