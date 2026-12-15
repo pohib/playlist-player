@@ -70,10 +70,10 @@ component GlassButton inherits Rectangle {
     height: 38px;
     min-width: 64px;
     max-width: 224px;
-    background: danger ? #321b2580 : quiet ? #ffffff0d : root.accent;
+    background: danger ? #321b2566 : quiet ? #ffffff0a : root.accent;
     border-width: 1px;
-    border-color: danger ? #75405288 : quiet ? #ffffff1b : root.accent;
-    border-radius: 13px;
+    border-color: danger ? #75405270 : quiet ? #ffffff14 : root.accent;
+    border-radius: 15px;
     animate background { duration: 150ms; easing: ease-out; }
     animate border-color { duration: 150ms; easing: ease-out; }
     HorizontalLayout {
@@ -86,7 +86,7 @@ component GlassButton inherits Rectangle {
         Text {
             text: root.label;
             color: danger ? #ff9aa9 : quiet ? #e4dce9 : #fff4fa;
-            font-family: "Segoe UI";
+            font-family: "Segoe UI Variable";
             font-size: 12px;
             font-weight: 600;
             letter-spacing: -0.1px;
@@ -108,10 +108,10 @@ component IconButton inherits Rectangle {
     callback clicked();
     width: 36px;
     height: 36px;
-    background: active ? root.accent_soft : quiet ? #ffffff0a : #ffffff10;
+    background: active ? root.accent_soft : quiet ? #ffffff07 : #ffffff0c;
     border-width: 1px;
-    border-color: active ? root.accent : quiet ? #ffffff18 : #ffffff20;
-    border-radius: 13px;
+    border-color: active ? root.accent : quiet ? #ffffff12 : #ffffff18;
+    border-radius: 14px;
     animate background { duration: 140ms; easing: ease-out; }
     animate border-color { duration: 140ms; easing: ease-out; }
     if root.icon_image.width > 0 : Image {
@@ -269,9 +269,9 @@ export component AppWindow inherits Window {
     out property <color> accent_mint_secondary: appearance_choice == 0 ? #3da8f0 : appearance_choice == 1 ? #B52F55 : #D7B85D;
     out property <color> theme_accent_secondary: theme_choice == 0 ? accent_default_secondary : theme_choice == 1 ? accent_pink_secondary : theme_choice == 2 ? accent_violet_secondary : theme_choice == 3 ? accent_blue_secondary : accent_mint_secondary;
     out property <color> theme_accent_soft: appearance_choice == 0 ? (theme_choice == 0 ? #52243d : theme_choice == 1 ? #51243c : theme_choice == 2 ? #33224f : theme_choice == 3 ? #1d3550 : #1b4039) : appearance_choice == 1 ? (theme_choice == 0 ? #5C3828 : theme_choice == 1 ? #263F59 : theme_choice == 2 ? #3E2D5A : theme_choice == 3 ? #3E4927 : #54262F) : (theme_choice == 0 ? #F3D9CE : theme_choice == 1 ? #D7E9E3 : theme_choice == 2 ? #E4DEF1 : theme_choice == 3 ? #F0D9E2 : #EEE2BF);
-    out property <color> theme_surface: appearance_choice == 2 ? (theme_choice == 0 ? #fffaf5c8 : theme_choice == 1 ? #f5fbf7c8 : theme_choice == 2 ? #faf7fdc8 : theme_choice == 3 ? #fff6f8c8 : #fbf8eec8) : appearance_choice == 1 ? (theme_choice == 0 ? #2a2523c8 : theme_choice == 1 ? #242d33c8 : theme_choice == 2 ? #2b2634c8 : theme_choice == 3 ? #2b2e23c8 : #30262ac8) : #21182dc0;
-    out property <color> theme_surface_raised: appearance_choice == 2 ? (theme_choice == 0 ? #fffdf9df : theme_choice == 1 ? #fafffbe0 : theme_choice == 2 ? #fdfaffdf : theme_choice == 3 ? #fff9fbdf : #fdfbf0df) : appearance_choice == 1 ? (theme_choice == 0 ? #3a3330d8 : theme_choice == 1 ? #303b42d8 : theme_choice == 2 ? #3b3444d8 : theme_choice == 3 ? #373c2dd8 : #432f35d8) : #30203ad4;
-    out property <color> theme_border: appearance_choice == 0 ? #ffffff1b : appearance_choice == 1 ? #ffffff20 : #6a566a30;
+    out property <color> theme_surface: appearance_choice == 2 ? (theme_choice == 0 ? #fffaf59e : theme_choice == 1 ? #f5fbf79e : theme_choice == 2 ? #faf7fd9e : theme_choice == 3 ? #fff6f89e : #fbf8ee9e) : appearance_choice == 1 ? (theme_choice == 0 ? #2a25239e : theme_choice == 1 ? #242d339e : theme_choice == 2 ? #2b26349e : theme_choice == 3 ? #2b2e239e : #30262a9e) : #21182d98;
+    out property <color> theme_surface_raised: appearance_choice == 2 ? (theme_choice == 0 ? #fffdf9c2 : theme_choice == 1 ? #fafffbc2 : theme_choice == 2 ? #fdfaffc2 : theme_choice == 3 ? #fff9fbc2 : #fdfbf0c2) : appearance_choice == 1 ? (theme_choice == 0 ? #3a3330b8 : theme_choice == 1 ? #303b42b8 : theme_choice == 2 ? #3b3444b8 : theme_choice == 3 ? #373c2db8 : #432f35b8) : #30203ab8;
+    out property <color> theme_border: appearance_choice == 0 ? #ffffff17 : appearance_choice == 1 ? #ffffff19 : #6a566a28;
     out property <color> theme_text: appearance_choice == 2 ? #302b32 : #fffaff;
     out property <color> theme_muted: appearance_choice == 2 ? #706773 : #aaa4b4;
     in-out property <bool> cover_animation: true;
@@ -602,7 +602,7 @@ export component AppWindow inherits Window {
 
             Rectangle {
                 height: 52px;
-                background: #0c0d1978;
+                background: @linear-gradient(180deg, #11101f9c, #100e1b70);
                 border-width: 0px;
                 HorizontalLayout {
                     padding-left: 18px;
@@ -617,8 +617,8 @@ export component AppWindow inherits Window {
                     Rectangle { horizontal-stretch: 1; background: transparent; }
                     Rectangle {
                         width: 440px; height: 40px;
-                        background: @linear-gradient(135deg, #ffffff16, #ffffff08);
-                        border-width: 1px; border-color: #ffffff24; border-radius: 14px;
+                        background: @linear-gradient(135deg, #ffffff18, #ffffff09);
+                        border-width: 1px; border-color: #ffffff1b; border-radius: 15px;
                         HorizontalLayout {
                             padding-left: 12px; padding-right: 10px; spacing: 8px;
                             Image { source: @image-url("icons/search.svg"); width: 18px; height: 18px; image-fit: contain; vertical-alignment: center; }
@@ -808,10 +808,10 @@ export component AppWindow inherits Window {
                                         // Match Electron's padded glass playlist card while
                                         // keeping all dimensions independent of Flexbox feedback.
                                         height: 275px;
-                                        background: @linear-gradient(145deg, #ffffff0d, #ffffff05);
+                                        background: @linear-gradient(145deg, #ffffff15, #ffffff06);
                                         border-width: 1px;
-                                        border-color: #ffffff12;
-                                        border-radius: 18px;
+                                        border-color: #ffffff1b;
+                                        border-radius: 21px;
                                         VerticalLayout {
                                             padding: 10px;
                                             spacing: 11px;
@@ -822,8 +822,8 @@ export component AppWindow inherits Window {
                                                 height: 205px;
                                                 background: playlist.cover.width == 0 ? @linear-gradient(135deg, root.theme_accent, root.theme_accent_secondary) : root.theme_surface_raised;
                                                 border-width: 1px;
-                                                border-color: #ffffff1f;
-                                                border-radius: 16px;
+                                                border-color: #ffffff26;
+                                                border-radius: 18px;
                                                 clip: true;
                                                 if playlist.cover.width > 0 && playlist.cover2.width > 0 && playlist.cover3.width > 0 && playlist.cover4.width > 0 : VerticalLayout {
                                                     width: 100%; height: 100%; spacing: 0px;
