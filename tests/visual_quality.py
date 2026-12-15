@@ -25,6 +25,7 @@ checks = {
     "FFT worker refresh is 60 Hz": "thread::sleep(Duration::from_millis(16));" in SPECTRUM,
     "spectrum smoothing is normalized for 16 ms frames": "let frame_scale = 1.0_f32;" in SPECTRUM,
     "CI captures current Electron reference screenshots": '"06-home-default.png"' in CAPTURE and '"08-settings-default.png"' in CAPTURE,
+    "CI compares playlist, full-player and EQ states": all(name in CAPTURE for name in ['"03-mini-default.png"', '"04-full-default.png"', '"05-eq-default.png"', '"--playlist"', '"--full-player"', '"--eq"']),
     "CI capture uses isolated deterministic fixtures": '"PLAYLIST_PLAYER_VISUAL_CAPTURE": "1"' in CAPTURE,
     "automatic 120 Hz performance diagnostics are supported": 'PLAYLIST_PLAYER_AUTODIAG' in MAIN and 'PLAYLIST_PLAYER_DIAGNOSTICS_DIR' in MAIN and '"targetFps": 120' in MAIN,
     "spectrum UI skips duplicate FFT frames": "if frame.sequence == last_sequence" in MAIN,
