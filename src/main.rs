@@ -7257,7 +7257,7 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         spectrum_timer.start(
             slint::TimerMode::Repeated,
-            Duration::from_millis(33),
+            Duration::from_millis(16),
             move || {
                 let Some(window) = weak.upgrade() else { return };
                 let frame = analyzer.snapshot();
