@@ -1327,6 +1327,22 @@ mod tests {
     }
 
     #[test]
+    fn cut_filter_q_changes_resonance_response_without_changing_slope() {
+        let mut settings = EqSettings::default();
+        settings.bands[0] =
+            EqBand::with_options(1_000.0, 0.0, 1.0, EqFilterType::LowPass, false)
+                .with_slope(24);
+        let neutral_q = settings.band_response_path(0, 18.0);
+        settings.bands[0].q = 2.0;
+        let boosted_q = settings.band_response_path(0, 18.0);
+        assert_ne!(
+            neutral_q, boosted_q,
+            "cut-filter Q must change the response knee while retaining its selected slope"
+        );
+        assert_eq!(settings.bands[0].slope, 24);
+    }
+
+    #[test]
     fn equalizer_preserves_source_seek_support_and_resets_filter_history() {
         let controller = EqController::default();
         let source = SeekableSamples {
