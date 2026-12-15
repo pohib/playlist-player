@@ -1843,6 +1843,103 @@ fn run_app() -> anyhow::Result<()> {
             window.set_update_status(format!("Проверенный файл обновления: {}", path.display()).into());
         });
     }
+    {
+        let diagnostic_timer = Rc::new(slint::Timer::default());
+        let diagnostic_timer_weak = Rc::downgrade(&diagnostic_timer);
+        let capture = Rc::new(RefCell::new(None::<(
+            std::time::Instant,
+            std::time::Instant,
+            Vec<f64>,
+        )>));
+        let capture_for_start = Rc::clone(&capture);
+        let weak = window.as_weak();
+        let diagnostics_dir = data_dir.join("diagnostics");
+        window.on_start_performance_diagnostic(move || {
+            if capture_for_start.borrow().is_some() {
+                if let Some(window) = weak.upgrade() {
+                    window.set_performance_diagnostic_status("Диагностика уже выполняется…".into());
+                }
+                return;
+            }
+            let now = std::time::Instant::now();
+            *capture_for_start.borrow_mut() = Some((now, now, Vec::with_capacity(1400)));
+            if let Some(window) = weak.upgrade() {
+                window.set_performance_diagnostic_status("Идёт 20-секундный замер интерфейса…".into());
+            }
+            let capture_tick = Rc::clone(&capture_for_start);
+            let weak_tick = weak.clone();
+            let diagnostics_dir = diagnostics_dir.clone();
+            diagnostic_timer.start(slint::TimerMode::Repeated, Duration::from_millis(16), move || {
+                let completed = {
+                    let mut state = capture_tick.borrow_mut();
+                    if let Some((started, last, intervals)) = state.as_mut() {
+                        let now = std::time::Instant::now();
+                        intervals.push(now.duration_since(*last).as_secs_f64() * 1000.0);
+                        *last = now;
+                        if now.duration_since(*started) >= Duration::from_secs(20) {
+                            state.take()
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                };
+                let Some((started, _, mut intervals)) = completed else { return };
+                if let Some(timer) = diagnostic_timer_weak.upgrade() {
+                    timer.stop();
+                }
+                let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+                intervals.sort_by(f64::total_cmp);
+                let percentile = |p: f64| -> f64 {
+                    if intervals.is_empty() { return 0.0; }
+                    let index = ((intervals.len() - 1) as f64 * p).round() as usize;
+                    intervals[index]
+                };
+                let max_frame_ms = intervals.last().copied().unwrap_or_default();
+                let p50 = percentile(0.50);
+                let p95 = percentile(0.95);
+                let long_frames = intervals.iter().filter(|value| **value >= 50.0).count();
+                let settings = EqSettings::default();
+                let eq_started = std::time::Instant::now();
+                for _ in 0..4 {
+                    std::hint::black_box(settings.response_path(24.0));
+                    std::hint::black_box(settings.phase_response_path());
+                }
+                let eq_benchmark_ms = eq_started.elapsed().as_secs_f64() * 1000.0;
+                let report = json!({
+                    "format": "playlist-player-native-performance",
+                    "version": 1,
+                    "elapsedMs": elapsed_ms,
+                    "frameSamples": intervals.len(),
+                    "averageFps": intervals.len() as f64 / (elapsed_ms / 1000.0),
+                    "frameIntervalP50Ms": p50,
+                    "frameIntervalP95Ms": p95,
+                    "frameIntervalMaxMs": max_frame_ms,
+                    "longFramesOver50Ms": long_frames,
+                    "eqResponseAndPhaseFourIterationsMs": eq_benchmark_ms,
+                    "measurement": "Slint event-loop timer intervals; not a GPU presentation timestamp"
+                });
+                let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+                let result = (|| -> anyhow::Result<PathBuf> {
+                    std::fs::create_dir_all(&diagnostics_dir)?;
+                    let path = diagnostics_dir.join(format!("performance-{timestamp}.json"));
+                    std::fs::write(&path, serde_json::to_vec_pretty(&report)?)?;
+                    Ok(path)
+                })();
+                if let Some(window) = weak_tick.upgrade() {
+                    match result {
+                        Ok(path) => window.set_performance_diagnostic_status(
+                            format!("Готово · P95 {:.1} ms · max {:.1} ms · отчёт: {}", p95, max_frame_ms, path.display()).into()
+                        ),
+                        Err(error) => window.set_performance_diagnostic_status(
+                            format!("Замер завершён, но отчёт не сохранён: {error:#}").into()
+                        ),
+                    }
+                }
+            });
+        });
+    }
     if credential_store::load_spotify_tokens()?.is_some() {
         window.set_spotify_account_status("Аккаунт Spotify подключён".into());
     }
