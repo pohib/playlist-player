@@ -207,6 +207,7 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
     window.set_selected_playlist_has_downloads(false);
     window.set_offline_downloaded_count(0);
     window.set_offline_total_count(0);
+    window.set_offline_download_progress(0.0);
     window.set_selected_playlist_has_custom_cover(false);
     window.set_selected_track_has_custom_cover(false);
     window.set_selected_track_downloadable(false);
@@ -327,6 +328,11 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                 .unwrap_or_default();
             window.set_offline_total_count(offline_counts.0);
             window.set_offline_downloaded_count(offline_counts.1);
+            window.set_offline_download_progress(if offline_counts.0 > 0 {
+                offline_counts.1 as f32 / offline_counts.0 as f32
+            } else {
+                0.0
+            });
             window.set_selected_playlist_has_downloads(offline_counts.1 > 0);
             let title = playlist
                 .get("title")
@@ -3724,6 +3730,11 @@ fn run_app() -> anyhow::Result<()> {
         window.set_playback_progress(if has_active_player { 0.42 } else { 0.0 });
         window.set_playback_position_label(if has_active_player { "1:23" } else { "0:00" }.into());
         window.set_playback_duration_label(if has_active_player { "3:24" } else { "0:00" }.into());
+        if offline_failed_capture || offline_complete_capture {
+            // Keep the mini-player populated without showing the track editor
+            // inside the offline-progress reference state.
+            window.set_selected_track_id("".into());
+        }
         let spectrum = (0..96)
             .map(|index| -72.0 + ((index as f32 * 0.31).sin().abs() * 48.0))
             .collect::<Vec<_>>();
