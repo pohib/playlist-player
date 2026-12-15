@@ -1707,6 +1707,8 @@ fn run_app() -> anyhow::Result<()> {
         window.on_check_updates(move || {
             let Some(window) = weak.upgrade() else { return };
             window.set_update_available(false);
+            window.set_update_downloaded(false);
+            window.set_update_install_path("".into());
             window.set_update_download_url("".into());
             window.set_update_release_notes("".into());
             window.set_update_status("Проверяем последнюю сборку…".into());
@@ -1778,38 +1780,9 @@ fn run_app() -> anyhow::Result<()> {
                         let Some(window) = weak.upgrade() else { return };
                         match result {
                             Ok(path) => {
-                                #[cfg(windows)]
-                                match std::process::Command::new(&path).spawn() {
-                                    Ok(mut child) => {
-                                        let cleanup_path = path.clone();
-                                        if let Err(error) = std::thread::Builder::new()
-                                            .name("native-updater-cleanup".to_owned())
-                                            .spawn(move || {
-                                                if let Err(error) = child.wait() {
-                                                    tracing::debug!(%error, "could not wait for native installer before cleanup");
-                                                }
-                                                match std::fs::remove_file(&cleanup_path) {
-                                                    Ok(()) => tracing::debug!(path = %cleanup_path.display(), "removed completed temporary installer"),
-                                                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                                                    Err(error) => tracing::warn!(%error, path = %cleanup_path.display(), "could not remove completed temporary installer"),
-                                                }
-                                            })
-                                        {
-                                            tracing::warn!(%error, "could not start temporary installer cleanup worker");
-                                        }
-                                        window.set_update_status("SHA-256 совпадает. Установщик запущен — подтвердите установку в Windows.".into());
-                                    }
-                                    Err(error) => {
-                                        if let Err(cleanup_error) = std::fs::remove_file(&path) {
-                                            if cleanup_error.kind() != std::io::ErrorKind::NotFound {
-                                                tracing::debug!(%cleanup_error, path = %path.display(), "could not remove installer after launch failure");
-                                            }
-                                        }
-                                        window.set_update_status(format!("Не удалось запустить установщик: {error}").into());
-                                    },
-                                }
-                                #[cfg(not(windows))]
-                                window.set_update_status(format!("Файл проверен и сохранён: {}", path.display()).into());
+                                window.set_update_install_path(path.to_string_lossy().into_owned().into());
+                                window.set_update_downloaded(true);
+                                window.set_update_status("Установщик загружен и SHA-256 проверен. Нажмите «Установить», чтобы продолжить.".into());
                             }
                             Err(error) => {
                                 window.set_update_status(format!("Загрузка или проверка установщика не удалась: {error:#}").into());
@@ -1820,6 +1793,45 @@ fn run_app() -> anyhow::Result<()> {
                 .map_err(|error| {
                     window.set_update_status(format!("Не удалось запустить загрузку: {error}").into());
                 }).ok();
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_install_update(move || {
+            let Some(window) = weak.upgrade() else { return };
+            let path = std::path::PathBuf::from(window.get_update_install_path().as_str());
+            if !path.is_file() {
+                window.set_update_downloaded(false);
+                window.set_update_install_path("".into());
+                window.set_update_status("Проверенный установщик не найден. Повторите загрузку.".into());
+                return;
+            }
+            #[cfg(windows)]
+            match std::process::Command::new(&path).spawn() {
+                Ok(mut child) => {
+                    window.set_update_downloaded(false);
+                    window.set_update_status("Установщик запущен. Подтвердите установку в Windows.".into());
+                    let cleanup_path = path.clone();
+                    if let Err(error) = std::thread::Builder::new()
+                        .name("native-updater-cleanup".to_owned())
+                        .spawn(move || {
+                            if let Err(error) = child.wait() {
+                                tracing::debug!(%error, "could not wait for native installer before cleanup");
+                            }
+                            match std::fs::remove_file(&cleanup_path) {
+                                Ok(()) => tracing::debug!(path = %cleanup_path.display(), "removed completed temporary installer"),
+                                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                                Err(error) => tracing::warn!(%error, path = %cleanup_path.display(), "could not remove completed temporary installer"),
+                            }
+                        })
+                    {
+                        tracing::warn!(%error, "could not start temporary installer cleanup worker");
+                    }
+                }
+                Err(error) => window.set_update_status(format!("Не удалось запустить установщик: {error}").into()),
+            }
+            #[cfg(not(windows))]
+            window.set_update_status(format!("Проверенный файл обновления: {}", path.display()).into());
         });
     }
     if credential_store::load_spotify_tokens()?.is_some() {
