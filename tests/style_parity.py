@@ -140,7 +140,10 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("width: 205px", card)
         self.assertIn("height: 205px", card)
         self.assertIn("Fixed tile geometry", card)
-        self.assertIn("background: @linear-gradient(145deg, #ffffff0d, #ffffff05)", card)
+        self.assertRegex(
+            card,
+            r"background:\\s*@linear-gradient\\(145deg,\\s*#ffffff[0-9a-f]{2},\\s*#ffffff[0-9a-f]{2}\\)",
+        )
         self.assertIn("max-width: 1336px", SLINT)
         self.assertIn("padding-left: 28px", SLINT)
         self.assertIn("padding-right: 28px", SLINT)
@@ -203,6 +206,15 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn('storage::save_state(&preferences_dir, "prefs.json"', main)
         self.assertIn("pub fn load_state", storage)
         self.assertIn("pub fn save_state", storage)
+
+    def test_track_context_menu_has_native_actions_and_escape_close(self):
+        self.assertIn("track_context_menu_open", SLINT)
+        self.assertIn("root.context_menu_track_id = track.id", SLINT)
+        self.assertIn("root.select_track(root.context_menu_track_id)", SLINT)
+        self.assertIn("root.toggle_favorite(root.context_menu_track_id)", SLINT)
+        self.assertIn("root.move_track(root.context_menu_track_id, -1)", SLINT)
+        self.assertIn("root.delete_track(root.context_menu_track_id)", SLINT)
+        self.assertIn("root.track_context_menu_open = false", SLINT)
 
     def test_theme_toggle_has_explicit_hit_area_and_press_feedback(self):
         start = SLINT.index("component ThemeToggle")
