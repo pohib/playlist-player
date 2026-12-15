@@ -505,6 +505,8 @@ export component AppWindow inherits Window {
                     root.settings_open = false;
                 } else if (root.eq_open) {
                     root.eq_open = false;
+                } else if (root.track_context_menu_open) {
+                    root.track_context_menu_open = false;
                 } else if (root.queue_open) {
                     root.queue_open = false;
                 } else if (root.playlist_manager_open) {
@@ -1261,7 +1263,7 @@ VerticalLayout {
         }
 
         if track_context_menu_open : Rectangle {
-            x: root.width - 304px; y: 118px; width: 276px; height: 286px;
+            x: root.width - 304px; y: 118px; width: 276px; height: 340px;
             background: @linear-gradient(155deg, #21192ee8, #151321e8);
             border-width: 1px; border-color: #ffffff20; border-radius: 18px;
             VerticalLayout {
