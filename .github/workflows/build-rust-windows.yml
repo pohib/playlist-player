@@ -64,6 +64,9 @@ jobs:
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
 
+      - name: Run focused visual quality checks
+        run: python tests/visual_quality.py
+
       # A debug executable is required for Slint's screenshot harness. Release
       # packaging, installer creation, EXE upload and GitHub release are disabled below.
       - name: Build native UI for visual capture only
