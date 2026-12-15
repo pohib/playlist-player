@@ -1485,6 +1485,25 @@ fn sync_eq_controls(window: &AppWindow, settings: EqSettings) {
 }
 
 #[cfg(windows)]
+fn write_clipboard_text(value: &str) -> anyhow::Result<()> {
+    use std::io::Write;
+    let mut child = std::process::Command::new("clip.exe")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()?;
+    child.stdin.take().context("clipboard stdin unavailable")?.write_all(value.as_bytes())?;
+    let status = child.wait()?;
+    anyhow::ensure!(status.success(), "Windows clipboard utility failed");
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn write_clipboard_text(_value: &str) -> anyhow::Result<()> {
+    anyhow::bail!("Clipboard copy is available on Windows only")
+}
+
+#[cfg(windows)]
 fn read_clipboard_text() -> Option<String> {
     use windows_sys::Win32::System::{
         DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard},
@@ -2601,6 +2620,7 @@ fn run_app() -> anyhow::Result<()> {
         Vec::<providers::spotify::SpotifyPlaylist>::new(),
     ));
     let spotify_selected_ids = Rc::new(RefCell::new(std::collections::HashSet::<String>::new()));
+    let yandex_selected_ids = Rc::new(RefCell::new(std::collections::HashSet::<String>::new()));
     let (import_tx, import_rx) = mpsc::channel::<(
         String,
         String,
@@ -2660,6 +2680,7 @@ fn run_app() -> anyhow::Result<()> {
     let playlist_download_cancellation_for_timer = Rc::clone(&playlist_download_cancellation);
     let spotify_playlists_state_for_timer = Rc::clone(&spotify_playlists_state);
     let spotify_selected_ids_for_timer = Rc::clone(&spotify_selected_ids);
+    let yandex_selected_ids_for_timer = Rc::clone(&yandex_selected_ids);
     let drop_sender = dropped_files_tx.clone();
     let folder_sender_for_drop = folder_tx.clone();
     let mut drop_listener_installed = false;
@@ -3102,6 +3123,7 @@ fn run_app() -> anyhow::Result<()> {
                                     id: format!("{owner}:{kind}").into(),
                                     title: title.into(),
                                     track_count: format!("{count} треков").into(),
+                                    is_selected: yandex_selected_ids_for_timer.borrow().contains(&format!("{owner}:{kind}")),
                                 })
                             }).collect::<Vec<_>>();
                             let count = playlists.len();
@@ -6602,6 +6624,116 @@ fn run_app() -> anyhow::Result<()> {
                         format!("Не удалось запустить импорт плейлиста: {error}").into(),
                     );
                 }
+            }
+        });
+    }
+    {
+        let selected = Rc::clone(&yandex_selected_ids);
+        let weak = window.as_weak();
+        window.on_yandex_toggle_playlist(move |playlist_id| {
+            let id = playlist_id.to_string();
+            let mut selected = selected.borrow_mut();
+            if !selected.insert(id.clone()) {
+                selected.remove(&id);
+            }
+            drop(selected);
+            if let Some(window) = weak.upgrade() {
+                let current = window.get_yandex_playlists();
+                let updated = current.iter().map(|item| {
+                    let mut item = item.clone();
+                    item.is_selected = selected.borrow().contains(item.id.as_str());
+                    item
+                }).collect::<Vec<_>>();
+                window.set_yandex_playlists(ModelRc::new(VecModel::from(updated)));
+            }
+        });
+    }
+    {
+        let selected = Rc::clone(&yandex_selected_ids);
+        let weak = window.as_weak();
+        window.on_yandex_clear_selection(move || {
+            selected.borrow_mut().clear();
+            if let Some(window) = weak.upgrade() {
+                let updated = window.get_yandex_playlists().iter().map(|mut item| {
+                    item.is_selected = false;
+                    item
+                }).collect::<Vec<_>>();
+                window.set_yandex_playlists(ModelRc::new(VecModel::from(updated)));
+                window.set_library_status("Выбор плейлистов Яндекса очищен".into());
+            }
+        });
+    }
+    {
+        let tx = provider_tx.clone();
+        let busy = Rc::clone(&import_busy);
+        let selected = Rc::clone(&yandex_selected_ids);
+        let weak = window.as_weak();
+        window.on_yandex_import_selected(move || {
+            if *busy.borrow() { return; }
+            let ids = selected.borrow().iter().cloned().collect::<Vec<_>>();
+            if ids.is_empty() {
+                if let Some(window) = weak.upgrade() {
+                    window.set_library_status("Выберите плейлисты Яндекса для пакетного импорта".into());
+                }
+                return;
+            }
+            *busy.borrow_mut() = true;
+            if let Some(window) = weak.upgrade() {
+                window.set_library_status(format!("Импортируем {} плейлистов Яндекса…", ids.len()).into());
+            }
+            let tx = tx.clone();
+            let spawn_result = std::thread::Builder::new()
+                .name("yandex-bulk-playlist-import".to_owned())
+                .spawn(move || {
+                    let result = (|| -> anyhow::Result<(String, Vec<serde_json::Value>)> {
+                        let mut tokens = credential_store::load_yandex_tokens()?
+                            .context("Сначала подключите аккаунт Яндекс ID в настройках")?;
+                        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+                        if tokens.expires_at.is_none_or(|expires| expires <= now + 90) {
+                            if let Some(refresh_token) = tokens.refresh_token.clone() {
+                                let (access, refresh, expires_in) = YandexOAuth::new()?.refresh(&refresh_token)?;
+                                tokens.access_token = access;
+                                if refresh.is_some() { tokens.refresh_token = refresh; }
+                                tokens.expires_at = (expires_in > 0).then(|| now.saturating_add(expires_in));
+                                credential_store::store_yandex_tokens(&tokens)?;
+                            } else if tokens.expires_at.is_some_and(|expires| expires <= now) {
+                                anyhow::bail!("Срок действия токена истёк. Переподключите Яндекс ID.");
+                            }
+                        }
+                        let client = providers::yandex::YandexClient::new(tokens.access_token)?;
+                        let mut all_tracks = Vec::new();
+                        for id in &ids {
+                            let (owner, kind) = id.split_once(':').context("Некорректный ID плейлиста")?;
+                            let kind = kind.parse::<u64>().context("Некорректный тип плейлиста")?;
+                            let (_, mut tracks) = client.fetch_playlist(owner, kind)?;
+                            all_tracks.append(&mut tracks);
+                        }
+                        anyhow::ensure!(!all_tracks.is_empty(), "Выбранные плейлисты не содержат доступных треков");
+                        Ok((format!("Импорт Яндекс Музыки · {} плейлистов", ids.len()), all_tracks))
+                    })().map(|(title, tracks)| (title, tracks, None))
+                      .map_err(|error| format!("{error:#}"));
+                    let _ = tx.send(result);
+                });
+            if let Err(error) = spawn_result {
+                *busy.borrow_mut() = false;
+                if let Some(window) = weak.upgrade() {
+                    window.set_library_status(format!("Не удалось запустить пакетный импорт: {error}").into());
+                }
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_yandex_copy_auth_code(move || {
+            let Some(window) = weak.upgrade() else { return };
+            let code = window.get_yandex_auth_code().to_string();
+            if code.is_empty() {
+                window.set_yandex_account_status("Код авторизации отсутствует".into());
+                return;
+            }
+            match write_clipboard_text(&code) {
+                Ok(()) => window.set_yandex_account_status("Код подтверждения скопирован".into()),
+                Err(error) => window.set_yandex_account_status(format!("Не удалось скопировать код: {error:#}").into()),
             }
         });
     }
