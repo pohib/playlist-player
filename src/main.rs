@@ -6,7 +6,7 @@ mod file_drop;
 use anyhow::Context;
 use playlist_player_native::{
     credential_store::{self, YandexTokens},
-    eq::{EqBand, EqFilterType, EqSettings},
+    eq::{EqBand, EqFilterType, EqSettings, MAX_EQ_BANDS},
     library::{Library, FAVORITES_ID},
     media_keys,
     playback::{AudioPlayer, PlaybackQueue, QueueTrack, RepeatMode, SleepTimer, SleepTimerMode},
