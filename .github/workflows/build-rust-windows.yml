@@ -66,6 +66,11 @@ jobs:
       - name: Run focused visual quality checks
         run: python tests/visual_quality.py
 
+      - name: Audit native styling and responsive geometry against Electron
+        env:
+          ELECTRON_STYLE_PATH: electron-reference/renderer/style.css
+        run: python tests/style_parity.py
+
       # A debug executable is required for Slint's screenshot harness. Release
       # packaging, installer creation, EXE upload and GitHub release are disabled below.
       - name: Build native UI for visual capture only
