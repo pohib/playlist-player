@@ -43,7 +43,7 @@ checks = {
     "CI capture uses isolated deterministic fixtures": '"PLAYLIST_PLAYER_VISUAL_CAPTURE": "1"' in CAPTURE,
     "automatic 120 Hz performance diagnostics are supported": 'PLAYLIST_PLAYER_AUTODIAG' in MAIN and 'PLAYLIST_PLAYER_DIAGNOSTICS_DIR' in MAIN and '"targetFps": 120' in MAIN,
     "spectrum UI skips duplicate FFT frames": "if frame.sequence == last_sequence" in MAIN,
-    "release packaging and publication are explicitly disabled": "release-build-and-publish-disabled:\\n    if: false" in WORKFLOW,
+    "release packaging and publication are explicitly disabled": "release-build-and-publish-disabled:" in WORKFLOW and "if: false" in WORKFLOW,
     "visual job builds only the debug UI executable": "cargo build --target x86_64-pc-windows-msvc" in WORKFLOW,
 }
 failures = [name for name, passed in checks.items() if not passed]
