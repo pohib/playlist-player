@@ -311,6 +311,7 @@ export component AppWindow inherits Window {
     in-out property <bool> track_selection_mode: false;
     in-out property <bool> track_context_menu_open: false;
     in-out property <string> context_menu_track_id: "";
+    in-out property <bool> track_editor_open: true;
     in-out property <int> selected_track_count: 0;
     in-out property <bool> track_transfer_open: false;
     in-out property <bool> track_transfer_move: false;
@@ -1113,7 +1114,7 @@ export component AppWindow inherits Window {
                             GlassButton { accent: root.theme_accent; label: "Обратно"; quiet: true; clicked => { root.sort_tracks("reverse"); } }
                         }
 
-                        if selected_track_id != "" : Rectangle {
+                        if selected_track_id != "" && root.track_editor_open : Rectangle {
                             height: 58px;
                             background: #ffffff20;
                             border-width: 1px;
@@ -1354,45 +1355,84 @@ VerticalLayout {
         }
 
         if track_context_menu_open : Rectangle {
-            x: root.width - 304px; y: 118px; width: 276px; height: 340px;
-            background: @linear-gradient(155deg, #21192ee8, #151321e8);
+            x: min(root.width - 304px, 650px);
+            y: min(root.height - 540px, 360px);
+            width: 276px; height: 520px;
+            background: @linear-gradient(155deg, #21192ef2, #151321ed);
             border-width: 1px; border-color: #ffffff20; border-radius: 18px;
             VerticalLayout {
-                padding: 14px; spacing: 8px;
+                padding: 14px; spacing: 7px;
                 Text {
                     text: "Действия с треком";
                     color: root.theme_text; font-size: 13px; font-weight: 750;
                 }
                 GlassButton {
-                    accent: root.theme_accent; label: "Воспроизвести";
+                    accent: root.theme_accent; label: "Играть следующим";
                     clicked => {
-                        root.select_track(root.context_menu_track_id);
+                        root.selected_track_id = root.context_menu_track_id;
+                        root.queue_add_selected(true);
                         root.track_context_menu_open = false;
                     }
                 }
                 GlassButton {
-                    accent: root.theme_accent; label: "Добавить в избранное"; quiet: true;
+                    accent: root.theme_accent; label: "В конец очереди"; quiet: true;
+                    clicked => {
+                        root.selected_track_id = root.context_menu_track_id;
+                        root.queue_add_selected(false);
+                        root.track_context_menu_open = false;
+                    }
+                }
+                GlassButton {
+                    accent: root.theme_accent; label: "В избранное"; quiet: true;
                     clicked => {
                         root.toggle_favorite(root.context_menu_track_id);
                         root.track_context_menu_open = false;
                     }
                 }
                 GlassButton {
-                    accent: root.theme_accent; label: "Переместить выше"; quiet: true;
+                    accent: root.theme_accent; label: "Скопировать в плейлист"; quiet: true;
                     clicked => {
-                        root.move_track(root.context_menu_track_id, -1);
+                        root.selected_track_id = root.context_menu_track_id;
+                        root.track_editor_open = true;
+                        root.open_track_transfer(false);
                         root.track_context_menu_open = false;
                     }
                 }
                 GlassButton {
-                    accent: root.theme_accent; label: "Переместить ниже"; quiet: true;
+                    accent: root.theme_accent; label: "Переместить в плейлист"; quiet: true;
                     clicked => {
-                        root.move_track(root.context_menu_track_id, 1);
+                        root.selected_track_id = root.context_menu_track_id;
+                        root.track_editor_open = true;
+                        root.open_track_transfer(true);
                         root.track_context_menu_open = false;
                     }
                 }
                 GlassButton {
-                    accent: root.theme_accent; label: "Удалить трек"; danger: true; quiet: true;
+                    accent: root.theme_accent; label: "Изменить название"; quiet: true;
+                    clicked => {
+                        root.selected_track_id = root.context_menu_track_id;
+                        root.track_editor_open = true;
+                        root.track_context_menu_open = false;
+                    }
+                }
+                GlassButton {
+                    accent: root.theme_accent; label: "Удалить загрузку"; quiet: true;
+                    clicked => {
+                        root.selected_track_id = root.context_menu_track_id;
+                        root.remove_selected_track_download();
+                        root.track_context_menu_open = false;
+                    }
+                }
+                GlassButton {
+                    accent: root.theme_accent; label: "Открыть источник"; quiet: true;
+                    clicked => {
+                        root.selected_track_id = root.context_menu_track_id;
+                        root.open_selected_track_source();
+                        root.track_context_menu_open = false;
+                    }
+                }
+                GlassButton {
+                    accent: root.theme_accent; label: "Удалить из плейлиста"; danger: true; quiet: true;
                     clicked => {
                         root.delete_track(root.context_menu_track_id);
                         root.track_context_menu_open = false;
