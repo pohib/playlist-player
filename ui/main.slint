@@ -1008,11 +1008,9 @@ export component AppWindow inherits Window {
                             Rectangle { horizontal-stretch: 1; background: transparent; }
                         }
 
-                        if root.offline_downloaded_count > 0
-                            || root.failed_downloads.length > 0
-                            || root.playlist_download_in_progress : Rectangle {
+                        if root.offline_total_count > 0 : Rectangle {
                             width: 100%;
-                            height: 178px;
+                            height: 190px;
                             background: @linear-gradient(125deg, #ffffff12, root.theme_surface, #ffffff08);
                             border-width: 1px;
                             border-color: root.theme_border;
@@ -1079,13 +1077,25 @@ export component AppWindow inherits Window {
                                                 ? "Не удалось скачать " + root.failed_downloads.length + " трека"
                                                 : root.offline_downloaded_count >= root.offline_total_count
                                                     ? "✓ Всё скачано"
-                                                    : "Загрузка офлайн-копий";
+                                                    : root.playlist_download_in_progress
+                                                        ? "Скачивание офлайн-копий"
+                                                        : "Сохраните треки на компьютер";
                                             color: root.theme_accent; font-size: 12px; font-weight: 750;
                                             horizontal-alignment: center; vertical-alignment: center;
                                         }
                                     }
                                     if root.failed_downloads.length > 0 : GlassButton {
                                         accent: root.theme_accent; label: "Повторить ошибки"; quiet: true;
+                                        clicked => { root.download_playlist(); }
+                                    }
+                                    if root.playlist_download_in_progress : GlassButton {
+                                        accent: root.theme_accent; label: "Отменить"; danger: true; quiet: true;
+                                        clicked => { root.cancel_playlist_download(); }
+                                    }
+                                    if !root.playlist_download_in_progress
+                                        && root.offline_downloaded_count < root.offline_total_count
+                                        && root.failed_downloads.length == 0 : GlassButton {
+                                        accent: root.theme_accent; label: "Скачать плейлист"; quiet: true;
                                         clicked => { root.download_playlist(); }
                                     }
                                     if root.offline_downloaded_count > 0 : GlassButton {
