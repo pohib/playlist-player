@@ -191,6 +191,9 @@ const highCutPoint = cutPresetEq.addBand(12000, -1.5, { type:'lowpass', slope:36
 assert.equal(cutPresetEq.types[highCutPoint], 'lowpass', 'High-cut preset must create a low-pass point');
 assert.equal(cutPresetEq.slopes[highCutPoint], 36, 'High-cut point must retain its selected knee');
 assert.equal(cutPresetEq.gains[highCutPoint], -1.5, 'High-cut point must retain editable gain');
+cutPresetEq.setQ(highCutPoint, 2.5);
+assert.equal(cutPresetEq.q[highCutPoint], 2.5, 'High-cut Q must remain editable from the band card');
+assert.ok(cutPresetEq.filterChains[highCutPoint].some((node) => Math.abs(node.Q.value - 2.5 * 0.5412) < 1e-8), 'High-cut Q must scale the Butterworth stage resonance');
 
 const eq = new EqualizerModel();
 const [input, output] = eq.build(audioContext);
@@ -311,14 +314,17 @@ assert.deepEqual(pastedParameters, sourceParameters, 'paste should reproduce gai
 assert.equal(pastedFrequency, eq.freqRange(5)[0], 'paste should clamp frequency to the destination band range');
 assert.equal(eq.pasteBand(8, copiedBand), false, 'paste should reject an out-of-range destination band');
 assert.equal(eq.copyBand(-1), null, 'copy should reject an out-of-range source band');
-eq.setBypass(1, false); eq.setType(1, 'peaking'); eq.setSlope(1, 12);
+eq.setBypass(1, false); eq.setType(1, 'peaking'); eq.setSlope(1, 12); eq.setQ(0, 1);
 for (const [slope, expectedQ] of [[12,[0.7071]],[24,[0.5412,1.3065]],[36,[0.5176,0.7071,1.9319]],[48,[0.5098,0.6013,0.8999,2.5629]]]) {
   eq.setType(0, 'lowpass'); eq.setSlope(0, slope);
   const chain = eq.filterChains[0];
   assert.equal(chain.length, 4, 'LP/HP filters must use a four-stage-capable cascade');
   assert.equal(chain.filter((node) => node.type === 'lowpass').length, slope / 12, 'each slope must activate the correct number of low-pass sections');
-  assert.deepEqual(chain.slice(0, slope / 12).map((node) => node.Q.value), expectedQ, 'each slope must use Butterworth section Q values');
+  assert.deepEqual(chain.slice(0, slope / 12).map((node) => node.Q.value), expectedQ, 'each slope must use Butterworth section Q values at the neutral Q setting');
 }
+eq.setQ(0, 2.0);
+assert.deepEqual(eq.filterChains[0].slice(0, 4).map((node) => node.Q.value), [1.0196,1.2026,1.7998,5.1258], 'cut filter Q must scale each cascade section to control the resonance knee');
+eq.setQ(0, 1);
 eq.setType(0, 'highpass'); eq.setSlope(0, 36);
 assert.equal(eq.filterChains[0].filter((node) => node.type === 'highpass').length, 3, 'high-pass 36 dB/oct must cascade three sections');
 eq.setType(0, 'peaking');
