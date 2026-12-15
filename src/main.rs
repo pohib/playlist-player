@@ -1735,13 +1735,15 @@ fn run_app() -> anyhow::Result<()> {
     let loaded = if visual_capture_mode {
         let artists = ["Zivert", "Басты", "Anna Asti", "Мот"];
         let visual_track_count = if track_context_menu_capture { 10 } else { 12 };
+        let track_number_offset = if track_context_menu_capture { 2 } else { 0 };
         let tracks = (0..visual_track_count)
             .map(|index| {
+                let track_number = index + track_number_offset + 1;
                 let cover_key = format!("PLAYLIST_PLAYER_VISUAL_COVER_{}", index % 4);
                 let mut track = json!({
-                    "id": format!("visual-track-{}", index + 1),
+                    "id": format!("visual-track-{track_number}"),
                     "source": "vk",
-                    "title": format!("Трек номер {}", index + 1),
+                    "title": format!("Трек номер {track_number}"),
                     "artist": artists[index % artists.len()],
                     "duration": 200 + index as u64
                 });
