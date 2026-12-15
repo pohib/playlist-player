@@ -7458,10 +7458,7 @@ mod eq_preference_migration_tests {
         let restored = eq_settings_from_external_json(&document).unwrap();
         assert!(!restored.enabled);
         assert_eq!(restored.output_gain_db, -3.5);
-        assert_eq!(
-            restored.bands.iter().filter(|band| band.active).count(),
-            3
-        );
+        assert_eq!(restored.bands.iter().filter(|band| band.active).count(), 3);
         let high_pass = restored
             .bands
             .iter()
