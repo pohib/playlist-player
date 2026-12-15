@@ -384,6 +384,26 @@ fn aggregate_bands(
     output
 }
 
+/// Measure the production FFT kernel without creating an audio device.
+/// Used by the opt-in performance report; samples are deterministic and synthetic.
+pub fn benchmark_fft(iterations: usize, requested_size: u32) -> Duration {
+    let size = valid_fft_size(requested_size);
+    let mut samples = vec![0.0_f32; size];
+    for (index, sample) in samples.iter_mut().enumerate() {
+        *sample = (std::f32::consts::TAU * index as f32 * 17.0 / size as f32).sin()
+            * (0.25 + 0.75 * index as f32 / size as f32);
+    }
+    let mut real = vec![0.0_f32; size];
+    let mut imaginary = vec![0.0_f32; size];
+    let started = std::time::Instant::now();
+    for _ in 0..iterations.max(1) {
+        prepare_fft(&samples, &mut real, &mut imaginary);
+        fft(&mut real, &mut imaginary);
+        std::hint::black_box(real[size / 8]);
+    }
+    started.elapsed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
