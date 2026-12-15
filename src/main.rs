@@ -1708,6 +1708,7 @@ fn run_app() -> anyhow::Result<()> {
             let Some(window) = weak.upgrade() else { return };
             window.set_update_available(false);
             window.set_update_download_url("".into());
+            window.set_update_release_notes("".into());
             window.set_update_status("Проверяем последнюю сборку…".into());
             let weak = weak.clone();
             std::thread::spawn(move || {
@@ -1723,6 +1724,11 @@ fn run_app() -> anyhow::Result<()> {
                             window.set_update_available(true);
                             window.set_update_download_url(info.installer_url.into());
                             window.set_update_sha256(info.installer_sha256.into());
+                            window.set_update_release_notes(if info.release_notes.is_empty() {
+                                format!("Релиз: {}", info.latest_commit)
+                            } else {
+                                info.release_notes
+                            }.into());
                             window.set_update_status("Доступна новая сборка. Нажмите «Скачать», чтобы загрузить и проверить установщик.".into());
                         }
                         Err(error) => {
