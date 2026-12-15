@@ -1708,6 +1708,7 @@ fn run_app() -> anyhow::Result<()> {
             let Some(window) = weak.upgrade() else { return };
             window.set_update_available(false);
             window.set_update_downloaded(false);
+            window.set_update_portable(false);
             window.set_update_install_path("".into());
             window.set_update_download_url("".into());
             window.set_update_release_notes("".into());
@@ -1724,6 +1725,7 @@ fn run_app() -> anyhow::Result<()> {
                         }
                         Ok(updater::UpdateStatus::Available(info)) => {
                             window.set_update_available(true);
+                            window.set_update_portable(info.portable);
                             window.set_update_download_url(info.installer_url.into());
                             window.set_update_sha256(info.installer_sha256.into());
                             window.set_update_release_notes(if info.release_notes.is_empty() {
@@ -1807,28 +1809,35 @@ fn run_app() -> anyhow::Result<()> {
                 return;
             }
             #[cfg(windows)]
-            match std::process::Command::new(&path).spawn() {
-                Ok(mut child) => {
-                    window.set_update_downloaded(false);
-                    window.set_update_status("Установщик запущен. Подтвердите установку в Windows.".into());
-                    let cleanup_path = path.clone();
-                    if let Err(error) = std::thread::Builder::new()
-                        .name("native-updater-cleanup".to_owned())
-                        .spawn(move || {
-                            if let Err(error) = child.wait() {
-                                tracing::debug!(%error, "could not wait for native installer before cleanup");
-                            }
-                            match std::fs::remove_file(&cleanup_path) {
-                                Ok(()) => tracing::debug!(path = %cleanup_path.display(), "removed completed temporary installer"),
-                                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                                Err(error) => tracing::warn!(%error, path = %cleanup_path.display(), "could not remove completed temporary installer"),
-                            }
-                        })
-                    {
-                        tracing::warn!(%error, "could not start temporary installer cleanup worker");
-                    }
+            if window.get_update_portable() {
+                match updater::launch_portable_update(&path) {
+                    Ok(()) => std::process::exit(0),
+                    Err(error) => window.set_update_status(format!("Не удалось подготовить замену portable-файла: {error:#}").into()),
                 }
-                Err(error) => window.set_update_status(format!("Не удалось запустить установщик: {error}").into()),
+            } else {
+                match std::process::Command::new(&path).spawn() {
+                    Ok(mut child) => {
+                        window.set_update_downloaded(false);
+                        window.set_update_status("Установщик запущен. Подтвердите установку в Windows.".into());
+                        let cleanup_path = path.clone();
+                        if let Err(error) = std::thread::Builder::new()
+                            .name("native-updater-cleanup".to_owned())
+                            .spawn(move || {
+                                if let Err(error) = child.wait() {
+                                    tracing::debug!(%error, "could not wait for native installer before cleanup");
+                                }
+                                match std::fs::remove_file(&cleanup_path) {
+                                    Ok(()) => tracing::debug!(path = %cleanup_path.display(), "removed completed temporary installer"),
+                                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                                    Err(error) => tracing::warn!(%error, path = %cleanup_path.display(), "could not remove completed temporary installer"),
+                                }
+                            })
+                        {
+                            tracing::warn!(%error, "could not start temporary installer cleanup worker");
+                        }
+                    }
+                    Err(error) => window.set_update_status(format!("Не удалось запустить установщик: {error}").into()),
+                }
             }
             #[cfg(not(windows))]
             window.set_update_status(format!("Проверенный файл обновления: {}", path.display()).into());
