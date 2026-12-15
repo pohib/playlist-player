@@ -113,7 +113,9 @@ def wait_for_server(port: int, process: subprocess.Popen[str]) -> str | None:
 def extract_visual_fixtures(reference: Path, output_dir: Path) -> dict[str, Path]:
     """Reuse the exact Electron artwork so diffs measure layout, not unrelated cover art."""
     image = Image.open(reference).convert("RGB")
-    sx, sy = image.width / 1500, image.height / 1000
+    # Coordinates are authored against the native 1360×900 layout and scaled
+    # to the actual Electron reference viewport (normally 1240×820 in CI).
+    sx, sy = image.width / 1360, image.height / 900
     boxes = {
         "cover_0": (60, 173, 294, 408),
         "cover_1": (348, 173, 582, 408),
@@ -131,13 +133,17 @@ def extract_visual_fixtures(reference: Path, output_dir: Path) -> dict[str, Path
 
 
 def capture(executable: Path, port: int, settings: bool, output: Path,
-            fixtures: dict[str, Path]) -> None:
+            fixtures: dict[str, Path], diagnostics_dir: Path | None = None) -> None:
     env = os.environ.copy()
     env.update({"SLINT_BACKEND": "headless", "SLINT_MCP_PORT": str(port),
                 "SLINT_EMIT_DEBUG_INFO": "1", "RUST_BACKTRACE": "full"})
     for index in range(4):
         env[f"PLAYLIST_PLAYER_VISUAL_COVER_{index}"] = str(fixtures[f"cover_{index}"])
     env["PLAYLIST_PLAYER_VISUAL_TRACK_COVER"] = str(fixtures["track_cover"])
+    if diagnostics_dir is not None:
+        diagnostics_dir.mkdir(parents=True, exist_ok=True)
+        env["PLAYLIST_PLAYER_AUTODIAG"] = "1"
+        env["PLAYLIST_PLAYER_DIAGNOSTICS_DIR"] = str(diagnostics_dir.resolve())
     command = [str(executable)] + (["--settings"] if settings else [])
     log_path = output.with_suffix(".process.log")
     stopped_by_capture = False
@@ -167,6 +173,19 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
                     f"Slint screenshot response contains no image: {screenshot_result!r}"
                 )
             output.write_bytes(base64.b64decode(image_item["data"]))
+            if diagnostics_dir is not None:
+                deadline = time.monotonic() + 28
+                while time.monotonic() < deadline:
+                    reports = sorted(diagnostics_dir.glob("performance-*.json"))
+                    if reports:
+                        report = json.loads(reports[-1].read_text(encoding="utf-8"))
+                        if report.get("frameSamples", 0) >= 500:
+                            break
+                    if process.poll() is not None:
+                        raise RuntimeError("application exited before performance diagnostics completed")
+                    time.sleep(0.25)
+                else:
+                    raise RuntimeError("native 20-second performance diagnostics did not produce a complete report")
         except Exception as error:
             if process.poll() is None:
                 process.terminate()
@@ -253,11 +272,17 @@ def main() -> None:
     parser.add_argument("--exe", type=Path, required=True)
     parser.add_argument("--baseline-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--electron-dir", type=Path,
+                        help="Directory containing current CI Electron screenshots")
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
-    main_reference = args.baseline_dir / "electron-version.png"
-    settings_reference = args.baseline_dir / "electron-settings.png"
+    if args.electron_dir:
+        main_reference = args.electron_dir / "06-home-default.png"
+        settings_reference = args.electron_dir / "08-settings-default.png"
+    else:
+        main_reference = args.baseline_dir / "electron-version.png"
+        settings_reference = args.baseline_dir / "electron-settings.png"
     for reference in (main_reference, settings_reference):
         if not reference.is_file():
             raise FileNotFoundError(f"Missing canonical Electron screenshot: {reference}")
@@ -273,10 +298,15 @@ def main() -> None:
             "settings_panel": (350, 0, 660, 900),
         }),
     ]
-    report: dict[str, Any] = {"mode": "report-only", "screens": {}}
+    report: dict[str, Any] = {
+        "mode": "report-only",
+        "electron_reference": str(main_reference),
+        "screens": {},
+    }
     for name, reference, settings, port, regions in captures:
         actual = args.output_dir / f"rust-{name}.png"
-        capture(args.exe.resolve(), port, settings, actual, fixtures)
+        diagnostics_dir = args.output_dir / "performance" if name == "main" else None
+        capture(args.exe.resolve(), port, settings, actual, fixtures, diagnostics_dir)
         report["screens"][name] = compare(
             reference, actual, args.output_dir / f"diff-{name}.png", regions
         )
