@@ -3739,8 +3739,8 @@ fn run_app() -> anyhow::Result<()> {
             // the track editor inside the offline-progress reference state.
             window.set_selected_track_id("".into());
             window.set_track_editor_open(false);
-        } else if track_context_menu_capture {
-            // The context-menu baseline has a selected row, but no inline editor.
+        } else if track_context_menu_capture || mini_player_capture {
+            // These reference states keep the selected row but hide inline editing.
             window.set_track_editor_open(false);
         }
         let spectrum = (0..96)
