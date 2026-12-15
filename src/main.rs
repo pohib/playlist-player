@@ -1219,7 +1219,8 @@ fn eq_settings_to_preferences(settings: EqSettings) -> serde_json::Value {
 fn eq_settings_to_external_json(settings: EqSettings) -> serde_json::Value {
     // Electron's interchange format stores the complete fixed-size band arrays,
     // including slots that are currently inactive in the native editor.
-    let bands = settings.bands.to_vec();
+    let mut bands = settings.bands.to_vec();
+    bands.sort_by(|left, right| left.frequency_hz.total_cmp(&right.frequency_hz));
     json!({
         "format": "playlist-player-eq",
         "version": 1,
@@ -7218,12 +7219,15 @@ mod eq_preference_migration_tests {
         let restored = eq_settings_from_external_json(&document).unwrap();
         assert!(!restored.enabled);
         assert_eq!(restored.output_gain_db, -3.5);
-        assert_eq!(restored.bands.iter().filter(|band| band.active).count(), 3);
-        assert_eq!(restored.bands[0].filter_type, EqFilterType::HighPass);
-        assert_eq!(restored.bands[1].gain_db, 5.5);
-        assert_eq!(restored.bands[1].slope, 12);
-        assert_eq!(restored.bands[1].q, 1.4);
-        assert_eq!(restored.bands[2].filter_type, EqFilterType::HighShelf);
+        assert_eq!(restored.bands.iter().filter(|band| band.active).count(), MAX_EQ_BANDS);
+        let high_pass = restored.bands.iter().find(|band| band.frequency_hz == 80.0).unwrap();
+        let peaking = restored.bands.iter().find(|band| band.frequency_hz == 1200.0).unwrap();
+        let high_shelf = restored.bands.iter().find(|band| band.frequency_hz == 9000.0).unwrap();
+        assert_eq!(high_pass.filter_type, EqFilterType::HighPass);
+        assert_eq!(peaking.gain_db, 5.5);
+        assert_eq!(peaking.slope, 12);
+        assert_eq!(peaking.q, 1.4);
+        assert_eq!(high_shelf.filter_type, EqFilterType::HighShelf);
 
         let mut malformed = document.clone();
         malformed["slopes"][0] = serde_json::json!(268);
