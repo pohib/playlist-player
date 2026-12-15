@@ -213,7 +213,7 @@ pub fn launch_portable_update(downloaded: &std::path::Path) -> Result<()> {
     ));
     let pid = std::process::id();
     let script = format!(
-        "@echo off\r\nsetlocal\r\n:wait\r\ntasklist /FI \"PID eq {pid}\" /NH | find \"{pid}\" >nul\r\nif not errorlevel 1 (timeout /t 1 /nobreak >nul & goto wait)\r\ncopy /Y \"{}\" \"{}\" >nul\r\nif errorlevel 1 exit /b 1\r\nstart \"\" \"{}\"\r\ndel \"{}\"\r\ndel \"%~f0\"\r\n",
+        "@echo off\r\nsetlocal\r\n:wait\r\ntasklist /FI \"PID eq {pid}\" /NH | find \"{pid}\" >nul\r\nif not errorlevel 1 (timeout /t 1 /nobreak >nul & goto wait)\r\nset /a tries=0\r\n:copy\r\ncopy /Y \"{}\" \"{}\" >nul\r\nif not errorlevel 1 goto launch\r\nset /a tries+=1\r\nif %tries% GEQ 20 exit /b 1\r\ntimeout /t 1 /nobreak >nul\r\ngoto copy\r\n:launch\r\nstart \"\" \"{}\"\r\ndel \"{}\"\r\ndel \"%~f0\"\r\n",
         downloaded.display(), target.display(), target.display(), downloaded.display()
     );
     fs::write(&script_path, script).context("could not create portable update helper")?;
@@ -335,6 +335,23 @@ mod tests {
             "assets": []
         });
         assert!(parse_release(&missing, false).is_err());
+    }
+
+    #[test]
+    fn release_selects_portable_asset_when_requested() {
+        let release = serde_json::json!({
+            "html_url": "https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest",
+            "body": "Native portable release notes",
+            "assets": [{
+                "name": PORTABLE_ASSET,
+                "browser_download_url": "https://github.com/pohib/playlist-player/releases/download/pc-rust-latest/Playlist%20Player%20PC%20Rust.exe",
+                "digest": "sha256:4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7"
+            }]
+        });
+        let (_, notes, portable, _) = parse_release(&release, true).unwrap();
+        assert_eq!(notes, "Native portable release notes");
+        assert!(portable.ends_with("Playlist%20Player%20PC%20Rust.exe"));
+        assert!(parse_release(&release, false).is_err());
     }
 
     #[test]
