@@ -330,60 +330,168 @@ def main() -> None:
 
     if args.electron_dir:
         main_reference = args.electron_dir / "06-library-home-default.png"
-        settings_reference = args.electron_dir / "08-settings-default.png"
+        manifest_path = args.electron_dir / "manifest.json"
+        if not manifest_path.is_file():
+            raise FileNotFoundError(f"Missing Electron screenshot manifest: {manifest_path}")
+        screenshot_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     else:
         main_reference = args.baseline_dir / "electron-version.png"
-        settings_reference = args.baseline_dir / "electron-settings.png"
-    for reference in (main_reference, settings_reference):
-        if not reference.is_file():
-            raise FileNotFoundError(f"Missing canonical Electron screenshot: {reference}")
+        screenshot_manifest = {
+            "states": ["06-library-home"],
+            "themes": ["default"],
+            "appearances": [],
+            "appearanceStates": [],
+            "files": [],
+            "appearanceFiles": [],
+        }
+    if not main_reference.is_file():
+        raise FileNotFoundError(f"Missing canonical Electron screenshot: {main_reference}")
     fixtures = extract_visual_fixtures(main_reference, args.output_dir)
 
-    references = {
-        "playlist": args.electron_dir / "03-mini-player-default.png" if args.electron_dir else None,
-        "full": args.electron_dir / "04-full-player-default.png" if args.electron_dir else None,
-        "eq": args.electron_dir / "05-equalizer-default.png" if args.electron_dir else None,
+    # This is intentionally driven by the Electron manifest, not by a
+    # hand-maintained five-screen Rust shortlist. Every primary Electron state
+    # is captured for all five accents; settings and queue also cover all
+    # appearance × accent combinations exactly as the Electron harness does.
+    state_arguments = {
+        "01-empty": ["--empty"],
+        "02-playlist": ["--playlist"],
+        "03-mini-player": ["--mini-player"],
+        "04-full-player": ["--full-player"],
+        "05-equalizer": ["--eq"],
+        "06-library-home": [],
+        "07-add-menu": ["--add-menu"],
+        "08-settings": ["--settings"],
+        "10-offline-panel": ["--offline-complete"],
+        "09-playlist-edit": ["--edit"],
     }
-    captures = [
-        ("main", main_reference, [], 8091, {
-            "topbar": (0, 0, 1360, 64),
-            "playlist_grid": (30, 100, 1200, 400),
-            "mini_player": (0, 740, 1360, 160),
-        }),
-        ("playlist", references["playlist"] or args.baseline_dir / "electron-version.png",
-         ["--playlist"], 8093, {
+    regions_by_state = {
+        "01-empty": {"empty_state": (0, 0, 1360, 900)},
+        "02-playlist": {
             "playlist_header": (0, 50, 1360, 260),
             "track_list": (0, 300, 1360, 440),
             "mini_player": (0, 740, 1360, 160),
-        }),
-        ("full", references["full"] or args.baseline_dir / "electron-version.png",
-         ["--full-player"], 8094, {
-            "full_player": (120, 40, 1120, 760),
-        }),
-        ("eq", references["eq"] or args.baseline_dir / "electron-version.png",
-         ["--eq"], 8095, {
-            "equalizer": (160, 80, 1040, 720),
-        }),
-        ("settings", settings_reference, ["--settings"], 8092, {
-            "settings_panel": (350, 0, 660, 900),
-        }),
-    ]
-    for name, reference, _, _, _ in captures:
-        if not reference.is_file():
-            raise FileNotFoundError(f"Missing Electron screenshot for {name}: {reference}")
+        },
+        "03-mini-player": {
+            "playlist_header": (0, 50, 1360, 260),
+            "track_list": (0, 300, 1360, 440),
+            "mini_player": (0, 740, 1360, 160),
+        },
+        "04-full-player": {"full_player": (120, 40, 1120, 760)},
+        "05-equalizer": {"equalizer": (160, 80, 1040, 720)},
+        "06-library-home": {
+            "topbar": (0, 0, 1360, 64),
+            "playlist_grid": (30, 100, 1200, 400),
+            "mini_player": (0, 740, 1360, 160),
+        },
+        "07-add-menu": {"add_menu": (0, 0, 1360, 900)},
+        "08-settings": {"settings_panel": (350, 0, 660, 900)},
+        "10-offline-panel": {"offline_panel": (0, 0, 1360, 900)},
+        "09-playlist-edit": {"edit_toolbar": (0, 0, 1360, 900)},
+        "12-queue": {"queue_panel": (0, 0, 1360, 900)},
+    }
+
+    manifest_states = list(screenshot_manifest.get("states", []))
+    manifest_appearance_states = list(screenshot_manifest.get("appearanceStates", []))
+    expected_files = set(screenshot_manifest.get("files", []))
+    expected_appearance_files = set(screenshot_manifest.get("appearanceFiles", []))
+    captures: list[tuple[str, Path, list[str], int, dict[str, tuple[int, int, int, int]]]] = []
     report: dict[str, Any] = {
         "mode": "report-only",
-        "electron_reference": str(main_reference),
-        "captured_states": [name for name, *_ in captures],
+        "electron_manifest": str((args.electron_dir / "manifest.json").name),
+        "electron_source": screenshot_manifest.get("source"),
+        "electron_viewport": screenshot_manifest.get("viewport"),
+        "captured_states": [],
+        "captured_files": [],
+        "missing_states": [],
         "screens": {},
     }
-    for name, reference, arguments, port, regions in captures:
-        actual = args.output_dir / f"rust-{name}.png"
-        diagnostics_dir = args.output_dir / "performance" if name == "main" else None
-        capture(args.exe.resolve(), port, arguments, actual, fixtures, diagnostics_dir)
-        report["screens"][name] = compare(
-            reference, actual, args.output_dir / f"diff-{name}.png", regions
+    capture_index = 0
+
+    def capture_pair(filename: str, reference: Path, arguments: list[str],
+                     regions: dict[str, tuple[int, int, int, int]],
+                     diagnostics: bool = False) -> None:
+        nonlocal capture_index
+        capture_index += 1
+        actual = args.output_dir / f"rust-{filename}"
+        diagnostics_dir = args.output_dir / "performance" if diagnostics else None
+        capture(args.exe.resolve(), 8090 + capture_index, arguments, actual,
+                fixtures, diagnostics_dir)
+        diff = args.output_dir / f"diff-{Path(filename).stem}.png"
+        report["screens"][filename] = compare(reference, actual, diff, regions)
+        report["captured_files"].append(filename)
+
+    # Primary state × accent matrix.
+    for state in manifest_states:
+        arguments = state_arguments.get(state)
+        if arguments is None:
+            report["missing_states"].append({
+                "state": state,
+                "reason": "The native UI does not yet expose a deterministic capture mode.",
+            })
+            continue
+        report["captured_states"].append(state)
+        for theme_index, theme in enumerate(screenshot_manifest.get("themes", [])):
+            filename = f"{state}-{theme}.png"
+            reference = args.electron_dir / filename
+            if not reference.is_file():
+                raise FileNotFoundError(f"Missing Electron matrix screenshot: {reference}")
+            capture_args = [*arguments, f"--visual-theme={theme_index}"]
+            capture_pair(
+                filename, reference, capture_args,
+                regions_by_state.get(state, {"screen": (0, 0, 1360, 900)}),
+                diagnostics=(state == "06-library-home" and theme_index == 0),
+            )
+
+    # Electron's two extended appearance matrices are part of the baseline too.
+    for state in manifest_appearance_states:
+        if state not in ("08-settings", "12-queue"):
+            report["missing_states"].append({
+                "state": state,
+                "reason": "Appearance matrix is not mapped to a native capture mode.",
+            })
+            continue
+        arguments = ["--settings"] if state == "08-settings" else ["--queue"]
+        for appearance_index, appearance in enumerate(screenshot_manifest.get("appearances", [])):
+            for theme_index, theme in enumerate(screenshot_manifest.get("themes", [])):
+                filename = f"{state}-{appearance}-{theme}.png"
+                reference = args.electron_dir / filename
+                if not reference.is_file():
+                    raise FileNotFoundError(f"Missing Electron appearance screenshot: {reference}")
+                capture_pair(
+                    filename, reference,
+                    [*arguments, f"--visual-appearance={appearance_index}",
+                     f"--visual-theme={theme_index}"],
+                    regions_by_state.get(state, {"screen": (0, 0, 1360, 900)}),
+                )
+
+    # The Electron scenario includes a failure-state screenshot outside its
+    # accent matrix. Rust now supplies the same two deterministic failed items.
+    failed_reference = args.electron_dir / "10-offline-panel-failed.png"
+    if failed_reference.is_file():
+        capture_pair(
+            "10-offline-panel-failed.png", failed_reference,
+            ["--offline-failed", "--visual-theme=0"],
+            regions_by_state["10-offline-panel"],
         )
+
+    # Additional native-only surfaces are captured for regression review even
+    # when Electron has no one-to-one screenshot in its manifest.
+    capture_index += 1
+    manager_path = args.output_dir / "rust-13-playlist-manager.png"
+    capture(args.exe.resolve(), 8090 + capture_index, ["--playlist-manager"], manager_path,
+            fixtures)
+    report["native_only_states"] = ["13-playlist-manager"]
+    report["native_only_files"] = [manager_path.name]
+
+    captured = set(report["captured_files"])
+    expected = expected_files | expected_appearance_files
+    report["coverage"] = {
+        "expected_electron_matrix_files": len(expected),
+        "captured_matching_files": len(captured & expected),
+        "missing_electron_files": sorted(expected - captured),
+        "unexpected_captures": sorted(captured - expected),
+        "electron_raw_failure_state": failed_reference.is_file(),
+    }
     report_path = args.output_dir / "visual-diff-report.json"
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(report_path.read_text(encoding="utf-8"))
