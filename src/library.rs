@@ -170,9 +170,7 @@ impl Library {
             return None;
         }
         let id = self.create_playlist(title);
-        let Some(index) = self.index(&id) else {
-            return None;
-        };
+        let index = self.index(&id)?;
         self.playlists[index]["tracks"] = Value::Array(copied);
         Some(id)
     }
