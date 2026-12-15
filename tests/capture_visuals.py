@@ -175,18 +175,68 @@ def capture(executable: Path, port: int, arguments: list[str], output: Path,
                 )
             output.write_bytes(base64.b64decode(image_item["data"]))
             if diagnostics_dir is not None:
-                deadline = time.monotonic() + 28
-                while time.monotonic() < deadline:
-                    reports = sorted(diagnostics_dir.glob("performance-*.json"))
-                    if reports:
-                        report = json.loads(reports[-1].read_text(encoding="utf-8"))
-                        if report.get("frameSamples", 0) >= 500:
-                            break
-                    if process.poll() is not None:
-                        raise RuntimeError("application exited before performance diagnostics completed")
-                    time.sleep(0.25)
-                else:
-                    raise RuntimeError("native 20-second performance diagnostics did not produce a complete report")
+                # The MCP screenshot request can occupy the Slint event loop for
+                # a long time on the Windows headless backend. Do not measure
+                # frame cadence in that same process: its blocked interval would
+                # contaminate the performance report with a false near-zero FPS.
+                if process.poll() is None:
+                    stopped_by_capture = True
+                    process.terminate()
+                    try:
+                        process.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait(timeout=5)
+
+                for stale_report in diagnostics_dir.glob("performance-*.json"):
+                    stale_report.unlink()
+
+                performance_env = env.copy()
+                performance_env.pop("SLINT_MCP_PORT", None)
+                performance_env["PLAYLIST_PLAYER_AUTODIAG"] = "1"
+                performance_log_path = output.with_suffix(".performance.log")
+                with performance_log_path.open("w", encoding="utf-8") as performance_log:
+                    performance_process = subprocess.Popen(
+                        command, env=performance_env, stdout=performance_log,
+                        stderr=subprocess.STDOUT, text=True,
+                    )
+                    try:
+                        deadline = time.monotonic() + 45
+                        completed_report = None
+                        while time.monotonic() < deadline:
+                            reports = sorted(diagnostics_dir.glob("performance-*.json"))
+                            if reports:
+                                candidate = json.loads(
+                                    reports[-1].read_text(encoding="utf-8")
+                                )
+                                if candidate.get("elapsedMs", 0) >= 19_000:
+                                    completed_report = candidate
+                                    break
+                            if performance_process.poll() is not None:
+                                raise RuntimeError(
+                                    "performance-only app exited before diagnostics completed"
+                                )
+                            time.sleep(0.25)
+
+                        if completed_report is None:
+                            raise RuntimeError(
+                                "native 20-second performance diagnostics did not finish "
+                                "within 45 seconds"
+                            )
+                        samples = completed_report.get("frameSamples", 0)
+                        if samples < 500:
+                            raise RuntimeError(
+                                f"native performance diagnostics collected only {samples} "
+                                "frame samples; expected at least 500"
+                            )
+                    finally:
+                        if performance_process.poll() is None:
+                            performance_process.terminate()
+                        try:
+                            performance_process.wait(timeout=10)
+                        except subprocess.TimeoutExpired:
+                            performance_process.kill()
+                            performance_process.wait(timeout=5)
         except Exception as error:
             if process.poll() is None:
                 process.terminate()
