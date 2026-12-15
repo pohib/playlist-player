@@ -17,7 +17,7 @@ checks = {
     "glass borders are softer": "appearance_choice == 0 ? #ffffff1b" in SLINT,
     "native controls use Segoe UI typography": 'font-family: "Segoe UI";' in SLINT,
     "buttons use softer rounded geometry": "border-radius: 13px;" in SLINT,
-    "playlist rows use translucent surfaces": "root.theme_accent_soft : #ffffff0a" in SLINT,
+    "playlist rows use translucent surfaces": "track.is_selected ? root.theme_accent_soft" in SLINT and "#ffffff0a;" in SLINT,
     "track-list spectrum has animated interpolation": "animate height { duration: 80ms;" in SLINT,
     "mini-player spectrum has animated interpolation": "animate height { duration: 76ms;" in SLINT,
     "full-player spectrum has animated interpolation": "animate height { duration: 72ms;" in SLINT,
