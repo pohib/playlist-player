@@ -113,9 +113,9 @@ def wait_for_server(port: int, process: subprocess.Popen[str]) -> str | None:
 def extract_visual_fixtures(reference: Path, output_dir: Path) -> dict[str, Path]:
     """Reuse the exact Electron artwork so diffs measure layout, not unrelated cover art."""
     image = Image.open(reference).convert("RGB")
-    # Coordinates are authored against the native 1360×900 layout and scaled
-    # to the actual Electron reference viewport (normally 1240×820 in CI).
-    sx, sy = image.width / 1360, image.height / 900
+    # Artwork fixture crops use the original 1500×1000 Electron reference
+    # coordinate system; scale to the exact screenshot dimensions.
+    sx, sy = image.width / 1500, image.height / 1000
     boxes = {
         "cover_0": (60, 173, 294, 408),
         "cover_1": (348, 173, 582, 408),
