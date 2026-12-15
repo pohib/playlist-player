@@ -26,7 +26,13 @@ const media = http.createServer((q, r) => { const f = '/tmp/media/' + path.basen
   else { r.setHeader('Content-Length', s.size); fs.createReadStream(f).pipe(r); } }).listen(0, '127.0.0.1');
 await new Promise((r) => media.on('listening', r)); const mport = media.address().port;
 
-const errors = []; let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.error('  ✗', m); } else console.log('  ✓', m); };
+const visualCaptureOnly = process.env.VISUAL_CAPTURE_ONLY === '1';
+const errors = []; let failed = 0;
+const ok = (condition, message) => {
+  if (visualCaptureOnly) { console.log('  · capture-only:', message); return; }
+  if (!condition) { failed++; console.error('  ✗', message); }
+  else console.log('  ✓', message);
+};
 
 // Reference screenshots cover every primary UI state under every shipped accent.
 // CSS tokens are set directly so each state can be captured without changing
@@ -146,7 +152,7 @@ await page.click('.editbar .eb.danger'); await page.waitForSelector('.sheet .btn
 
 console.log('Контекстное меню трека'); await page.click('button[title="Готово"]'); await page.waitForTimeout(150); await page.locator('.trow').nth(1).click({ button: 'right' }); await page.waitForSelector('.menu'); ok(await page.locator('.menu .mi').count() >= 8, 'меню трека открыто'); await page.screenshot({ path: shots + '/11-trackmenu.png' }); await captureThemeMatrix('11-track-context-menu'); await page.keyboard.press('Escape');
 
-console.log('Консоль браузера'); ok(errors.length === 0, 'нет ошибок JS (' + errors.join(' | ') + ')');
+if (!visualCaptureOnly) { console.log('Консоль браузера'); ok(errors.length === 0, 'нет ошибок JS (' + errors.join(' | ') + ')'); }
 fs.writeFileSync(path.join(shots, 'manifest.json'), JSON.stringify(screenshotManifest, null, 2));
 const gallery = ['<!doctype html><meta charset="utf-8"><title>Electron UI reference</title>', '<style>body{margin:24px;background:#111;color:#eee;font:14px system-ui}h1{font-size:22px}h2{margin-top:32px}section{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}figure{margin:0;padding:8px;background:#222;border-radius:8px}img{display:block;width:100%;height:auto}figcaption{padding:8px 2px;color:#ccc}</style>', '<h1>Playlist Player — Electron UI reference</h1>', ...screenshotManifest.states.map((state) => '<h2>' + state + '</h2><section>' + Object.keys(accentThemes).map((theme) => '<figure><img loading="lazy" src="' + state + '-' + theme + '.png"><figcaption>Classic · ' + theme + '</figcaption></figure>').join('') + '</section>'), ...screenshotManifest.appearanceStates.map((state) => '<h2>' + state + ' · appearance × accent</h2><section>' + screenshotManifest.appearanceFiles.filter((file) => file.startsWith(state + '-')).map((file) => '<figure><img loading="lazy" src="' + file + '"><figcaption>' + file.replace(state + '-', '').replace('.png', '') + '</figcaption></figure>').join('') + '</section>')].join('\n');
 fs.writeFileSync(path.join(shots, 'index.html'), gallery);
