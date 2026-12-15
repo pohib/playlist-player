@@ -6395,7 +6395,10 @@ fn run_app() -> anyhow::Result<()> {
             if *busy.borrow() {
                 return;
             }
-            let ids = selected.borrow().iter().cloned().collect::<Vec<_>>();
+            let ids = playlists.borrow().iter()
+                .filter(|playlist| selected.borrow().contains(playlist.id.as_str()))
+                .map(|playlist| playlist.id.to_string())
+                .collect::<Vec<_>>();
             if ids.is_empty() {
                 if let Some(window) = weak.upgrade() {
                     window.set_library_status(
@@ -6845,6 +6848,7 @@ fn run_app() -> anyhow::Result<()> {
         let tx = provider_tx.clone();
         let busy = Rc::clone(&import_busy);
         let selected = Rc::clone(&yandex_selected_ids);
+        let playlists = Rc::clone(&yandex_playlists_state);
         let weak = window.as_weak();
         window.on_yandex_import_selected(move || {
             if *busy.borrow() {
