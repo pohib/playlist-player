@@ -1503,6 +1503,25 @@ fn write_clipboard_text(_value: &str) -> anyhow::Result<()> {
 }
 
 #[cfg(windows)]
+fn process_working_set_bytes() -> Option<u64> {
+    use windows_sys::Win32::System::{
+        ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS},
+        Threading::GetCurrentProcess,
+    };
+    let mut counters: PROCESS_MEMORY_COUNTERS = unsafe { std::mem::zeroed() };
+    counters.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+    let result = unsafe {
+        GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, counters.cb)
+    };
+    (result != 0).then_some(counters.WorkingSetSize as u64)
+}
+
+#[cfg(not(windows))]
+fn process_working_set_bytes() -> Option<u64> {
+    None
+}
+
+#[cfg(windows)]
 fn read_clipboard_text() -> Option<String> {
     use windows_sys::Win32::System::{
         DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard},
@@ -1911,6 +1930,7 @@ fn run_app() -> anyhow::Result<()> {
                 let eq_benchmark_ms = eq_started.elapsed().as_secs_f64() * 1000.0;
                 let fft_benchmark_ms = playlist_player_native::spectrum::benchmark_fft(4, 32_768)
                     .as_secs_f64() * 1000.0;
+                let working_set_bytes = process_working_set_bytes();
                 let average_fps = intervals.len() as f64 / (elapsed_ms / 1000.0);
                 let report = json!({
                     "format": "playlist-player-native-performance",
@@ -1924,6 +1944,7 @@ fn run_app() -> anyhow::Result<()> {
                     "longFramesOver50Ms": long_frames,
                     "eqResponseAndPhaseFourIterationsMs": eq_benchmark_ms,
                     "fft32768FourIterationsMs": fft_benchmark_ms,
+                    "processWorkingSetBytes": working_set_bytes,
                     "measurement": "Slint event-loop timer intervals; not a GPU presentation timestamp"
                 });
                 let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
