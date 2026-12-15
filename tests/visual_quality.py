@@ -30,6 +30,14 @@ checks = {
             "08-settings-default.png",
         )
     ),
+    "CI exposes deterministic native capture modes for all existing overlays": all(
+        token in MAIN for token in (
+            '"--add-menu"', '"--playlist-manager"', '"--queue"',
+            '"--edit"', '"--empty"', '"--visual-theme="', '"--visual-appearance="',
+            "window.set_add_menu_open(true)", "window.set_playlist_manager_open(true)",
+            "window.set_queue_open(true)", "window.set_track_selection_mode(true)",
+        )
+    ),
     "CI compares playlist, full-player and EQ states": all(
         name in CAPTURE for name in (
             "03-mini-player-default.png",
