@@ -363,6 +363,7 @@ def main() -> None:
         "08-settings": ["--settings"],
         "10-offline-panel": ["--offline-complete"],
         "09-playlist-edit": ["--edit"],
+        "11-track-context-menu": ["--track-context-menu"],
     }
     regions_by_state = {
         "01-empty": {"empty_state": (0, 0, 1360, 900)},
