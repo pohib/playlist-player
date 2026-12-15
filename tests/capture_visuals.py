@@ -136,7 +136,8 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
             fixtures: dict[str, Path], diagnostics_dir: Path | None = None) -> None:
     env = os.environ.copy()
     env.update({"SLINT_BACKEND": "headless", "SLINT_MCP_PORT": str(port),
-                "SLINT_EMIT_DEBUG_INFO": "1", "RUST_BACKTRACE": "full"})
+                "SLINT_EMIT_DEBUG_INFO": "1", "RUST_BACKTRACE": "full",
+                "PLAYLIST_PLAYER_VISUAL_CAPTURE": "1"})
     for index in range(4):
         env[f"PLAYLIST_PLAYER_VISUAL_COVER_{index}"] = str(fixtures[f"cover_{index}"])
     env["PLAYLIST_PLAYER_VISUAL_TRACK_COVER"] = str(fixtures["track_cover"])
