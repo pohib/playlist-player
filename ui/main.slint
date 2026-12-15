@@ -179,6 +179,8 @@ export component AppWindow inherits Window {
     in-out property <string> update_status: "Проверка обновлений ещё не выполнялась";
     in-out property <string> update_release_notes: "";
     in-out property <bool> update_available: false;
+    in-out property <bool> update_downloaded: false;
+    in-out property <string> update_install_path: "";
     in-out property <string> update_download_url: "";
     in-out property <string> update_sha256: "";
     in-out property <bool> eq_open: false;
@@ -371,6 +373,7 @@ export component AppWindow inherits Window {
     callback preferences_changed();
     callback check_updates();
     callback open_update_download();
+    callback install_update();
     callback eq_gain_changed(int, float);
     callback eq_frequency_changed(int, float);
     callback eq_drag_changed(int, float, float);
@@ -1588,9 +1591,13 @@ VerticalLayout {
                                 Text { text: root.update_status; color: root.theme_text; font-size: 11px; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
                                 GlassButton {
                                     accent: root.theme_accent;
-                                    label: root.update_available ? "Скачать" : "Проверить";
-                                    quiet: !root.update_available;
-                                    clicked => { if (root.update_available) { root.open_update_download(); } else { root.check_updates(); } }
+                                    label: root.update_downloaded ? "Установить" : (root.update_available ? "Скачать" : "Проверить");
+                                    quiet: !root.update_available && !root.update_downloaded;
+                                    clicked => {
+                                        if (root.update_downloaded) { root.install_update(); }
+                                        else if (root.update_available) { root.open_update_download(); }
+                                        else { root.check_updates(); }
+                                    }
                                 }
                             }
                             if root.update_release_notes != "" : Text {
