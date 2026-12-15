@@ -24,11 +24,11 @@ checks = {
     "spectrum UI presentation polls at 120 Hz": "Duration::from_millis(8)," in MAIN[MAIN.index("let spectrum_timer"):],
     "FFT worker refresh is 60 Hz": "thread::sleep(Duration::from_millis(16));" in SPECTRUM,
     "spectrum smoothing is normalized for 16 ms frames": "let frame_scale = 1.0_f32;" in SPECTRUM,
-    "CI captures current Electron reference screenshots": all(
-        name in CAPTURE for name in (
-            "06-library-home-default.png",
-            "08-settings-default.png",
-        )
+    "CI capture is driven by the complete Electron screenshot manifest": (
+        "06-library-home-default.png" in CAPTURE
+        and 'screenshot_manifest.get("states"' in CAPTURE
+        and 'screenshot_manifest.get("appearanceStates"' in CAPTURE
+        and "expected_appearance_files" in CAPTURE
     ),
     "CI exposes deterministic native capture modes for all existing overlays": all(
         token in MAIN for token in (
@@ -38,15 +38,22 @@ checks = {
             "window.set_queue_open(true)", "window.set_track_selection_mode(true)",
         )
     ),
-    "CI compares playlist, full-player and EQ states": all(
-        name in CAPTURE for name in (
-            "03-mini-player-default.png",
-            "04-full-player-default.png",
-            "05-equalizer-default.png",
-            '"--playlist"',
-            '"--full-player"',
-            '"--eq"',
+    "CI compares playlist, mini-player, full-player and EQ states": all(
+        token in CAPTURE for token in (
+            '"02-playlist"', '"03-mini-player"', '"04-full-player"',
+            '"05-equalizer"', '"--playlist"', '"--mini-player"',
+            '"--full-player"', '"--eq"',
         )
+    ),
+    "CI reproduces offline completion and failure screenshot states": (
+        '"10-offline-panel"' in CAPTURE
+        and '"--offline-complete"' in CAPTURE
+        and '"10-offline-panel-failed.png"' in CAPTURE
+        and '"--offline-failed"' in CAPTURE
+    ),
+    "CI reports every missing native state instead of silently omitting it": (
+        '"missing_states"' in CAPTURE
+        and '"missing_electron_files"' in CAPTURE
     ),
     "CI capture uses isolated deterministic fixtures": '"PLAYLIST_PLAYER_VISUAL_CAPTURE": "1"' in CAPTURE,
     "automatic 120 Hz performance diagnostics are supported": 'PLAYLIST_PLAYER_AUTODIAG' in MAIN and 'PLAYLIST_PLAYER_DIAGNOSTICS_DIR' in MAIN and '"targetFps": 120' in MAIN,
