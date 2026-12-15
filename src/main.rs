@@ -3732,7 +3732,7 @@ fn run_app() -> anyhow::Result<()> {
         window.set_playback_progress(if has_active_player { 0.42 } else { 0.0 });
         window.set_playback_position_label(if has_active_player { "1:23" } else { "0:00" }.into());
         window.set_playback_duration_label(if has_active_player { "3:24" } else { "0:00" }.into());
-        if offline_failed_capture || offline_complete_capture {
+        if offline_failed_capture || (offline_complete_capture && !track_context_menu_capture) {
             // Keep the mini-player populated without showing a selected row or
             // the track editor inside the offline-progress reference state.
             window.set_selected_track_id("".into());
@@ -3792,7 +3792,7 @@ fn run_app() -> anyhow::Result<()> {
             window.set_playlist_download_progress(1.0);
         }
         if track_context_menu_capture {
-            window.set_context_menu_track_id("visual-track-2".into());
+            window.set_context_menu_track_id("visual-track-4".into());
             window.set_track_context_menu_open(true);
         }
         if queue_capture {
