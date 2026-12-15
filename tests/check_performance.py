@@ -110,6 +110,7 @@ def main() -> int:
     summary_path = Path("performance-summary.md")
     lines = ["## Native Rust performance diagnostics", "",
              f"- Status: **{result['status']}**",
+             f"- Target presentation cadence: {current.get('targetFps', 120)} FPS (~{current.get('targetFrameIntervalMs', 8.33):.2f} ms)", 
              f"- Average event-loop FPS: {metrics['average_fps']:.1f}",
              f"- Frame interval P95 / max: {metrics['frame_interval_p95_ms']:.2f} / {metrics['frame_interval_max_ms']:.2f} ms",
              f"- Long frames (>50 ms): {metrics['long_frames_over_50ms']:.0f}",
