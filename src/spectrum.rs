@@ -254,7 +254,7 @@ impl SpectrumAnalyzer {
                             }
                         }
 
-                        let frame_scale = 2.0_f32;
+                        let frame_scale = 1.0_f32;
                         let retention = smoothing.powf(frame_scale);
                         let attack = 1.0 - retention;
                         let fall = peak_fall * frame_scale;
@@ -282,7 +282,7 @@ impl SpectrumAnalyzer {
                             latest.fft_size = resolution as u32;
                         }
                     }
-                    thread::sleep(Duration::from_millis(33));
+                    thread::sleep(Duration::from_millis(16));
                 }
             })
             .expect("could not start spectrum worker");
