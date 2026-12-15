@@ -315,7 +315,7 @@ mod tests {
             "html_url": "https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest",
             "assets": []
         });
-        assert!(parse_release(&missing).is_err());
+        assert!(parse_release(&missing, false).is_err());
     }
 
     #[test]
@@ -328,7 +328,7 @@ mod tests {
                 "digest": "sha256:4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7"
             }]
         });
-        assert!(parse_release(&release).is_ok());
+        assert!(parse_release(&release, false).is_ok());
 
         let mismatched = serde_json::json!({
             "html_url": "https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest",
@@ -338,7 +338,7 @@ mod tests {
                 "digest": "sha256:4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7"
             }]
         });
-        assert!(parse_release(&mismatched).is_err());
+        assert!(parse_release(&mismatched, false).is_err());
     }
 
     #[test]
@@ -351,7 +351,7 @@ mod tests {
                 "digest": "sha256:not-a-valid-digest"
             }]
         });
-        assert!(parse_release(&base).is_err());
+        assert!(parse_release(&base, false).is_err());
 
         let without_digest = serde_json::json!({
             "html_url": "https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest",
@@ -360,7 +360,7 @@ mod tests {
                 "browser_download_url": "https://github.com/pohib/playlist-player/releases/download/pc-rust-latest/Playlist.Player.PC.Rust.Setup.exe"
             }]
         });
-        assert!(parse_release(&without_digest).is_err());
+        assert!(parse_release(&without_digest, false).is_err());
     }
 
     #[test]
@@ -373,6 +373,6 @@ mod tests {
                 "digest": "sha256:4fdfb28357a80ac1a173de28ec7ec58c80c16f1aae6dd736d2929be0a44fbeb7"
             }]
         });
-        assert!(parse_release(&release).is_err());
+        assert!(parse_release(&release, false).is_err());
     }
 }
