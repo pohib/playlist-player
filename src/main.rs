@@ -1734,7 +1734,8 @@ fn run_app() -> anyhow::Result<()> {
     std::fs::create_dir_all(&data_dir)?;
     let loaded = if visual_capture_mode {
         let artists = ["Zivert", "Басты", "Anna Asti", "Мот"];
-        let tracks = (0..12)
+        let visual_track_count = if track_context_menu_capture { 10 } else { 12 };
+        let tracks = (0..visual_track_count)
             .map(|index| {
                 let cover_key = format!("PLAYLIST_PLAYER_VISUAL_COVER_{}", index % 4);
                 let mut track = json!({
@@ -1748,6 +1749,7 @@ fn run_app() -> anyhow::Result<()> {
                     track["coverPath"] = json!(PathBuf::from(path).to_string_lossy().to_string());
                 }
                 if offline_complete_capture
+                    || track_context_menu_capture
                     || (offline_failed_capture && !matches!(index, 3 | 7))
                 {
                     let audio_path = std::env::temp_dir()
@@ -3731,9 +3733,13 @@ fn run_app() -> anyhow::Result<()> {
         window.set_playback_position_label(if has_active_player { "1:23" } else { "0:00" }.into());
         window.set_playback_duration_label(if has_active_player { "3:24" } else { "0:00" }.into());
         if offline_failed_capture || offline_complete_capture {
-            // Keep the mini-player populated without showing the track editor
-            // inside the offline-progress reference state.
+            // Keep the mini-player populated without showing a selected row or
+            // the track editor inside the offline-progress reference state.
             window.set_selected_track_id("".into());
+            window.set_track_editor_open(false);
+        } else if track_context_menu_capture {
+            // The context-menu baseline has a selected row, but no inline editor.
+            window.set_track_editor_open(false);
         }
         let spectrum = (0..96)
             .map(|index| -72.0 + ((index as f32 * 0.31).sin().abs() * 48.0))
