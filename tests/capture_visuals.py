@@ -362,7 +362,7 @@ def main() -> None:
         "07-add-menu": ["--add-menu"],
         "08-settings": ["--settings"],
         "10-offline-panel": ["--offline-complete", "--visual-appearance=2"],
-        "09-playlist-edit": ["--edit", "--visual-appearance=2"],
+        "09-playlist-edit": ["--offline-complete", "--edit", "--visual-appearance=2"],
         "11-track-context-menu": [
             "--offline-complete", "--track-context-menu", "--visual-appearance=2"
         ],
