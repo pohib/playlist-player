@@ -1669,6 +1669,9 @@ fn run_app() -> anyhow::Result<()> {
     let playlist_capture = capture_arguments
         .iter()
         .any(|argument| argument == "--playlist");
+    let mini_player_capture = capture_arguments
+        .iter()
+        .any(|argument| argument == "--mini-player");
     let full_player_capture = capture_arguments
         .iter()
         .any(|argument| argument == "--full-player");
@@ -3657,7 +3660,9 @@ fn run_app() -> anyhow::Result<()> {
     );
     refresh_window(&window, &library.borrow(), None);
     if visual_capture_mode {
-        if playlist_capture || offline_failed_capture || offline_complete_capture || edit_capture {
+        if playlist_capture || mini_player_capture || offline_failed_capture
+            || offline_complete_capture || edit_capture
+        {
             refresh_window(&window, &library.borrow(), Some("visual-playlist"));
         }
         if let Some(theme) = visual_theme {
@@ -3668,19 +3673,36 @@ fn run_app() -> anyhow::Result<()> {
         }
         window.set_spectrum_list(true);
         window.set_spectrum_mini(true);
-        window.set_selected_track_id("visual-track-4".into());
-        window.set_selected_track_title("Трек номер 4".into());
-        window.set_selected_track_artist("Мот".into());
+        let has_active_player = !empty_capture && (!playlist_capture || mini_player_capture);
+        window.set_selected_track_id(if has_active_player {
+            "visual-track-4".into()
+        } else {
+            "".into()
+        });
+        window.set_selected_track_title(if has_active_player {
+            "Трек номер 4".into()
+        } else {
+            "".into()
+        });
+        window.set_selected_track_artist(if has_active_player {
+            "Мот".into()
+        } else {
+            "".into()
+        });
         window.set_selected_track_cover(
-            std::env::var("PLAYLIST_PLAYER_VISUAL_TRACK_COVER")
-                .ok()
-                .map(|path| cached_cover_image(&path))
-                .unwrap_or_default(),
+            if has_active_player {
+                std::env::var("PLAYLIST_PLAYER_VISUAL_TRACK_COVER")
+                    .ok()
+                    .map(|path| cached_cover_image(&path))
+                    .unwrap_or_default()
+            } else {
+                slint::Image::default()
+            },
         );
-        window.set_is_playing(true);
-        window.set_playback_progress(0.42);
-        window.set_playback_position_label("1:23".into());
-        window.set_playback_duration_label("3:24".into());
+        window.set_is_playing(has_active_player);
+        window.set_playback_progress(if has_active_player { 0.42 } else { 0.0 });
+        window.set_playback_position_label(if has_active_player { "1:23" } else { "0:00" }.into());
+        window.set_playback_duration_label(if has_active_player { "3:24" } else { "0:00" }.into());
         let spectrum = (0..96)
             .map(|index| -72.0 + ((index as f32 * 0.31).sin().abs() * 48.0))
             .collect::<Vec<_>>();
