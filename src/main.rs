@@ -3772,7 +3772,20 @@ fn run_app() -> anyhow::Result<()> {
         }
         if edit_capture {
             window.set_track_selection_mode(true);
-            window.set_selected_track_count(2);
+            let selected_ids = vec!["visual-track-1".to_string(), "visual-track-2".to_string()];
+            *selected_track_ids.borrow_mut() = selected_ids.clone();
+            let track_model = window.get_tracks();
+            let tracks = (0..track_model.row_count())
+                .filter_map(|index| track_model.row_data(index))
+                .map(|mut track| {
+                    track.is_selected = selected_ids
+                        .iter()
+                        .any(|id| id.as_str() == track.id.as_str());
+                    track
+                })
+                .collect::<Vec<_>>();
+            window.set_tracks(ModelRc::new(VecModel::from(tracks)));
+            window.set_selected_track_count(selected_ids.len() as i32);
         }
         if offline_failed_capture {
             window.set_failed_downloads(ModelRc::new(VecModel::from(vec![
