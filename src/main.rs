@@ -205,6 +205,8 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
     window.set_selected_playlist_syncable(false);
     window.set_selected_playlist_remove_missing(false);
     window.set_selected_playlist_has_downloads(false);
+    window.set_offline_downloaded_count(0);
+    window.set_offline_total_count(0);
     window.set_selected_playlist_has_custom_cover(false);
     window.set_selected_track_has_custom_cover(false);
     window.set_selected_track_downloadable(false);
@@ -298,22 +300,34 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                     .and_then(serde_json::Value::as_str)
                     .is_some(),
             );
-            window.set_selected_playlist_has_downloads(
-                playlist
-                    .get("tracks")
-                    .and_then(serde_json::Value::as_array)
-                    .is_some_and(|tracks| {
-                        tracks.iter().any(|track| {
+            let offline_counts = playlist
+                .get("tracks")
+                .and_then(serde_json::Value::as_array)
+                .map(|tracks| {
+                    let provider_tracks = tracks
+                        .iter()
+                        .filter(|track| {
                             matches!(
                                 track.get("source").and_then(serde_json::Value::as_str),
                                 Some("vk" | "yandex")
-                            ) && track
+                            )
+                        })
+                        .collect::<Vec<_>>();
+                    let downloaded = provider_tracks
+                        .iter()
+                        .filter(|track| {
+                            track
                                 .get("localPath")
                                 .and_then(serde_json::Value::as_str)
                                 .is_some_and(|path| Path::new(path).is_file())
                         })
-                    }),
-            );
+                        .count();
+                    (provider_tracks.len() as i32, downloaded as i32)
+                })
+                .unwrap_or_default();
+            window.set_offline_total_count(offline_counts.0);
+            window.set_offline_downloaded_count(offline_counts.1);
+            window.set_selected_playlist_has_downloads(offline_counts.1 > 0);
             let title = playlist
                 .get("title")
                 .and_then(serde_json::Value::as_str)
@@ -1727,7 +1741,9 @@ fn run_app() -> anyhow::Result<()> {
                 if let Some(path) = std::env::var_os(&cover_key) {
                     track["coverPath"] = json!(PathBuf::from(path).to_string_lossy().to_string());
                 }
-                if offline_complete_capture {
+                if offline_complete_capture
+                    || (offline_failed_capture && !matches!(index, 3 | 7))
+                {
                     let audio_path = std::env::temp_dir()
                         .join(format!("playlist-player-visual-track-{}.wav", index + 1));
                     let _ = std::fs::write(&audio_path, b"visual offline fixture");
@@ -3663,8 +3679,12 @@ fn run_app() -> anyhow::Result<()> {
     );
     refresh_window(&window, &library.borrow(), None);
     if visual_capture_mode {
-        if playlist_capture || mini_player_capture || offline_failed_capture
-            || offline_complete_capture || edit_capture || track_context_menu_capture
+        if playlist_capture
+            || mini_player_capture
+            || offline_failed_capture
+            || offline_complete_capture
+            || edit_capture
+            || track_context_menu_capture
         {
             refresh_window(&window, &library.borrow(), Some("visual-playlist"));
         }
@@ -3692,16 +3712,14 @@ fn run_app() -> anyhow::Result<()> {
         } else {
             "".into()
         });
-        window.set_selected_track_cover(
-            if has_active_player {
-                std::env::var("PLAYLIST_PLAYER_VISUAL_TRACK_COVER")
-                    .ok()
-                    .map(|path| cached_cover_image(&path))
-                    .unwrap_or_default()
-            } else {
-                slint::Image::default()
-            },
-        );
+        window.set_selected_track_cover(if has_active_player {
+            std::env::var("PLAYLIST_PLAYER_VISUAL_TRACK_COVER")
+                .ok()
+                .map(|path| cached_cover_image(&path))
+                .unwrap_or_default()
+        } else {
+            slint::Image::default()
+        });
         window.set_is_playing(has_active_player);
         window.set_playback_progress(if has_active_player { 0.42 } else { 0.0 });
         window.set_playback_position_label(if has_active_player { "1:23" } else { "0:00" }.into());
@@ -3761,11 +3779,8 @@ fn run_app() -> anyhow::Result<()> {
             window.set_track_context_menu_open(true);
         }
         if queue_capture {
-            let queue = build_playback_queue(
-                &library.borrow(),
-                "visual-playlist",
-                Some("visual-track-4"),
-            );
+            let queue =
+                build_playback_queue(&library.borrow(), "visual-playlist", Some("visual-track-4"));
             *playback_queue.borrow_mut() = queue;
             refresh_queue_view(&window, &library.borrow(), &playback_queue.borrow());
         }
