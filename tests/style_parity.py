@@ -131,14 +131,14 @@ class ElectronStyleParity(unittest.TestCase):
         card_start = SLINT.index("for playlist[i] in playlists")
         card_end = SLINT.index("if selected_playlist_id !=", card_start)
         card = SLINT[card_start:card_end]
-        self.assertIn("width: 227px", card)
+        self.assertIn("width: 300px", card)
         self.assertNotIn("min-width:", card)
         self.assertNotIn("max-width:", card)
         self.assertNotIn("horizontal-stretch: 1", card)
-        self.assertIn("height: 275px", card)
+        self.assertIn("height: 357px", card)
         self.assertIn("padding: 10px", card)
-        self.assertIn("width: 205px", card)
-        self.assertIn("height: 205px", card)
+        self.assertIn("width: 268px", card)
+        self.assertIn("height: 268px", card)
         self.assertIn("Fixed tile geometry", card)
         self.assertRegex(
             card,
@@ -175,7 +175,14 @@ class ElectronStyleParity(unittest.TestCase):
         panel = SLINT[start:end]
         self.assertIn("height: parent.height - 24px", panel)
         self.assertIn("y: (parent.height - self.height) / 2", panel)
-        self.assertIn("width: parent.width < 700px ? parent.width - 32px : 650px", panel)
+        self.assertIn("width: parent.width < 700px ? parent.width - 32px : 744px", panel)
+
+    def test_native_full_player_and_queue_match_electron_modal_scale(self):
+        full_start = SLINT.index("if full_player_open : Rectangle")
+        full = SLINT[full_start:]
+        self.assertIn("width: 564px; height: 564px", full)
+        self.assertIn("width: 40%; alignment: center", full)
+        self.assertIn("width: parent.width < 700px ? parent.width - 28px : 744px", SLINT)
 
     def test_settings_controls_have_real_event_bindings(self):
         start = SLINT.index("if settings_open :")
