@@ -70,6 +70,7 @@ impl SampleRing {
 
 #[derive(Clone, Copy)]
 pub struct SpectrumFrame {
+    pub sequence: u64,
     pub pre_eq: [f32; SPECTRUM_BARS],
     pub post_eq: [f32; SPECTRUM_BARS],
     pub pre_peaks: [f32; SPECTRUM_BARS],
@@ -84,6 +85,7 @@ pub struct SpectrumFrame {
 impl Default for SpectrumFrame {
     fn default() -> Self {
         Self {
+            sequence: 0,
             pre_eq: [0.0; SPECTRUM_BARS],
             post_eq: [0.0; SPECTRUM_BARS],
             pre_peaks: [0.0; SPECTRUM_BARS],
@@ -280,6 +282,7 @@ impl SpectrumAnalyzer {
                                 std::array::from_fn(|index| post_peaks[index] * span - span);
                             latest.sample_rate = rate;
                             latest.fft_size = resolution as u32;
+                            latest.sequence = latest.sequence.wrapping_add(1);
                         }
                     }
                     thread::sleep(Duration::from_millis(16));
