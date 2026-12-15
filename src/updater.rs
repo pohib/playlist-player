@@ -190,6 +190,37 @@ pub fn download_installer_with_progress(
     Ok(installer_path)
 }
 
+/// Replace a portable executable only after the current process exits.
+/// The helper lives in the temporary directory and never touches user data.
+#[cfg(windows)]
+pub fn launch_portable_update(downloaded: &std::path::Path) -> Result<()> {
+    let target = std::env::current_exe().context("could not locate current portable executable")?;
+    if !downloaded.is_file() {
+        bail!("verified portable update file does not exist");
+    }
+    let script_path = std::env::temp_dir().join(format!("playlist-player-update-{}.cmd", uuid::Uuid::new_v4()));
+    let pid = std::process::id();
+    let script = format!(
+        "@echo off\r\nsetlocal\r\n:wait\r\ntasklist /FI \"PID eq {pid}\" /NH | find \"{pid}\" >nul\r\nif not errorlevel 1 (timeout /t 1 /nobreak >nul & goto wait)\r\ncopy /Y \"{}\" \"{}\" >nul\r\nif errorlevel 1 exit /b 1\r\nstart \"\" \"{}\"\r\ndel \"{}\"\r\ndel \"%~f0\"\r\n",
+        downloaded.display(), target.display(), target.display(), downloaded.display()
+    );
+    fs::write(&script_path, script).context("could not create portable update helper")?;
+    let result = std::process::Command::new("cmd.exe")
+        .args(["/C", "start", "", "/MIN"])
+        .arg(&script_path)
+        .spawn();
+    if let Err(error) = result {
+        let _ = fs::remove_file(&script_path);
+        return Err(error).context("could not start portable update helper");
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn launch_portable_update(_downloaded: &std::path::Path) -> Result<()> {
+    bail!("portable executable replacement is supported on Windows only")
+}
+
 /// Compare this executable's embedded source revision with the rolling
 /// release. Network access is performed by the caller's background worker.
 pub fn check_for_updates() -> Result<UpdateStatus> {
