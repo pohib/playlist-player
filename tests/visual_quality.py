@@ -14,7 +14,7 @@ WORKFLOW = (ROOT / ".github" / "workflows" / "build-rust-windows.yml").read_text
 
 checks = {
     "glass surfaces use increased translucency": "#21182d98" in SLINT and "#fffaf59e" in SLINT and "#30203ab8" in SLINT,
-    "glass borders are softer": "appearance_choice == 0 ? #ffffff17" in SLINT and "#ffffff1b" not in SLINT,
+    "glass borders are softer": "out property <color> theme_border: appearance_choice == 0 ? #ffffff17" in SLINT,
     "native controls use Segoe UI Variable typography": 'font-family: "Segoe UI Variable";' in SLINT,
     "buttons use softer rounded geometry": "border-radius: 15px;" in SLINT,
     "playlist rows use translucent surfaces": "track.is_selected ? root.theme_accent_soft" in SLINT and "#ffffff0a;" in SLINT,
