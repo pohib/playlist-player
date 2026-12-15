@@ -495,6 +495,46 @@ def main() -> None:
     }
     report_path = args.output_dir / "visual-diff-report.json"
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+    # A browsable pair-by-pair gallery makes every comparison inspectable in
+    # one place: Electron reference, native Rust capture, 50/50 overlay, diff.
+    gallery = [
+        "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>",
+        "<title>Playlist Player — Rust vs Electron visual review</title>",
+        """<style>
+        :root{color-scheme:dark}body{margin:24px;background:#111018;color:#eee8f2;font:14px/1.5 'Segoe UI',sans-serif}
+        h1{font-size:24px;margin:0 0 8px}p{color:#aaa1b2;margin:0 0 24px}
+        section{margin:28px 0;padding:16px;background:#1a1722;border:1px solid #ffffff18;border-radius:16px}
+        h2{font-size:15px;margin:0 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+        figure{margin:0;min-width:0}img{display:block;width:100%;height:auto;border-radius:9px;background:#09080d}
+        figcaption{color:#aaa1b2;font-size:12px;padding:6px 2px}
+        .metric{color:#d7c6df;font-variant-numeric:tabular-nums}
+        </style>""",
+        "<h1>Playlist Player — Rust vs Electron</h1>",
+        "<p>Каждое состояние сопоставлено с текущим Electron baseline. Overlay показывает совмещение 50/50, Diff — различия пикселей.</p>",
+    ]
+    for filename in report["captured_files"]:
+        screen = report["screens"][filename]
+        stem = Path(filename).stem
+        rust_file = f"rust-{filename}"
+        overlay_file = f"overlay-{Path(rust_file).stem}.png"
+        diff_file = f"diff-{stem}.png"
+        metric = (
+            f"MAE {screen['mae_rgb']} · pixels Δ>24 "
+            f"{screen['changed_pixels_over_24']}%"
+        )
+        gallery.append(
+            f"<section><h2>{filename}</h2><p class='metric'>{metric}</p><div class='grid'>"
+            f"<figure><img loading='lazy' src='../../electron-reference/artifacts/electron-reference/{filename}'><figcaption>Electron reference</figcaption></figure>"
+            f"<figure><img loading='lazy' src='{rust_file}'><figcaption>Rust native</figcaption></figure>"
+            f"<figure><img loading='lazy' src='{overlay_file}'><figcaption>Overlay 50/50</figcaption></figure>"
+            f"<figure><img loading='lazy' src='{diff_file}'><figcaption>Pixel diff</figcaption></figure>"
+            "</div></section>"
+        )
+    gallery.append("</body>")
+    (args.output_dir / "visual-review.html").write_text(
+        "\\n".join(gallery), encoding="utf-8"
+    )
     print(report_path.read_text(encoding="utf-8"))
 
 
