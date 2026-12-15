@@ -178,6 +178,7 @@ export component AppWindow inherits Window {
     in-out property <bool> settings_open: false;
     in-out property <string> update_status: "Проверка обновлений ещё не выполнялась";
     in-out property <string> update_release_notes: "";
+    in-out property <string> performance_diagnostic_status: "Диагностика ещё не запускалась";
     in-out property <bool> update_available: false;
     in-out property <bool> update_downloaded: false;
     in-out property <bool> update_portable: false;
@@ -375,6 +376,7 @@ export component AppWindow inherits Window {
     callback check_updates();
     callback open_update_download();
     callback install_update();
+    callback start_performance_diagnostic();
     callback eq_gain_changed(int, float);
     callback eq_frequency_changed(int, float);
     callback eq_drag_changed(int, float, float);
@@ -1605,6 +1607,22 @@ VerticalLayout {
                                 text: root.update_release_notes;
                                 color: root.theme_muted; font-size: 9px;
                                 wrap: word-wrap; overflow: elide;
+                            }
+                        }
+                    }
+                    Rectangle {
+                        height: 104px; background: root.theme_surface_raised;
+                        border-width: 1px; border-color: root.theme_border; border-radius: 16px;
+                        VerticalLayout {
+                            padding: 14px; spacing: 8px;
+                            Text { text: "ДИАГНОСТИКА ПРОИЗВОДИТЕЛЬНОСТИ"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Text { text: root.performance_diagnostic_status; color: root.theme_text; font-size: 10px; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+                                GlassButton {
+                                    accent: root.theme_accent; label: "Запустить · 20 сек";
+                                    quiet: true; clicked => { root.start_performance_diagnostic(); }
+                                }
                             }
                         }
                     }
