@@ -116,7 +116,7 @@ export function calculateEqPhaseResponseRadians(state, { sampleRate = 48000, poi
     if (state.soloBand === band) chains.push([biquadCoefficients('bandpass', frequency, q, 0, sampleRate)]);
     else if (type === 'lowpass' || type === 'highpass') {
       const slope = [12,24,36,48].includes(Number(state.slopes?.[band])) ? Number(state.slopes[band]) : 12;
-      chains.push(butterworthQ[slope].map((stageQ) => biquadCoefficients(type, frequency, stageQ, 0, sampleRate)));
+      chains.push(butterworthQ[slope].map((stageQ) => biquadCoefficients(type, frequency, stageQ * q, 0, sampleRate)));
     } else chains.push([biquadCoefficients(type, frequency, q, gain, sampleRate)]);
   }
   for (let i = 0; i < count; i++) {
@@ -150,7 +150,7 @@ export function calculateEqResponseDb(state, { sampleRate = 48000, points = 2048
     if(state.soloBand===band) { chains.push([biquadCoefficients('bandpass',frequency,q,0,sampleRate)]); chainGainDb.push(0); }
     else if(type==='lowpass'||type==='highpass') {
       const slope=[12,24,36,48].includes(Number(state.slopes?.[band]))?Number(state.slopes[band]):12;
-      chains.push(butterworthQ[slope].map((stageQ)=>biquadCoefficients(type,frequency,stageQ,0,sampleRate))); chainGainDb.push(gain);
+      chains.push(butterworthQ[slope].map((stageQ)=>biquadCoefficients(type,frequency,stageQ*q,0,sampleRate))); chainGainDb.push(gain);
     } else { chains.push([biquadCoefficients(type,frequency,q,gain,sampleRate)]); chainGainDb.push(0); }
   }
   for(let i=0;i<count;i++) {
@@ -269,7 +269,7 @@ export class EqualizerModel {
         const cached = this.appliedFilterValues[i][stage];
         const nextType = solo ? (stage === 0 ? 'bandpass' : 'peaking') : (stage < activeStages ? type : 'peaking');
         const nextFrequency = active ? this.freqs[i] : 1000;
-        const nextQ = active ? (isSlope && !solo && stage < activeStages ? butterworthQ[this.slopes[i]][stage] : this.q[i]) : 1;
+        const nextQ = active ? (isSlope && !solo && stage < activeStages ? butterworthQ[this.slopes[i]][stage] * this.q[i] : this.q[i]) : 1;
         const nextGain = active && !solo && stage === 0 && !isSlope ? this.gains[i] : 0;
         if (cached.type !== nextType) { f.type = nextType; cached.type = nextType; }
         if (cached.frequency !== nextFrequency) { f.frequency.setTargetAtTime(nextFrequency, t, 0.01); cached.frequency = nextFrequency; }
