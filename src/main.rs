@@ -6,7 +6,7 @@ mod file_drop;
 use anyhow::Context;
 use playlist_player_native::{
     credential_store::{self, YandexTokens},
-    eq::{EqBand, EqFilterType, EqSettings, MAX_EQ_BANDS},
+    eq::{EqBand, EqFilterType, EqSettings},
     library::{Library, FAVORITES_ID},
     media_keys,
     playback::{AudioPlayer, PlaybackQueue, QueueTrack, RepeatMode, SleepTimer, SleepTimerMode},
@@ -6400,12 +6400,7 @@ fn run_app() -> anyhow::Result<()> {
             if *busy.borrow() {
                 return;
             }
-            let ids = playlists
-                .borrow()
-                .iter()
-                .filter(|playlist| selected.borrow().contains(playlist.id.as_str()))
-                .map(|playlist| playlist.id.to_string())
-                .collect::<Vec<_>>();
+            let ids = selected.borrow().iter().cloned().collect::<Vec<_>>();
             if ids.is_empty() {
                 if let Some(window) = weak.upgrade() {
                     window.set_library_status(
@@ -6814,16 +6809,17 @@ fn run_app() -> anyhow::Result<()> {
         let weak = window.as_weak();
         window.on_yandex_toggle_playlist(move |playlist_id| {
             let id = playlist_id.to_string();
-            let mut selected = selected.borrow_mut();
-            if !selected.insert(id.clone()) {
-                selected.remove(&id);
+            {
+                let mut selected_ids = selected.borrow_mut();
+                if !selected_ids.insert(id.clone()) {
+                    selected_ids.remove(&id);
+                }
             }
-            drop(selected);
             let updated = {
-                let selected = selected.borrow();
+                let selected_ids = selected.borrow();
                 let mut playlists = playlists.borrow_mut();
                 for item in playlists.iter_mut() {
-                    item.is_selected = selected.contains(item.id.as_str());
+                    item.is_selected = selected_ids.contains(item.id.as_str());
                 }
                 playlists.clone()
             };
@@ -6861,7 +6857,12 @@ fn run_app() -> anyhow::Result<()> {
             if *busy.borrow() {
                 return;
             }
-            let ids = selected.borrow().iter().cloned().collect::<Vec<_>>();
+            let ids = playlists
+                .borrow()
+                .iter()
+                .filter(|playlist| selected.borrow().contains(playlist.id.as_str()))
+                .map(|playlist| playlist.id.to_string())
+                .collect::<Vec<_>>();
             if ids.is_empty() {
                 if let Some(window) = weak.upgrade() {
                     window.set_library_status(
@@ -7459,7 +7460,7 @@ mod eq_preference_migration_tests {
         assert_eq!(restored.output_gain_db, -3.5);
         assert_eq!(
             restored.bands.iter().filter(|band| band.active).count(),
-            MAX_EQ_BANDS
+            3
         );
         let high_pass = restored
             .bands
