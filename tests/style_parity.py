@@ -209,6 +209,7 @@ class ElectronStyleParity(unittest.TestCase):
 
     def test_offline_panel_uses_native_progress_and_theme_accent(self):
         for token in (
+            "if root.offline_total_count > 0 : Rectangle",
             "offline_downloaded_count", "offline_total_count",
             "offline_download_progress", "Офлайн-режим", "✓ Всё скачано",
             "root.remove_playlist_downloads(root.selected_playlist_id)",
