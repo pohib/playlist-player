@@ -1673,13 +1673,31 @@ fn run_app() -> anyhow::Result<()> {
         .iter()
         .any(|argument| argument == "--full-player");
     let eq_capture = capture_arguments.iter().any(|argument| argument == "--eq");
-    let add_menu_capture = capture_arguments.iter().any(|argument| argument == "--add-menu");
-    let playlist_manager_capture = capture_arguments.iter().any(|argument| argument == "--playlist-manager");
-    let queue_capture = capture_arguments.iter().any(|argument| argument == "--queue");
-    let edit_capture = capture_arguments.iter().any(|argument| argument == "--edit");
-    let empty_capture = capture_arguments.iter().any(|argument| argument == "--empty");
-    let visual_theme = capture_arguments.iter().find_map(|argument| argument.strip_prefix("--visual-theme=")).and_then(|value| value.parse::<i32>().ok()).filter(|value| (0..=4).contains(value));
-    let visual_appearance = capture_arguments.iter().find_map(|argument| argument.strip_prefix("--visual-appearance=")).and_then(|value| value.parse::<i32>().ok()).filter(|value| (0..=2).contains(value));
+    let add_menu_capture = capture_arguments
+        .iter()
+        .any(|argument| argument == "--add-menu");
+    let playlist_manager_capture = capture_arguments
+        .iter()
+        .any(|argument| argument == "--playlist-manager");
+    let queue_capture = capture_arguments
+        .iter()
+        .any(|argument| argument == "--queue");
+    let edit_capture = capture_arguments
+        .iter()
+        .any(|argument| argument == "--edit");
+    let empty_capture = capture_arguments
+        .iter()
+        .any(|argument| argument == "--empty");
+    let visual_theme = capture_arguments
+        .iter()
+        .find_map(|argument| argument.strip_prefix("--visual-theme="))
+        .and_then(|value| value.parse::<i32>().ok())
+        .filter(|value| (0..=4).contains(value));
+    let visual_appearance = capture_arguments
+        .iter()
+        .find_map(|argument| argument.strip_prefix("--visual-appearance="))
+        .and_then(|value| value.parse::<i32>().ok())
+        .filter(|value| (0..=2).contains(value));
     let data_dir = storage::data_directory()?;
     std::fs::create_dir_all(&data_dir)?;
     let loaded = if visual_capture_mode {
