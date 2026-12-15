@@ -640,13 +640,16 @@ export component AppWindow inherits Window {
                 alignment: center;
                 Rectangle {
                     horizontal-stretch: 1;
+                    width: 100%;
                     max-width: 1336px;
                     background: transparent;
                     VerticalLayout {
-                    // Electron .content-inner: 1280px content plus 28px gutters.
+                    width: 100%;
+                    // Stretch content to the viewport so the scroll view cannot
+                    // collapse to the intrinsic width of a single playlist tile.
                     padding-left: 28px;
                     padding-right: 28px;
-                    padding-top: 8px;
+                    padding-top: 58px;
                     padding-bottom: 130px;
                     spacing: 12px;
 
@@ -682,7 +685,7 @@ export component AppWindow inherits Window {
                                 Text { text: recent_tracks.length + " треков"; color: root.theme_muted; font-size: 11px; vertical-alignment: center; }
                             }
                             FlexboxLayout {
-                                width: 1280px;
+                                width: 100%;
                                 flex-direction: row;
                                 flex-wrap: wrap;
                                 spacing-horizontal: 12px;
@@ -792,7 +795,7 @@ export component AppWindow inherits Window {
                                     // Match Electron's 1280px content canvas. Without an
                                     // explicit layout width, Slint resolves the wrapping
                                     // Flexbox to its intrinsic one-card width inside ScrollView.
-                                    width: 1280px;
+                                    width: 100%;
                                     flex-direction: row;
                                     flex-wrap: wrap;
                                     spacing-horizontal: 22px;
