@@ -33,7 +33,7 @@ checks = {
     "CI exposes deterministic native capture modes for all existing overlays": all(
         token in MAIN for token in (
             '"--add-menu"', '"--playlist-manager"', '"--queue"',
-            '"--edit"', '"--empty"', '"--visual-theme="', '"--visual-appearance="',
+            '"--edit"', '"--empty"', '"--track-context-menu"', '"--visual-theme="', '"--visual-appearance="',
             "window.set_add_menu_open(true)", "window.set_playlist_manager_open(true)",
             "window.set_queue_open(true)", "window.set_track_selection_mode(true)",
         )
