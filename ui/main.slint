@@ -815,22 +815,22 @@ export component AppWindow inherits Window {
                                         // queries independent from the repeated item's width cache.
                                         // Slint rejects width together with min-width/max-width.
                                         // The fixed preferred width is sufficient for this tile.
-                                        width: 227px;
+                                        width: 300px;
                                         // Match Electron's padded glass playlist card while
                                         // keeping all dimensions independent of Flexbox feedback.
-                                        height: 275px;
+                                        height: 357px;
                                         background: @linear-gradient(145deg, #ffffff15, #ffffff06);
                                         border-width: 1px;
                                         border-color: #ffffff1b;
                                         border-radius: 21px;
                                         VerticalLayout {
-                                            padding: 10px;
-                                            spacing: 11px;
+                                            padding: 16px;
+                                            spacing: 12px;
                                             Rectangle {
                                                 // Fixed inner cover size mirrors the 10px
                                                 // Electron card inset at the reference viewport.
-                                                width: 205px;
-                                                height: 205px;
+                                                width: 268px;
+                                                height: 268px;
                                                 background: playlist.cover.width == 0 ? @linear-gradient(135deg, root.theme_accent, root.theme_accent_secondary) : root.theme_surface_raised;
                                                 border-width: 1px;
                                                 border-color: #ffffff26;
@@ -885,14 +885,14 @@ export component AppWindow inherits Window {
                                             Text {
                                                 text: playlist.title;
                                                 color: root.theme_text;
-                                                font-size: 14px;
+                                                font-size: 16px;
                                                 font-weight: 600;
                                                 overflow: elide;
                                             }
                                             Text {
                                                 text: playlist.track_count;
                                                 color: root.theme_muted;
-                                                font-size: 12px;
+                                                font-size: 13px;
                                             }
                                             TouchArea { width: 100%; height: 100%; clicked => { root.open_playlist(playlist.id); } }
                                         }
@@ -1010,19 +1010,19 @@ export component AppWindow inherits Window {
 
                         if root.offline_total_count > 0 : Rectangle {
                             width: 100%;
-                            height: 190px;
+                            height: 210px;
                             background: @linear-gradient(125deg, #ffffff12, root.theme_surface, #ffffff08);
                             border-width: 1px;
                             border-color: root.theme_border;
                             border-radius: 20px;
                             VerticalLayout {
-                                padding: 16px;
+                                padding: 20px;
                                 spacing: 11px;
                                 HorizontalLayout {
-                                    height: 44px;
+                                    height: 50px;
                                     spacing: 12px;
                                     Rectangle {
-                                        width: 44px; height: 44px;
+                                        width: 50px; height: 50px;
                                         background: root.theme_accent_soft;
                                         border-width: 1px; border-color: root.theme_accent;
                                         border-radius: 14px;
@@ -1045,7 +1045,7 @@ export component AppWindow inherits Window {
                                     }
                                     Rectangle { horizontal-stretch: 1; background: transparent; }
                                     Rectangle {
-                                        width: 62px; height: 28px;
+                                        width: 64px; height: 30px;
                                         background: root.theme_accent_soft;
                                         border-radius: 99px;
                                         Text {
@@ -1056,7 +1056,7 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 Rectangle {
-                                    width: 100%; height: 7px;
+                                    width: 100%; height: 9px;
                                     background: #ffffff18; border-radius: 99px;
                                     Rectangle {
                                         width: parent.width * root.offline_download_progress;
@@ -1066,9 +1066,9 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 HorizontalLayout {
-                                    height: 42px; spacing: 9px;
+                                    height: 48px; spacing: 9px;
                                     Rectangle {
-                                        horizontal-stretch: 1; height: 42px;
+                                        horizontal-stretch: 1; height: 48px;
                                         background: root.theme_accent_soft;
                                         border-width: 1px; border-color: root.theme_border;
                                         border-radius: 12px;
@@ -1200,7 +1200,7 @@ VerticalLayout {
                                 
                                 spacing: 5px;
                                 for track[i] in tracks : Rectangle {
-                                    height: 72px;
+                                    height: 82px;
                                     background: track.is_selected ? root.theme_accent_soft : root.selected_track_id == track.id ? root.theme_accent_soft : #ffffff0a;
                                     border-width: 1px;
                                     border-color: track.is_selected ? root.theme_accent : root.selected_track_id == track.id ? root.theme_accent : root.theme_border;
@@ -1211,8 +1211,8 @@ VerticalLayout {
                                         Text { text: (i + 1) + ""; color: #858091; font-size: 11px; width: 28px; vertical-alignment: center; horizontal-alignment: center; }
                                          if root.track_selection_mode : IconButton { icon_image: @image-url("icons/check.svg"); quiet: true; clicked => { root.toggle_track_selection(track.id); } }
                                         Rectangle {
-                                            width: 48px;
-                                            height: 48px;
+                                            width: 52px;
+                                            height: 52px;
                                             background: root.theme_surface_raised;
                                             border-width: 1px;
                                             border-color: root.theme_border;
@@ -1223,8 +1223,8 @@ VerticalLayout {
                                         VerticalLayout {
                                             alignment: center;
                                             spacing: 4px;
-                                            Text { text: track.title; color: root.theme_text; font-size: 14px; font-weight: 600; }
-                                            Text { text: track.artist; color: root.theme_muted; font-size: 12px; }
+                                            Text { text: track.title; color: root.theme_text; font-size: 16px; font-weight: 600; }
+                                            Text { text: track.artist; color: root.theme_muted; font-size: 13px; }
                                             if root.spectrum_list && root.selected_track_id == track.id : Rectangle {
                                                 width: 150px; height: 10px; background: transparent;
                                                 HorizontalLayout {
@@ -1793,7 +1793,7 @@ VerticalLayout {
             x: 0px; y: 0px; width: 100%; height: 100%;
             background: #0a061280;
             settings_panel := Rectangle {
-                width: parent.width < 700px ? parent.width - 32px : 650px;
+                width: parent.width < 700px ? parent.width - 32px : 744px;
                 height: parent.height - 24px;
                 x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
                 background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 24px;
@@ -2231,7 +2231,7 @@ VerticalLayout {
             x: 0px; y: 0px; width: 100%; height: 100%;
             background: #000000a8;
             Rectangle {
-                width: parent.width < 700px ? parent.width - 28px : 720px;
+                width: parent.width < 700px ? parent.width - 28px : 744px;
                 height: parent.height - 56px;
                 x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
                 background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 22px;
@@ -2443,7 +2443,7 @@ VerticalLayout {
                         VerticalLayout {
                             alignment: center;
                             Rectangle {
-                                width: 420px; height: 420px;
+                                width: 564px; height: 564px;
                                 background: root.theme_surface_raised;
                                 border-width: 1px; border-color: root.theme_border;
                                 border-radius: 22px; clip: true;
@@ -2453,9 +2453,9 @@ VerticalLayout {
                         }
                     }
                     VerticalLayout {
-                        width: 44%; alignment: center; spacing: 16px;
+                        width: 40%; alignment: center; spacing: 16px;
                         Text { text: "ВОСПРОИЗВЕДЕНИЕ"; color: root.theme_accent; font-size: 10px; font-weight: 800; letter-spacing: 1px; }
-                        Text { text: root.selected_track_title == "" ? "Ничего не воспроизводится" : root.selected_track_title; color: root.theme_text; font-size: 30px; font-weight: 800; overflow: elide; }
+                        Text { text: root.selected_track_title == "" ? "Ничего не воспроизводится" : root.selected_track_title; color: root.theme_text; font-size: 36px; font-weight: 800; overflow: elide; }
                         Text { text: root.selected_track_artist == "" ? "Выберите трек в библиотеке" : root.selected_track_artist; color: root.theme_muted; font-size: 16px; }
                         HorizontalLayout { spacing: 10px;
                             IconButton { icon_image: @image-url("icons/heart.svg"); quiet: true; clicked => { root.toggle_favorite(root.selected_track_id); } }
