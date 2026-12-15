@@ -6548,8 +6548,12 @@ fn run_app() -> anyhow::Result<()> {
     }
     {
         let weak = window.as_weak();
+        let selected = Rc::clone(&yandex_selected_ids);
+        let playlists = Rc::clone(&yandex_playlists_state);
         window.on_yandex_disconnect(move || match credential_store::clear_yandex_tokens() {
             Ok(()) => {
+                selected.borrow_mut().clear();
+                playlists.borrow_mut().clear();
                 if let Some(window) = weak.upgrade() {
                     window.set_yandex_account_status("Аккаунт не подключён".into());
                     window.set_yandex_auth_code("".into());
