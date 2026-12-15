@@ -2758,6 +2758,7 @@ fn run_app() -> anyhow::Result<()> {
     ));
     let spotify_selected_ids = Rc::new(RefCell::new(std::collections::HashSet::<String>::new()));
     let yandex_selected_ids = Rc::new(RefCell::new(std::collections::HashSet::<String>::new()));
+    let yandex_playlists_state = Rc::new(RefCell::new(Vec::<YandexPlaylistInfo>::new()));
     let (import_tx, import_rx) = mpsc::channel::<(
         String,
         String,
@@ -2818,6 +2819,7 @@ fn run_app() -> anyhow::Result<()> {
     let spotify_playlists_state_for_timer = Rc::clone(&spotify_playlists_state);
     let spotify_selected_ids_for_timer = Rc::clone(&spotify_selected_ids);
     let yandex_selected_ids_for_timer = Rc::clone(&yandex_selected_ids);
+    let yandex_playlists_state_for_timer = Rc::clone(&yandex_playlists_state);
     let drop_sender = dropped_files_tx.clone();
     let folder_sender_for_drop = folder_tx.clone();
     let mut drop_listener_installed = false;
@@ -3264,6 +3266,7 @@ fn run_app() -> anyhow::Result<()> {
                                 })
                             }).collect::<Vec<_>>();
                             let count = playlists.len();
+                            *yandex_playlists_state_for_timer.borrow_mut() = playlists.clone();
                             window.set_yandex_playlists(ModelRc::new(VecModel::from(playlists)));
                             window.set_library_status(format!("Найдено плейлистов Яндекса: {count}").into());
                         }
@@ -6766,6 +6769,7 @@ fn run_app() -> anyhow::Result<()> {
     }
     {
         let selected = Rc::clone(&yandex_selected_ids);
+        let playlists = Rc::clone(&yandex_playlists_state);
         let weak = window.as_weak();
         window.on_yandex_toggle_playlist(move |playlist_id| {
             let id = playlist_id.to_string();
@@ -6774,27 +6778,31 @@ fn run_app() -> anyhow::Result<()> {
                 selected.remove(&id);
             }
             drop(selected);
+            let updated = {
+                let selected = selected.borrow();
+                let mut playlists = playlists.borrow_mut();
+                for item in playlists.iter_mut() {
+                    item.is_selected = selected.contains(item.id.as_str());
+                }
+                playlists.clone()
+            };
             if let Some(window) = weak.upgrade() {
-                let current = window.get_yandex_playlists();
-                let updated = current.iter().map(|item| {
-                    let mut item = item.clone();
-                    item.is_selected = selected.borrow().contains(item.id.as_str());
-                    item
-                }).collect::<Vec<_>>();
                 window.set_yandex_playlists(ModelRc::new(VecModel::from(updated)));
             }
         });
     }
     {
         let selected = Rc::clone(&yandex_selected_ids);
+        let playlists = Rc::clone(&yandex_playlists_state);
         let weak = window.as_weak();
         window.on_yandex_clear_selection(move || {
             selected.borrow_mut().clear();
+            let updated = {
+                let mut playlists = playlists.borrow_mut();
+                for item in playlists.iter_mut() { item.is_selected = false; }
+                playlists.clone()
+            };
             if let Some(window) = weak.upgrade() {
-                let updated = window.get_yandex_playlists().iter().map(|mut item| {
-                    item.is_selected = false;
-                    item
-                }).collect::<Vec<_>>();
                 window.set_yandex_playlists(ModelRc::new(VecModel::from(updated)));
                 window.set_library_status("Выбор плейлистов Яндекса очищен".into());
             }
