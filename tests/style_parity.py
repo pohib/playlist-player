@@ -222,10 +222,15 @@ class ElectronStyleParity(unittest.TestCase):
     def test_track_context_menu_has_native_actions_and_escape_close(self):
         self.assertIn("track_context_menu_open", SLINT)
         self.assertIn("root.context_menu_track_id = track.id", SLINT)
-        self.assertIn("root.select_track(root.context_menu_track_id)", SLINT)
+        self.assertIn("root.queue_add_selected(true)", SLINT)
+        self.assertIn("root.queue_add_selected(false)", SLINT)
         self.assertIn("root.toggle_favorite(root.context_menu_track_id)", SLINT)
-        self.assertIn("root.move_track(root.context_menu_track_id, -1)", SLINT)
+        self.assertIn("root.open_track_transfer(false)", SLINT)
+        self.assertIn("root.open_track_transfer(true)", SLINT)
+        self.assertIn("root.remove_selected_track_download()", SLINT)
+        self.assertIn("root.open_selected_track_source()", SLINT)
         self.assertIn("root.delete_track(root.context_menu_track_id)", SLINT)
+        self.assertIn("root.track_editor_open = true", SLINT)
         self.assertIn("root.track_context_menu_open = false", SLINT)
 
     def test_theme_toggle_has_explicit_hit_area_and_press_feedback(self):
