@@ -70,15 +70,15 @@ component GlassButton inherits Rectangle {
     height: 38px;
     min-width: 64px;
     max-width: 224px;
-    background: danger ? #321b25 : quiet ? #ffffff16 : root.accent;
+    background: danger ? #321b2580 : quiet ? #ffffff0d : root.accent;
     border-width: 1px;
-    border-color: danger ? #754052 : quiet ? #ffffff28 : root.accent;
-    border-radius: 999px;
+    border-color: danger ? #75405288 : quiet ? #ffffff1b : root.accent;
+    border-radius: 13px;
     animate background { duration: 150ms; easing: ease-out; }
     animate border-color { duration: 150ms; easing: ease-out; }
     HorizontalLayout {
         alignment: center;
-        padding-left: 11px; padding-right: 11px; spacing: 7px;
+        padding-left: 12px; padding-right: 12px; spacing: 8px;
         if root.icon_image.width > 0 : Image {
             source: root.icon_image; width: 15px; height: 15px;
             image-fit: contain; vertical-alignment: center;
@@ -86,8 +86,10 @@ component GlassButton inherits Rectangle {
         Text {
             text: root.label;
             color: danger ? #ff9aa9 : quiet ? #e4dce9 : #fff4fa;
-            font-size: 11px;
-            font-weight: 650;
+            font-family: "Segoe UI";
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: -0.1px;
             overflow: elide;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -106,10 +108,10 @@ component IconButton inherits Rectangle {
     callback clicked();
     width: 36px;
     height: 36px;
-    background: active ? root.accent_soft : quiet ? #ffffff12 : #ffffff18;
+    background: active ? root.accent_soft : quiet ? #ffffff0a : #ffffff10;
     border-width: 1px;
-    border-color: active ? root.accent : quiet ? #ffffff20 : #ffffff28;
-    border-radius: 12px;
+    border-color: active ? root.accent : quiet ? #ffffff18 : #ffffff20;
+    border-radius: 13px;
     animate background { duration: 140ms; easing: ease-out; }
     animate border-color { duration: 140ms; easing: ease-out; }
     if root.icon_image.width > 0 : Image {
@@ -122,7 +124,8 @@ component IconButton inherits Rectangle {
     if root.icon_image.width == 0 : Text {
         text: root.glyph;
         color: active ? root.accent : #d2ceda;
-        font-size: 18px;
+        font-family: "Segoe UI Symbol";
+        font-size: 17px;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -266,9 +269,9 @@ export component AppWindow inherits Window {
     out property <color> accent_mint_secondary: appearance_choice == 0 ? #3da8f0 : appearance_choice == 1 ? #B52F55 : #D7B85D;
     out property <color> theme_accent_secondary: theme_choice == 0 ? accent_default_secondary : theme_choice == 1 ? accent_pink_secondary : theme_choice == 2 ? accent_violet_secondary : theme_choice == 3 ? accent_blue_secondary : accent_mint_secondary;
     out property <color> theme_accent_soft: appearance_choice == 0 ? (theme_choice == 0 ? #52243d : theme_choice == 1 ? #51243c : theme_choice == 2 ? #33224f : theme_choice == 3 ? #1d3550 : #1b4039) : appearance_choice == 1 ? (theme_choice == 0 ? #5C3828 : theme_choice == 1 ? #263F59 : theme_choice == 2 ? #3E2D5A : theme_choice == 3 ? #3E4927 : #54262F) : (theme_choice == 0 ? #F3D9CE : theme_choice == 1 ? #D7E9E3 : theme_choice == 2 ? #E4DEF1 : theme_choice == 3 ? #F0D9E2 : #EEE2BF);
-    out property <color> theme_surface: appearance_choice == 2 ? (theme_choice == 0 ? #FBF1EA : theme_choice == 1 ? #EDF5F0 : theme_choice == 2 ? #F2EFF8 : theme_choice == 3 ? #F8EDF1 : #F6F1E5) : appearance_choice == 1 ? (theme_choice == 0 ? #2A211E : theme_choice == 1 ? #202B33 : theme_choice == 2 ? #292334 : theme_choice == 3 ? #292D1E : #302126) : #21182de8;
-    out property <color> theme_surface_raised: appearance_choice == 2 ? (theme_choice == 0 ? #FFF8F3 : theme_choice == 1 ? #F5FBF7 : theme_choice == 2 ? #FAF7FD : theme_choice == 3 ? #FFF6F8 : #FBF8EE) : appearance_choice == 1 ? (theme_choice == 0 ? #3A2C25 : theme_choice == 1 ? #293C49 : theme_choice == 2 ? #3A2E4B : theme_choice == 3 ? #3A4228 : #43272F) : #30203af0;
-    out property <color> theme_border: appearance_choice == 0 ? (theme_choice == 0 ? #67405f88 : theme_choice == 1 ? #51243c88 : theme_choice == 2 ? #33224f88 : theme_choice == 3 ? #355d7a88 : #35695b88) : appearance_choice == 1 ? (theme_choice == 0 ? #E9A15A88 : theme_choice == 1 ? #66D9E888 : theme_choice == 2 ? #C69BFF88 : theme_choice == 3 ? #D1E66B88 : #F0787888) : (theme_choice == 0 ? #C65B4A88 : theme_choice == 1 ? #397F7888 : theme_choice == 2 ? #7661B588 : theme_choice == 3 ? #A8477088 : #A47A2A88);
+    out property <color> theme_surface: appearance_choice == 2 ? (theme_choice == 0 ? #fffaf5c8 : theme_choice == 1 ? #f5fbf7c8 : theme_choice == 2 ? #faf7fdc8 : theme_choice == 3 ? #fff6f8c8 : #fbf8eec8) : appearance_choice == 1 ? (theme_choice == 0 ? #2a2523c8 : theme_choice == 1 ? #242d33c8 : theme_choice == 2 ? #2b2634c8 : theme_choice == 3 ? #2b2e23c8 : #30262ac8) : #21182dc0;
+    out property <color> theme_surface_raised: appearance_choice == 2 ? (theme_choice == 0 ? #fffdf9df : theme_choice == 1 ? #fafffbe0 : theme_choice == 2 ? #fdfaffdf : theme_choice == 3 ? #fff9fbdf : #fdfbf0df) : appearance_choice == 1 ? (theme_choice == 0 ? #3a3330d8 : theme_choice == 1 ? #303b42d8 : theme_choice == 2 ? #3b3444d8 : theme_choice == 3 ? #373c2dd8 : #432f35d8) : #30203ad4;
+    out property <color> theme_border: appearance_choice == 0 ? #ffffff1b : appearance_choice == 1 ? #ffffff20 : #6a566a30;
     out property <color> theme_text: appearance_choice == 2 ? #302b32 : #fffaff;
     out property <color> theme_muted: appearance_choice == 2 ? #706773 : #aaa4b4;
     in-out property <bool> cover_animation: true;
@@ -599,7 +602,7 @@ export component AppWindow inherits Window {
 
             Rectangle {
                 height: 52px;
-                background: #ffffff0d;
+                background: #0c0d1978;
                 border-width: 0px;
                 HorizontalLayout {
                     padding-left: 18px;
@@ -614,8 +617,8 @@ export component AppWindow inherits Window {
                     Rectangle { horizontal-stretch: 1; background: transparent; }
                     Rectangle {
                         width: 440px; height: 40px;
-                        background: @linear-gradient(135deg, #ffffff1a, #ffffff0b);
-                        border-width: 1px; border-color: #ffffff4d; border-radius: 12px;
+                        background: @linear-gradient(135deg, #ffffff16, #ffffff08);
+                        border-width: 1px; border-color: #ffffff24; border-radius: 14px;
                         HorizontalLayout {
                             padding-left: 12px; padding-right: 10px; spacing: 8px;
                             Image { source: @image-url("icons/search.svg"); width: 18px; height: 18px; image-fit: contain; vertical-alignment: center; }
@@ -1089,7 +1092,7 @@ VerticalLayout {
                                 spacing: 5px;
                                 for track[i] in tracks : Rectangle {
                                     height: 72px;
-                                    background: track.is_selected ? root.theme_accent_soft : root.selected_track_id == track.id ? root.theme_accent_soft : #ffffff14;
+                                    background: track.is_selected ? root.theme_accent_soft : root.selected_track_id == track.id ? root.theme_accent_soft : #ffffff0a;
                                     border-width: 1px;
                                     border-color: track.is_selected ? root.theme_accent : root.selected_track_id == track.id ? root.theme_accent : root.theme_border;
                                     border-radius: 14px;
@@ -1123,6 +1126,8 @@ VerticalLayout {
                                                             width: 100%;
                                                             height: max(1px, 9px * clamp(((root.spectrum_pre_eq ? (root.spectrum_pre_dbfs.length > bar * 4 ? root.spectrum_pre_dbfs[bar * 4] : -192.0) : (root.spectrum_post_dbfs.length > bar * 4 ? root.spectrum_post_dbfs[bar * 4] : -192.0)) / root.spectrum_list_range_db) + 1.0, 0.0, 1.0));
                                                             y: parent.height - self.height;
+                                                            animate height { duration: 80ms; easing: ease-out; }
+                                                            animate y { duration: 80ms; easing: ease-out; }
                                                             background: root.theme_accent; border-radius: 1px;
                                                         }
                                                     }
@@ -1153,7 +1158,7 @@ VerticalLayout {
 
             Rectangle {
                 height: 104px;
-                background: @linear-gradient(125deg, #0c0d1caa, #19142d99, #22143a99);
+                background: @linear-gradient(125deg, #151522a8, #211c2ca0, #29203398);
                 border-width: 1px;
                 border-color: root.theme_border;
                 border-radius: 22px;
@@ -1180,6 +1185,8 @@ VerticalLayout {
                                         width: 100%;
                                         height: max(1px, 20px * clamp(((root.spectrum_pre_eq ? (root.spectrum_pre_dbfs.length > bar * 3 ? root.spectrum_pre_dbfs[bar * 3] : -192.0) : (root.spectrum_post_dbfs.length > bar * 3 ? root.spectrum_post_dbfs[bar * 3] : -192.0)) / root.spectrum_mini_range_db) + 1.0, 0.0, 1.0));
                                         y: parent.height - self.height;
+                                        animate height { duration: 76ms; easing: ease-out; }
+                                        animate y { duration: 76ms; easing: ease-out; }
                                         background: root.theme_accent; border-radius: 1px;
                                     }
                                 }
