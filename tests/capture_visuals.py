@@ -132,7 +132,7 @@ def extract_visual_fixtures(reference: Path, output_dir: Path) -> dict[str, Path
     return fixtures
 
 
-def capture(executable: Path, port: int, settings: bool, output: Path,
+def capture(executable: Path, port: int, arguments: list[str], output: Path,
             fixtures: dict[str, Path], diagnostics_dir: Path | None = None) -> None:
     env = os.environ.copy()
     env.update({"SLINT_BACKEND": "headless", "SLINT_MCP_PORT": str(port),
@@ -145,7 +145,7 @@ def capture(executable: Path, port: int, settings: bool, output: Path,
         diagnostics_dir.mkdir(parents=True, exist_ok=True)
         env["PLAYLIST_PLAYER_AUTODIAG"] = "1"
         env["PLAYLIST_PLAYER_DIAGNOSTICS_DIR"] = str(diagnostics_dir.resolve())
-    command = [str(executable)] + (["--settings"] if settings else [])
+    command = [str(executable), *arguments]
     log_path = output.with_suffix(".process.log")
     stopped_by_capture = False
     with log_path.open("w", encoding="utf-8") as process_log:
@@ -289,25 +289,48 @@ def main() -> None:
             raise FileNotFoundError(f"Missing canonical Electron screenshot: {reference}")
     fixtures = extract_visual_fixtures(main_reference, args.output_dir)
 
+    references = {
+        "playlist": args.electron_dir / "03-mini-default.png" if args.electron_dir else None,
+        "full": args.electron_dir / "04-full-default.png" if args.electron_dir else None,
+        "eq": args.electron_dir / "05-eq-default.png" if args.electron_dir else None,
+    }
     captures = [
-        ("main", main_reference, False, 8091, {
+        ("main", main_reference, [], 8091, {
             "topbar": (0, 0, 1360, 64),
             "playlist_grid": (30, 100, 1200, 400),
             "mini_player": (0, 740, 1360, 160),
         }),
-        ("settings", settings_reference, True, 8092, {
+        ("playlist", references["playlist"] or args.baseline_dir / "electron-version.png",
+         ["--playlist"], 8093, {
+            "playlist_header": (0, 50, 1360, 260),
+            "track_list": (0, 300, 1360, 440),
+            "mini_player": (0, 740, 1360, 160),
+        }),
+        ("full", references["full"] or args.baseline_dir / "electron-version.png",
+         ["--full-player"], 8094, {
+            "full_player": (120, 40, 1120, 760),
+        }),
+        ("eq", references["eq"] or args.baseline_dir / "electron-version.png",
+         ["--eq"], 8095, {
+            "equalizer": (160, 80, 1040, 720),
+        }),
+        ("settings", settings_reference, ["--settings"], 8092, {
             "settings_panel": (350, 0, 660, 900),
         }),
     ]
+    for name, reference, _, _, _ in captures:
+        if not reference.is_file():
+            raise FileNotFoundError(f"Missing Electron screenshot for {name}: {reference}")
     report: dict[str, Any] = {
         "mode": "report-only",
         "electron_reference": str(main_reference),
+        "captured_states": [name for name, *_ in captures],
         "screens": {},
     }
-    for name, reference, settings, port, regions in captures:
+    for name, reference, arguments, port, regions in captures:
         actual = args.output_dir / f"rust-{name}.png"
         diagnostics_dir = args.output_dir / "performance" if name == "main" else None
-        capture(args.exe.resolve(), port, settings, actual, fixtures, diagnostics_dir)
+        capture(args.exe.resolve(), port, arguments, actual, fixtures, diagnostics_dir)
         report["screens"][name] = compare(
             reference, actual, args.output_dir / f"diff-{name}.png", regions
         )
