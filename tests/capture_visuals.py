@@ -533,7 +533,7 @@ def main() -> None:
         )
     gallery.append("</body>")
     (args.output_dir / "visual-review.html").write_text(
-        "\\n".join(gallery), encoding="utf-8"
+        "\n".join(gallery), encoding="utf-8"
     )
     print(report_path.read_text(encoding="utf-8"))
 
