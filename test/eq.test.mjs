@@ -193,7 +193,7 @@ assert.equal(cutPresetEq.slopes[highCutPoint], 36, 'High-cut point must retain i
 assert.equal(cutPresetEq.gains[highCutPoint], -1.5, 'High-cut point must retain editable gain');
 cutPresetEq.setQ(highCutPoint, 2.5);
 assert.equal(cutPresetEq.q[highCutPoint], 2.5, 'High-cut Q must remain editable from the band card');
-assert.ok(cutPresetEq.filterChains[highCutPoint].some((node) => Math.abs(node.Q.value - 2.5 * 0.5412) < 1e-8), 'High-cut Q must scale the Butterworth stage resonance');
+assert.ok(cutPresetEq.filterChains[highCutPoint].some((node) => Math.abs(node.Q.value - 2.5 * 0.5176) < 1e-8), 'High-cut Q must scale the Butterworth stage resonance');
 
 const eq = new EqualizerModel();
 const [input, output] = eq.build(audioContext);
