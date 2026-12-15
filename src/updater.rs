@@ -52,7 +52,11 @@ fn parse_tag_commit(document: &Value) -> Result<String> {
 }
 
 fn parse_release(document: &Value, portable: bool) -> Result<(String, String, String, String)> {
-    let expected_asset = if portable { PORTABLE_ASSET } else { INSTALLER_ASSET };
+    let expected_asset = if portable {
+        PORTABLE_ASSET
+    } else {
+        INSTALLER_ASSET
+    };
     let release_url = document
         .get("html_url")
         .and_then(Value::as_str)
@@ -81,8 +85,14 @@ fn parse_release(document: &Value, portable: bool) -> Result<(String, String, St
         .context(
             "The latest native release does not contain a SHA-256 verified Windows installer",
         )?;
-    let release_notes = document.get("body").and_then(Value::as_str).unwrap_or_default()
-        .trim().chars().take(2400).collect::<String>();
+    let release_notes = document
+        .get("body")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .chars()
+        .take(2400)
+        .collect::<String>();
     Ok((release_url, release_notes, installer_url.0, installer_url.1))
 }
 
@@ -131,8 +141,7 @@ pub fn download_installer_with_progress(
         bail!("installer download redirected to an untrusted host");
     }
     let expected_bytes = response.content_length();
-    if expected_bytes.is_some_and(|length| length > MAX_INSTALLER_BYTES)
-    {
+    if expected_bytes.is_some_and(|length| length > MAX_INSTALLER_BYTES) {
         bail!("installer exceeds the 500 MiB safety limit");
     }
 
@@ -198,7 +207,10 @@ pub fn launch_portable_update(downloaded: &std::path::Path) -> Result<()> {
     if !downloaded.is_file() {
         bail!("verified portable update file does not exist");
     }
-    let script_path = std::env::temp_dir().join(format!("playlist-player-update-{}.cmd", uuid::Uuid::new_v4()));
+    let script_path = std::env::temp_dir().join(format!(
+        "playlist-player-update-{}.cmd",
+        uuid::Uuid::new_v4()
+    ));
     let pid = std::process::id();
     let script = format!(
         "@echo off\r\nsetlocal\r\n:wait\r\ntasklist /FI \"PID eq {pid}\" /NH | find \"{pid}\" >nul\r\nif not errorlevel 1 (timeout /t 1 /nobreak >nul & goto wait)\r\ncopy /Y \"{}\" \"{}\" >nul\r\nif errorlevel 1 exit /b 1\r\nstart \"\" \"{}\"\r\ndel \"{}\"\r\ndel \"%~f0\"\r\n",
@@ -261,8 +273,15 @@ pub fn check_for_updates() -> Result<UpdateStatus> {
         .json()
         .context("native release metadata was invalid")?;
     let portable = std::env::var_os("PORTABLE_EXECUTABLE_FILE").is_some()
-        || std::env::current_exe().ok().and_then(|path| path.parent().map(|parent| !parent.join("unins000.exe").exists())).unwrap_or(true);
-    let (release_url, release_notes, installer_url, installer_sha256) = parse_release(&release, portable)?;
+        || std::env::current_exe()
+            .ok()
+            .and_then(|path| {
+                path.parent()
+                    .map(|parent| !parent.join("unins000.exe").exists())
+            })
+            .unwrap_or(true);
+    let (release_url, release_notes, installer_url, installer_sha256) =
+        parse_release(&release, portable)?;
     if release_url.is_empty() || installer_url.is_empty() {
         bail!("native release is missing a verified installer asset");
     }

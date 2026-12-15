@@ -1322,15 +1322,10 @@ fn eq_settings_from_external_json(value: &serde_json::Value) -> anyhow::Result<E
             "highpass" => EqFilterType::HighPass,
             _ => bail!("Неизвестный тип фильтра EQ"),
         };
-        settings.bands[index] = EqBand::with_options(
-            frequency,
-            gain.clamp(-18.0, 18.0),
-            q,
-            filter_type,
-            bypass,
-        )
-        .with_slope(slope)
-        .with_active(true);
+        settings.bands[index] =
+            EqBand::with_options(frequency, gain.clamp(-18.0, 18.0), q, filter_type, bypass)
+                .with_slope(slope)
+                .with_active(true);
         previous_frequency = frequency;
     }
     settings.enabled = value["enabled"].as_bool().unwrap_or(true);
@@ -1488,7 +1483,11 @@ fn write_clipboard_text(value: &str) -> anyhow::Result<()> {
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()?;
-    child.stdin.take().context("clipboard stdin unavailable")?.write_all(value.as_bytes())?;
+    child
+        .stdin
+        .take()
+        .context("clipboard stdin unavailable")?
+        .write_all(value.as_bytes())?;
     let status = child.wait()?;
     anyhow::ensure!(status.success(), "Windows clipboard utility failed");
     Ok(())
@@ -1846,11 +1845,9 @@ fn run_app() -> anyhow::Result<()> {
     {
         let diagnostic_timer = Rc::new(slint::Timer::default());
         let diagnostic_timer_weak = Rc::downgrade(&diagnostic_timer);
-        let capture = Rc::new(RefCell::new(None::<(
-            std::time::Instant,
-            std::time::Instant,
-            Vec<f64>,
-        )>));
+        let capture = Rc::new(RefCell::new(
+            None::<(std::time::Instant, std::time::Instant, Vec<f64>)>,
+        ));
         let capture_for_start = Rc::clone(&capture);
         let weak = window.as_weak();
         let diagnostics_dir = data_dir.join("diagnostics");
@@ -6799,7 +6796,9 @@ fn run_app() -> anyhow::Result<()> {
             selected.borrow_mut().clear();
             let updated = {
                 let mut playlists = playlists.borrow_mut();
-                for item in playlists.iter_mut() { item.is_selected = false; }
+                for item in playlists.iter_mut() {
+                    item.is_selected = false;
+                }
                 playlists.clone()
             };
             if let Some(window) = weak.upgrade() {
@@ -6814,17 +6813,23 @@ fn run_app() -> anyhow::Result<()> {
         let selected = Rc::clone(&yandex_selected_ids);
         let weak = window.as_weak();
         window.on_yandex_import_selected(move || {
-            if *busy.borrow() { return; }
+            if *busy.borrow() {
+                return;
+            }
             let ids = selected.borrow().iter().cloned().collect::<Vec<_>>();
             if ids.is_empty() {
                 if let Some(window) = weak.upgrade() {
-                    window.set_library_status("Выберите плейлисты Яндекса для пакетного импорта".into());
+                    window.set_library_status(
+                        "Выберите плейлисты Яндекса для пакетного импорта".into(),
+                    );
                 }
                 return;
             }
             *busy.borrow_mut() = true;
             if let Some(window) = weak.upgrade() {
-                window.set_library_status(format!("Импортируем {} плейлистов Яндекса…", ids.len()).into());
+                window.set_library_status(
+                    format!("Импортируем {} плейлистов Яндекса…", ids.len()).into(),
+                );
             }
             let tx = tx.clone();
             let spawn_result = std::thread::Builder::new()
@@ -6833,36 +6838,55 @@ fn run_app() -> anyhow::Result<()> {
                     let result = (|| -> anyhow::Result<(String, Vec<serde_json::Value>)> {
                         let mut tokens = credential_store::load_yandex_tokens()?
                             .context("Сначала подключите аккаунт Яндекс ID в настройках")?;
-                        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+                        let now = SystemTime::now()
+                            .duration_since(UNIX_EPOCH)
+                            .unwrap_or_default()
+                            .as_secs();
                         if tokens.expires_at.is_none_or(|expires| expires <= now + 90) {
                             if let Some(refresh_token) = tokens.refresh_token.clone() {
-                                let (access, refresh, expires_in) = YandexOAuth::new()?.refresh(&refresh_token)?;
+                                let (access, refresh, expires_in) =
+                                    YandexOAuth::new()?.refresh(&refresh_token)?;
                                 tokens.access_token = access;
-                                if refresh.is_some() { tokens.refresh_token = refresh; }
-                                tokens.expires_at = (expires_in > 0).then(|| now.saturating_add(expires_in));
+                                if refresh.is_some() {
+                                    tokens.refresh_token = refresh;
+                                }
+                                tokens.expires_at =
+                                    (expires_in > 0).then(|| now.saturating_add(expires_in));
                                 credential_store::store_yandex_tokens(&tokens)?;
                             } else if tokens.expires_at.is_some_and(|expires| expires <= now) {
-                                anyhow::bail!("Срок действия токена истёк. Переподключите Яндекс ID.");
+                                anyhow::bail!(
+                                    "Срок действия токена истёк. Переподключите Яндекс ID."
+                                );
                             }
                         }
                         let client = providers::yandex::YandexClient::new(tokens.access_token)?;
                         let mut all_tracks = Vec::new();
                         for id in &ids {
-                            let (owner, kind) = id.split_once(':').context("Некорректный ID плейлиста")?;
+                            let (owner, kind) =
+                                id.split_once(':').context("Некорректный ID плейлиста")?;
                             let kind = kind.parse::<u64>().context("Некорректный тип плейлиста")?;
                             let (_, mut tracks) = client.fetch_playlist(owner, kind)?;
                             all_tracks.append(&mut tracks);
                         }
-                        anyhow::ensure!(!all_tracks.is_empty(), "Выбранные плейлисты не содержат доступных треков");
-                        Ok((format!("Импорт Яндекс Музыки · {} плейлистов", ids.len()), all_tracks))
-                    })().map(|(title, tracks)| (title, tracks, None))
-                      .map_err(|error| format!("{error:#}"));
+                        anyhow::ensure!(
+                            !all_tracks.is_empty(),
+                            "Выбранные плейлисты не содержат доступных треков"
+                        );
+                        Ok((
+                            format!("Импорт Яндекс Музыки · {} плейлистов", ids.len()),
+                            all_tracks,
+                        ))
+                    })()
+                    .map(|(title, tracks)| (title, tracks, None))
+                    .map_err(|error| format!("{error:#}"));
                     let _ = tx.send(result);
                 });
             if let Err(error) = spawn_result {
                 *busy.borrow_mut() = false;
                 if let Some(window) = weak.upgrade() {
-                    window.set_library_status(format!("Не удалось запустить пакетный импорт: {error}").into());
+                    window.set_library_status(
+                        format!("Не удалось запустить пакетный импорт: {error}").into(),
+                    );
                 }
             }
         });
@@ -6878,7 +6902,9 @@ fn run_app() -> anyhow::Result<()> {
             }
             match write_clipboard_text(&code) {
                 Ok(()) => window.set_yandex_account_status("Код подтверждения скопирован".into()),
-                Err(error) => window.set_yandex_account_status(format!("Не удалось скопировать код: {error:#}").into()),
+                Err(error) => window.set_yandex_account_status(
+                    format!("Не удалось скопировать код: {error:#}").into(),
+                ),
             }
         });
     }
@@ -7368,10 +7394,25 @@ mod eq_preference_migration_tests {
         let restored = eq_settings_from_external_json(&document).unwrap();
         assert!(!restored.enabled);
         assert_eq!(restored.output_gain_db, -3.5);
-        assert_eq!(restored.bands.iter().filter(|band| band.active).count(), MAX_EQ_BANDS);
-        let high_pass = restored.bands.iter().find(|band| band.frequency_hz == 80.0).unwrap();
-        let peaking = restored.bands.iter().find(|band| band.frequency_hz == 1200.0).unwrap();
-        let high_shelf = restored.bands.iter().find(|band| band.frequency_hz == 9000.0).unwrap();
+        assert_eq!(
+            restored.bands.iter().filter(|band| band.active).count(),
+            MAX_EQ_BANDS
+        );
+        let high_pass = restored
+            .bands
+            .iter()
+            .find(|band| band.frequency_hz == 80.0)
+            .unwrap();
+        let peaking = restored
+            .bands
+            .iter()
+            .find(|band| band.frequency_hz == 1200.0)
+            .unwrap();
+        let high_shelf = restored
+            .bands
+            .iter()
+            .find(|band| band.frequency_hz == 9000.0)
+            .unwrap();
         assert_eq!(high_pass.filter_type, EqFilterType::HighPass);
         assert_eq!(peaking.gain_db, 5.5);
         assert_eq!(peaking.slope, 12);
