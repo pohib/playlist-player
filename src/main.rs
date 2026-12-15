@@ -1217,9 +1217,13 @@ fn eq_settings_to_preferences(settings: EqSettings) -> serde_json::Value {
 }
 
 fn eq_settings_to_external_json(settings: EqSettings) -> serde_json::Value {
-    // Electron's interchange format stores the complete fixed-size band arrays,
-    // including slots that are currently inactive in the native editor.
-    let mut bands = settings.bands.to_vec();
+    // Electron stores only the active bands and keeps their frequency order.
+    let mut bands = settings
+        .bands
+        .iter()
+        .filter(|band| band.active)
+        .copied()
+        .collect::<Vec<_>>();
     bands.sort_by(|left, right| left.frequency_hz.total_cmp(&right.frequency_hz));
     json!({
         "format": "playlist-player-eq",
