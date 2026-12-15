@@ -1909,17 +1909,21 @@ fn run_app() -> anyhow::Result<()> {
                     std::hint::black_box(settings.phase_response_path());
                 }
                 let eq_benchmark_ms = eq_started.elapsed().as_secs_f64() * 1000.0;
+                let fft_benchmark_ms = playlist_player_native::spectrum::benchmark_fft(4, 32_768)
+                    .as_secs_f64() * 1000.0;
+                let average_fps = intervals.len() as f64 / (elapsed_ms / 1000.0);
                 let report = json!({
                     "format": "playlist-player-native-performance",
                     "version": 1,
                     "elapsedMs": elapsed_ms,
                     "frameSamples": intervals.len(),
-                    "averageFps": intervals.len() as f64 / (elapsed_ms / 1000.0),
+                    "averageFps": average_fps,
                     "frameIntervalP50Ms": p50,
                     "frameIntervalP95Ms": p95,
                     "frameIntervalMaxMs": max_frame_ms,
                     "longFramesOver50Ms": long_frames,
                     "eqResponseAndPhaseFourIterationsMs": eq_benchmark_ms,
+                    "fft32768FourIterationsMs": fft_benchmark_ms,
                     "measurement": "Slint event-loop timer intervals; not a GPU presentation timestamp"
                 });
                 let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
@@ -1932,7 +1936,7 @@ fn run_app() -> anyhow::Result<()> {
                 if let Some(window) = weak_tick.upgrade() {
                     match result {
                         Ok(path) => window.set_performance_diagnostic_status(
-                            format!("Готово · P95 {:.1} ms · max {:.1} ms · отчёт: {}", p95, max_frame_ms, path.display()).into()
+                            format!("Готово · {:.1} FPS · P95 {:.1} ms · max {:.1} ms · отчёт: {}", average_fps, p95, max_frame_ms, path.display()).into()
                         ),
                         Err(error) => window.set_performance_diagnostic_status(
                             format!("Замер завершён, но отчёт не сохранён: {error:#}").into()
