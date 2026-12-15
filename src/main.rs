@@ -1661,9 +1661,36 @@ fn run_app() -> anyhow::Result<()> {
         )
         .init();
 
+    let visual_capture_mode = std::env::var_os("PLAYLIST_PLAYER_VISUAL_CAPTURE").is_some();
+    let settings_capture = std::env::args().any(|argument| argument == "--settings");
     let data_dir = storage::data_directory()?;
     std::fs::create_dir_all(&data_dir)?;
-    let loaded = storage::load_or_import_library(&data_dir)?;
+    let loaded = if visual_capture_mode {
+        let artists = ["Zivert", "Басты", "Anna Asti", "Мот"];
+        let tracks = (0..12)
+            .map(|index| {
+                let cover_key = format!("PLAYLIST_PLAYER_VISUAL_COVER_{}", index % 4);
+                let mut track = json!({
+                    "id": format!("visual-track-{}", index + 1),
+                    "source": "local",
+                    "title": format!("Трек номер {}", index + 1),
+                    "artist": artists[index % artists.len()],
+                    "duration": 200 + index as u64
+                });
+                if let Some(path) = std::env::var_os(&cover_key) {
+                    track["coverPath"] = json!(PathBuf::from(path).to_string_lossy().to_string());
+                }
+                track
+            })
+            .collect::<Vec<_>>();
+        vec![json!({
+            "id": "visual-playlist",
+            "title": "Тестовый VK",
+            "tracks": tracks
+        })]
+    } else {
+        storage::load_or_import_library(&data_dir)?
+    };
     let library = Rc::new(RefCell::new(Library::new(loaded)));
     tracing::info!(
         path = %data_dir.display(),
@@ -3572,6 +3599,34 @@ fn run_app() -> anyhow::Result<()> {
         },
     );
     refresh_window(&window, &library.borrow(), None);
+    if visual_capture_mode {
+        window.set_spectrum_list(true);
+        window.set_spectrum_mini(true);
+        window.set_selected_track_id("visual-track-4".into());
+        window.set_selected_track_title("Трек номер 4".into());
+        window.set_selected_track_artist("Мот".into());
+        window.set_selected_track_cover(
+            std::env::var("PLAYLIST_PLAYER_VISUAL_TRACK_COVER")
+                .ok()
+                .map(|path| cached_cover_image(&path))
+                .unwrap_or_default(),
+        );
+        window.set_is_playing(true);
+        window.set_playback_progress(0.42);
+        window.set_playback_position_label("1:23".into());
+        window.set_playback_duration_label("3:24".into());
+        let spectrum = (0..96)
+            .map(|index| -72.0 + ((index as f32 * 0.31).sin().abs() * 48.0))
+            .collect::<Vec<_>>();
+        let peaks = spectrum.iter().map(|value| (value + 5.0).min(0.0)).collect::<Vec<_>>();
+        window.set_spectrum_pre_dbfs(ModelRc::new(VecModel::from(spectrum.clone())));
+        window.set_spectrum_post_dbfs(ModelRc::new(VecModel::from(spectrum)));
+        window.set_spectrum_pre_peak_dbfs(ModelRc::new(VecModel::from(peaks.clone())));
+        window.set_spectrum_post_peak_dbfs(ModelRc::new(VecModel::from(peaks)));
+        if settings_capture {
+            window.set_settings_open(true);
+        }
+    }
 
     {
         let audio_player = audio_player.clone();
