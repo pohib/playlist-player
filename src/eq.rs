@@ -378,7 +378,7 @@ impl EqSettings {
             .collect::<Vec<_>>();
         let mut peak = (0.0_f32, 20.0_f32);
         let mut valley = (0.0_f32, 20.0_f32);
-        for (index, pair) in values.chunks_exact(2).take(192).enumerate() {
+        for (index, pair) in values.as_chunks::<2>().0.iter().take(192).enumerate() {
             let x = pair[0].clamp(0.0, 1_000.0);
             let y = pair[1].clamp(0.0, HEIGHT);
             let frequency = 20.0 * 1_000.0_f32.powf(x / 1_000.0);
