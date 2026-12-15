@@ -1932,7 +1932,7 @@ fn run_app() -> anyhow::Result<()> {
             let weak_tick = weak.clone();
             let timer_weak_for_tick = diagnostic_timer_weak.clone();
             let diagnostics_dir = diagnostics_dir.clone();
-            diagnostic_timer.start(slint::TimerMode::Repeated, Duration::from_millis(16), move || {
+            diagnostic_timer.start(slint::TimerMode::Repeated, Duration::from_millis(8), move || {
                 let completed = {
                     let mut state = capture_tick.borrow_mut();
                     if let Some((started, last, intervals)) = state.as_mut() {
@@ -7332,12 +7332,17 @@ fn run_app() -> anyhow::Result<()> {
     let spectrum_timer = slint::Timer::default();
     if let (Some(analyzer), Some(meter)) = (spectrum_analyzer, level_meter_analyzer) {
         let weak = window.as_weak();
+        let mut last_sequence = 0_u64;
         spectrum_timer.start(
             slint::TimerMode::Repeated,
-            Duration::from_millis(16),
+            Duration::from_millis(8),
             move || {
                 let Some(window) = weak.upgrade() else { return };
                 let frame = analyzer.snapshot();
+                if frame.sequence == last_sequence {
+                    return;
+                }
+                last_sequence = frame.sequence;
                 let (levels, peaks) = if window.get_spectrum_pre_eq() {
                     (frame.pre_eq, frame.pre_peaks)
                 } else {
