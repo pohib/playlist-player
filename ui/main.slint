@@ -177,6 +177,7 @@ export component AppWindow inherits Window {
     in-out property <bool> playlist_manager_open: false;
     in-out property <bool> settings_open: false;
     in-out property <string> update_status: "Проверка обновлений ещё не выполнялась";
+    in-out property <string> update_release_notes: "";
     in-out property <bool> update_available: false;
     in-out property <string> update_download_url: "";
     in-out property <string> update_sha256: "";
@@ -1578,7 +1579,7 @@ VerticalLayout {
                         }
                     }
                     Rectangle {
-                        height: 112px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;
+                        height: root.update_release_notes == "" ? 112px : 190px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 8px;
                             Text { text: "ОБНОВЛЕНИЯ ПРИЛОЖЕНИЯ"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
@@ -1591,6 +1592,11 @@ VerticalLayout {
                                     quiet: !root.update_available;
                                     clicked => { if (root.update_available) { root.open_update_download(); } else { root.check_updates(); } }
                                 }
+                            }
+                            if root.update_release_notes != "" : Text {
+                                text: root.update_release_notes;
+                                color: root.theme_muted; font-size: 9px;
+                                wrap: word-wrap; overflow: elide;
                             }
                         }
                     }
