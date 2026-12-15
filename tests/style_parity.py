@@ -136,7 +136,7 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertNotIn("max-width:", card)
         self.assertNotIn("horizontal-stretch: 1", card)
         self.assertIn("height: 357px", card)
-        self.assertIn("padding: 10px", card)
+        self.assertIn("padding: 16px", card)
         self.assertIn("width: 268px", card)
         self.assertIn("height: 268px", card)
         self.assertIn("Fixed tile geometry", card)
