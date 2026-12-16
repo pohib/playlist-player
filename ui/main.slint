@@ -799,6 +799,10 @@ export component AppWindow inherits Window {
 
                         ScrollView {
                             width: 100%;
+                            // The Electron edit scenario opens at the selected rows,
+                            // not at the playlist hero. Keep the native capture and
+                            // keyboard selection workflow at the same useful position.
+                            viewport-y: root.track_selection_mode ? 250px : 0px;
                             VerticalLayout {
                                 
                                 spacing: 0px;
