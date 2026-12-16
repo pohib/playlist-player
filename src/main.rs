@@ -4401,6 +4401,39 @@ fn run_app() -> anyhow::Result<()> {
         let library = Rc::clone(&library);
         let player = audio_player.clone();
         let weak = window.as_weak();
+    {
+        let queue = Rc::clone(&playback_queue);
+        let library = Rc::clone(&library);
+        let weak = window.as_weak();
+        window.on_play_selected_playlist(move |shuffle| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let playlist_id = window.get_selected_playlist_id().to_string();
+            let model = library.borrow();
+            let mut replacement = build_playback_queue(&model, &playlist_id, None);
+            if replacement.tracks().is_empty() {
+                window.set_library_status("В плейлисте пока нет доступных треков".into());
+                return;
+            }
+            if shuffle {
+                let seed = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_nanos() as u64;
+                replacement.set_shuffle(true, seed);
+            }
+            *queue.borrow_mut() = replacement;
+            refresh_queue_view(&window, &model, &queue.borrow());
+            drop(model);
+            window.invoke_queue_select(0);
+        });
+    }
+    {
+        let queue = Rc::clone(&playback_queue);
+        let library = Rc::clone(&library);
+        let player = audio_player.clone();
+        let weak = window.as_weak();
         window.on_queue_select(move |index| {
             let Some(window) = weak.upgrade() else {
                 return;
