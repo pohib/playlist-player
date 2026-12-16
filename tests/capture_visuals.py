@@ -135,7 +135,7 @@ def extract_visual_fixtures(reference: Path, output_dir: Path) -> dict[str, Path
 def capture(executable: Path, port: int, arguments: list[str], output: Path,
             fixtures: dict[str, Path], diagnostics_dir: Path | None = None) -> None:
     env = os.environ.copy()
-    env.update({"SLINT_BACKEND": "headless", "SLINT_MCP_PORT": str(port),
+    env.update({"SLINT_BACKEND": "headless-skia", "SLINT_MCP_PORT": str(port),
                 "SLINT_EMIT_DEBUG_INFO": "1", "RUST_BACKTRACE": "full",
                 "PLAYLIST_PLAYER_VISUAL_CAPTURE": "1"})
     for index in range(4):
@@ -275,8 +275,10 @@ def compare(reference: Path, actual: Path, output: Path,
     got = Image.open(actual).convert("RGB")
     original_size = got.size
     if got.size != ref.size:
-        got = got.resize(ref.size, Image.Resampling.LANCZOS)
-        got.save(actual)
+        raise ValueError(
+            f"Native capture size {got.size} does not match Electron reference {ref.size}; "
+            "capture at the target window size instead of resampling screenshots."
+        )
     diff = ImageChops.difference(ref, got)
     diff.save(output)
     # Keep both a high-contrast difference image and a 50/50 overlay. The
