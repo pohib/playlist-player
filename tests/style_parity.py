@@ -361,5 +361,15 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("quiet ? root.theme_text", glass.group())
 
 
+    def test_playlist_hero_defaults_to_playback_and_hides_management_controls(self):
+        main = (ROOT / "src" / "main.rs").read_text(encoding="utf-8")
+        self.assertIn("playlist_details_editing", SLINT)
+        self.assertIn('label: "Играть"', SLINT)
+        self.assertIn('label: "Перемешать"', SLINT)
+        self.assertIn("callback play_selected_playlist(bool);", SLINT)
+        self.assertIn("window.on_play_selected_playlist", main)
+        self.assertIn("window.invoke_queue_select(0)", main)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
