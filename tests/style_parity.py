@@ -343,8 +343,9 @@ class ElectronStyleParity(unittest.TestCase):
 
     def test_native_full_player_is_an_opaque_accent_framed_surface(self):
         start = SLINT.index("if full_player_open : Rectangle")
-        end = SLINT.index("if add_menu_open :", start)
-        player = SLINT[start:end]
+        # The full-player overlay is declared after the add-menu overlay
+        # in the current Slint tree, so its block extends to the end of the file.
+        player = SLINT[start:]
         self.assertIn("background: @linear-gradient(145deg, root.theme_bg, root.theme_bg_bottom)", player)
         self.assertIn("border-color: root.theme_accent", player)
         self.assertIn("border-radius: 32px", player)
