@@ -707,7 +707,11 @@ export component AppWindow inherits Window {
                         HorizontalLayout {
                             padding-left: 12px; padding-right: 10px; spacing: 8px;
                             Image { source: @image-url("icons/search.svg"); width: 18px; height: 18px; image-fit: contain; vertical-alignment: center; }
-                            search_input := GlassLineEdit {\n                                framed: false;\n                                appearance_choice: root.appearance_choice;\n                                text-color: root.theme_text;\n                                muted-color: root.theme_muted;
+                            search_input := GlassLineEdit {
+                                framed: false;
+                                appearance_choice: root.appearance_choice;
+                                text-color: root.theme_text;
+                                muted-color: root.theme_muted;
                                 text <=> root.search_query;
                                 placeholder-text: root.selected_playlist_id == "" ? "Поиск по библиотеке" : "Поиск в плейлисте";
                                 font-size: 13px;
