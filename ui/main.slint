@@ -1,4 +1,4 @@
-import { ScrollView, LineEdit, Slider } from "std-widgets.slint";
+import { ScrollView, Slider } from "std-widgets.slint";
 
 export struct PlaylistInfo {
     id: string,
@@ -154,6 +154,58 @@ component IconButton inherits Rectangle {
     TouchArea { width: 100%; height: 100%; clicked => { root.clicked(); } }
 }
 
+
+component GlassLineEdit inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder-text: "";
+    in property <length> font-size: 12px;
+    in property <bool> framed: true;
+    in property <int> appearance_choice: 0;
+    in property <color> text-color: #fffaff;
+    in property <color> muted-color: #aaa4b4;
+    callback edited(string);
+    width: 100%;
+    height: 38px;
+    min-width: 0px;
+    clip: true;
+    background: root.framed
+        ? (root.appearance_choice == 2 ? #fffdf9b8 : #ffffff0b)
+        : transparent;
+    border-width: root.framed ? 1px : 0px;
+    border-color: root.appearance_choice == 2 ? #6a566a38 : #ffffff16;
+    border-radius: 12px;
+
+    Text {
+        x: 12px;
+        width: max(parent.width - 24px, 0px);
+        height: 100%;
+        text: root.placeholder-text;
+        color: root.muted-color;
+        font-family: "Segoe UI Variable";
+        font-size: root.font-size;
+        vertical-alignment: center;
+        overflow: elide;
+        visible: root.text == "" && !input.has-focus;
+    }
+    input := TextInput {
+        x: 12px;
+        width: max(parent.width - 24px, 0px);
+        height: 100%;
+        text <=> root.text;
+        color: root.text-color;
+        font-family: "Segoe UI Variable";
+        font-size: root.font-size;
+        font-weight: 500;
+        vertical-alignment: center;
+        single-line: true;
+        selection-background-color: #ff4d8f88;
+        selection-foreground-color: #fffaff;
+        edited => { root.edited(self.text); }
+    }
+
+    public function focus() { input.focus(); }
+    public function select-all() { input.select-all(); }
+}
 
 component ThemeToggle inherits Rectangle {
     in property <bool> checked: false;
@@ -655,7 +707,7 @@ export component AppWindow inherits Window {
                         HorizontalLayout {
                             padding-left: 12px; padding-right: 10px; spacing: 8px;
                             Image { source: @image-url("icons/search.svg"); width: 18px; height: 18px; image-fit: contain; vertical-alignment: center; }
-                            search_input := LineEdit {
+                            search_input := GlassLineEdit {\n                                framed: false;\n                                appearance_choice: root.appearance_choice;\n                                text-color: root.theme_text;\n                                muted-color: root.theme_muted;
                                 text <=> root.search_query;
                                 placeholder-text: root.selected_playlist_id == "" ? "Поиск по библиотеке" : "Поиск в плейлисте";
                                 font-size: 13px;
@@ -1037,7 +1089,7 @@ export component AppWindow inherits Window {
                                     border-radius: 12px;
                                     HorizontalLayout {
                                         padding-left: 12px; padding-right: 12px;
-                                        LineEdit {
+                                        GlassLineEdit {
                                             text <=> root.rename_playlist_title;
                                             placeholder-text: "Новое название плейлиста";
                                             font-size: 12px;
@@ -1172,8 +1224,8 @@ export component AppWindow inherits Window {
                             border-radius: 14px;
                             HorizontalLayout {
                                 padding: 8px;                                spacing: 8px;
-                                LineEdit { text <=> root.selected_track_title; placeholder-text: "Название"; font-size: 12px; }
-                                LineEdit { text <=> root.selected_track_artist; placeholder-text: "Исполнитель"; font-size: 12px; }
+                                GlassLineEdit { text <=> root.selected_track_title; placeholder-text: "Название"; font-size: 12px; }
+                                GlassLineEdit { text <=> root.selected_track_artist; placeholder-text: "Исполнитель"; font-size: 12px; }
                                 GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Следующим"; quiet: true; clicked => { root.queue_add_selected(true); } }
                                 GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "В очередь"; quiet: true; clicked => { root.queue_add_selected(false); } }
                                 GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent;
@@ -1370,7 +1422,7 @@ VerticalLayout {
                         spacing: 12px;
                         alignment: center;
                         Rectangle { width: 36px; height: 36px; background: #ffffff16; border-width: 1px; border-color: #ffffff24; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/back.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.previous_track(); } } }
-                        Rectangle { width: 44px; height: 44px; background: root.theme_accent; border-width: 1px; border-color: #ffffff70; border-radius: 99px; Text { text: root.is_playing ? "Ⅱ" : "▶"; color: root.theme_text; font-size: 17px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.toggle_playback(); } } }
+                        Rectangle { width: 44px; height: 44px; background: root.theme_accent; border-width: 1px; border-color: #ffffff70; border-radius: 99px; Image { source: root.is_playing ? @image-url("icons/pause.svg") : @image-url("icons/play.svg"); width: 18px; height: 18px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.toggle_playback(); } } }
                         Rectangle { width: 36px; height: 36px; background: #ffffff16; border-width: 1px; border-color: #ffffff24; border-radius: 99px; opacity: 0.78; Image { source: @image-url("icons/up.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } TouchArea { width: 100%; height: 100%; clicked => { root.next_track(); } } }
                     }
                     Rectangle {
@@ -1383,7 +1435,7 @@ VerticalLayout {
                         Image { source: @image-url("icons/shuffle.svg"); width: 16px; height: 16px; image-fit: contain; opacity: 0.42; }
                         Image { source: @image-url("icons/repeat.svg"); width: 16px; height: 16px; image-fit: contain; opacity: 0.42; }
                         IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.queue_open = true; } }
-                        Text { text: "◖"; color: #ddd2e1; font-size: 18px; opacity: 0.42; }
+                        Image { source: @image-url("icons/volume.svg"); width: 16px; height: 16px; image-fit: contain; opacity: 0.42; }
                         Rectangle { width: 84px; height: 4px; background: #4a3150; border-radius: 99px; opacity: 0.65; }
                     }
                 }
@@ -1402,7 +1454,7 @@ VerticalLayout {
                 GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Импорт Яндекс Музыки по ссылке"; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.add_menu_open = false; root.provider_link_url = ""; root.provider_link_dialog_open = true; } }
                 GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Импорт Spotify по ссылке"; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.add_menu_open = false; root.provider_link_url = ""; root.provider_link_dialog_open = true; } }
                 HorizontalLayout {
-                    LineEdit { text <=> root.new_playlist_title; placeholder-text: "Новый плейлист"; font-size: 12px; }
+                    GlassLineEdit { text <=> root.new_playlist_title; placeholder-text: "Новый плейлист"; font-size: 12px; }
                     GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Создать"; clicked => { root.create_playlist(root.new_playlist_title); root.add_menu_open = false; } }
                 }
             }
@@ -1686,7 +1738,7 @@ VerticalLayout {
                 }
                 HorizontalLayout {
                     spacing: 8px;
-                    LineEdit {
+                    GlassLineEdit {
                         text <=> root.eq_user_preset_name;
                         placeholder-text: "Название моего пресета";
                         font-size: 10px;
@@ -2140,7 +2192,7 @@ VerticalLayout {
                             padding: 14px; spacing: 9px;
                             Text { text: "АККАУНТ SPOTIFY"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
                             Text { text: root.spotify_account_status; color: root.theme_text; font-size: 11px; }
-                            LineEdit {
+                            GlassLineEdit {
                                 text <=> root.spotify_client_id;
                                 placeholder-text: "Spotify Client ID";
                                 font-size: 11px;
@@ -2336,7 +2388,7 @@ VerticalLayout {
                     padding: 22px; spacing: 14px;
                     Text { text: "Сохранить очередь"; color: root.theme_text; font-size: 19px; font-weight: 750; }
                     Text { text: "Текущий порядок очереди будет сохранён как отдельный плейлист."; color: root.theme_muted; font-size: 11px; wrap: word-wrap; }
-                    LineEdit { text <=> root.queue_save_title; placeholder-text: "Название плейлиста"; font-size: 13px; }
+                    GlassLineEdit { text <=> root.queue_save_title; placeholder-text: "Название плейлиста"; font-size: 13px; }
                     HorizontalLayout {
                         alignment: end; spacing: 8px;
                         GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Отмена"; quiet: true; clicked => { root.queue_save_dialog_open = false; } }
@@ -2379,7 +2431,7 @@ VerticalLayout {
                         }
                         TouchArea { width: 100%; height: 100%; clicked => { root.import_selected_playlist_id = "__new__"; } }
                     }
-                    if root.import_dialog_has_loose_files && import_selected_playlist_id == "__new__" : LineEdit {
+                    if root.import_dialog_has_loose_files && import_selected_playlist_id == "__new__" : GlassLineEdit {
                         text <=> root.import_new_playlist_title;
                         placeholder-text: "Название нового плейлиста";
                         font-size: 13px;
@@ -2427,7 +2479,7 @@ VerticalLayout {
                     padding: 22px; spacing: 14px;
                     Text { text: "Импорт из VK, Яндекс Музыки или Spotify"; color: root.theme_text; font-size: 21px; font-weight: 750; }
                     Text { text: "Вставьте ссылку на отдельный трек или публичный плейлист. Для VK ссылки на профили не поддерживаются."; color: root.theme_muted; font-size: 12px; wrap: word-wrap; }
-                    LineEdit {
+                    GlassLineEdit {
                         text <=> root.provider_link_url;
                         placeholder-text: "VK · Яндекс Музыка · Spotify";
                         font-size: 13px;
@@ -2455,7 +2507,7 @@ VerticalLayout {
                     padding: 22px; spacing: 13px;
                     Text { text: "Привязать звук VK"; color: root.theme_text; font-size: 21px; font-weight: 750; }
                     Text { text: "Укажите ссылку на отдельный трек VK. Название и исполнитель в библиотеке останутся без изменений."; color: root.theme_muted; font-size: 11px; wrap: word-wrap; }
-                    LineEdit {
+                    GlassLineEdit {
                         text <=> root.vk_link_url;
                         placeholder-text: "https://vk.ru/audio-123_456";
                         font-size: 13px;
