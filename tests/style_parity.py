@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = json.loads((ROOT / "tests" / "electron-style-baseline.json").read_text(encoding="utf-8"))
-CSS_PATH = Path(__name__).resolve().parents[1] / "electron-reference" / "renderer" / "style.css"
+CSS_PATH = ROOT / "electron-reference" / "renderer" / "style.css"
 
 
 def root_tokens(css: str) -> dict[str, str]:
