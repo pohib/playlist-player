@@ -79,6 +79,14 @@ jobs:
 
       # A debug executable is required for Slint's screenshot harness. Release
       # packaging, installer creation, EXE upload and GitHub release are disabled below.
+      - name: Run native Rust and Slint interaction tests
+        env:
+          SLINT_EMIT_DEBUG_INFO: "1"
+        run: cargo test --all-targets --features slint/mcp,slint/renderer-skia
+
+      - name: Run Clippy on native application and tests
+        run: cargo clippy --all-targets --features slint/mcp,slint/renderer-skia -- -D warnings
+
       - name: Build native UI for visual capture only
         shell: pwsh
         env:
