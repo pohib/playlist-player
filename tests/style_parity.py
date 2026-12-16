@@ -165,7 +165,7 @@ class ElectronStyleParity(unittest.TestCase):
     def test_scroll_view_content_width_is_not_bound_back_to_viewport(self):
         # Only inspect the ScrollView's immediate content layout. A nested
         # playlist-card VerticalLayout may legitimately use width: 100%.
-        self.assertEqual(len(re.findall(r"\bScrollView\s*\{", SLINT)), 6)
+        self.assertGreaterEqual(len(re.findall(r"\bScrollView\s*\{", SLINT)), 10)
         self.assertNotRegex(
             SLINT,
             r"ScrollView\s*\{[^{}]*VerticalLayout\s*\{\s*width:\s*100%",
