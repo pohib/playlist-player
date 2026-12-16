@@ -640,7 +640,7 @@ export component AppWindow inherits Window {
                     if root.selected_playlist_id == "" : Text { text: "Музыка"; color: root.theme_text; font-size: 22px; font-weight: 800; vertical-alignment: center; width: 110px; }
                     if root.selected_playlist_id != "" : HorizontalLayout {
                         spacing: 10px;
-                        IconButton { accent: root.theme_accent; accent_soft: root.theme_accent_soft; icon_image: @image-url("icons/back.svg"); quiet: true; clicked => { root.back_to_library(); } }
+                        IconButton { accent: root.theme_accent; accent_soft: root.theme_accent_soft; icon_image: @image-url("icons/back.svg"); quiet: true; clicked => { root.playlist_details_editing = false; root.back_to_library(); } }
                         Text { text: root.selected_playlist_title; color: root.theme_text; font-size: 18px; font-weight: 800; vertical-alignment: center; overflow: elide; }
                     }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
