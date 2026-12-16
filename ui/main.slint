@@ -188,6 +188,7 @@ component GlassLineEdit inherits Rectangle {
         visible: root.text == "" && !input.has-focus;
     }
     input := TextInput {
+        focusable: true;
         x: 12px;
         width: max(parent.width - 24px, 0px);
         height: 100%;
@@ -203,7 +204,7 @@ component GlassLineEdit inherits Rectangle {
         edited => { root.edited(self.text); }
     }
 
-    public function focus() { input.focus(); }
+    public function request-focus() { input.focus(); }
     public function select-all() { input.select-all(); }
 }
 
@@ -558,7 +559,7 @@ export component AppWindow inherits Window {
                 root.eq_adjust_selected_band(0, -1.0);
                 accept
             } else if (event.modifiers.control && event.text == "f") {
-                search_input.focus();
+                search_input.request-focus();
                 search_input.select-all();
                 accept
             } else if (event.modifiers.control && event.text == "l") {
@@ -598,7 +599,7 @@ export component AppWindow inherits Window {
                     root.add_menu_open = false;
                 } else if (root.search_query != "") {
                     root.search_query = "";
-                    search_input.focus();
+                    search_input.request-focus();
                 } else if (root.selected_playlist_id != "") {
                     root.back_to_library();
                 }
