@@ -354,7 +354,7 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("viewport-y: root.track_selection_mode ? 250px : 0px", SLINT)
         self.assertIn("search_input := TextInput", SLINT)
         self.assertIn("background: #ffffff0b", SLINT)
-        glass = re.search(r"component GlassButton inherits Rectangle[\\s\\S]*?\\n}\\n", SLINT)
+        glass = re.search(r"component GlassButton inherits Rectangle[\s\S]*?\n}\n", SLINT)
         self.assertIsNotNone(glass)
         self.assertIn("root.appearance_choice == 2 ? #ffffffb8", glass.group())
         self.assertIn("quiet ? root.theme_text", glass.group())
