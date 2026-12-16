@@ -3710,33 +3710,51 @@ fn run_app() -> anyhow::Result<()> {
         window.set_spectrum_list(true);
         window.set_spectrum_mini(true);
         let has_active_player = !empty_capture && (!playlist_capture || mini_player_capture);
+        let active_track_number = if mini_player_capture { 3 } else { 4 };
+        let active_track_artist = if mini_player_capture { "Anna Asti" } else { "Мот" };
         window.set_selected_track_id(if has_active_player {
-            "visual-track-4".into()
+            format!("visual-track-{active_track_number}").into()
         } else {
             "".into()
         });
         window.set_selected_track_title(if has_active_player {
-            "Трек номер 4".into()
+            format!("Трек номер {active_track_number}").into()
         } else {
             "".into()
         });
         window.set_selected_track_artist(if has_active_player {
-            "Мот".into()
+            active_track_artist.into()
         } else {
             "".into()
         });
         window.set_selected_track_cover(if has_active_player {
-            std::env::var("PLAYLIST_PLAYER_VISUAL_TRACK_COVER")
-                .ok()
-                .map(|path| cached_cover_image(&path))
-                .unwrap_or_default()
+            if mini_player_capture {
+                std::env::var("PLAYLIST_PLAYER_VISUAL_COVER_2")
+                    .ok()
+                    .map(|path| cached_cover_image(&path))
+                    .unwrap_or_default()
+            } else {
+                std::env::var("PLAYLIST_PLAYER_VISUAL_TRACK_COVER")
+                    .ok()
+                    .map(|path| cached_cover_image(&path))
+                    .unwrap_or_default()
+            }
         } else {
             slint::Image::default()
         });
+        // Refresh after selecting the deterministic fixture track so its row,
+        // cover and mini-player all reflect the same active item.
+        if has_active_player {
+            refresh_window(&window, &library.borrow(), Some("visual-playlist"));
+        }
         window.set_is_playing(has_active_player);
-        window.set_playback_progress(if has_active_player { 0.42 } else { 0.0 });
-        window.set_playback_position_label(if has_active_player { "1:23" } else { "0:00" }.into());
-        window.set_playback_duration_label(if has_active_player { "3:24" } else { "0:00" }.into());
+        window.set_playback_progress(if has_active_player && !mini_player_capture { 0.42 } else { 0.0 });
+        window.set_playback_position_label(
+            if has_active_player && !mini_player_capture { "1:23" } else { "0:00" }.into()
+        );
+        window.set_playback_duration_label(
+            if mini_player_capture { "0:40" } else if has_active_player { "3:24" } else { "0:00" }.into()
+        );
         if offline_failed_capture || (offline_complete_capture && !track_context_menu_capture) {
             // Keep the mini-player populated without showing a selected row or
             // the track editor inside the offline-progress reference state.
