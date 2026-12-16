@@ -280,7 +280,10 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("window.on_toggle_playback", main)
         self.assertIn("callback toggle_playback();", SLINT)
         self.assertIn("root.toggle_playback();", SLINT)
-        self.assertIn("root.is_playing ? \"Ⅱ\" : \"▶\"", SLINT)
+        self.assertIn('source: root.is_playing ? @image-url("icons/pause.svg") : @image-url("icons/play.svg")', SLINT)
+        self.assertIn("root.toggle_playback();", SLINT)
+        self.assertTrue((ROOT / "ui" / "icons" / "pause.svg").is_file())
+        self.assertTrue((ROOT / "ui" / "icons" / "play.svg").is_file())
 
     def test_native_playback_queue_supports_repeat_and_shuffle(self):
         playback = (ROOT / "src" / "playback.rs").read_text(encoding="utf-8")
