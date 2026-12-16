@@ -820,7 +820,8 @@ export component AppWindow inherits Window {
                             // The Electron edit scenario opens at the selected rows,
                             // not at the playlist hero. Keep the native capture and
                             // keyboard selection workflow at the same useful position.
-                            viewport-y: root.track_selection_mode ? 250px : 0px;
+                            viewport-y: root.track_selection_mode ? 250px
+                                : root.selected_track_id != "" ? 450px : 0px;
                             VerticalLayout {
                                 
                                 spacing: 0px;
@@ -1306,7 +1307,11 @@ VerticalLayout {
             }
 
             Rectangle {
-                height: 104px;
+                height: root.selected_track_id == "" ? 0px : 104px;
+                opacity: root.selected_track_id == "" ? 0 : 1;
+                clip: true;
+                animate height { duration: 190ms; easing: ease-out; }
+                animate opacity { duration: 150ms; easing: ease-out; }
                 background: @linear-gradient(125deg, #151522a8, #211c2ca0, #29203398);
                 border-width: 1px;
                 border-color: root.theme_border;
