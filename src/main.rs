@@ -3697,13 +3697,13 @@ fn run_app() -> anyhow::Result<()> {
     );
     refresh_window(&window, &library.borrow(), None);
     if visual_capture_mode {
-        if playlist_capture
+        let playlist_detail_capture = playlist_capture
             || mini_player_capture
             || offline_failed_capture
             || offline_complete_capture
             || edit_capture
-            || track_context_menu_capture
-        {
+            || track_context_menu_capture;
+        if playlist_detail_capture {
             refresh_window(&window, &library.borrow(), Some("visual-playlist"));
         }
         if let Some(theme) = visual_theme {
@@ -3765,8 +3765,12 @@ fn run_app() -> anyhow::Result<()> {
         });
         // Refresh after selecting the deterministic fixture track so its row,
         // cover and mini-player all reflect the same active item.
-        if has_active_player {
+        if has_active_player && playlist_detail_capture {
             refresh_window(&window, &library.borrow(), Some("visual-playlist"));
+        } else if has_active_player {
+            // The library-home reference keeps playback active without opening
+            // the playlist detail page or its inline track editor.
+            window.set_track_editor_open(false);
         }
         window.set_is_playing(has_active_player);
         let edit_or_context_capture = edit_capture || track_context_menu_capture;
