@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Capture Slint screens through its embedded MCP server and compare with Electron references.
 
+The capture backend uses Slint headless-skia at the exact Electron viewport size; do not
+resample rendered PNGs because interpolation creates false edge and typography artifacts.
 The first rollout is report-only: pixel differences are uploaded as CI artifacts while
 the Rust UI is still being brought to parity. A threshold must not be enabled until
 the fixture data and renderer are stable across Windows runner images.
