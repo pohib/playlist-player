@@ -409,6 +409,13 @@ def main() -> None:
         "screens": {},
     }
     capture_index = 0
+    capture_total = (
+        len(manifest_states) * len(screenshot_manifest.get("themes", []))
+        + len(manifest_appearance_states)
+        * len(screenshot_manifest.get("appearances", []))
+        * len(screenshot_manifest.get("themes", []))
+        + 2  # offline failure state and native-only playlist manager
+    )
 
     def capture_pair(filename: str, reference: Path, arguments: list[str],
                      regions: dict[str, tuple[int, int, int, int]],
@@ -417,8 +424,15 @@ def main() -> None:
         capture_index += 1
         actual = args.output_dir / f"rust-{filename}"
         diagnostics_dir = args.output_dir / "performance" if diagnostics else None
+        started = time.monotonic()
+        print(f"[{capture_index}/{capture_total}] capturing {filename}", flush=True)
         capture(args.exe.resolve(), 8090 + capture_index, arguments, actual,
                 fixtures, diagnostics_dir)
+        print(
+            f"[{capture_index}/{capture_total}] captured {filename} "
+            f"in {time.monotonic() - started:.1f}s",
+            flush=True,
+        )
         diff = args.output_dir / f"diff-{Path(filename).stem}.png"
         report["screens"][filename] = compare(reference, actual, diff, regions)
         report["captured_files"].append(filename)
@@ -483,8 +497,15 @@ def main() -> None:
     # when Electron has no one-to-one screenshot in its manifest.
     capture_index += 1
     manager_path = args.output_dir / "rust-13-playlist-manager.png"
+    manager_started = time.monotonic()
+    print(f"[{capture_index}/{capture_total}] capturing 13-playlist-manager", flush=True)
     capture(args.exe.resolve(), 8090 + capture_index, ["--playlist-manager"], manager_path,
             fixtures)
+    print(
+        f"[{capture_index}/{capture_total}] captured 13-playlist-manager "
+        f"in {time.monotonic() - manager_started:.1f}s",
+        flush=True,
+    )
     report["native_only_states"] = ["13-playlist-manager"]
     report["native_only_files"] = [manager_path.name]
 
