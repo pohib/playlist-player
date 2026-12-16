@@ -113,22 +113,22 @@ def wait_for_server(port: int, process: subprocess.Popen[str]) -> str | None:
 def extract_visual_fixtures(reference: Path, output_dir: Path) -> dict[str, Path]:
     """Reuse the exact Electron artwork so diffs measure layout, not unrelated cover art."""
     image = Image.open(reference).convert("RGB")
-    # Artwork fixture crops use the original 1500×1000 Electron reference
-    # coordinate system; scale to the exact screenshot dimensions.
-    sx, sy = image.width / 1500, image.height / 1000
-    boxes = {
-        "cover_0": (60, 173, 294, 408),
-        "cover_1": (348, 173, 582, 408),
-        "cover_2": (635, 173, 870, 408),
-        "cover_3": (923, 173, 1158, 408),
-        "track_cover": (58, 878, 113, 933),
-    }
+    # CI Electron captures are 1240×820 (not the older 1500×1000 design
+    # canvas). Crop against the actual screenshot geometry so fixture art is
+    # never sampled from surrounding UI or enlarged from the 45px mini-cover.
+    cover_box = (52, 176, 296, 420)
+    cover = image.crop(cover_box)
+    track_reference = reference.parent / "04-full-player-default.png"
+    track_image = Image.open(track_reference).convert("RGB")
+    track_cover = track_image.crop((101, 173, 614, 686))
     fixtures: dict[str, Path] = {}
-    for name, (left, top, right, bottom) in boxes.items():
-        box = (round(left * sx), round(top * sy), round(right * sx), round(bottom * sy))
+    for name in ("cover_0", "cover_1", "cover_2", "cover_3"):
         path = output_dir / f"fixture-{name}.png"
-        image.crop(box).save(path)
+        cover.save(path)
         fixtures[name] = path
+    track_path = output_dir / "fixture-track_cover.png"
+    track_cover.save(track_path)
+    fixtures["track_cover"] = track_path
     return fixtures
 
 
