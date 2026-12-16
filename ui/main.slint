@@ -1307,8 +1307,8 @@ VerticalLayout {
             }
 
             Rectangle {
-                height: root.selected_track_id == "" ? 0px : 104px;
-                opacity: root.selected_track_id == "" ? 0 : 1;
+                height: root.selected_track_title == "" ? 0px : 104px;
+                opacity: root.selected_track_title == "" ? 0 : 1;
                 clip: true;
                 animate height { duration: 190ms; easing: ease-out; }
                 animate opacity { duration: 150ms; easing: ease-out; }
