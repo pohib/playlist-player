@@ -188,7 +188,6 @@ component GlassLineEdit inherits Rectangle {
         visible: root.text == "" && !input.has-focus;
     }
     input := TextInput {
-        focusable: true;
         x: 12px;
         width: max(parent.width - 24px, 0px);
         height: 100%;
