@@ -17,7 +17,7 @@ permissions:
 
 concurrency:
   group: rust-pc-port-windows-build
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   visual-parity:
@@ -28,6 +28,47 @@ jobs:
   electron-reference:
     name: Capture current Electron reference
     uses: ./.github/workflows/electron-reference-screenshots.yml
+
+  rust-validation:
+    name: Native Rust functional validation
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout native migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: rust-pc-port
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry, git dependencies and test build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-rust-tests-${{ hashFiles('Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-rust-tests-
+
+      - name: Resolve Rust dependencies
+        run: cargo generate-lockfile
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run all native unit and UI interaction tests
+        env:
+          SLINT_EMIT_DEBUG_INFO: "1"
+        run: cargo test --all-targets --features slint/mcp,slint/renderer-skia
+
+      - name: Run Clippy on application and tests
+        run: cargo clippy --all-targets --features slint/mcp,slint/renderer-skia -- -D warnings
 
   rust-visual:
     name: Native Rust visual and performance lab
@@ -79,14 +120,6 @@ jobs:
 
       # A debug executable is required for Slint's screenshot harness. Release
       # packaging, installer creation, EXE upload and GitHub release are disabled below.
-      - name: Run native Rust and Slint interaction tests
-        env:
-          SLINT_EMIT_DEBUG_INFO: "1"
-        run: cargo test --all-targets --features slint/mcp,slint/renderer-skia
-
-      - name: Run Clippy on native application and tests
-        run: cargo clippy --all-targets --features slint/mcp,slint/renderer-skia -- -D warnings
-
       - name: Build native UI for visual capture only
         shell: pwsh
         env:
