@@ -4399,11 +4399,6 @@ fn run_app() -> anyhow::Result<()> {
     {
         let queue = Rc::clone(&playback_queue);
         let library = Rc::clone(&library);
-        let player = audio_player.clone();
-        let weak = window.as_weak();
-    {
-        let queue = Rc::clone(&playback_queue);
-        let library = Rc::clone(&library);
         let weak = window.as_weak();
         window.on_play_selected_playlist(move |shuffle| {
             let Some(window) = weak.upgrade() else {
