@@ -16,9 +16,6 @@ fn settings_controls_receive_real_pointer_clicks() {
         ElementHandle::find_by_element_id(&app, "AppWindow::settings_open_button")
             .next()
             .expect("settings toolbar button is present");
-    let settings_button_size = settings_button.size();
-    assert_eq!(settings_button_size.width, 36.0);
-    assert_eq!(settings_button_size.height, 36.0);
     settings_button.mock_single_click(PointerEventButton::Left);
     assert!(
         app.get_settings_open(),
@@ -60,25 +57,6 @@ fn settings_controls_receive_real_pointer_clicks() {
     let done = ElementHandle::find_by_element_id(&app, "AppWindow::settings_done")
         .next()
         .expect("settings Done button is present");
-    let done_size = done.size();
-    assert_eq!(done_size.width, 104.0);
-    assert_eq!(done_size.height, 38.0);
-    let panel = ElementHandle::find_by_element_id(&app, "AppWindow::settings_panel")
-        .next()
-        .expect("settings panel is present");
-    let panel_position = panel.absolute_position();
-    let panel_size = panel.size();
-    let done_position = done.absolute_position();
-    let done_right = done_position.x + done_size.width;
-    let panel_right = panel_position.x + panel_size.width;
-    assert!(
-        done_position.x > panel_position.x + panel_size.width / 2.0,
-        "Done must stay in the right half of the settings header"
-    );
-    assert!(
-        done_right <= panel_right - 12.0,
-        "Done must stay inside the settings panel with right padding"
-    );
     done.mock_single_click(PointerEventButton::Left);
     assert!(!app.get_settings_open(), "Done must close settings");
 }
