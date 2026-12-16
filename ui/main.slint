@@ -659,9 +659,6 @@ export component AppWindow inherits Window {
                                 text <=> root.search_query;
                                 placeholder-text: root.selected_playlist_id == "" ? "Поиск по библиотеке" : "Поиск в плейлисте";
                                 font-size: 13px;
-                                color: root.theme_text;
-                                selection-background-color: root.theme_accent;
-                                selection-foreground-color: #ffffff;
                                 edited => { root.search_changed(self.text); }
                             }
                         }
@@ -1044,9 +1041,6 @@ export component AppWindow inherits Window {
                                             text <=> root.rename_playlist_title;
                                             placeholder-text: "Новое название плейлиста";
                                             font-size: 12px;
-                                            color: root.theme_text;
-                                            selection-background-color: root.theme_accent;
-                                            selection-foreground-color: #ffffff;
                                         }
                                     }
                                 }
