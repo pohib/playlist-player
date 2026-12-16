@@ -1805,7 +1805,9 @@ fn run_app() -> anyhow::Result<()> {
     if visual_capture_mode {
         // Match Electron's 1240×820 capture viewport exactly. Resizing PNGs after
         // rendering blurs text and introduces interpolation artifacts.
-        window.window().set_size(slint::LogicalSize::new(1240.0, 820.0));
+        window
+            .window()
+            .set_size(slint::LogicalSize::new(1240.0, 820.0));
     }
     {
         let weak = window.as_weak();
