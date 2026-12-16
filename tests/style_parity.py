@@ -69,7 +69,10 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("Graphite Dark", SLINT)
         self.assertIn("Soft Light", SLINT)
         self.assertIn("appearance_choice == 0 ? #0a0a17", SLINT)
-        self.assertIn('set_appearance_choice(preferences["appearanceChoice"]', (ROOT / "src" / "main.rs").read_text(encoding="utf-8"))
+        main = (ROOT / "src" / "main.rs").read_text(encoding="utf-8")
+        self.assertIn('set_appearance_choice(', main)
+        self.assertIn('preferences["appearanceChoice"]', main)
+        self.assertIn('"appearanceChoice": window.get_appearance_choice()', main)
 
     def test_electron_geometry_contract_is_read_from_selectors(self):
         topbar = css_rule(self.css, ".topbar")
@@ -210,7 +213,7 @@ class ElectronStyleParity(unittest.TestCase):
         main = (ROOT / "src" / "main.rs").read_text(encoding="utf-8")
         storage = (ROOT / "src" / "storage.rs").read_text(encoding="utf-8")
         self.assertIn('storage::load_state(&data_dir, "prefs.json")', main)
-        self.assertIn('storage::save_state(&preferences_dir, "prefs.json"', main)
+        self.assertIn('storage::save_state(&preferences_dir_for_worker, "prefs.json"', main)
         self.assertIn("pub fn load_state", storage)
         self.assertIn("pub fn save_state", storage)
 
@@ -288,7 +291,7 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("set_shuffle", playback)
         self.assertIn("window.on_toggle_shuffle", main)
         self.assertIn("window.on_cycle_repeat", main)
-        self.assertIn("build_playback_queue(&model, id.as_str(), None)", main)
+        self.assertIn("rebuild_playback_queue(&mut queue, &model, id.as_str(), None)", main)
 
     def test_native_playback_seek_volume_and_progress_are_connected(self):
         playback = (ROOT / "src" / "playback.rs").read_text(encoding="utf-8")
@@ -311,8 +314,10 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("#98717f", graphite.lower())
         self.assertIn("color: root.theme_text", SLINT)
         self.assertIn("color: root.theme_muted", SLINT)
-        self.assertIn("theme_choice == 3 ? #dceafa", SLINT)
-        self.assertIn("theme_choice == 4 ? #d9f3ea", SLINT)
+        self.assertIn('root.theme_choice == 3 ? @image-url("backgrounds/ambient-blue.svg")', SLINT)
+        self.assertIn('root.theme_choice == 4 ? @image-url("backgrounds/ambient-mint.svg")', SLINT)
+        for asset in ("ambient-blue.svg", "ambient-mint.svg"):
+            self.assertTrue((ROOT / "ui" / "backgrounds" / asset).is_file())
 
 
 
