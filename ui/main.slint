@@ -70,9 +70,17 @@ component GlassButton inherits Rectangle {
     height: 38px;
     min-width: 64px;
     max-width: 224px;
-    background: danger ? #321b2566 : quiet ? #ffffff0a : root.accent;
+    background: danger
+        ? (root.appearance_choice == 2 ? #fbe8e9 : #321b2566)
+        : quiet
+            ? (root.appearance_choice == 2 ? #ffffffb8 : #ffffff0a)
+            : root.accent;
     border-width: 1px;
-    border-color: danger ? #75405270 : quiet ? #ffffff14 : root.accent;
+    border-color: danger
+        ? (root.appearance_choice == 2 ? #d99a9f : #75405270)
+        : quiet
+            ? (root.appearance_choice == 2 ? #6a566a38 : #ffffff14)
+            : root.accent;
     border-radius: 15px;
     animate background { duration: 150ms; easing: ease-out; }
     animate border-color { duration: 150ms; easing: ease-out; }
@@ -85,7 +93,9 @@ component GlassButton inherits Rectangle {
         }
         Text {
             text: root.label;
-            color: danger ? #ff9aa9 : quiet ? #e4dce9 : #fff4fa;
+            color: danger
+                ? (root.appearance_choice == 2 ? #9b3945 : #ff9aa9)
+                : quiet ? root.theme_text : #fff4fa;
             font-family: "Segoe UI Variable";
             font-size: 12px;
             font-weight: 600;
@@ -108,9 +118,17 @@ component IconButton inherits Rectangle {
     callback clicked();
     width: 36px;
     height: 36px;
-    background: active ? root.accent_soft : quiet ? #ffffff07 : #ffffff0c;
+    background: active
+        ? (root.appearance_choice == 2 ? #f4dce0 : root.accent_soft)
+        : quiet
+            ? (root.appearance_choice == 2 ? #ffffffa8 : #ffffff07)
+            : (root.appearance_choice == 2 ? #ffffffc4 : #ffffff0c);
     border-width: 1px;
-    border-color: active ? root.accent : quiet ? #ffffff12 : #ffffff18;
+    border-color: active
+        ? root.accent
+        : quiet
+            ? (root.appearance_choice == 2 ? #6a566a38 : #ffffff12)
+            : (root.appearance_choice == 2 ? #6a566a30 : #ffffff18);
     border-radius: 14px;
     animate background { duration: 140ms; easing: ease-out; }
     animate border-color { duration: 140ms; easing: ease-out; }
@@ -123,7 +141,7 @@ component IconButton inherits Rectangle {
     }
     if root.icon_image.width == 0 : Text {
         text: root.glyph;
-        color: active ? root.accent : #d2ceda;
+        color: active ? root.accent : root.theme_text;
         font-family: "Segoe UI Symbol";
         font-size: 17px;
         horizontal-alignment: center;
