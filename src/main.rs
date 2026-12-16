@@ -3709,6 +3709,7 @@ fn run_app() -> anyhow::Result<()> {
         }
         window.set_spectrum_list(true);
         window.set_spectrum_mini(true);
+        window.set_visual_mini_player_capture(mini_player_capture);
         let has_active_player = !empty_capture && (!playlist_capture || mini_player_capture);
         let active_track_number = if mini_player_capture { 3 } else { 4 };
         let active_track_artist = if mini_player_capture { "Anna Asti" } else { "Мот" };
