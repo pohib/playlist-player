@@ -56,6 +56,15 @@ checks = {
         and '"missing_electron_files"' in CAPTURE
     ),
     "CI capture uses isolated deterministic fixtures": '"PLAYLIST_PLAYER_VISUAL_CAPTURE": "1"' in CAPTURE,
+    "CI screenshots use Slint's higher-quality headless Skia renderer": (
+        '"SLINT_BACKEND": "headless-skia"' in CAPTURE
+        and "slint/renderer-skia" in WORKFLOW
+    ),
+    "visual captures match Electron dimensions without post-render resampling": (
+        "LogicalSize::new(1240.0, 820.0)" in MAIN
+        and "got.resize(ref.size" not in CAPTURE
+        and "Native capture size" in CAPTURE
+    ),
     "automatic 120 Hz performance diagnostics are supported": 'PLAYLIST_PLAYER_AUTODIAG' in MAIN and 'PLAYLIST_PLAYER_DIAGNOSTICS_DIR' in MAIN and '"targetFps": 120' in MAIN,
     "spectrum UI skips duplicate FFT frames": "if frame.sequence == last_sequence" in MAIN,
     "release packaging and publication are explicitly disabled": "release-build-and-publish-disabled:" in WORKFLOW and "if: false" in WORKFLOW,
