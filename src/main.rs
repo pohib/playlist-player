@@ -3711,8 +3711,18 @@ fn run_app() -> anyhow::Result<()> {
         window.set_spectrum_mini(true);
         window.set_visual_mini_player_capture(mini_player_capture);
         let has_active_player = !empty_capture && (!playlist_capture || mini_player_capture);
-        let active_track_number = if mini_player_capture { 3 } else { 4 };
-        let active_track_artist = if mini_player_capture { "Anna Asti" } else { "Мот" };
+        let active_track_number = if mini_player_capture {
+            3
+        } else if edit_capture || track_context_menu_capture {
+            5
+        } else {
+            4
+        };
+        let active_track_artist = match active_track_number {
+            3 => "Anna Asti",
+            5 => "Zivert",
+            _ => "Мот",
+        };
         window.set_selected_track_id(if has_active_player {
             format!("visual-track-{active_track_number}").into()
         } else {
@@ -3734,6 +3744,11 @@ fn run_app() -> anyhow::Result<()> {
                     .ok()
                     .map(|path| cached_cover_image(&path))
                     .unwrap_or_default()
+            } else if edit_capture || track_context_menu_capture {
+                std::env::var("PLAYLIST_PLAYER_VISUAL_COVER_0")
+                    .ok()
+                    .map(|path| cached_cover_image(&path))
+                    .unwrap_or_default()
             } else {
                 std::env::var("PLAYLIST_PLAYER_VISUAL_TRACK_COVER")
                     .ok()
@@ -3749,12 +3764,17 @@ fn run_app() -> anyhow::Result<()> {
             refresh_window(&window, &library.borrow(), Some("visual-playlist"));
         }
         window.set_is_playing(has_active_player);
-        window.set_playback_progress(if has_active_player && !mini_player_capture { 0.42 } else { 0.0 });
+        let edit_or_context_capture = edit_capture || track_context_menu_capture;
+        window.set_playback_progress(
+            if has_active_player && !mini_player_capture { 0.35 } else { 0.0 }
+        );
         window.set_playback_position_label(
-            if has_active_player && !mini_player_capture { "1:23" } else { "0:00" }.into()
+            if edit_or_context_capture { "0:14" }
+            else if has_active_player && !mini_player_capture { "0:01" }
+            else { "0:00" }.into()
         );
         window.set_playback_duration_label(
-            if mini_player_capture { "0:40" } else if has_active_player { "3:24" } else { "0:00" }.into()
+            if has_active_player { "0:40" } else { "0:00" }.into()
         );
         if offline_failed_capture || (offline_complete_capture && !track_context_menu_capture) {
             // Keep the mini-player populated without showing a selected row or
@@ -3829,7 +3849,7 @@ fn run_app() -> anyhow::Result<()> {
             window.set_playlist_download_progress(1.0);
         }
         if track_context_menu_capture {
-            window.set_context_menu_track_id("visual-track-4".into());
+            window.set_context_menu_track_id("visual-track-5".into());
             window.set_track_context_menu_open(true);
         }
         if queue_capture {
