@@ -209,6 +209,7 @@ export component AppWindow inherits Window {
     in-out property <bool> eq_open: false;
     in-out property <bool> full_player_open: false;
     in-out property <bool> visual_mini_player_capture: false;
+    in-out property <bool> playlist_details_editing: false;
     in-out property <bool> queue_open: false;
     in-out property <bool> queue_save_dialog_open: false;
     in-out property <string> queue_save_title: "Моя очередь";
@@ -338,6 +339,7 @@ export component AppWindow inherits Window {
     in-out property <string> vk_link_url: "";
 
     callback open_playlist(string);
+    callback play_selected_playlist(bool);
     callback back_to_library();
     callback create_playlist(string);
     callback rename_playlist(string, string);
@@ -661,6 +663,10 @@ export component AppWindow inherits Window {
                         }
                     }
                     if root.selected_playlist_id == "" : IconButton { icon_image: @image-url("icons/playlist.svg"); quiet: true; active: root.playlist_manager_open; clicked => { root.playlist_manager_open = !root.playlist_manager_open; } }
+                    if root.selected_playlist_id != "" : IconButton {
+                        glyph: "✎"; quiet: true; active: root.playlist_details_editing;
+                        clicked => { root.playlist_details_editing = !root.playlist_details_editing; }
+                    }
                     IconButton { icon_image: @image-url("icons/eq.svg"); quiet: true; active: root.eq_open; clicked => { root.eq_open = true; root.settings_open = false; root.playlist_manager_open = false; } }
                     settings_open_button := IconButton { icon_image: @image-url("icons/settings.svg"); quiet: true; active: root.settings_open; clicked => { root.settings_open = true; root.eq_open = false; root.playlist_manager_open = false; } }
                     IconButton { icon_image: @image-url("icons/plus.svg"); active: root.add_menu_open; clicked => { root.add_menu_open = !root.add_menu_open; } }
@@ -980,7 +986,20 @@ export component AppWindow inherits Window {
                                         height: parent.height; background: root.theme_accent; border-radius: 999px;
                                     }
                                 }
-                                HorizontalLayout {
+                                if !root.playlist_details_editing : HorizontalLayout {
+                                    spacing: 12px;
+                                    GlassButton {
+                                        accent: root.theme_accent; label: "Играть";
+                                        icon_image: @image-url("icons/play.svg");
+                                        clicked => { root.play_selected_playlist(false); }
+                                    }
+                                    GlassButton {
+                                        accent: root.theme_accent; label: "Перемешать";
+                                        icon_image: @image-url("icons/shuffle.svg"); quiet: true;
+                                        clicked => { root.play_selected_playlist(true); }
+                                    }
+                                }
+                                if root.playlist_details_editing : HorizontalLayout {
                                     spacing: 8px;
                                     GlassButton { accent: root.theme_accent; label: "Добавить файлы"; icon_image: @image-url("icons/file-audio.svg"); clicked => { root.import_files_to_playlist(root.selected_playlist_id); } }
                                     GlassButton {
@@ -1004,13 +1023,13 @@ export component AppWindow inherits Window {
                                     GlassButton { accent: root.theme_accent; label: "Сохранить"; icon_image: @image-url("icons/check.svg"); quiet: true; clicked => { root.rename_playlist(root.selected_playlist_id, root.rename_playlist_title); } }
                                     GlassButton { accent: root.theme_accent; label: "Удалить"; icon_image: @image-url("icons/trash.svg"); danger: true; clicked => { root.delete_playlist(root.selected_playlist_id); } }
                                 }
-                                HorizontalLayout {
+                                if root.playlist_details_editing : HorizontalLayout {
                                     spacing: 8px;
                                     GlassButton { accent: root.theme_accent; label: "Обложка"; quiet: true; clicked => { root.pick_playlist_cover(); } }
                                     GlassButton { accent: root.theme_accent; label: "Подобрать из библиотеки"; quiet: true; clicked => { root.auto_match_from_library(); } }
                                     if root.selected_playlist_has_custom_cover : GlassButton { accent: root.theme_accent; label: "Сбросить обложку"; quiet: true; clicked => { root.reset_playlist_cover(); } }
                                 }
-                                Rectangle {
+                                if root.playlist_details_editing : Rectangle {
                                     width: 100%; height: 40px;
                                     background: #ffffff0b;
                                     border-width: 1px; border-color: #ffffff20;
