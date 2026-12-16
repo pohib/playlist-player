@@ -821,7 +821,7 @@ export component AppWindow inherits Window {
                             // The Electron edit scenario opens at the selected rows,
                             // not at the playlist hero. Keep the native capture and
                             // keyboard selection workflow at the same useful position.
-                            viewport-y: root.track_selection_mode ? 250px
+                            viewport-y: root.track_selection_mode || root.track_context_menu_open ? 250px
                                 : root.visual_mini_player_capture ? 450px : 0px;
                             VerticalLayout {
                                 
