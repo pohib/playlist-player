@@ -291,7 +291,10 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("set_shuffle", playback)
         self.assertIn("window.on_toggle_shuffle", main)
         self.assertIn("window.on_cycle_repeat", main)
-        self.assertIn("rebuild_playback_queue(&mut queue, &model, id.as_str(), None)", main)
+        self.assertIn("fn rebuild_playback_queue(", main)
+        self.assertIn("build_playback_queue(library, playlist_id, selected_id)", main)
+        self.assertIn("queue.replace_preserving_modes(", main)
+        self.assertIn("rebuild_playback_queue(", main)
 
     def test_native_playback_seek_volume_and_progress_are_connected(self):
         playback = (ROOT / "src" / "playback.rs").read_text(encoding="utf-8")
@@ -315,8 +318,16 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertIn("color: root.theme_text", SLINT)
         self.assertIn("color: root.theme_muted", SLINT)
         self.assertIn('root.theme_choice == 3 ? @image-url("backgrounds/ambient-blue.svg")', SLINT)
-        self.assertIn('root.theme_choice == 4 ? @image-url("backgrounds/ambient-mint.svg")', SLINT)
-        for asset in ("ambient-blue.svg", "ambient-mint.svg"):
+        self.assertIn(': @image-url("backgrounds/ambient-mint.svg")', SLINT)
+        for asset in (
+            "ambient-pink.svg",
+            "ambient-rose.svg",
+            "ambient-violet.svg",
+            "ambient-blue.svg",
+            "ambient-mint.svg",
+            "ambient-graphite.svg",
+            "ambient-light.svg",
+        ):
             self.assertTrue((ROOT / "ui" / "backgrounds" / asset).is_file())
 
 
