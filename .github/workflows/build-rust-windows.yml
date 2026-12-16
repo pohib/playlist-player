@@ -111,7 +111,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path artifacts/rust-visual | Out-Null
-          python tests/capture_visuals.py `
+          python -u tests/capture_visuals.py `
             --exe target/x86_64-pc-windows-msvc/debug/playlist-player-native.exe `
             --baseline-dir tests/visual-baseline `
             --electron-dir electron-reference/artifacts/electron-reference `
