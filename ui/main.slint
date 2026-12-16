@@ -208,6 +208,7 @@ export component AppWindow inherits Window {
     in-out property <string> update_sha256: "";
     in-out property <bool> eq_open: false;
     in-out property <bool> full_player_open: false;
+    in-out property <bool> visual_mini_player_capture: false;
     in-out property <bool> queue_open: false;
     in-out property <bool> queue_save_dialog_open: false;
     in-out property <string> queue_save_title: "Моя очередь";
@@ -821,7 +822,7 @@ export component AppWindow inherits Window {
                             // not at the playlist hero. Keep the native capture and
                             // keyboard selection workflow at the same useful position.
                             viewport-y: root.track_selection_mode ? 250px
-                                : root.selected_track_id != "" ? 450px : 0px;
+                                : root.visual_mini_player_capture ? 450px : 0px;
                             VerticalLayout {
                                 
                                 spacing: 0px;
