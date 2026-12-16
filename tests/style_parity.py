@@ -352,9 +352,9 @@ class ElectronStyleParity(unittest.TestCase):
         self.assertNotIn("background: #00000038", player)
 
     def test_playlist_edit_capture_scrolls_to_selected_rows_and_inputs_are_glass(self):
-        self.assertIn("viewport-y: root.track_selection_mode || root.track_context_menu_open ? 250px", SLINT)
+        self.assertIn("content-y: root.track_selection_mode || root.track_context_menu_open ? 250px", SLINT)
         self.assertIn("root.visual_mini_player_capture ? 450px", SLINT)
-        self.assertIn("search_input := TextInput", SLINT)
+        self.assertIn("search_input := LineEdit", SLINT)
         self.assertIn("background: #ffffff0b", SLINT)
         glass = re.search(r"component GlassButton inherits Rectangle[\s\S]*?\n}\n", SLINT)
         self.assertIsNotNone(glass)
