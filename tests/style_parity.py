@@ -332,5 +332,33 @@ class ElectronStyleParity(unittest.TestCase):
 
 
 
+    def test_native_visual_review_uses_correct_artwork_and_capture_geometry(self):
+        capture = (ROOT / "tests" / "capture_visuals.py").read_text(encoding="utf-8")
+        main = (ROOT / "src" / "main.rs").read_text(encoding="utf-8")
+        self.assertIn("cover_box = (52, 176, 296, 420)", capture)
+        self.assertIn('track_reference = reference.parent / "04-full-player-default.png"', capture)
+        self.assertIn('"customCover": std::env::var("PLAYLIST_PLAYER_VISUAL_COVER_0")', main)
+        self.assertIn("capturing {filename}", capture)
+        self.assertIn("captured {filename}", capture)
+
+    def test_native_full_player_is_an_opaque_accent_framed_surface(self):
+        start = SLINT.index("if full_player_open : Rectangle")
+        end = SLINT.index("if add_menu_open :", start)
+        player = SLINT[start:end]
+        self.assertIn("background: @linear-gradient(145deg, root.theme_bg, root.theme_bg_bottom)", player)
+        self.assertIn("border-color: root.theme_accent", player)
+        self.assertIn("border-radius: 32px", player)
+        self.assertNotIn("background: #00000038", player)
+
+    def test_playlist_edit_capture_scrolls_to_selected_rows_and_inputs_are_glass(self):
+        self.assertIn("viewport-y: root.track_selection_mode ? 250px : 0px", SLINT)
+        self.assertIn("search_input := TextInput", SLINT)
+        self.assertIn("background: #ffffff0b", SLINT)
+        glass = re.search(r"component GlassButton inherits Rectangle[\\s\\S]*?\\n}\\n", SLINT)
+        self.assertIsNotNone(glass)
+        self.assertIn("root.appearance_choice == 2 ? #ffffffb8", glass.group())
+        self.assertIn("quiet ? root.theme_text", glass.group())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
