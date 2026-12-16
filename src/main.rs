@@ -3765,17 +3765,22 @@ fn run_app() -> anyhow::Result<()> {
         }
         window.set_is_playing(has_active_player);
         let edit_or_context_capture = edit_capture || track_context_menu_capture;
-        window.set_playback_progress(
-            if has_active_player && !mini_player_capture { 0.35 } else { 0.0 }
-        );
+        window.set_playback_progress(if has_active_player && !mini_player_capture {
+            0.35
+        } else {
+            0.0
+        });
         window.set_playback_position_label(
-            if edit_or_context_capture { "0:14" }
-            else if has_active_player && !mini_player_capture { "0:01" }
-            else { "0:00" }.into()
+            if edit_or_context_capture {
+                "0:14"
+            } else if has_active_player && !mini_player_capture {
+                "0:01"
+            } else {
+                "0:00"
+            }
+            .into(),
         );
-        window.set_playback_duration_label(
-            if has_active_player { "0:40" } else { "0:00" }.into()
-        );
+        window.set_playback_duration_label(if has_active_player { "0:40" } else { "0:00" }.into());
         if offline_failed_capture || (offline_complete_capture && !track_context_menu_capture) {
             // Keep the mini-player populated without showing a selected row or
             // the track editor inside the offline-progress reference state.
