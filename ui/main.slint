@@ -70,7 +70,7 @@ component GlassButton inherits Rectangle {
     in property <int> appearance_choice: 0;
     in property <color> theme_text: #fffaff;
     callback clicked();
-    height: compact ? 24px : 38px;
+    height: compact ? 30px : 38px;
     min-width: 64px;
     max-width: 224px;
     background: danger
@@ -1495,9 +1495,9 @@ VerticalLayout {
         if track_context_menu_open : Rectangle {
             // Keep the action sheet beside the track list instead of centering
             // a tall modal over the playlist content.
-            x: clamp(root.width * 0.37, 16px, root.width - 256px);
-            y: clamp(root.height * 0.41, 64px, root.height - 310px);
-            width: 240px; height: 300px;
+            x: clamp(root.width * 0.5 - 128px, 16px, root.width - 272px);
+            y: clamp(root.height * 0.5, 64px, root.height - 420px);
+            width: 256px; height: 410px;
             background: @linear-gradient(155deg, #34283fef, #1b1729f5);
             border-width: 1px; border-color: #ffffff30; border-radius: 16px;
             VerticalLayout {
