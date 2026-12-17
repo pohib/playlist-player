@@ -67,7 +67,8 @@ jobs:
               if source.count(target) != 1:
                   raise SystemExit(f"Expected exactly one Electron capture anchor: {target}")
               normalized = (
-                  "await page.evaluate(() => window.scrollTo(0, 0)); "
+                  "await page.evaluate(() => { const content = document.querySelector('.content'); "
+                  "if (content) content.scrollTop = 0; }); "
                   "await page.waitForTimeout(100); " + target
               )
               source = source.replace(target, normalized, 1)
