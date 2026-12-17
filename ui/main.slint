@@ -867,7 +867,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        HorizontalLayout {
+                        if playlists.length > 0 : HorizontalLayout {
                             Text {
                                 text: "Плейлисты";
                                 color: root.theme_text;
@@ -898,7 +898,7 @@ export component AppWindow inherits Window {
                         }
 
                         if playlists.length == 0 : Rectangle {
-                            height: 500px;
+                            height: 520px;
                             background: transparent;
                             VerticalLayout {
                                 alignment: center;
@@ -1564,6 +1564,7 @@ VerticalLayout {
                     }
                 }
             }
+        }
         }
 
         Rectangle {
