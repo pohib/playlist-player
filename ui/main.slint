@@ -1400,8 +1400,7 @@ VerticalLayout {
                     padding-left: 12px; padding-right: 12px; spacing: 6px;
                     Text { text: root.selected_track_count + " выбрано"; color: root.theme_text; font-size: 11px; font-weight: 750; vertical-alignment: center; }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                    GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: root.selected_track_count == root.tracks.length ? "Снять всё" : "Выбрать всё"; quiet: true; }
-                        clicked => { root.select_all_tracks(); }
+                    GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: root.selected_track_count == root.tracks.length ? "Снять всё" : "Выбрать всё"; quiet: true; clicked => { root.select_all_tracks(); } }
                     if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Копировать"; quiet: true; clicked => { root.open_track_transfer(false); } }
                     if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Переместить"; quiet: true; clicked => { root.open_track_transfer(true); } }
                     if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Удалить"; danger: true; quiet: true; clicked => { root.delete_selected_tracks(); } }
