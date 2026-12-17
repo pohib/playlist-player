@@ -1744,6 +1744,36 @@ VerticalLayout {
                     }
                 }
 
+                Rectangle {
+                    height: 76px;
+                    background: root.theme_surface_raised;
+                    border-width: 1px; border-color: root.theme_border; border-radius: 14px;
+                    VerticalLayout {
+                        padding: 12px; spacing: 8px;
+                        Text { text: "ВЫХОДНОЙ УРОВЕНЬ"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
+                        HorizontalLayout {
+                            Text { text: root.eq_output_gain.to-fixed(1) + " dB"; color: root.theme_text; font-size: 12px; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; background: transparent; }
+                            Slider { minimum: -18; maximum: 18; value: root.eq_output_gain; changed(value) => { root.eq_output_gain_changed(value); } }
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 96px;
+                    background: root.theme_surface_raised;
+                    border-width: 1px; border-color: root.theme_border; border-radius: 14px;
+                    VerticalLayout {
+                        padding: 12px; spacing: 9px;
+                        Text { text: "СРАВНЕНИЕ НАСТРОЕК A/B"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Сохранить A"; quiet: true; clicked => { root.eq_capture_ab(0); } }
+                            GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Загрузить A"; clicked => { root.eq_select_ab(0); } }
+                            GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Сохранить B"; quiet: true; clicked => { root.eq_capture_ab(1); } }
+                            GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Загрузить B"; clicked => { root.eq_select_ab(1); } }
+                        }
+                    }
+                }
                 VerticalLayout {
                     height: 62px; spacing: 4px;
                     HorizontalLayout {
@@ -1916,18 +1946,7 @@ VerticalLayout {
                         }
                     }
                 }
-                HorizontalLayout {
-                    spacing: 8px;
-                    Text { text: "A/B"; color: root.theme_muted; font-size: 9px; vertical-alignment: center; }
-                    GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Сохранить A"; quiet: true; clicked => { root.eq_capture_ab(0); } }
-                    GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Загрузить A"; clicked => { root.eq_select_ab(0); } }
-                    GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Сохранить B"; quiet: true; clicked => { root.eq_capture_ab(1); } }
-                    GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Загрузить B"; clicked => { root.eq_select_ab(1); } }
-                    Rectangle { horizontal-stretch: 1; background: transparent; }
-                    Text { text: "Выход"; color: root.theme_muted; font-size: 10px; }
-                    Slider { minimum: -18; maximum: 18; value: root.eq_output_gain; changed(value) => { root.eq_output_gain_changed(value); } }
-                    Text { text: root.eq_output_gain.to-fixed(1) + " dB"; color: root.theme_text; font-size: 10px; }
-                }
+                
                 FlexboxLayout {
                     flex-wrap: wrap; spacing: 12px;
                     for band in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : Rectangle {
@@ -2060,54 +2079,12 @@ VerticalLayout {
                         }
                     }
                     Rectangle {
-                        height: root.update_release_notes == "" ? 112px : 190px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;
-                        VerticalLayout {
-                            padding: 14px; spacing: 8px;
-                            Text { text: "ОБНОВЛЕНИЯ ПРИЛОЖЕНИЯ"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
-                            HorizontalLayout {
-                                spacing: 10px;
-                                Text { text: root.update_status; color: root.theme_text; font-size: 11px; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
-                                GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                                    accent: root.theme_accent;
-                                    label: root.update_downloaded ? "Установить" : (root.update_available ? "Скачать" : "Проверить");
-                                    quiet: !root.update_available && !root.update_downloaded;
-                                    clicked => {
-                                        if (root.update_downloaded) { root.install_update(); }
-                                        else if (root.update_available) { root.open_update_download(); }
-                                        else { root.check_updates(); }
-                                    }
-                                }
-                            }
-                            if root.update_release_notes != "" : Text {
-                                text: root.update_release_notes;
-                                color: root.theme_muted; font-size: 9px;
-                                wrap: word-wrap; overflow: elide;
-                            }
-                        }
-                    }
-                    Rectangle {
-                        height: 104px; background: root.theme_surface_raised;
-                        border-width: 1px; border-color: root.theme_border; border-radius: 16px;
-                        VerticalLayout {
-                            padding: 14px; spacing: 8px;
-                            Text { text: "ДИАГНОСТИКА ПРОИЗВОДИТЕЛЬНОСТИ"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
-                            HorizontalLayout {
-                                spacing: 10px;
-                                Text { text: root.performance_diagnostic_status; color: root.theme_text; font-size: 10px; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
-                                GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                                    accent: root.theme_accent; label: "Запустить · 20 сек";
-                                    quiet: true; clicked => { root.start_performance_diagnostic(); }
-                                }
-                            }
-                        }
-                    }
-                    Rectangle {
                         height: 342px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 10px;
                             Text { text: "ОФОРМЛЕНИЕ"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
                             Text { text: "СТИЛЬ ИНТЕРФЕЙСА"; color: root.theme_muted; font-size: 9px; font-weight: 750; }
-                            HorizontalLayout { spacing: 8px; alignment: center;
+                            HorizontalLayout { width: 100%; spacing: 8px;
                                 Rectangle {
                                     horizontal-stretch: 1; height: 58px; border-radius: 12px;
                                     background: @linear-gradient(135deg, #0a0a17, #30203f);
@@ -2171,6 +2148,49 @@ VerticalLayout {
                             HorizontalLayout { Text { text: "Спектр в полном плеере"; color: root.theme_text; font-size: 12px; } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_full; accent: root.theme_accent; changed(value) => { root.spectrum_full = value; root.preferences_changed(); } } }
                         }
                     }
+                    Rectangle {
+                        height: root.update_release_notes == "" ? 112px : 190px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;
+                        VerticalLayout {
+                            padding: 14px; spacing: 8px;
+                            Text { text: "ОБНОВЛЕНИЯ ПРИЛОЖЕНИЯ"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Text { text: root.update_status; color: root.theme_text; font-size: 11px; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+                                GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                                    accent: root.theme_accent;
+                                    label: root.update_downloaded ? "Установить" : (root.update_available ? "Скачать" : "Проверить");
+                                    quiet: !root.update_available && !root.update_downloaded;
+                                    clicked => {
+                                        if (root.update_downloaded) { root.install_update(); }
+                                        else if (root.update_available) { root.open_update_download(); }
+                                        else { root.check_updates(); }
+                                    }
+                                }
+                            }
+                            if root.update_release_notes != "" : Text {
+                                text: root.update_release_notes;
+                                color: root.theme_muted; font-size: 9px;
+                                wrap: word-wrap; overflow: elide;
+                            }
+                        }
+                    }
+                    Rectangle {
+                        height: 104px; background: root.theme_surface_raised;
+                        border-width: 1px; border-color: root.theme_border; border-radius: 16px;
+                        VerticalLayout {
+                            padding: 14px; spacing: 8px;
+                            Text { text: "ДИАГНОСТИКА ПРОИЗВОДИТЕЛЬНОСТИ"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Text { text: root.performance_diagnostic_status; color: root.theme_text; font-size: 10px; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+                                GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                                    accent: root.theme_accent; label: "Запустить · 20 сек";
+                                    quiet: true; clicked => { root.start_performance_diagnostic(); }
+                                }
+                            }
+                        }
+                    }
+
                     Rectangle {
                         height: 430px; background: root.theme_surface_raised;
                         border-width: 1px; border-color: root.theme_border; border-radius: 16px;
