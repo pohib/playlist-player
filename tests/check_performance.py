@@ -46,7 +46,8 @@ def main() -> int:
         "long_frames_over_50ms": number("longFramesOver50Ms"),
         "working_set_mib": number("processWorkingSetBytes") / (1024 * 1024),
         "eq_response_phase_ms": number("eqResponseAndPhaseFourIterationsMs"),
-        "fft_32768_ms": number("fft32768FourIterationsMs"),
+        "fft_32768_ms": number("fft32768ThirtyTwoIterationsMs"),
+        "fft_benchmark_iterations": number("fftBenchmarkIterations"),
         "frame_samples": number("frameSamples"),
     }
     failures: list[str] = []
@@ -88,9 +89,19 @@ def main() -> int:
                 (metrics["eq_response_phase_ms"] <= previous_metrics["eq_response_phase_ms"] *
                  (1.0 + tolerance["benchmark_increase_fraction"]) + 1.0,
                  "EQ benchmark regressed by more than the allowed 30%"),
-                (metrics["fft_32768_ms"] <= previous_metrics["fft_32768_ms"] *
-                 (1.0 + tolerance["benchmark_increase_fraction"]) + 1.0,
-                 "FFT benchmark regressed by more than the allowed 30%"),
+            ]
+            failures.extend(message for passed, message in checks if not passed)
+            previous_iterations = previous.get("fft_benchmark_iterations")
+            if previous_iterations == metrics["fft_benchmark_iterations"]:
+                fft_passed = metrics["fft_32768_ms"] <= previous_metrics["fft_32768_ms"] * (
+                    1.0 + tolerance["benchmark_increase_fraction"]
+                ) + 1.0
+                if not fft_passed:
+                    failures.append("FFT benchmark regressed by more than the allowed 30%")
+            else:
+                comparison["fft_comparison"] = (
+                    "skipped once: benchmark iteration count changed; new baseline will be recorded"
+                )
             ]
             failures.extend(message for passed, message in checks if not passed)
             comparison["previous_metrics"] = previous_metrics
@@ -121,7 +132,9 @@ def main() -> int:
     lines += [f"- Regression: {failure}" for failure in failures]
     summary_path.write_text("\n".join(lines), encoding="utf-8")
     if not failures:
-        args.baseline.write_text(json.dumps({"schema_version": 1, "metrics": metrics}, indent=2),
+        baseline_metrics = dict(metrics)
+        baseline_metrics["fft_benchmark_iterations"] = metrics["fft_benchmark_iterations"]
+        args.baseline.write_text(json.dumps({"schema_version": 1, "metrics": baseline_metrics}, indent=2),
                                  encoding="utf-8")
     return 1 if failures else 0
 
