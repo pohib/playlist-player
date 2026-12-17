@@ -91,7 +91,7 @@ def main() -> int:
                  "EQ benchmark regressed by more than the allowed 30%"),
             ]
             failures.extend(message for passed, message in checks if not passed)
-            previous_iterations = previous.get("fft_benchmark_iterations")
+            previous_iterations = previous_metrics.get("fft_benchmark_iterations")
             if previous_iterations == metrics["fft_benchmark_iterations"]:
                 fft_passed = metrics["fft_32768_ms"] <= previous_metrics["fft_32768_ms"] * (
                     1.0 + tolerance["benchmark_increase_fraction"]
@@ -102,8 +102,6 @@ def main() -> int:
                 comparison["fft_comparison"] = (
                     "skipped once: benchmark iteration count changed; new baseline will be recorded"
                 )
-            ]
-            failures.extend(message for passed, message in checks if not passed)
             comparison["previous_metrics"] = previous_metrics
     comparison["current_metrics"] = metrics
 
