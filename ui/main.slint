@@ -1495,8 +1495,11 @@ VerticalLayout {
                 border-width: 1px;
                 border-color: root.theme_border;
                 border-radius: 22px;
-                HorizontalLayout {
-                    padding-left: 22px; padding-right: 22px; spacing: 16px;
+                VerticalLayout {
+                    padding-left: 22px; padding-right: 22px;
+                    padding-top: 10px; padding-bottom: 10px; spacing: 6px;
+                    HorizontalLayout {
+                    padding-left: 0px; padding-right: 0px; spacing: 16px;
                     Rectangle {
                         width: 56px; height: 56px; background: root.theme_surface_raised;
                         border-width: 1px; border-color: root.theme_border; border-radius: 12px;
@@ -1546,6 +1549,19 @@ VerticalLayout {
                         IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.queue_open = true; } }
                         Image { source: @image-url("icons/volume.svg"); width: 16px; height: 16px; image-fit: contain; opacity: 0.42; }
                         Rectangle { width: 84px; height: 4px; background: #4a3150; border-radius: 99px; opacity: 0.65; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: root.playback_position_label; color: root.theme_muted; font-size: 9px; vertical-alignment: center; }
+                        Rectangle {
+                            horizontal-stretch: 1; height: 4px;
+                            background: root.theme_border; border-radius: 99px;
+                            Rectangle {
+                                width: parent.width * root.playback_progress;
+                                height: 4px; background: root.theme_accent; border-radius: 99px;
+                            }
+                        }
+                        Text { text: root.playback_duration_label; color: root.theme_muted; font-size: 9px; vertical-alignment: center; }
                     }
                 }
             }
