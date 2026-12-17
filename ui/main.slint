@@ -743,7 +743,10 @@ export component AppWindow inherits Window {
                     padding-left: 28px;
                     padding-right: 28px;
                     padding-top: 58px;
-                    padding-bottom: 130px;
+                    // The mini-player is a fixed-height sibling of the scroll area.
+                    // Do not reserve a phantom bottom gap: it pushed the player below
+                    // the viewport in playlist and library captures.
+                    padding-bottom: 0px;
                     spacing: 12px;
 
                     if selected_playlist_id == "" : VerticalLayout {
@@ -881,6 +884,9 @@ export component AppWindow inherits Window {
 
                         ScrollView {
                             width: 100%;
+                            height: root.height - (root.selected_track_title == "" ? 110px : 214px);
+                            // Reserve the bottom player row in the viewport instead of
+                            // letting the playlist's intrinsic content push it off-screen.
                             // The Electron edit scenario opens at the selected rows,
                             // not at the playlist hero. Keep the native capture and
                             // keyboard selection workflow at the same useful position.
