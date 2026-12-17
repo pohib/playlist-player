@@ -1003,13 +1003,13 @@ export component AppWindow inherits Window {
                     if selected_playlist_id != "" : VerticalLayout {
                         // Give the playlist hero and offline panel the same deliberate
                         // breathing room as the library cards; avoid a cramped stack.
-                        spacing: 52px;
+                        spacing: 48px;
                         HorizontalLayout {
-                            spacing: 28px;
+                            spacing: 32px;
                             alignment: start;
                             Rectangle {
-                                width: 300px;
-                                height: 300px;
+                                width: 272px;
+                                height: 272px;
                                 background: root.theme_surface_raised;
                                 border-width: 1px;
                                 border-color: root.theme_border;
@@ -1031,7 +1031,7 @@ export component AppWindow inherits Window {
                             VerticalLayout {
                                 alignment: center;
                                 spacing: 12px;
-                                Text { text: "ПЛЕЙЛИСТ"; color: #c09ab5; font-size: 10px; letter-spacing: 1px; }
+                                Text { text: root.selected_playlist_syncable ? "ИМПОРТИРОВАННЫЙ ПЛЕЙЛИСТ" : "ПЛЕЙЛИСТ"; color: root.theme_accent; font-size: 10px; font-weight: 750; letter-spacing: 1px; }
                                 Text {
                                     text: selected_playlist_title;
                                     color: root.theme_text;
@@ -1040,7 +1040,7 @@ export component AppWindow inherits Window {
                                     overflow: elide;
                                 }
                                 Text {
-                                    text: tracks.length == 1 ? "1 трек" : tracks.length + " треков";
+                                    text: (tracks.length == 1 ? "1 трек" : tracks.length + " треков") + (root.selected_playlist_syncable ? " · VK" : "");
                                     color: root.theme_muted;
                                     font-size: 14px;
                                 }
@@ -1407,7 +1407,7 @@ VerticalLayout {
             }
 
             Rectangle {
-                height: root.selected_track_title == "" ? 0px : 104px;
+                height: root.selected_track_title == "" ? 0px : 112px;
                 opacity: root.selected_track_title == "" ? 0 : 1;
                 clip: true;
                 animate height { duration: 190ms; easing: ease-out; }
