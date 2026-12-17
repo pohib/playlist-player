@@ -61,8 +61,21 @@ jobs:
               "await page.screenshot({ path: shots + '/10-offline-panel-failed.png' });",
               "await page.screenshot({ path: shots + '/10-offline-panel.png' });",
               "await page.screenshot({ path: shots + '/09-edit.png' });",
-              "await page.screenshot({ path: shots + '/11-trackmenu.png' });",
+
           ]
+          context_click = "await page.locator('.trow').nth(1).click({ button: 'right' });"
+          if source.count(context_click) != 1:
+              raise SystemExit("Expected exactly one Electron context-menu click anchor")
+          context_click = (
+              "await page.evaluate(() => { const content = document.querySelector('.content'); "
+              "if (content) content.scrollTop = 0; }); "
+              "await page.waitForTimeout(100); " + context_click
+          )
+          source = source.replace(
+              "await page.locator('.trow').nth(1).click({ button: 'right' });",
+              context_click,
+              1,
+          )
           for target in targets:
               if source.count(target) != 1:
                   raise SystemExit(f"Expected exactly one Electron capture anchor: {target}")
