@@ -1212,8 +1212,7 @@ export component AppWindow inherits Window {
 
                         if root.offline_total_count > 0 : Rectangle {
                             width: 100%;
-                            height: 192px;
-                            height: 164px + (root.failed_downloads.length > 0 ? 92px : 0px);
+                            height: 192px + (root.failed_downloads.length > 0 ? 92px : 0px);
                             background: @linear-gradient(125deg, #ffffff16, root.theme_surface, #ffffff0a);
                             border-width: 1px;
                             border-color: root.theme_border;
@@ -2120,7 +2119,7 @@ VerticalLayout {
                                 }
                             }
                             Text { text: "ЦВЕТ АКЦЕНТА"; color: root.theme_muted; font-size: 9px; font-weight: 750; }
-                            HorizontalLayout { spacing: 8px; alignment: center;
+                            HorizontalLayout { width: 100%; spacing: 8px;
                                 VerticalLayout { width: 104px; alignment: center; spacing: 5px;
                                     Rectangle { width: 42px; height: 42px; background: @linear-gradient(135deg, root.accent_default, root.accent_default_secondary); border-radius: 99px; border-width: root.theme_choice == 0 ? 2px : 0px; border-color: white; if root.theme_choice == 0 : Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; } theme_default_touch := TouchArea { width: 100%; height: 100%; clicked => { root.theme_choice = 0; root.preferences_changed(); } } }
                                     Text { text: appearance_choice == 0 ? "По умолчанию" : appearance_choice == 1 ? "Медь" : "Коралл"; color: root.theme_choice == 0 ? root.theme_text : root.theme_muted; font-size: 9px; horizontal-alignment: center; }
