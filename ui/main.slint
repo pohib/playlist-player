@@ -1465,13 +1465,15 @@ VerticalLayout {
         }
 
         if track_context_menu_open : Rectangle {
-            x: min(root.width - 304px, 650px);
-            y: min(root.height - 540px, 360px);
-            width: 276px; height: 520px;
-            background: @linear-gradient(155deg, #21192ef2, #151321ed);
-            border-width: 1px; border-color: #ffffff20; border-radius: 18px;
+            // Keep the action sheet beside the track list instead of centering
+            // a tall modal over the playlist content.
+            x: min(root.width - 260px, 128px);
+            y: min(root.height - 474px, 300px);
+            width: 240px; height: 470px;
+            background: @linear-gradient(155deg, #30243fee, #1a1628f5);
+            border-width: 1px; border-color: root.theme_border; border-radius: 16px;
             VerticalLayout {
-                padding: 14px; spacing: 7px;
+                padding: 10px; spacing: 5px;
                 Text {
                     text: "Действия с треком";
                     color: root.theme_text; font-size: 13px; font-weight: 750;
