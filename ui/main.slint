@@ -1106,19 +1106,19 @@ export component AppWindow inherits Window {
 
                         if root.offline_total_count > 0 : Rectangle {
                             width: 100%;
-                            height: 210px;
-                            background: @linear-gradient(125deg, #ffffff12, root.theme_surface, #ffffff08);
+                            height: 164px;
+                            background: @linear-gradient(125deg, #ffffff16, root.theme_surface, #ffffff0a);
                             border-width: 1px;
                             border-color: root.theme_border;
                             border-radius: 20px;
                             VerticalLayout {
-                                padding: 20px;
-                                spacing: 11px;
+                                padding: 14px;
+                                spacing: 8px;
                                 HorizontalLayout {
-                                    height: 50px;
-                                    spacing: 12px;
+                                    height: 42px;
+                                    spacing: 10px;
                                     Rectangle {
-                                        width: 50px; height: 50px;
+                                        width: 42px; height: 42px;
                                         background: root.theme_accent_soft;
                                         border-width: 1px; border-color: root.theme_accent;
                                         border-radius: 14px;
@@ -1152,7 +1152,7 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 Rectangle {
-                                    width: 100%; height: 9px;
+                                    width: 100%; height: 7px;
                                     background: #ffffff18; border-radius: 99px;
                                     Rectangle {
                                         width: parent.width * root.offline_download_progress;
@@ -1162,9 +1162,9 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 HorizontalLayout {
-                                    height: 48px; spacing: 9px;
+                                    height: 40px; spacing: 9px;
                                     Rectangle {
-                                        horizontal-stretch: 1; height: 48px;
+                                        horizontal-stretch: 1; height: 40px;
                                         background: root.theme_accent_soft;
                                         border-width: 1px; border-color: root.theme_border;
                                         border-radius: 12px;
