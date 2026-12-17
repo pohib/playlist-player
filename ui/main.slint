@@ -884,7 +884,7 @@ export component AppWindow inherits Window {
 
                         ScrollView {
                             width: 100%;
-                            height: root.height - (root.selected_track_title == "" ? 110px : 214px);
+                            vertical-stretch: 1;
                             // Reserve the bottom player row in the viewport instead of
                             // letting the playlist's intrinsic content push it off-screen.
                             // The Electron edit scenario opens at the selected rows,
@@ -2555,7 +2555,7 @@ VerticalLayout {
                         VerticalLayout {
                             alignment: center;
                             Rectangle {
-                                width: min(536px, parent.height - 16px); height: min(536px, parent.height - 16px);
+                                width: min(536px, root.height - 180px); height: min(536px, root.height - 180px);
                                 background: @linear-gradient(145deg, #ffffff1c, root.theme_surface_raised);
                                 border-width: 1px; border-color: root.theme_accent;
                                 border-radius: 32px; clip: true;
