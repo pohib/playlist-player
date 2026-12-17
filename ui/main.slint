@@ -2539,7 +2539,7 @@ VerticalLayout {
             // bleed through the native player overlay.
             background: @linear-gradient(145deg, root.theme_bg, root.theme_bg_bottom);
             VerticalLayout {
-                padding: 38px 52px 26px 52px; spacing: 20px;
+                padding-left: 52px; padding-right: 52px; padding-top: 38px; padding-bottom: 26px; spacing: 20px;
                 HorizontalLayout {
                     IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/back.svg"); quiet: true; clicked => { root.full_player_open = false; } }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
