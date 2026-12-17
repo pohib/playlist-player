@@ -1385,23 +1385,26 @@ VerticalLayout {
             }
 
             Rectangle {
-                height: root.track_selection_mode ? 56px : 0px;
+                width: min(560px, root.width - 40px);
+                height: root.track_selection_mode ? 58px : 0px;
+                horizontal-alignment: center;
                 opacity: root.track_selection_mode ? 1 : 0;
                 clip: true;
                 animate height { duration: 170ms; easing: ease-out; }
                 animate opacity { duration: 140ms; easing: ease-out; }
-                background: @linear-gradient(110deg, #211a2bdc, #34233bd0, #241d31dc);
+                background: @linear-gradient(115deg, #33243feF, #4a2d50eF, #30223feF);
                 border-width: 1px;
-                border-color: root.theme_border;
-                border-radius: 16px;
+                border-color: #ffffff38;
+                border-radius: 20px;
                 HorizontalLayout {
-                    padding-left: 14px; padding-right: 14px; spacing: 8px;
-                    Text { text: root.selected_track_count + " выбрано"; color: root.theme_text; font-size: 12px; font-weight: 750; vertical-alignment: center; }
+                    padding-left: 12px; padding-right: 12px; spacing: 6px;
+                    Text { text: root.selected_track_count + " выбрано"; color: root.theme_text; font-size: 11px; font-weight: 750; vertical-alignment: center; }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                    GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: root.selected_track_count == root.tracks.length ? "Снять всё" : "Выбрать всё"; quiet: true; clicked => { root.select_all_tracks(); } }
-                    if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Копировать в…"; quiet: true; clicked => { root.open_track_transfer(false); } }
-                    if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Переместить в…"; quiet: true; clicked => { root.open_track_transfer(true); } }
-                    if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Удалить выбранное"; danger: true; quiet: true; clicked => { root.delete_selected_tracks(); } }
+                    GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: root.selected_track_count == root.tracks.length ? "Снять всё" : "Выбрать всё"; quiet: true; }
+                        clicked => { root.select_all_tracks(); }
+                    if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Копировать"; quiet: true; clicked => { root.open_track_transfer(false); } }
+                    if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Переместить"; quiet: true; clicked => { root.open_track_transfer(true); } }
+                    if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Удалить"; danger: true; quiet: true; clicked => { root.delete_selected_tracks(); } }
                     GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Готово"; clicked => { root.track_selection_mode = false; root.selected_track_count = 0; root.toggle_track_selection("__clear__"); } }
                 }
             }
