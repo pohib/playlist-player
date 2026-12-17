@@ -354,7 +354,7 @@ export component AppWindow inherits Window {
     in-out property <bool> cover_animation: true;
     in-out property <bool> spectrum_list: false;
     in-out property <bool> spectrum_mini: false;
-    in-out property <bool> spectrum_full: true;
+    in-out property <bool> spectrum_full: false;
     in-out property <bool> recent_section: false;
     in-out property <bool> play_time_section: false;
     in-out property <bool> import_dialog_open: false;
@@ -2577,7 +2577,7 @@ VerticalLayout {
                         VerticalLayout {
                             alignment: center;
                             Rectangle {
-                                width: min(420px, root.height - 300px); height: min(420px, root.height - 300px);
+                                width: min(536px, root.height - 180px); height: min(536px, root.height - 180px);
                                 background: @linear-gradient(145deg, #ffffff1c, root.theme_surface_raised);
                                 border-width: 1px; border-color: root.theme_accent;
                                 border-radius: 32px; clip: true;
