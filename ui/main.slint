@@ -2531,21 +2531,23 @@ VerticalLayout {
             // bleed through the native player overlay.
             background: @linear-gradient(145deg, root.theme_bg, root.theme_bg_bottom);
             VerticalLayout {
-                padding: 24px; spacing: 16px;
+                padding: 38px 52px 26px 52px; spacing: 20px;
                 HorizontalLayout {
-                    Text { text: "СЕЙЧАС ИГРАЕТ"; color: root.theme_accent; font-size: 11px; font-weight: 750; vertical-alignment: center; }
+                    IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/back.svg"); quiet: true; clicked => { root.full_player_open = false; } }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                    IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/close.svg"); quiet: true; clicked => { root.full_player_open = false; } }
+                    Text { text: "СЕЙЧАС ИГРАЕТ"; color: root.theme_muted; font-size: 11px; font-weight: 800; letter-spacing: 2px; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                    IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.queue_open = true; } }
                 }
                 HorizontalLayout {
-                    vertical-stretch: 1; spacing: 48px;
+                    vertical-stretch: 1; spacing: 64px;
                     Rectangle {
                         horizontal-stretch: 1;
                         background: transparent;
                         VerticalLayout {
                             alignment: center;
                             Rectangle {
-                                width: 564px; height: 564px;
+                                width: min(536px, parent.height - 16px); height: min(536px, parent.height - 16px);
                                 background: @linear-gradient(145deg, #ffffff1c, root.theme_surface_raised);
                                 border-width: 1px; border-color: root.theme_accent;
                                 border-radius: 32px; clip: true;
@@ -2559,14 +2561,22 @@ VerticalLayout {
                         Text { text: "ВОСПРОИЗВЕДЕНИЕ"; color: root.theme_accent; font-size: 10px; font-weight: 800; letter-spacing: 1px; }
                         Text { text: root.selected_track_title == "" ? "Ничего не воспроизводится" : root.selected_track_title; color: root.theme_text; font-size: 36px; font-weight: 800; overflow: elide; }
                         Text { text: root.selected_track_artist == "" ? "Выберите трек в библиотеке" : root.selected_track_artist; color: root.theme_muted; font-size: 16px; }
-                        HorizontalLayout { spacing: 10px;
-                            IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/heart.svg"); quiet: true; clicked => { root.toggle_favorite(root.selected_track_id); } }
-                            IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/shuffle.svg"); active: root.queue_shuffle; quiet: true; clicked => { root.toggle_shuffle(); } }
-                            IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; glyph: root.repeat_mode == 1 ? "↻" : root.repeat_mode == 2 ? "1" : "↻"; active: root.repeat_mode != 0; quiet: true; clicked => { root.cycle_repeat(); } }
-                        }
-                        Rectangle { height: 5px; background: root.theme_border; border-radius: 99px; width: 100%;
-                            Rectangle { width: parent.width * root.playback_progress; height: 5px; background: root.theme_accent; border-radius: 99px; }
-                            TouchArea { width: 100%; height: 100%; clicked => { root.seek_to(root.playback_progress); } }
+                        Rectangle {
+                            width: 100%; background: root.theme_surface; border-width: 1px;
+                            border-color: root.theme_border; border-radius: 22px;
+                            VerticalLayout {
+                                padding: 18px; spacing: 14px;
+                                HorizontalLayout { spacing: 10px;
+                                    IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/heart.svg"); quiet: true; clicked => { root.toggle_favorite(root.selected_track_id); } }
+                                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                                    IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/shuffle.svg"); active: root.queue_shuffle; quiet: true; clicked => { root.toggle_shuffle(); } }
+                                    IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; glyph: root.repeat_mode == 1 ? "↻" : root.repeat_mode == 2 ? "1" : "↻"; active: root.repeat_mode != 0; quiet: true; clicked => { root.cycle_repeat(); } }
+                                }
+                                Rectangle { height: 5px; background: root.theme_border; border-radius: 99px; width: 100%;
+                                    Rectangle { width: parent.width * root.playback_progress; height: 5px; background: root.theme_accent; border-radius: 99px; }
+                                    TouchArea { width: 100%; height: 100%; clicked => { root.seek_to(root.playback_progress); } }
+                                }
+                            }
                         }
                         HorizontalLayout {
                             Text { text: root.playback_position_label; color: root.theme_muted; font-size: 10px; }
@@ -2574,8 +2584,15 @@ VerticalLayout {
                             Text { text: root.playback_duration_label; color: root.theme_muted; font-size: 10px; }
                         }
                         Slider { minimum: 0; maximum: 100; value: root.playback_progress * 100; changed(value) => { root.seek_to(value / 100); } }
-                        Text { text: "Громкость"; color: root.theme_muted; font-size: 10px; }
-                        Slider { minimum: 0; maximum: 100; value: root.volume * 100; changed(value) => { root.volume_changed(value / 100); } }
+                        Rectangle {
+                            width: 100%; background: root.theme_surface; border-width: 1px;
+                            border-color: root.theme_border; border-radius: 18px;
+                            HorizontalLayout {
+                                padding: 14px; spacing: 12px;
+                                Image { source: @image-url("icons/volume.svg"); width: 18px; height: 18px; image-fit: contain; }
+                                Slider { minimum: 0; maximum: 100; value: root.volume * 100; changed(value) => { root.volume_changed(value / 100); } }
+                            }
+                        }
                         HorizontalLayout { alignment: center; spacing: 18px;
                             IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/back.svg"); quiet: true; clicked => { root.previous_track(); } }
                             Rectangle { width: 58px; height: 58px; background: root.theme_accent; border-width: 1px; border-color: #ffffff55; border-radius: 99px;
