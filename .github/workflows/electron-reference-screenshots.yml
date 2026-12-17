@@ -97,6 +97,33 @@ jobs:
           }, null, 2));
           NODE
 
+      - name: Normalize scroll position for edit, offline and context-menu references
+        working-directory: electron-reference
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("test/ui.test.mjs")
+          source = path.read_text(encoding="utf-8")
+          targets = [
+              "await page.screenshot({ path: shots + '/10-offline-panel-failed.png' });",
+              "await page.screenshot({ path: shots + '/10-offline-panel.png' });",
+              "await page.screenshot({ path: shots + '/09-edit.png' });",
+              "await page.screenshot({ path: shots + '/11-trackmenu.png' });",
+          ]
+          for target in targets:
+              if source.count(target) != 1:
+                  raise SystemExit(f"Expected exactly one Electron capture anchor: {target}")
+              normalized = (
+                  "await page.evaluate(() => window.scrollTo(0, 0)); "
+                  "await page.waitForTimeout(100); " + target
+              )
+              source = source.replace(target, normalized, 1)
+          path.write_text(source, encoding="utf-8")
+          print("Normalized Electron scroll position for all four reference captures.")
+          PY
+
       - name: Record reference build metadata
         working-directory: electron-reference
         run: |
