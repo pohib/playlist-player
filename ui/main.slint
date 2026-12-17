@@ -120,11 +120,11 @@ component MenuActionButton inherits Rectangle {
     in property <color> theme_text: #fffaff;
     callback clicked();
     width: 100%;
-    height: 30px;
-    background: danger ? #e94d6b24 : #ffffff08;
+    height: 34px;
+    background: danger ? #e94d6b30 : #ffffff0d;
     border-width: 1px;
     border-color: danger ? #ff6b8750 : #ffffff0a;
-    border-radius: 8px;
+    border-radius: 9px;
     animate background { duration: 120ms; easing: ease-out; }
     Text {
         x: 11px;
@@ -133,8 +133,8 @@ component MenuActionButton inherits Rectangle {
         text: root.label;
         color: root.danger ? #ff8298 : #e8e1ed;
         font-family: "Segoe UI Variable";
-        font-size: 11px;
-        font-weight: 550;
+        font-size: 12px;
+        font-weight: 600;
         vertical-alignment: center;
         horizontal-alignment: left;
         overflow: elide;
@@ -1597,8 +1597,8 @@ VerticalLayout {
         if track_context_menu_open : Rectangle {
             // Keep the action sheet beside the track list instead of centering
             // a tall modal over the playlist content.
-            x: clamp(root.width * 0.5 - 128px, 16px, root.width - 272px);
-            y: clamp(root.height * 0.5, 64px, root.height - 420px);
+            x: clamp(root.width * 0.5, 16px, root.width - 272px);
+            y: clamp(root.height * 0.5 + 5px, 64px, root.height - 420px);
             width: 256px; height: 410px;
             background: @linear-gradient(155deg, #34283fef, #1b1729f5);
             border-width: 1px; border-color: #ffffff30; border-radius: 16px;
@@ -1689,7 +1689,7 @@ VerticalLayout {
 
         if eq_open : Rectangle {
             x: 0px; y: 0px; width: 100%; height: 100%;
-            background: #00000066;
+            background: #000000a0;
             Rectangle {
                 x: 12px; y: 54px; width: parent.width - 24px; height: parent.height - 66px;
                 background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 24px;
@@ -1748,7 +1748,7 @@ VerticalLayout {
                     }
                 }
                 Text { text: root.eq_diagnostic_text; color: root.theme_muted; font-size: 10px; wrap: word-wrap; }
-                eq_graph := Rectangle { height: 320px; background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 12px; clip: true;
+                eq_graph := Rectangle { height: 280px; background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 12px; clip: true;
                     for row in [0, 1, 2, 3, 4, 5] : Rectangle { y: row * parent.height / 6; width: 100%; height: 1px; background: #ffffff28; }
                     for col in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : Rectangle { x: col * parent.width / 10; width: 1px; height: 100%; background: #ffffff18; }
                     Path {
@@ -2663,7 +2663,7 @@ VerticalLayout {
             // bleed through the native player overlay.
             background: @linear-gradient(145deg, root.theme_bg, root.theme_bg_bottom);
             VerticalLayout {
-                padding-left: 52px; padding-right: 52px; padding-top: 38px; padding-bottom: 26px; spacing: 20px;
+                padding-left: 78px; padding-right: 64px; padding-top: 38px; padding-bottom: 26px; spacing: 78px;
                 HorizontalLayout {
                     IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/back.svg"); quiet: true; clicked => { root.full_player_open = false; } }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
@@ -2679,7 +2679,7 @@ VerticalLayout {
                         VerticalLayout {
                             alignment: center;
                             Rectangle {
-                                width: min(536px, root.height - 180px); height: min(536px, root.height - 180px);
+                                width: min(558px, root.height - 180px); height: min(558px, root.height - 180px);
                                 background: @linear-gradient(145deg, #ffffff1c, root.theme_surface_raised);
                                 border-width: 1px; border-color: root.theme_accent;
                                 border-radius: 32px; clip: true;
@@ -2746,7 +2746,7 @@ VerticalLayout {
                         }
                     }
                 }
-                Rectangle {
+                if root.spectrum_full : Rectangle {
                     height: 94px;
                     background: @linear-gradient(120deg, root.theme_surface_raised, root.theme_surface);
                     border-width: 1px; border-color: root.theme_border; border-radius: 14px;
