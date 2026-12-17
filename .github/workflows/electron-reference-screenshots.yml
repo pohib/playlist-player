@@ -63,7 +63,10 @@ jobs:
               "await page.screenshot({ path: shots + '/09-edit.png' });",
 
           ]
-          context_click = "await page.locator('.trow').nth(1).click({ button: 'right' });"
+          context_click = (
+              "await page.locator('.trow').nth(1).evaluate(el => "
+              "el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, view: window })));"
+          )
           if source.count(context_click) != 1:
               raise SystemExit("Expected exactly one Electron context-menu click anchor")
           context_click = (
