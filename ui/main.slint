@@ -1386,8 +1386,8 @@ VerticalLayout {
 
             Rectangle {
                 width: min(560px, root.width - 40px);
+                x: (root.width - min(560px, root.width - 40px)) / 2;
                 height: root.track_selection_mode ? 58px : 0px;
-                horizontal-alignment: center;
                 opacity: root.track_selection_mode ? 1 : 0;
                 clip: true;
                 animate height { duration: 170ms; easing: ease-out; }
