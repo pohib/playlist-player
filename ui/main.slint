@@ -1419,6 +1419,7 @@ VerticalLayout {
                 }
             }
 
+        } // Close the main content surface; playback and selection controls are window overlays.
         Rectangle {
             x: 0px; y: root.height - 112px; width: root.width;
             height: root.selected_track_title == "" ? 0px : 112px;
