@@ -3722,9 +3722,10 @@ fn run_app() -> anyhow::Result<()> {
         if let Some(theme) = visual_theme {
             window.set_theme_choice(theme);
         }
-        if let Some(appearance) = visual_appearance {
-            window.set_appearance_choice(appearance);
-        }
+        // Visual captures must not inherit the runner's persisted appearance.
+        // Electron's default matrix is the original dark/pink appearance (index 0);
+        // extended appearance screenshots pass an explicit override.
+        window.set_appearance_choice(visual_appearance.unwrap_or(0));
         window.set_spectrum_list(true);
         window.set_spectrum_mini(true);
         window.set_visual_mini_player_capture(mini_player_capture);
