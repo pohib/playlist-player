@@ -3728,6 +3728,9 @@ fn run_app() -> anyhow::Result<()> {
         window.set_appearance_choice(visual_appearance.unwrap_or(0));
         window.set_spectrum_list(true);
         window.set_spectrum_mini(true);
+        // Match Electron's full-player reference, where the optional large
+        // spectrum panel is disabled unless the user explicitly enables it.
+        window.set_spectrum_full(false);
         window.set_visual_mini_player_capture(mini_player_capture);
         let has_active_player = !empty_capture && (!playlist_capture || mini_player_capture);
         let active_track_number = if mini_player_capture {
