@@ -722,7 +722,7 @@ export component AppWindow inherits Window {
             spacing: 0px;
 
             Rectangle {
-                height: 52px;
+                height: 62px;
                 background: @linear-gradient(180deg, #11101f9c, #100e1b70);
                 border-width: 0px;
                 HorizontalLayout {
@@ -777,9 +777,9 @@ export component AppWindow inherits Window {
                     width: 100%;
                     // Stretch content to the viewport so the scroll view cannot
                     // collapse to the intrinsic width of a single playlist tile.
-                    padding-left: 28px;
-                    padding-right: 28px;
-                    padding-top: 58px;
+                    padding-left: 38px;
+                    padding-right: 38px;
+                    padding-top: root.selected_playlist_id == "" ? 58px : 47px;
                     // The mini-player is a fixed-height sibling of the scroll area.
                     // Do not reserve a phantom bottom gap: it pushed the player below
                     // the viewport in playlist and library captures.
@@ -868,7 +868,6 @@ export component AppWindow inherits Window {
                             }
                         }
                         HorizontalLayout {
-                            alignment: center;
                             Text {
                                 text: "Плейлисты";
                                 color: root.theme_text;
@@ -899,22 +898,90 @@ export component AppWindow inherits Window {
                         }
 
                         if playlists.length == 0 : Rectangle {
-                            height: 300px;
-                            background: root.theme_surface;
-                            border-width: 1px;
-                            border-color: root.theme_border;
-                            border-radius: 22px;
+                            height: 500px;
+                            background: transparent;
                             VerticalLayout {
                                 alignment: center;
-                                spacing: 12px;
-                                Image { source: @image-url("icons/music.svg"); width: 54px; height: 54px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
-                                Text { text: "Ваша музыка — здесь"; color: root.theme_text; font-size: 24px; font-weight: 750; horizontal-alignment: center; }
-                                Text { text: "Добавьте аудиофайлы или выберите папку с музыкой"; color: root.theme_muted; font-size: 13px; horizontal-alignment: center; }
-                                HorizontalLayout {
-                                    alignment: center;
-                                    spacing: 10px;
-                                    GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Выбрать файлы"; clicked => { root.import_files(); } }
-                                    GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Выбрать папку"; quiet: true; clicked => { root.import_folder(); } }
+                                spacing: 16px;
+                                Rectangle {
+                                    width: 124px;
+                                    height: 124px;
+                                    background: @linear-gradient(135deg, #ffffff20, #ffffff08);
+                                    border-width: 1px;
+                                    border-color: root.theme_accent;
+                                    border-radius: 28px;
+                                    Image {
+                                        source: @image-url("icons/music.svg");
+                                        width: 52px; height: 52px;
+                                        image-fit: contain;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                Text {
+                                    text: "Ваша музыка — здесь";
+                                    color: root.theme_text;
+                                    font-size: 25px;
+                                    font-weight: 750;
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: "Добавьте публичный плейлист VK или Яндекс Музыки по ссылке либо соберите библиотеку из аудиофайлов на компьютере.";
+                                    color: root.theme_muted;
+                                    font-size: 13px;
+                                    horizontal-alignment: center;
+                                    wrap: word-wrap;
+                                    width: 720px;
+                                }
+                                Rectangle {
+                                    width: 720px;
+                                    height: 184px;
+                                    background: @linear-gradient(135deg, #ffffff16, #ffffff08);
+                                    border-width: 1px;
+                                    border-color: root.theme_border;
+                                    border-radius: 22px;
+                                    VerticalLayout {
+                                        padding: 14px;
+                                        spacing: 9px;
+                                        GlassButton {
+                                            width: 100%; height: 44px;
+                                            appearance_choice: root.appearance_choice;
+                                            theme_text: root.theme_text;
+                                            accent: root.theme_accent;
+                                            label: "Добавить по ссылке";
+                                            icon_image: @image-url("icons/link.svg");
+                                            clicked => {
+                                                root.provider_link_url = "";
+                                                root.provider_link_dialog_open = true;
+                                            }
+                                        }
+                                        GlassButton {
+                                            width: 100%; height: 44px;
+                                            appearance_choice: root.appearance_choice;
+                                            theme_text: root.theme_text;
+                                            accent: root.theme_accent;
+                                            label: "Выбрать папку с музыкой";
+                                            icon_image: @image-url("icons/folder.svg");
+                                            quiet: true;
+                                            clicked => { root.import_folder(); }
+                                        }
+                                        GlassButton {
+                                            width: 100%; height: 44px;
+                                            appearance_choice: root.appearance_choice;
+                                            theme_text: root.theme_text;
+                                            accent: root.theme_accent;
+                                            label: "Выбрать аудиофайлы";
+                                            icon_image: @image-url("icons/file-audio.svg");
+                                            quiet: true;
+                                            clicked => { root.import_files(); }
+                                        }
+                                    }
+                                }
+                                Text {
+                                    text: "Можно перетащить файлы или папки в окно · Ctrl+L — вставить ссылку";
+                                    color: root.theme_muted;
+                                    font-size: 10px;
+                                    horizontal-alignment: center;
                                 }
                             }
                         }
@@ -927,8 +994,8 @@ export component AppWindow inherits Window {
                             // The Electron edit scenario opens at the selected rows,
                             // not at the playlist hero. Keep the native capture and
                             // keyboard selection workflow at the same useful position.
-                            content-y: root.track_selection_mode || root.track_context_menu_open ? 250px
-                                : root.visual_mini_player_capture ? 450px : 0px;
+                            // Every deterministic capture starts at the same top scroll position.
+                            content-y: root.visual_mini_player_capture ? 450px : 0px;
                             VerticalLayout {
                                 
                                 spacing: 0px;
@@ -944,14 +1011,10 @@ export component AppWindow inherits Window {
                                     alignment: stretch;
                                     cross-axis-alignment: start;
                                     for playlist[i] in playlists : Rectangle {
-                                        // Fixed tile geometry keeps Flexbox intrinsic-size
-                                        // queries independent from the repeated item's width cache.
-                                        // Slint rejects width together with min-width/max-width.
-                                        // The fixed preferred width is sufficient for this tile.
-                                        width: 300px;
+                                        width: 274px;
                                         // Match Electron's padded glass playlist card while
                                         // keeping all dimensions independent of Flexbox feedback.
-                                        height: 357px;
+                                        height: 326px;
                                         background: @linear-gradient(145deg, #ffffff15, #ffffff06);
                                         border-width: 1px;
                                         border-color: #ffffff1b;
@@ -962,8 +1025,8 @@ export component AppWindow inherits Window {
                                             Rectangle {
                                                 // Fixed inner cover size mirrors the 10px
                                                 // Electron card inset at the reference viewport.
-                                                width: 268px;
-                                                height: 268px;
+                                                width: 242px;
+                                                height: 242px;
                                                 background: playlist.cover.width == 0 ? @linear-gradient(135deg, root.theme_accent, root.theme_accent_secondary) : root.theme_surface_raised;
                                                 border-width: 1px;
                                                 border-color: #ffffff26;
@@ -1149,6 +1212,7 @@ export component AppWindow inherits Window {
 
                         if root.offline_total_count > 0 : Rectangle {
                             width: 100%;
+                            height: 192px;
                             height: 164px + (root.failed_downloads.length > 0 ? 92px : 0px);
                             background: @linear-gradient(125deg, #ffffff16, root.theme_surface, #ffffff0a);
                             border-width: 1px;
@@ -1335,7 +1399,7 @@ VerticalLayout {
                                 
                                 spacing: 5px;
                                 for track[i] in tracks : Rectangle {
-                                    height: 82px;
+                                    height: 76px;
                                     background: track.is_selected ? root.theme_accent_soft : root.selected_track_id == track.id ? root.theme_accent_soft : #ffffff0a;
                                     border-width: 1px;
                                     border-color: track.is_selected ? root.theme_accent : root.selected_track_id == track.id ? root.theme_accent : root.theme_border;
@@ -1421,8 +1485,8 @@ VerticalLayout {
 
         } // Close the main content surface; playback and selection controls are window overlays.
         Rectangle {
-            x: 0px; y: root.height - 112px; width: root.width;
-            height: root.selected_track_title == "" ? 0px : 112px;
+            x: 24px; y: root.height - 134px; width: root.width - 48px;
+            height: root.selected_track_title == "" ? 0px : 120px;
                 opacity: root.selected_track_title == "" ? 0 : 1;
                 clip: true;
                 animate height { duration: 190ms; easing: ease-out; }
@@ -1513,7 +1577,7 @@ VerticalLayout {
             }
 
         if add_menu_open : Rectangle {
-            x: root.width - 310px; y: 66px; width: 276px; height: 252px;
+            x: root.width - 322px; y: 70px; width: 290px; height: 320px;
             background: #1b1425d9; border-width: 1px; border-color: root.theme_border; border-radius: 14px;
             VerticalLayout {
                 padding: 12px; spacing: 8px;
@@ -1959,9 +2023,9 @@ VerticalLayout {
         }
         if settings_open : Rectangle {
             x: 0px; y: 0px; width: 100%; height: 100%;
-            background: #0a061280;
+            background: #080510dc;
             settings_panel := Rectangle {
-                width: parent.width < 700px ? parent.width - 32px : 744px;
+                width: parent.width < 700px ? parent.width - 32px : 680px;
                 height: parent.height - 24px;
                 x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
                 background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 24px;
@@ -2399,8 +2463,8 @@ VerticalLayout {
             x: 0px; y: 0px; width: 100%; height: 100%;
             background: #000000a8;
             Rectangle {
-                width: parent.width < 700px ? parent.width - 28px : 744px;
-                height: parent.height - 56px;
+                width: parent.width < 700px ? parent.width - 28px : 680px;
+                height: parent.height - 24px;
                 x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
                 background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 22px;
                 VerticalLayout {
@@ -2418,7 +2482,7 @@ VerticalLayout {
                         VerticalLayout {
                             spacing: 6px;
                             for item[i] in queue_items : Rectangle {
-                                height: 66px;
+                                height: 58px;
                                 background: item.is_current ? root.theme_accent_soft : root.theme_surface_raised;
                                 border-width: 1px; border-color: item.is_current ? root.theme_accent : root.theme_border; border-radius: 13px;
                                 HorizontalLayout {
