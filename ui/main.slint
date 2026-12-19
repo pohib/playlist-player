@@ -1213,7 +1213,7 @@ export component AppWindow inherits Window {
 
                         if root.offline_total_count > 0 : Rectangle {
                             width: 100%;
-                            height: 192px + (root.failed_downloads.length > 0 ? 92px : 0px);
+                            height: 177px + (root.failed_downloads.length > 0 ? 76px : 0px);
                             background: @linear-gradient(125deg, root.theme_accent_soft, root.theme_surface, root.theme_accent_secondary);
                             border-width: 1px;
                             border-color: root.theme_accent;
@@ -1258,7 +1258,7 @@ export component AppWindow inherits Window {
                                         }
                                     }
                                 }
-                                Rectangle { height: 28px; background: transparent; }
+                                Rectangle { height: 12px; background: transparent; }
                                 Rectangle {
                                     width: 100%; height: 7px;
                                     background: #ffffff18; border-radius: 99px;
@@ -1310,12 +1310,13 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 if root.failed_downloads.length > 0 : Rectangle {
-                                    height: 92px;
+                                    height: 76px;
                                     background: root.theme_surface_raised;
                                     border-width: 1px; border-color: #d9775777; border-radius: 12px;
                                     VerticalLayout {
-                                        padding: 8px; spacing: 4px;
+                                        padding: 6px; spacing: 4px;
                                         HorizontalLayout {
+                                            height: 26px;
                                             Text { text: "Не удалось скачать · " + root.failed_downloads.length; color: #e69a75; font-size: 11px; font-weight: 750; vertical-alignment: center; }
                                             Rectangle { horizontal-stretch: 1; background: transparent; }
                                             GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Повторить всё"; quiet: true; clicked => { root.download_playlist(); } }
@@ -1348,13 +1349,20 @@ export component AppWindow inherits Window {
                         }
 
                         if selected_track_id != "" && root.track_editor_open : Rectangle {
-                            height: 58px;
+                            height: 86px;
                             background: #ffffff20;
                             border-width: 1px;
                             border-color: #71465f;
                             border-radius: 14px;
-                            HorizontalLayout {
-                                padding: 8px;                                spacing: 8px;
+                            FlexboxLayout {
+                                width: 100%; height: 100%;
+                                padding: 8px;
+                                flex-direction: row;
+                                flex-wrap: wrap;
+                                spacing-horizontal: 6px;
+                                spacing-vertical: 4px;
+                                alignment: start;
+                                cross-axis-alignment: center;
                                 GlassLineEdit { text <=> root.selected_track_title; placeholder-text: "Название"; font-size: 12px; }
                                 GlassLineEdit { text <=> root.selected_track_artist; placeholder-text: "Исполнитель"; font-size: 12px; }
                                 GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Следующим"; quiet: true; clicked => { root.queue_add_selected(true); } }
