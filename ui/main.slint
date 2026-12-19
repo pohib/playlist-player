@@ -1631,7 +1631,7 @@ VerticalLayout {
             // a tall modal over the playlist content.
             x: 8px;
             y: 8px;
-            width: 256px; height: 410px;
+            width: 256px; height: 452px;
             background: @linear-gradient(155deg, #34283fef, #1b1729f5);
             border-width: 1px; border-color: #ffffff30; border-radius: 16px;
             VerticalLayout {
@@ -1687,6 +1687,15 @@ VerticalLayout {
                         root.selected_track_id = root.context_menu_track_id;
                         root.track_editor_open = true;
                         root.track_context_menu_open = false;
+                    }
+                }
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                    accent: root.theme_accent; label: "Заменить / привязать звук"; quiet: true;
+                    clicked => {
+                        root.selected_track_id = root.context_menu_track_id;
+                        root.vk_link_url = "";
+                        root.track_context_menu_open = false;
+                        root.open_vk_link_dialog();
                     }
                 }
                 MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
