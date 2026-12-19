@@ -60,7 +60,7 @@ checks["offline failure panel reserves mini-player clearance"] = (
 )
 checks["track editor actions wrap within the available width"] = (
     "root.track_editor_open" in SLINT
-    and "height: 86px;" in SLINT
+    and "height: 104px;" in SLINT
     and "flex-wrap: wrap;" in SLINT
     and "spacing-horizontal: 6px;" in SLINT
 )
