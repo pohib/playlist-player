@@ -1802,23 +1802,6 @@ fn run_app() -> anyhow::Result<()> {
         }
     };
     let window = AppWindow::new()?;
-    // Mirror Electron's transient toast notifications for native status updates.
-    let toast_timer = Rc::new(slint::Timer::default());
-    let toast_timer_for_callback = Rc::clone(&toast_timer);
-    let toast_window = window.as_weak();
-    window.on_toast_status_changed(move |_| {
-        toast_timer_for_callback.stop();
-        let weak = toast_window.clone();
-        toast_timer_for_callback.start(
-            slint::TimerMode::SingleShot,
-            Duration::from_millis(4_200),
-            move || {
-                if let Some(window) = weak.upgrade() {
-                    window.set_toast_visible(false);
-                }
-            },
-        );
-    });
     if visual_capture_mode {
         // Match Electron's 1240×820 capture viewport exactly. Resizing PNGs after
         // rendering blurs text and introduces interpolation artifacts.
