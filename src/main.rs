@@ -3743,7 +3743,7 @@ fn run_app() -> anyhow::Result<()> {
         let has_active_player = !empty_capture && (!playlist_capture || mini_player_capture);
         let active_track_number = if mini_player_capture {
             3
-        } else if edit_capture || track_context_menu_capture {
+        } else if offline_complete_capture || edit_capture || track_context_menu_capture {
             5
         } else {
             4
