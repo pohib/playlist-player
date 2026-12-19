@@ -282,8 +282,6 @@ export component AppWindow inherits Window {
     in-out property <string> selected_track_title: "";
     in-out property <string> selected_track_artist: "";
     in-out property <string> library_status: "";
-    in-out property <string> toast_message: "";
-    in-out property <bool> toast_visible: false;
     in property <image> selected_playlist_cover;
     in-out property <image> selected_track_cover;
     in-out property <bool> ambient_phase: false;
@@ -548,16 +546,6 @@ export component AppWindow inherits Window {
     callback queue_add_selected(bool);
     callback keyboard_shortcut(string, bool, bool);
     callback fill_provider_link_from_clipboard();
-    callback toast_status_changed(string);
-
-    changed library_status => {
-        if (library_status != "") {
-            root.toast_message = library_status;
-            root.toast_visible = true;
-            root.toast_status_changed(library_status);
-        }
-    }
-
 
     pure function nearest_eq_band(position: float) -> int {
         if (position < (self.eq_band_positions[0] + self.eq_band_positions[1]) / 2) { return 0; }
@@ -2904,34 +2892,6 @@ VerticalLayout {
         }
 
 
-        if root.toast_visible : Rectangle {
-            x: max(16px, root.width - 402px); y: 72px;
-            width: min(380px, root.width - 32px); height: 72px;
-            opacity: root.toast_visible ? 1 : 0;
-            animate opacity { duration: 160ms; easing: ease-out; }
-            background: @linear-gradient(115deg, root.theme_surface_raised, root.theme_accent_soft, root.theme_surface_raised);
-            border-width: 1px; border-color: root.theme_border;
-            border-radius: 17px;
-            HorizontalLayout {
-                padding: 12px; spacing: 11px; alignment: center;
-                Rectangle {
-                    width: 38px; height: 38px;
-                    background: root.theme_accent_soft;
-                    border-width: 1px; border-color: root.theme_border; border-radius: 12px;
-                    Image { source: @image-url("icons/check.svg"); width: 20px; height: 20px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
-                }
-                Text {
-                    horizontal-stretch: 1;
-                    text: root.toast_message;
-                    color: root.theme_text; font-size: 11px; font-weight: 650;
-                    wrap: word-wrap; overflow: elide; vertical-alignment: center;
-                }
-                IconButton {
-                    appearance_choice: root.appearance_choice; theme_text: root.theme_muted;
-                    icon_image: @image-url("icons/close.svg"); quiet: true;
-                    clicked => { root.toast_visible = false; }
-                }
-            }
-        }
+
 
     }
