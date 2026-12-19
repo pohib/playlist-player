@@ -167,10 +167,14 @@ Audio implementation status: direct/HLS streams support decoder-controlled seek 
 The streaming decoder now accepts seek commands on its worker thread instead of attempting to seek the Rodio output callback. Commands interrupt a `GrowingReader` blocked at the current download edge, invoke Symphonia's accurate time seek, reset decoder/EQ state, and advance a PCM generation so queued samples from the old position are discarded. The network producer continues writing the same spool and offline cache. The growing spool now waits for forward seeks beyond its downloaded prefix on the decoder worker while the producer continues appending, and wakes on completion or cancellation. The Rodio seek callback only enqueues the request and returns immediately, so a network wait cannot freeze the Slint UI; stale PCM is silenced until the worker publishes the new generation, and asynchronous seek failures are reported through the UI lifecycle timer. End-relative seeks wait for the producer's final EOF so `SeekFrom::End` is measured against the completed stream length rather than a transient downloaded prefix; cancellation interrupts both forms of wait. This provides progressive forward seeking without blocking the UI: the producer continues sequentially until the requested data is available. The tested HLS timeline seek plan and demux reset are available for a future optimization that can restart the producer at the target segment instead of downloading preceding segments.
 
 
-## Визуальный CI (отдельный, выключен по умолчанию)
+## Визуальный CI и текущее состояние релизной сборки
 
-- Визуальная работа вынесена из обязательной сборки в отдельный reusable job `visual-parity` workflow `build-rust-windows.yml`.
-- Job запускается только при ручном `workflow_dispatch` с `run_visual_parity=true`; при обычном push и при ручном запуске со значением по умолчанию он пропускается.
-- Самостоятельный workflow `electron-reference-screenshots.yml` больше не запускается на каждый push; он доступен через reusable workflow и ручной запуск.
-- Сейчас этот job собирает Electron reference и сохраняет матрицу скриншотов/галерею. Нативный Rust screenshot capture и автоматический pixel/layout diff ещё предстоит добавить; до этого job не считается полной проверкой визуального паритета.
-- Форматирование, тесты, Clippy, Windows EXE и установщик остаются в обязательном `build` job.
+- При каждом push в `rust-pc-port` запускаются `rust-validation`, сборка Electron reference screenshots и `rust-visual`.
+- `rust-validation` выполняет `cargo fmt --check`, `cargo test --all-targets` с используемыми Slint features и Clippy с `-D warnings`.
+- `rust-visual` выполняет focused visual checks, сверку style tokens, debug-сборку Slint UI, захват матрицы Electron/Rust и сравнение performance budget.
+- Pixel diff остаётся report-only: все состояния сохраняются в артефактах для ручного просмотра; сам факт отличия от Electron не блокирует CI.
+- Performance budget остаётся блокирующим: FPS/event-loop cadence, frame intervals, long frames, working set и EQ/FFT benchmarks.
+- Дополнительный job `visual-parity` доступен для ручного запуска workflow_dispatch с `run_visual_parity=true`.
+- `release-build-and-publish-disabled` имеет `if: false`: текущий push CI не собирает Release EXE/Setup и не обновляет `pc-rust-latest`. Наличие старых assets в release не подтверждает актуальность сборки относительно HEAD.
+- Текущий performance capture измеряет интервалы Slint event-loop timer, а не аппаратные GPU presentation timestamps. Эти значения полезны для регрессий в одинаковом runner-контексте, но не являются доказательством реального FPS монитора.
+- Windows runtime acceptance (реальные аудиоустройства, аккаунты, SMTC, Explorer drag-and-drop, install/update/restart и SmartScreen) остаётся отдельной ручной проверкой.
