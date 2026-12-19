@@ -2160,6 +2160,29 @@ VerticalLayout {
                         }
                     }
                     Rectangle {
+                        height: 126px; background: root.theme_surface_raised;
+                        border-width: 1px; border-color: root.theme_border; border-radius: 16px;
+                        VerticalLayout {
+                            padding: 12px; spacing: 7px;
+                            Text { text: "ДИАПАЗОН dBFS"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
+                            HorizontalLayout {
+                                Text { text: "Полный плеер"; color: root.theme_text; font-size: 10px; vertical-alignment: center; width: 108px; }
+                                Rectangle { horizontal-stretch: 1; background: transparent; }
+                                for range in [60, 72, 84, 96, 108, 120] : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; horizontal-stretch: 1; accent: root.theme_accent; label: "−" + range + ""; quiet: root.spectrum_full_range_db != range; clicked => { root.spectrum_full_range_db = range; root.preferences_changed(); } }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Список треков"; color: root.theme_text; font-size: 10px; vertical-alignment: center; width: 108px; }
+                                Rectangle { horizontal-stretch: 1; background: transparent; }
+                                for range in [60, 72, 84, 96, 108, 120] : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; horizontal-stretch: 1; accent: root.theme_accent; label: "−" + range + ""; quiet: root.spectrum_list_range_db != range; clicked => { root.spectrum_list_range_db = range; root.preferences_changed(); } }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Мини-плеер"; color: root.theme_text; font-size: 10px; vertical-alignment: center; width: 108px; }
+                                Rectangle { horizontal-stretch: 1; background: transparent; }
+                                for range in [60, 72, 84, 96, 108, 120] : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; horizontal-stretch: 1; accent: root.theme_accent; label: "−" + range + ""; quiet: root.spectrum_mini_range_db != range; clicked => { root.spectrum_mini_range_db = range; root.preferences_changed(); } }
+                            }
+                        }
+                    }
+                    Rectangle {
                         height: root.update_release_notes == "" ? 112px : 190px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 8px;
@@ -2203,41 +2226,12 @@ VerticalLayout {
                     }
 
                     Rectangle {
-                        height: 430px; background: root.theme_surface_raised;
+                        height: 280px; background: root.theme_surface_raised;
                         border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 9px;
                             Text { text: "СПЕКТРОАНАЛИЗАТОР · FFT"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
                             Text { text: "Разрешение FFT"; color: root.theme_text; font-size: 12px; }
-                            Text { text: "Диапазон dBFS · полный плеер"; color: root.theme_text; font-size: 11px; }
-                            HorizontalLayout {
-                                spacing: 4px;
-                                for range in [60, 72, 84, 96, 108, 120] : GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                                    horizontal-stretch: 1; accent: root.theme_accent;
-                                    label: "−" + range + "";
-                                    quiet: root.spectrum_full_range_db != range;
-                                    clicked => { root.spectrum_full_range_db = range; root.preferences_changed(); }
-                                }
-                            }
-                            HorizontalLayout {
-                                Text { text: "Диапазон списка"; color: root.theme_muted; font-size: 10px; }
-                                Rectangle { horizontal-stretch: 1; background: transparent; }
-                                for range in [60, 72, 84, 96, 108, 120] : GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                                    accent: root.theme_accent; label: "−" + range + "";
-                                    quiet: root.spectrum_list_range_db != range;
-                                    clicked => { root.spectrum_list_range_db = range; root.preferences_changed(); }
-                                }
-                            }
-                            HorizontalLayout {
-                                Text { text: "Диапазон мини-плеера"; color: root.theme_muted; font-size: 10px; }
-                                Rectangle { horizontal-stretch: 1; background: transparent; }
-                                for range in [60, 72, 84, 96, 108, 120] : GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                                    accent: root.theme_accent; label: "−" + range + "";
-                                    quiet: root.spectrum_mini_range_db != range;
-                                    clicked => { root.spectrum_mini_range_db = range; root.preferences_changed(); }
-                                }
-                            }
-
                             HorizontalLayout {
                                 spacing: 5px;
                                 GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; horizontal-stretch: 1; accent: root.theme_accent; label: "2K"; quiet: root.spectrum_resolution != 2048; clicked => { root.spectrum_resolution = 2048; root.preferences_changed(); } }
