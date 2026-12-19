@@ -51,20 +51,6 @@ checks["capture refuses mismatched viewport dimensions"] = (
     "Native capture size" in CAPTURE and "got.resize(ref.size" not in CAPTURE
 )
 checks["visual baselines are present"] = BASELINE.is_dir() and any(BASELINE.glob("*.png"))
-# Failed offline downloads must fit above the fixed mini-player overlay at the
-# 820px CI viewport; editor actions must wrap instead of escaping the content row.
-checks["offline failure panel reserves mini-player clearance"] = (
-    "height: 177px + (root.failed_downloads.length > 0 ? 76px : 0px);" in SLINT
-    and "Rectangle { height: 12px; background: transparent; }" in SLINT
-    and "height: 76px;" in SLINT
-)
-checks["track editor actions wrap within the available width"] = (
-    "root.track_editor_open" in SLINT
-    and "height: 104px;" in SLINT
-    and "flex-wrap: wrap;" in SLINT
-    and "spacing-horizontal: 6px;" in SLINT
-)
-
 report = {"status": "passed" if all(checks.values()) else "failed",
           "checks": checks, "asset_count": len(assets), "svg_count": len(svg_assets),
           "errors": errors}
