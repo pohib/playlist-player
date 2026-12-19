@@ -16,6 +16,8 @@
 
 **[Playlist Player для Windows — нативная версия на Rust](https://github.com/pohib/playlist-player/releases/tag/pc-rust-latest)**
 
+> Важно: release job сейчас отключён. Assets по этой ссылке могут относиться к более раннему коммиту и не подтверждают состояние текущего `rust-pc-port`.
+
 В Assets будут доступны два самостоятельных EXE-файла:
 
 | Файл | Назначение |
