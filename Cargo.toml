@@ -39,7 +39,7 @@ windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging", "W
 [build-dependencies]
 slint-build = "=1.18.1"
 image = { version = "0.25", default-features = false, features = ["png"] }
-nico = "0.4"
+ico = "0.3"
 winres = "0.1"
 
 [dev-dependencies]
