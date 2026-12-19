@@ -1349,7 +1349,7 @@ export component AppWindow inherits Window {
                         }
 
                         if selected_track_id != "" && root.track_editor_open : Rectangle {
-                            height: 86px;
+                            height: 104px;
                             background: #ffffff20;
                             border-width: 1px;
                             border-color: #71465f;
@@ -1363,8 +1363,8 @@ export component AppWindow inherits Window {
                                 spacing-vertical: 4px;
                                 alignment: start;
                                 cross-axis-alignment: center;
-                                GlassLineEdit { text <=> root.selected_track_title; placeholder-text: "Название"; font-size: 12px; }
-                                GlassLineEdit { text <=> root.selected_track_artist; placeholder-text: "Исполнитель"; font-size: 12px; }
+                                GlassLineEdit { width: 180px; text <=> root.selected_track_title; placeholder-text: "Название"; font-size: 12px; }
+                                GlassLineEdit { width: 180px; text <=> root.selected_track_artist; placeholder-text: "Исполнитель"; font-size: 12px; }
                                 GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Следующим"; quiet: true; clicked => { root.queue_add_selected(true); } }
                                 GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "В очередь"; quiet: true; clicked => { root.queue_add_selected(false); } }
                                 GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent;
