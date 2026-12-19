@@ -2099,45 +2099,57 @@ VerticalLayout {
                         settings_done := GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Готово"; quiet: true; clicked => { root.settings_open = false; } }
                     }
                     Rectangle {
-                        height: 382px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;
+                        height: 444px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 10px;
                             Text { text: "ОФОРМЛЕНИЕ"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
                             Text { text: "СТИЛЬ ИНТЕРФЕЙСА"; color: root.theme_muted; font-size: 9px; font-weight: 750; }
-                            HorizontalLayout { width: 100%; spacing: 8px;
+                            HorizontalLayout { width: 100%; spacing: 10px;
                                 Rectangle {
-                                    horizontal-stretch: 1; height: 58px; border-radius: 12px;
+                                    horizontal-stretch: 1; height: 56px; border-radius: 12px;
                                     background: @linear-gradient(135deg, #0a0a17, #30203f);
                                     border-width: root.appearance_choice == 0 ? 2px : 1px;
                                     border-color: root.appearance_choice == 0 ? root.theme_accent : #ffffff28;
-                                    VerticalLayout { alignment: center; spacing: 3px;
-                                        Text { text: "Исходная"; color: root.theme_text; font-size: 9px; font-weight: 700; horizontal-alignment: center; }
-                                        Text { text: "Старая палитра"; color: root.theme_muted; font-size: 7px; horizontal-alignment: center; }
+                                    HorizontalLayout { padding: 8px; spacing: 9px;
+                                        Rectangle { width: 38px; height: 38px; border-radius: 9px; background: @linear-gradient(135deg, #111020, #a52b78); }
+                                        VerticalLayout { alignment: center; spacing: 3px;
+                                            Text { text: "Исходная"; color: #f7f2fa; font-size: 11px; font-weight: 750; }
+                                            Text { text: "Старая палитра"; color: #c5b9cd; font-size: 8px; }
+                                        }
                                     }
                                     TouchArea { width: 100%; height: 100%; clicked => { root.appearance_choice = 0; root.preferences_changed(); } }
                                 }
                                 Rectangle {
-                                    horizontal-stretch: 1; height: 58px; border-radius: 12px;
+                                    horizontal-stretch: 1; height: 56px; border-radius: 12px;
                                     background: @linear-gradient(135deg, #17191d, #3b343d);
                                     border-width: root.appearance_choice == 1 ? 2px : 1px;
                                     border-color: root.appearance_choice == 1 ? root.theme_accent : #ffffff28;
-                                    VerticalLayout { alignment: center; spacing: 3px;
-                                        Text { text: "Graphite Dark"; color: #f4f0f2; font-size: 9px; font-weight: 700; horizontal-alignment: center; }
-                                        Text { text: "Графит"; color: root.theme_muted; font-size: 7px; horizontal-alignment: center; }
+                                    HorizontalLayout { padding: 8px; spacing: 9px;
+                                        Rectangle { width: 38px; height: 38px; border-radius: 9px; background: @linear-gradient(135deg, #202328, #9a7a8a); }
+                                        VerticalLayout { alignment: center; spacing: 3px;
+                                            Text { text: "Graphite Dark"; color: #f4f0f2; font-size: 11px; font-weight: 750; }
+                                            Text { text: "Графит"; color: #c7bec5; font-size: 8px; }
+                                        }
                                     }
                                     TouchArea { width: 100%; height: 100%; clicked => { root.appearance_choice = 1; root.preferences_changed(); } }
                                 }
+                            }
+                            HorizontalLayout { width: 100%; spacing: 10px;
                                 Rectangle {
-                                    horizontal-stretch: 1; height: 58px; border-radius: 12px;
+                                    horizontal-stretch: 1; height: 56px; border-radius: 12px;
                                     background: @linear-gradient(135deg, #fff8ef, #e6deeb);
                                     border-width: root.appearance_choice == 2 ? 2px : 1px;
                                     border-color: root.appearance_choice == 2 ? root.theme_accent : #b8aab788;
-                                    VerticalLayout { alignment: center; spacing: 3px;
-                                        Text { text: "Soft Light"; color: #302b32; font-size: 9px; font-weight: 700; horizontal-alignment: center; }
-                                        Text { text: "Мягкий свет"; color: #706773; font-size: 7px; horizontal-alignment: center; }
+                                    HorizontalLayout { padding: 8px; spacing: 9px;
+                                        Rectangle { width: 38px; height: 38px; border-radius: 9px; background: @linear-gradient(135deg, #fff8ef, #e6deeb); border-width: 1px; border-color: #b8aab788; }
+                                        VerticalLayout { alignment: center; spacing: 3px;
+                                            Text { text: "Soft Light"; color: #302b32; font-size: 11px; font-weight: 750; }
+                                            Text { text: "Мягкий свет"; color: #706773; font-size: 8px; }
+                                        }
                                     }
                                     TouchArea { width: 100%; height: 100%; clicked => { root.appearance_choice = 2; root.preferences_changed(); } }
                                 }
+                                Rectangle { horizontal-stretch: 1; background: transparent; }
                             }
                             Text { text: "ЦВЕТ АКЦЕНТА"; color: root.theme_muted; font-size: 9px; font-weight: 750; }
                             HorizontalLayout { width: 100%; spacing: 8px;
