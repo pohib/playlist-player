@@ -1258,6 +1258,7 @@ export component AppWindow inherits Window {
                                         }
                                     }
                                 }
+                                Rectangle { height: 28px; background: transparent; }
                                 Rectangle {
                                     width: 100%; height: 7px;
                                     background: #ffffff18; border-radius: 99px;
@@ -1268,7 +1269,7 @@ export component AppWindow inherits Window {
                                         border-radius: 99px;
                                     }
                                 }
-                                Rectangle { height: 28px; background: transparent; }
+                                Rectangle { height: 0px; background: transparent; }
                                 HorizontalLayout {
                                     height: 48px; spacing: 9px;
                                     Rectangle {
@@ -1547,7 +1548,7 @@ VerticalLayout {
                         IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/up.svg"); quiet: true; clicked => { root.next_track(); } }
                     }
                     VerticalLayout {
-                        width: 260px; alignment: center; spacing: 9px;
+                        width: 320px; alignment: center; spacing: 9px;
                         HorizontalLayout {
                             spacing: 8px;
                             Text { text: root.playback_position_label; color: root.theme_muted; font-size: 9px; vertical-alignment: center; }
@@ -1583,8 +1584,8 @@ VerticalLayout {
         }
 
         Rectangle {
-            width: min(520px, root.width - 32px);
-            x: (root.width - min(520px, root.width - 32px)) / 2;
+            width: min(460px, root.width - 32px);
+            x: (root.width - min(460px, root.width - 32px)) / 2;
             y: root.height - 207px;
             height: root.track_selection_mode ? 58px : 0px;
                 opacity: root.track_selection_mode ? 1 : 0;
@@ -1599,7 +1600,7 @@ VerticalLayout {
                     padding-left: 12px; padding-right: 12px; spacing: 6px;
                     Text { text: root.selected_track_count + " выбрано"; color: root.theme_text; font-size: 11px; font-weight: 750; vertical-alignment: center; }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                    GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: root.selected_track_count == root.tracks.length ? "Снять" : "Выбрать"; quiet: true; clicked => { root.select_all_tracks(); } }
+                    GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: root.selected_track_count == root.tracks.length ? "Снять всё" : "Выбрать всё"; quiet: true; clicked => { root.select_all_tracks(); } }
                     if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Копия"; quiet: true; clicked => { root.open_track_transfer(false); } }
                     if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Перенос"; quiet: true; clicked => { root.open_track_transfer(true); } }
                     if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Удалить"; danger: true; quiet: true; clicked => { root.delete_selected_tracks(); } }
@@ -1628,8 +1629,8 @@ VerticalLayout {
         if track_context_menu_open : Rectangle {
             // Keep the action sheet beside the track list instead of centering
             // a tall modal over the playlist content.
-            x: clamp(root.width * 0.5, 16px, root.width - 272px);
-            y: clamp(root.height * 0.5 + 5px, 64px, root.height - 420px);
+            x: 8px;
+            y: 8px;
             width: 256px; height: 410px;
             background: @linear-gradient(155deg, #34283fef, #1b1729f5);
             border-width: 1px; border-color: #ffffff30; border-radius: 16px;
@@ -2073,12 +2074,12 @@ VerticalLayout {
         }
         if settings_open : Rectangle {
             x: 0px; y: 0px; width: 100%; height: 100%;
-            background: root.appearance_choice == 2 ? #8b687a88 : #080510d0;
+            background: root.appearance_choice == 2 ? #241c29c8 : #080510d8;
             settings_panel := Rectangle {
                 width: parent.width < 700px ? parent.width - 32px : 680px;
                 height: parent.height - 24px;
                 x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
-                background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 24px;
+                background: root.appearance_choice == 2 ? #fff2eef0 : root.theme_surface; border-width: 1px; border-color: root.appearance_choice == 2 ? #d98a7280 : root.theme_border; border-radius: 24px;
                 ScrollView {
                     width: 100%; height: 100%; VerticalLayout {
                                          padding: 18px; spacing: 10px;
@@ -2507,12 +2508,12 @@ VerticalLayout {
 
         if queue_open : Rectangle {
             x: 0px; y: 0px; width: 100%; height: 100%;
-            background: root.appearance_choice == 2 ? #8b687a88 : #000000b8;
+            background: root.appearance_choice == 2 ? #241c29c8 : #000000c4;
             Rectangle {
                 width: parent.width < 700px ? parent.width - 28px : 680px;
                 height: parent.height - 24px;
                 x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
-                background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 22px;
+                background: root.appearance_choice == 2 ? #fff2eef0 : root.theme_surface; border-width: 1px; border-color: root.appearance_choice == 2 ? #d98a7280 : root.theme_border; border-radius: 22px;
                 VerticalLayout {
                     padding: 20px; spacing: 12px;
                     VerticalLayout {
@@ -2535,22 +2536,29 @@ VerticalLayout {
                         VerticalLayout {
                             spacing: 6px;
                             for item[i] in queue_items : Rectangle {
-                                height: 54px;
+                                height: 60px;
                                 background: item.is_current ? root.theme_accent_soft : root.theme_surface_raised;
                                 border-width: 1px; border-color: item.is_current ? root.theme_accent : root.theme_border; border-radius: 13px;
                                 HorizontalLayout {
                                     padding: 8px; spacing: 9px;
-                                    Text { text: (i + 1) + ""; width: 24px; color: item.is_current ? root.theme_accent : root.theme_muted; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
+                                    Text { text: (i + 1) + ""; width: 18px; color: item.is_current ? root.theme_accent : root.theme_muted; font-size: 10px; horizontal-alignment: center; vertical-alignment: center; }
+                                    Rectangle {
+                                        width: 36px; height: 36px; border-radius: 10px;
+                                        background: item.is_current ? root.theme_accent : root.theme_accent_soft;
+                                        border-width: 1px; border-color: root.theme_border;
+                                        Image { source: @image-url("icons/music.svg"); width: 17px; height: 17px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; opacity: 0.9; }
+                                    }
                                     VerticalLayout {
                                         alignment: center; spacing: 3px;
-                                        Text { text: item.title; color: root.theme_text; font-size: 12px; font-weight: 650; overflow: elide; }
-                                        Text { text: item.artist + " · " + item.duration; color: root.theme_muted; font-size: 10px; overflow: elide; }
+                                        Text { text: item.title; color: root.theme_text; font-size: 12px; font-weight: 700; overflow: elide; }
+                                        Text { text: item.artist; color: root.theme_muted; font-size: 10px; overflow: elide; }
                                     }
                                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                                    if !item.is_current : IconButton { width: 28px; height: 28px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/play.svg"); quiet: true; clicked => { root.queue_select(i); } }
-                                    IconButton { width: 28px; height: 28px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/up.svg"); quiet: true; clicked => { root.queue_move(i, -1); } }
-                                    IconButton { width: 28px; height: 28px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/down.svg"); quiet: true; clicked => { root.queue_move(i, 1); } }
-                                    if !item.is_current : IconButton { width: 28px; height: 28px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/trash.svg"); quiet: true; clicked => { root.queue_remove(i); } }
+                                    Text { text: item.duration; width: 38px; color: root.theme_muted; font-size: 10px; horizontal-alignment: right; vertical-alignment: center; }
+                                    if !item.is_current : IconButton { width: 26px; height: 26px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/play.svg"); quiet: true; clicked => { root.queue_select(i); } }
+                                    IconButton { width: 26px; height: 26px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/up.svg"); quiet: true; clicked => { root.queue_move(i, -1); } }
+                                    IconButton { width: 26px; height: 26px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/down.svg"); quiet: true; clicked => { root.queue_move(i, 1); } }
+                                    if !item.is_current : IconButton { width: 26px; height: 26px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/trash.svg"); quiet: true; clicked => { root.queue_remove(i); } }
                                 }
                             }
                         }
