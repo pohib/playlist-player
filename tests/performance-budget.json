@@ -2,19 +2,19 @@
   "schema_version": 1,
   "measurement": "Slint event-loop timer intervals (not GPU presentation timestamps)",
   "absolute_limits": {
-    "average_fps_min": 50.0,
-    "frame_interval_p95_ms_max": 35.0,
-    "frame_interval_max_ms_max": 120.0,
-    "long_frames_over_50ms_max": 25,
-    "working_set_mib_max": 512.0,
-    "eq_response_phase_ms_max": 500.0,
-    "fft_32768_ms_max": 250.0
+    "average_fps_min": 60,
+    "frame_interval_p95_ms_max": 28,
+    "frame_interval_max_ms_max": 50,
+    "long_frames_over_50ms_max": 0,
+    "working_set_mib_max": 64,
+    "eq_response_phase_ms_max": 10,
+    "fft_32768_ms_max": 50
   },
   "regression_tolerance": {
     "average_fps_drop_fraction": 0.12,
     "p95_increase_fraction": 0.25,
-    "working_set_increase_fraction": 0.20,
-    "benchmark_increase_fraction": 0.30,
-    "working_set_absolute_slack_mib": 32.0
+    "working_set_increase_fraction": 0.2,
+    "benchmark_increase_fraction": 0.3,
+    "working_set_absolute_slack_mib": 32
   }
 }
