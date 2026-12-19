@@ -2059,18 +2059,25 @@ fn run_app() -> anyhow::Result<()> {
                     std::hint::black_box(settings.phase_response_path());
                 }
                 let eq_benchmark_ms = eq_started.elapsed().as_secs_f64() * 1000.0;
-                // Warm the FFT path, then use enough iterations to reduce timer noise
-                // from a single short four-iteration sample on shared Windows runners.
+                // Warm the FFT path and take the median of repeated samples.
+                // Shared Windows runners can briefly contend for CPU time, so a
+                // single wall-clock sample is too noisy for a hard CI performance gate.
                 std::hint::black_box(
                     playlist_player_native::spectrum::benchmark_fft(4, 32_768),
                 );
                 const FFT_BENCHMARK_ITERATIONS: usize = 32;
-                let fft_benchmark_ms = playlist_player_native::spectrum::benchmark_fft(
-                    FFT_BENCHMARK_ITERATIONS,
-                    32_768,
-                )
-                .as_secs_f64()
-                    * 1000.0;
+                const FFT_BENCHMARK_SAMPLES: usize = 3;
+                let mut fft_samples_ms = [0.0_f64; FFT_BENCHMARK_SAMPLES];
+                for sample in &mut fft_samples_ms {
+                    *sample = playlist_player_native::spectrum::benchmark_fft(
+                        FFT_BENCHMARK_ITERATIONS,
+                        32_768,
+                    )
+                    .as_secs_f64()
+                        * 1000.0;
+                }
+                fft_samples_ms.sort_by(f64::total_cmp);
+                let fft_benchmark_ms = fft_samples_ms[FFT_BENCHMARK_SAMPLES / 2];
                 let working_set_bytes = process_working_set_bytes();
                 let average_fps = intervals.len() as f64 / (elapsed_ms / 1000.0);
                 let report = json!({
@@ -2088,6 +2095,7 @@ fn run_app() -> anyhow::Result<()> {
                     "eqResponseAndPhaseFourIterationsMs": eq_benchmark_ms,
                     "fft32768ThirtyTwoIterationsMs": fft_benchmark_ms,
                     "fftBenchmarkIterations": FFT_BENCHMARK_ITERATIONS,
+                    "fftBenchmarkSamples": FFT_BENCHMARK_SAMPLES,
                     "processWorkingSetBytes": working_set_bytes,
                     "measurement": "Slint event-loop timer intervals; not a GPU presentation timestamp"
                 });
