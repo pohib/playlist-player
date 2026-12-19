@@ -17,7 +17,7 @@ permissions:
 
 concurrency:
   group: rust-pc-port-windows-build
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   visual-parity:
