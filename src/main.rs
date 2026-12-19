@@ -3893,7 +3893,7 @@ fn run_app() -> anyhow::Result<()> {
         }
         if queue_capture {
             let queue =
-                build_playback_queue(&library.borrow(), "visual-playlist", Some("visual-track-4"));
+                build_playback_queue(&library.borrow(), "visual-playlist", Some("visual-track-5"));
             *playback_queue.borrow_mut() = queue;
             refresh_queue_view(&window, &library.borrow(), &playback_queue.borrow());
         }
