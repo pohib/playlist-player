@@ -39,12 +39,19 @@ windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging", "W
 [build-dependencies]
 slint-build = "=1.18.1"
 image = { version = "0.25", default-features = false, features = ["png"] }
-ico = "0.4"
+nico = "0.4"
 winres = "0.1"
 
 [dev-dependencies]
 tempfile = "3"
 i-slint-backend-testing = "=1.18.1"
+
+# The visual/performance CI harness runs the native app in the debug profile
+# so Slint can emit capture diagnostics. Keep application code optimized there:
+# otherwise the production FFT kernel is benchmarked at opt-level 0 and its
+# wall-clock result is dominated by debug-code overhead and runner scheduling.
+[profile.dev]
+opt-level = 1
 
 [profile.release]
 opt-level = 3
