@@ -4,7 +4,7 @@
 
 Цель переноса — сохранить функциональность, поведение, визуальный стиль, пользовательские данные и интеграции существующей PC-версии, заменив Electron/Chromium на нативное приложение на Rust. Интерфейс компилируется из Slint и работает через Winit + FemtoVG; HTML, CSS, JavaScript renderer и WebView в нативном приложении не используются.
 
-> **Статус: функциональный порт завершил основной code-level аудит; начинается визуальный этап.** В Rust/Slint перенесены библиотека и плейлисты, локальный импорт, очередь и история, VK/Yandex streaming и offline downloads, Yandex/Spotify account flows, EQ/DSP/FFT, системные интеграции, диагностика производительности и updater. Поддерживаются прогрессивное воспроизведение direct/HLS из дискового буфера, отмена и восстановление загрузок, пакетный импорт аккаунтных плейлистов, EQ JSON import/export, portable/Setup update flow. Обязательный CI успешно проверяет форматирование, тесты, Clippy, Windows x64 Release EXE, portable asset и Inno Setup installer. Реальные Windows acceptance-проверки (аккаунты, SMTC, drag-and-drop, аудиопроизводительность, установка/обновление и SmartScreen) ещё требуют проверки на целевой машине.
+> **Статус: code-level перенос основных подсистем выполнен; продолжается визуальная доводка и acceptance-проверка.** В Rust/Slint перенесены библиотека, импорт, очередь/история, VK/Yandex streaming и offline downloads, Yandex/Spotify account flows, EQ/DSP/FFT, системные интеграции и updater. Обязательный CI сейчас проверяет `cargo fmt`, все Rust/UI-тесты, Clippy, собирает debug UI для screenshot capture, сравнивает 86 состояний с Electron и проверяет performance budget. Release packaging job (Release EXE и Inno Setup installer) пока отключён, поэтому успешный CI не означает сборку нового установочного пакета. Последняя опубликованная `pc-rust-latest` может отставать от текущей ветки. Реальные Windows acceptance-проверки (аккаунты, SMTC, drag-and-drop, аудиопроизводительность, установка/обновление и SmartScreen) остаются отдельным этапом.
 
 ## Проверка обновлений
 
@@ -36,7 +36,7 @@
 - Безопасный импорт библиотеки и отдельных документов настроек, эквалайзера и истории.
 - Сохранение неизвестных полей JSON при импорте, чтобы не терять данные будущих версий.
 - Независимый каталог native-данных; исходный Electron userData остаётся нетронутым.
-- Автоматическая Windows x64 сборка, проверки форматирования, тесты, Clippy, portable EXE и Inno Setup installer.
+- CI: форматирование, Rust/UI-тесты, Clippy, debug-сборка для визуального захвата, Electron screenshot diff и performance gate; Release EXE/installer job временно отключён.
 
 ## Матрица переноса подсистем
 
