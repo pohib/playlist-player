@@ -2059,22 +2059,26 @@ fn run_app() -> anyhow::Result<()> {
                     std::hint::black_box(settings.phase_response_path());
                 }
                 let eq_benchmark_ms = eq_started.elapsed().as_secs_f64() * 1000.0;
-                // Warm the FFT path and take the median of repeated samples.
-                // Shared Windows runners can briefly contend for CPU time, so a
-                // single wall-clock sample is too noisy for a hard CI performance gate.
+                // Warm the FFT path, then use longer batches to amortize timer
+                // resolution and short Windows-runner scheduling interruptions.
+                // Five independent batches make the median less sensitive to one
+                // noisy timeslice than a handful of short 32-transform samples.
                 std::hint::black_box(
-                    playlist_player_native::spectrum::benchmark_fft(4, 32_768),
+                    playlist_player_native::spectrum::benchmark_fft(16, 32_768),
                 );
                 const FFT_BENCHMARK_ITERATIONS: usize = 32;
-                const FFT_BENCHMARK_SAMPLES: usize = 3;
+                const FFT_BENCHMARK_BATCH_ITERATIONS: usize = 128;
+                const FFT_BENCHMARK_SAMPLES: usize = 5;
                 let mut fft_samples_ms = [0.0_f64; FFT_BENCHMARK_SAMPLES];
                 for sample in &mut fft_samples_ms {
                     *sample = playlist_player_native::spectrum::benchmark_fft(
-                        FFT_BENCHMARK_ITERATIONS,
+                        FFT_BENCHMARK_BATCH_ITERATIONS,
                         32_768,
                     )
                     .as_secs_f64()
-                        * 1000.0;
+                        * 1000.0
+                        * FFT_BENCHMARK_ITERATIONS as f64
+                        / FFT_BENCHMARK_BATCH_ITERATIONS as f64;
                 }
                 fft_samples_ms.sort_by(f64::total_cmp);
                 let fft_benchmark_ms = fft_samples_ms[FFT_BENCHMARK_SAMPLES / 2];
