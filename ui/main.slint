@@ -368,13 +368,13 @@ export component AppWindow inherits Window {
     out property <color> theme_bg: appearance_choice == 0 ? #0a0a17 : appearance_choice == 1 ? (theme_choice == 0 ? #211B17 : theme_choice == 1 ? #17212A : theme_choice == 2 ? #21182D : theme_choice == 3 ? #202519 : #2A191D) : (theme_choice == 0 ? #F8EEF4 : theme_choice == 1 ? #EAF3EF : theme_choice == 2 ? #F1EDF8 : theme_choice == 3 ? #F8EDF1 : #F6F1E3);
     out property <color> theme_bg_bottom: appearance_choice == 0 ? #21123d : appearance_choice == 1 ? (theme_choice == 0 ? #35261E : theme_choice == 1 ? #1D3045 : theme_choice == 2 ? #30203F : theme_choice == 3 ? #313B21 : #3D222B) : (theme_choice == 0 ? #F0DDD3 : theme_choice == 1 ? #DCEBE5 : theme_choice == 2 ? #E4DDF1 : theme_choice == 3 ? #EEDCE4 : #EAE0C8);
     // Each appearance exposes its own five accent swatches. Classic keeps the legacy colors.
-        out property <color> accent_default: #ff4d8f;
+        out property <color> accent_default: appearance_choice == 2 ? #C65B4A : #ff4d8f;
     out property <color> accent_pink: appearance_choice == 0 ? #ff3d8c : appearance_choice == 1 ? #66D9E8 : #397F78;
     out property <color> accent_violet: appearance_choice == 0 ? #9e5cff : appearance_choice == 1 ? #C69BFF : #7661B5;
     out property <color> accent_blue: appearance_choice == 0 ? #3894ff : appearance_choice == 1 ? #D1E66B : #A84770;
     out property <color> accent_mint: appearance_choice == 0 ? #33d1a8 : appearance_choice == 1 ? #F07878 : #A47A2A;
     out property <color> theme_accent: theme_choice == 0 ? accent_default : theme_choice == 1 ? accent_pink : theme_choice == 2 ? accent_violet : theme_choice == 3 ? accent_blue : accent_mint;
-        out property <color> accent_default_secondary: #7861ff;
+        out property <color> accent_default_secondary: appearance_choice == 2 ? #D98A72 : #7861ff;
     out property <color> accent_pink_secondary: appearance_choice == 0 ? #c240db : appearance_choice == 1 ? #3D78C5 : #82B8A7;
     out property <color> accent_violet_secondary: appearance_choice == 0 ? #594feb : appearance_choice == 1 ? #7548C8 : #B5A6D8;
     out property <color> accent_blue_secondary: appearance_choice == 0 ? #38d1eb : appearance_choice == 1 ? #7FA43C : #D88CA8;
@@ -1127,7 +1127,8 @@ export component AppWindow inherits Window {
                                 }
                             }
                             VerticalLayout {
-                                alignment: center;
+                                alignment: start;
+                                padding-top: 28px;
                                 spacing: 12px;
                                 Text { text: root.selected_playlist_syncable ? "ИМПОРТИРОВАННЫЙ ПЛЕЙЛИСТ" : "ПЛЕЙЛИСТ"; color: root.theme_accent; font-size: 10px; font-weight: 750; letter-spacing: 1px; }
                                 Text {
@@ -1272,8 +1273,8 @@ export component AppWindow inherits Window {
                                     height: 48px; spacing: 9px;
                                     Rectangle {
                                         horizontal-stretch: 1; height: 40px;
-                                        background: root.theme_accent_soft;
-                                        border-width: 1px; border-color: root.theme_border;
+                                        background: @linear-gradient(105deg, root.theme_accent_soft, root.theme_surface_raised, root.theme_accent_soft);
+                                        border-width: 1px; border-color: root.theme_accent;
                                         border-radius: 12px;
                                         Text {
                                             text: root.failed_downloads.length > 0
@@ -1550,17 +1551,23 @@ VerticalLayout {
                         HorizontalLayout {
                             spacing: 8px;
                             Text { text: root.playback_position_label; color: root.theme_muted; font-size: 9px; vertical-alignment: center; }
-                            Rectangle {
-                                horizontal-stretch: 1; height: 5px;
-                                background: root.theme_border; border-radius: 99px;
-                                Rectangle { width: parent.width * root.playback_progress; height: 5px; background: @linear-gradient(90deg, root.theme_accent, root.theme_accent_secondary); border-radius: 99px; }
+                            Slider {
+                                horizontal-stretch: 1;
+                                minimum: 0; maximum: 1;
+                                value: root.playback_progress;
+                                changed(value) => { root.seek_to(value); }
                             }
                             Text { text: root.playback_duration_label; color: root.theme_muted; font-size: 9px; vertical-alignment: center; }
                         }
                         HorizontalLayout {
                             spacing: 10px; alignment: center;
                             Image { source: @image-url("icons/volume.svg"); width: 15px; height: 15px; image-fit: contain; opacity: 0.72; }
-                            Rectangle { horizontal-stretch: 1; height: 4px; background: root.theme_border; border-radius: 99px; Rectangle { width: parent.width * root.volume; height: 4px; background: root.theme_accent; border-radius: 99px; } }
+                            Slider {
+                                horizontal-stretch: 1;
+                                minimum: 0; maximum: 1;
+                                value: root.volume;
+                                changed(value) => { root.volume_changed(value); }
+                            }
                             Text { text: "ГРОМКОСТЬ"; color: root.theme_muted; font-size: 8px; font-weight: 700; }
                         }
                     }
@@ -1576,8 +1583,8 @@ VerticalLayout {
         }
 
         Rectangle {
-            width: min(376px, root.width - 32px);
-            x: (root.width - min(376px, root.width - 32px)) / 2;
+            width: min(520px, root.width - 32px);
+            x: (root.width - min(520px, root.width - 32px)) / 2;
             y: root.height - 207px;
             height: root.track_selection_mode ? 58px : 0px;
                 opacity: root.track_selection_mode ? 1 : 0;
@@ -1592,7 +1599,7 @@ VerticalLayout {
                     padding-left: 12px; padding-right: 12px; spacing: 6px;
                     Text { text: root.selected_track_count + " выбрано"; color: root.theme_text; font-size: 11px; font-weight: 750; vertical-alignment: center; }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                    GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: root.selected_track_count == root.tracks.length ? "Снять всё" : "Выбрать всё"; quiet: true; clicked => { root.select_all_tracks(); } }
+                    GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: root.selected_track_count == root.tracks.length ? "Снять" : "Выбрать"; quiet: true; clicked => { root.select_all_tracks(); } }
                     if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Копия"; quiet: true; clicked => { root.open_track_transfer(false); } }
                     if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Перенос"; quiet: true; clicked => { root.open_track_transfer(true); } }
                     if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Удалить"; danger: true; quiet: true; clicked => { root.delete_selected_tracks(); } }
@@ -2508,12 +2515,19 @@ VerticalLayout {
                 background: root.theme_surface; border-width: 1px; border-color: root.theme_border; border-radius: 22px;
                 VerticalLayout {
                     padding: 20px; spacing: 12px;
-                    HorizontalLayout {
-                        Text { text: "Очередь воспроизведения"; color: root.theme_text; font-size: 20px; font-weight: 750; }
-                        Rectangle { horizontal-stretch: 1; background: transparent; }
-                        GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Сохранить как плейлист"; quiet: true; clicked => { root.queue_save_title = "Моя очередь"; root.queue_save_dialog_open = true; } }
-                        queue_clear_button := GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Очистить будущие"; quiet: true; clicked => { root.queue_clear(); } }
-                        IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/close.svg"); quiet: true; clicked => { root.queue_open = false; } }
+                    VerticalLayout {
+                        spacing: 8px;
+                        HorizontalLayout {
+                            Text { text: "Очередь воспроизведения"; color: root.theme_text; font-size: 20px; font-weight: 750; }
+                            Rectangle { horizontal-stretch: 1; background: transparent; }
+                            IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/close.svg"); quiet: true; clicked => { root.queue_open = false; } }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Сохранить как плейлист"; quiet: true; clicked => { root.queue_save_title = "Моя очередь"; root.queue_save_dialog_open = true; } }
+                            queue_clear_button := GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Очистить будущие"; quiet: true; clicked => { root.queue_clear(); } }
+                            Rectangle { horizontal-stretch: 1; background: transparent; }
+                        }
                     }
                     Text { text: queue_items.length == 0 ? "Очередь пуста" : queue_items.length + " треков · текущий трек отмечен"; color: root.theme_muted; font-size: 11px; }
                     ScrollView {
