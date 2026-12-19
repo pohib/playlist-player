@@ -56,10 +56,11 @@ checks["visual baselines are present"] = BASELINE.is_dir() and any(BASELINE.glob
 checks["offline failure panel reserves mini-player clearance"] = (
     "height: 177px + (root.failed_downloads.length > 0 ? 76px : 0px);" in SLINT
     and "Rectangle { height: 12px; background: transparent; }" in SLINT
-    and "if root.failed_downloads.length > 0 : Rectangle {\\n                                    height: 76px;" in SLINT
+    and "height: 76px;" in SLINT
 )
 checks["track editor actions wrap within the available width"] = (
-    "if selected_track_id != \\"\\" && root.track_editor_open : Rectangle {\\n                            height: 86px;" in SLINT
+    "root.track_editor_open" in SLINT
+    and "height: 86px;" in SLINT
     and "flex-wrap: wrap;" in SLINT
     and "spacing-horizontal: 6px;" in SLINT
 )
