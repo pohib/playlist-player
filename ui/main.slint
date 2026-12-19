@@ -272,7 +272,7 @@ component ThemeToggle inherits Rectangle {
                     width: 38px; height: 38px;
                     background: root.theme_accent_soft;
                     border-width: 1px; border-color: root.theme_border; border-radius: 12px;
-                    Image { source: @image-url("icons/check-circle.svg"); width: 20px; height: 20px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
+                    Image { source: @image-url("icons/check.svg"); width: 20px; height: 20px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
                 }
                 Text {
                     horizontal-stretch: 1;
@@ -282,7 +282,7 @@ component ThemeToggle inherits Rectangle {
                 }
                 IconButton {
                     appearance_choice: root.appearance_choice; theme_text: root.theme_muted;
-                    icon_image: @image-url("icons/x.svg"); quiet: true;
+                    icon_image: @image-url("icons/close.svg"); quiet: true;
                     clicked => { root.toast_visible = false; }
                 }
             }
