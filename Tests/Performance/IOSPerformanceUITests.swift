@@ -60,7 +60,9 @@ final class IOSPerformanceUITests: XCTestCase {
         measure(metrics: metrics, options: options) {
             app.launch()
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
+            XCUIDevice.shared.press(.home)
             app.activate()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
             app.terminate()
         }
     }
