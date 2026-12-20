@@ -7621,7 +7621,7 @@ fn run_app() -> anyhow::Result<()> {
         let mut last_sequence = 0_u64;
         spectrum_timer.start(
             slint::TimerMode::Repeated,
-            Duration::from_millis(8),
+            Duration::from_millis(16),
             move || {
                 let Some(window) = weak.upgrade() else { return };
                 let frame = analyzer.snapshot();
