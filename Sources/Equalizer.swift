@@ -1,6 +1,7 @@
 import AVFoundation
 import SwiftUI
 import Accelerate
+import UIKit
 
 
 
@@ -43,12 +44,14 @@ final class EqualizerModel: ObservableObject {
     ]
 
     let unit = AVAudioUnitEQ(numberOfBands: 5)
-    @Published var enabled: Bool { didSet { apply(); save() } }
-    @Published var gains: [Float] { didSet { apply(); save() } }
-    @Published var frequencies: [Float] { didSet { apply(); save() } }
-    @Published var qValues: [Float] { didSet { apply(); save() } }
+    @Published var enabled: Bool { didSet { apply(); scheduleSave() } }
+    @Published var gains: [Float] { didSet { apply(); scheduleSave() } }
+    @Published var frequencies: [Float] { didSet { apply(); scheduleSave() } }
+    @Published var qValues: [Float] { didSet { apply(); scheduleSave() } }
     @Published var presetName: String?
     @Published private(set) var userPresets: [Preset] = []
+    private var pendingSave: DispatchWorkItem?
+    private var saveObserver: NSObjectProtocol?
 
     init() {
         let d = UserDefaults.standard
@@ -73,6 +76,39 @@ final class EqualizerModel: ObservableObject {
         }
         configureBands()
         apply()
+        saveObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.willResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.flushPendingSave()
+        }
+    }
+
+    deinit {
+        pendingSave?.cancel()
+        if let saveObserver {
+            NotificationCenter.default.removeObserver(saveObserver)
+        }
+    }
+
+    /// Slider drags can emit dozens of values per second. Keep EQ parameters
+    /// live, but coalesce synchronous UserDefaults writes until interaction settles.
+    private func scheduleSave() {
+        pendingSave?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.pendingSave = nil
+            self?.save()
+        }
+        pendingSave = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
+    }
+
+    private func flushPendingSave() {
+        guard pendingSave != nil else { return }
+        pendingSave?.cancel()
+        pendingSave = nil
+        save()
     }
 
     var allPresets: [Preset] { Self.presets + userPresets }
