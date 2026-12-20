@@ -338,6 +338,33 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
                 .get("title")
                 .and_then(serde_json::Value::as_str)
                 .unwrap_or("Без названия");
+            let playlist_tracks = playlist
+                .get("tracks")
+                .and_then(serde_json::Value::as_array);
+            let total_seconds = playlist_tracks
+                .into_iter()
+                .flatten()
+                .filter_map(|track| track.get("duration").and_then(serde_json::Value::as_u64))
+                .sum::<u64>();
+            let track_count = playlist_tracks.map_or(0, Vec::len);
+            let provider = if playlist.get("spotifyID").and_then(serde_json::Value::as_str).is_some() {
+                "Spotify"
+            } else if playlist.get("sourceURL").and_then(serde_json::Value::as_str)
+                .is_some_and(|url| url.contains("music.yandex") || url.contains("yandex.ru")) {
+                "Яндекс Музыка"
+            } else if playlist.get("sourceURL").and_then(serde_json::Value::as_str)
+                .is_some_and(|url| url.contains("vk.com") || url.contains("vk.ru")) {
+                "VK"
+            } else {
+                "Локальная медиатека"
+            };
+            let metadata = format!(
+                "{} · {} · {}",
+                if track_count == 1 { "1 трек".to_string() } else { format!("{track_count} треков") },
+                format_duration(total_seconds),
+                provider
+            );
+            window.set_selected_playlist_metadata(metadata.into());
             let tracks = playlist
                 .get("tracks")
                 .and_then(serde_json::Value::as_array)
@@ -447,6 +474,7 @@ fn refresh_window(window: &AppWindow, library: &Library, selected_id: Option<&st
     }
     window.set_selected_playlist_id("".into());
     window.set_selected_playlist_title("".into());
+    window.set_selected_playlist_metadata("".into());
     window.set_selected_playlist_cover(slint::Image::default());
     window.set_selected_track_cover(slint::Image::default());
     window.set_selected_track_id("".into());
