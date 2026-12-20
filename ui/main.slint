@@ -135,7 +135,7 @@ component MenuActionButton inherits Rectangle {
             ? (root.appearance_choice == 2 ? #b64d5a : #ff8298)
             : root.theme_text;
         font-family: "Segoe UI Variable";
-        font-size: 12px;
+        font-size: 13px;
         font-weight: 600;
         vertical-alignment: center;
         horizontal-alignment: left;
@@ -901,11 +901,13 @@ export component AppWindow inherits Window {
                         }
 
                         if playlists.length == 0 : Rectangle {
-                            height: 520px;
+                            width: 100%; height: 520px;
                             background: transparent;
                             VerticalLayout {
+                                width: 100%;
                                 alignment: center;
                                 spacing: 16px;
+                                HorizontalLayout { width: 100%; alignment: center;
                                 Rectangle {
                                     width: 124px;
                                     height: 124px;
@@ -920,14 +922,18 @@ export component AppWindow inherits Window {
                                         horizontal-alignment: center;
                                         vertical-alignment: center;
                                     }
-                                }
+                                }                                }
+
+                                HorizontalLayout { width: 100%; alignment: center;
                                 Text {
                                     text: "Ваша музыка — здесь";
                                     color: root.theme_text;
                                     font-size: 25px;
                                     font-weight: 750;
                                     horizontal-alignment: center;
-                                }
+                                }                                }
+
+                                HorizontalLayout { width: 100%; alignment: center;
                                 Text {
                                     text: "Добавьте публичный плейлист VK или Яндекс Музыки по ссылке либо соберите библиотеку из аудиофайлов на компьютере.";
                                     color: root.theme_muted;
@@ -935,7 +941,9 @@ export component AppWindow inherits Window {
                                     horizontal-alignment: center;
                                     wrap: word-wrap;
                                     width: 720px;
-                                }
+                                }                                }
+
+                                HorizontalLayout { width: 100%; alignment: center;
                                 Rectangle {
                                     width: 720px;
                                     height: 184px;
@@ -979,13 +987,16 @@ export component AppWindow inherits Window {
                                             clicked => { root.import_files(); }
                                         }
                                     }
-                                }
+                                }                                }
+
+                                HorizontalLayout { width: 100%; alignment: center;
                                 Text {
                                     text: "Можно перетащить файлы или папки в окно · Ctrl+L — вставить ссылку";
                                     color: root.theme_muted;
                                     font-size: 10px;
                                     horizontal-alignment: center;
-                                }
+                                }                                }
+
                             }
                         }
 
@@ -1104,7 +1115,7 @@ export component AppWindow inherits Window {
                     if selected_playlist_id != "" : VerticalLayout {
                         // Give the playlist hero and offline panel the same deliberate
                         // breathing room as the library cards; avoid a cramped stack.
-                        spacing: 26px;
+                        spacing: 52px;
                         HorizontalLayout {
                             spacing: 50px;
                             alignment: start;
@@ -1131,7 +1142,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                             VerticalLayout {
-                                alignment: start;
+                                alignment: center;
                                 spacing: 12px;
                                 Text { text: root.selected_playlist_syncable ? "ИМПОРТИРОВАННЫЙ ПЛЕЙЛИСТ" : "ПЛЕЙЛИСТ"; color: root.theme_accent; font-size: 10px; font-weight: 750; letter-spacing: 1px; }
                                 Text {
@@ -1156,12 +1167,12 @@ export component AppWindow inherits Window {
                                 if !root.playlist_details_editing : HorizontalLayout {
                                     spacing: 12px;
                                     GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                                        accent: root.theme_accent; label: "Играть";
+                                        accent: root.theme_accent; height: 44px; label: "Играть";
                                         icon_image: @image-url("icons/play.svg");
                                         clicked => { root.play_selected_playlist(false); }
                                     }
                                     GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                                        accent: root.theme_accent; label: "Перемешать";
+                                        accent: root.theme_accent; height: 44px; label: "Перемешать";
                                         icon_image: @image-url("icons/shuffle.svg"); quiet: true;
                                         clicked => { root.play_selected_playlist(true); }
                                     }
@@ -1276,7 +1287,7 @@ export component AppWindow inherits Window {
                                 Rectangle { height: 14px; background: transparent; }
                                 HorizontalLayout {
                                     height: 48px; spacing: 12px;
-                                    Rectangle {
+                                    if root.failed_downloads.length > 0 || root.playlist_download_in_progress || root.offline_downloaded_count >= root.offline_total_count : Rectangle {
                                         horizontal-stretch: 1; height: 40px;
                                         background: root.theme_surface_raised;
                                         border-width: 1px; border-color: root.theme_accent;
@@ -2776,7 +2787,7 @@ VerticalLayout {
             // bleed through the native player overlay.
             background: @linear-gradient(145deg, root.theme_bg, root.theme_bg_bottom);
             VerticalLayout {
-                padding-left: 78px; padding-right: 64px; padding-top: 38px; padding-bottom: 26px; spacing: 42px;
+                padding-left: 78px; padding-right: 64px; padding-top: 24px; padding-bottom: 20px; spacing: 24px;
                 HorizontalLayout {
                     IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/back.svg"); quiet: true; clicked => { root.full_player_open = false; } }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
@@ -2792,17 +2803,22 @@ VerticalLayout {
                         VerticalLayout {
                             alignment: center;
                             Rectangle {
-                                width: min(520px, root.height - (root.spectrum_full ? 360px : 250px)); height: min(520px, root.height - (root.spectrum_full ? 360px : 250px));
-                                background: @linear-gradient(145deg, #ffffff1c, root.theme_surface_raised);
+                                width: min(558px, root.height - (root.spectrum_full ? 360px : 250px)); height: min(558px, root.height - (root.spectrum_full ? 360px : 250px));
+                                background: @linear-gradient(145deg, #ffffff22, root.theme_surface_raised);
                                 border-width: 1px; border-color: root.theme_accent;
                                 border-radius: 32px; clip: true;
-                                if root.selected_track_cover.width > 0 : Image { source: root.selected_track_cover; image-fit: cover; width: 100%; height: 100%; }
-                                if root.selected_track_cover.width == 0 : Image { source: @image-url("icons/music.svg"); width: 92px; height: 92px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
+                                Rectangle {
+                                    x: 22px; y: 22px; width: parent.width - 44px; height: parent.height - 44px;
+                                    background: root.theme_surface_raised;
+                                    border-radius: 25px; clip: true;
+                                    if root.selected_track_cover.width > 0 : Image { source: root.selected_track_cover; image-fit: cover; width: 100%; height: 100%; }
+                                    if root.selected_track_cover.width == 0 : Image { source: @image-url("icons/music.svg"); width: 92px; height: 92px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
+                                }
                             }
                         }
                     }
                     VerticalLayout {
-                        width: 42%; alignment: center; spacing: 16px;
+                        width: 42%; alignment: start; padding-top: 70px; spacing: 22px;
                         HorizontalLayout {
                             alignment: center; spacing: 12px;
                             VerticalLayout {
@@ -2816,7 +2832,7 @@ VerticalLayout {
                             width: 100%; background: root.theme_surface; border-width: 1px;
                             border-color: root.theme_border; border-radius: 22px;
                             VerticalLayout {
-                                padding: 18px; spacing: 18px;
+                                padding: 20px; spacing: 20px;
                                 HorizontalLayout {
                                     spacing: 10px;
                                     Text { text: root.playback_position_label; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
@@ -2828,9 +2844,9 @@ VerticalLayout {
                                     IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/shuffle.svg"); active: root.queue_shuffle; quiet: true; clicked => { root.toggle_shuffle(); } }
                                     IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/back.svg"); quiet: true; clicked => { root.previous_track(); } }
                                     Rectangle {
-                                        width: 58px; height: 58px; background: @linear-gradient(135deg, root.theme_accent, root.theme_accent_secondary);
+                                        width: 68px; height: 68px; background: @linear-gradient(135deg, root.theme_accent, root.theme_accent_secondary);
                                         border-width: 1px; border-color: #ffffff65; border-radius: 99px;
-                                        Image { source: root.is_playing ? @image-url("icons/pause.svg") : @image-url("icons/play.svg"); width: 22px; height: 22px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
+                                        Image { source: root.is_playing ? @image-url("icons/pause.svg") : @image-url("icons/play.svg"); width: 25px; height: 25px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
                                         TouchArea { width: 100%; height: 100%; clicked => { root.toggle_playback(); } }
                                     }
                                     IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/up.svg"); quiet: true; clicked => { root.next_track(); } }
@@ -2847,12 +2863,18 @@ VerticalLayout {
                                 Slider { horizontal-stretch: 1; minimum: 0; maximum: 100; value: root.volume * 100; changed(value) => { root.volume_changed(value / 100); } }
                             }
                         }
-                        HorizontalLayout {
+                        VerticalLayout {
                             alignment: center; spacing: 8px;
-                            GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Очередь"; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.queue_open = true; } }
-                            full_player_sleep_timer := GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: root.sleep_timer_mode == 0 ? "Таймер" : root.sleep_timer_mode == 1 ? "До конца трека" : root.sleep_timer_mode == 2 ? "15 минут" : root.sleep_timer_mode == 3 ? "30 минут" : "60 минут"; icon_image: @image-url("icons/clock.svg"); quiet: true; clicked => { root.cycle_sleep_timer(); } }
-                            GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: root.playback_speed_label; quiet: true; clicked => { root.cycle_playback_speed(); } }
-                            GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "EQ"; icon_image: @image-url("icons/equalizer.svg"); quiet: true; clicked => { root.eq_open = true; root.full_player_open = false; } }
+                            HorizontalLayout {
+                                alignment: center; spacing: 8px;
+                                GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Очередь"; icon_image: @image-url("icons/playlist.svg"); quiet: true; clicked => { root.queue_open = true; } }
+                                full_player_sleep_timer := GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: root.sleep_timer_mode == 0 ? "Таймер" : root.sleep_timer_mode == 1 ? "До конца трека" : root.sleep_timer_mode == 2 ? "15 минут" : root.sleep_timer_mode == 3 ? "30 минут" : "60 минут"; icon_image: @image-url("icons/clock.svg"); quiet: true; clicked => { root.cycle_sleep_timer(); } }
+                                GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: root.playback_speed_label; quiet: true; clicked => { root.cycle_playback_speed(); } }
+                            }
+                            HorizontalLayout {
+                                alignment: center;
+                                GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "EQ"; icon_image: @image-url("icons/equalizer.svg"); quiet: true; clicked => { root.eq_open = true; root.full_player_open = false; } }
+                            }
                         }
                     }
                 }
