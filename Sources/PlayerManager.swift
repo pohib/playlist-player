@@ -22,7 +22,11 @@ final class PlayerManager: ObservableObject {
     @Published private(set) var queue: [Track] = []
     @Published private(set) var position = 0
     @Published private(set) var currentTrack: Track?
-    @Published private(set) var isPlaying = false
+    @Published private(set) var isPlaying = false {
+        didSet {
+            if oldValue != isPlaying { rescheduleTickTimer() }
+        }
+    }
     @Published private(set) var isLoading = false
     
     @Published private(set) var fxAvailable = true
@@ -101,9 +105,7 @@ final class PlayerManager: ObservableObject {
             backend.onFailed = { [weak self] message in Task { @MainActor in self?.playbackFailed(message) } }
         }
 
-        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tick() }
-        }
+        rescheduleTickTimer()
 
         NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification,
                                                object: nil, queue: .main) { [weak self] note in
@@ -532,6 +534,19 @@ final class PlayerManager: ObservableObject {
             guard seen.insert(key).inserted else { return nil }
             return record.track
         }.prefix(8).map { $0 }
+    }
+
+    /// Keep playback progress responsive while avoiding four main-run-loop wakeups per
+    /// second when paused or idle. The UI seek bar interpolates between clock samples.
+    private func rescheduleTickTimer() {
+        guard timer != nil || !isPlaying else { return }
+        timer?.invalidate()
+        let interval: TimeInterval = isPlaying ? 0.25 : 1.0
+        let nextTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        }
+        nextTimer.tolerance = interval * 0.15
+        timer = nextTimer
     }
 
     private func tick() {
