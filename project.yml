@@ -38,3 +38,28 @@ targets:
         CODE_SIGN_STYLE: Automatic
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  PlaylistPlayerPerformanceTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - Tests/Performance
+    dependencies:
+      - target: PlaylistPlayer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.playlistplayer.performance-tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: PlaylistPlayer
+        SWIFT_VERSION: "5.0"
+
+schemes:
+  PlaylistPlayer:
+    build:
+      targets:
+        PlaylistPlayer: all
+        PlaylistPlayerPerformanceTests: [test]
+    test:
+      targets:
+        - PlaylistPlayerPerformanceTests
+      configuration: Debug
