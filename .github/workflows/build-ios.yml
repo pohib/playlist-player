@@ -50,6 +50,7 @@ jobs:
         run: brew install xcodegen
 
       - name: Generate Xcode project
+        id: generate-xcode-project
         run: xcodegen generate
 
       - name: Boot iPhone 14 Pro Max Simulator
@@ -124,7 +125,7 @@ jobs:
           } > ios-performance-report.md
 
       - name: Build generic iOS Simulator app
-        if: always()
+        if: always() && steps.generate-xcode-project.outcome == 'success'
         run: |
           set -o pipefail
           xcodebuild \
