@@ -388,7 +388,7 @@ struct SpectrumAnalyzerBackground: View {
                 let phase = timeline.date.timeIntervalSinceReferenceDate
                 
                 let spectrum = SpectrumModel.shared
-                let hasRealFrames = !spectrum.history.isEmpty
+                let hasRealFrames = spectrum.hasRealFrames
                 var barsPath = Path()
 
                 for index in 0..<count {
