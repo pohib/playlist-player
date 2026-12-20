@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 private struct FullPlayerSeekBar: View {
     @EnvironmentObject private var player: PlayerManager
     @EnvironmentObject private var clock: PlaybackClock
+    @EnvironmentObject private var thermalPolicy: ThermalPerformancePolicy
     @State private var scrubbing = false
     @State private var scrubValue = 0.0
     @State private var playbackAnchorTime = 0.0
@@ -16,7 +17,7 @@ private struct FullPlayerSeekBar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !player.isPlaying || scrubbing)) { timeline in
+            TimelineView(.animation(minimumInterval: thermalPolicy.seekBarInterval, paused: !player.isPlaying || scrubbing)) { timeline in
                 GeometryReader { geometry in
                     let width = max(geometry.size.width, 1)
                     let duration = max(clock.duration, 1)
