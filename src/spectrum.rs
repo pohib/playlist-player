@@ -54,6 +54,19 @@ impl SampleRing {
     }
     fn copy_latest(&self, target: &mut [f32]) -> bool {
         let end = self.write_index.load(Ordering::Acquire);
+        self.copy_window_at(target, end)
+    }
+
+    fn copy_latest_if_updated(&self, target: &mut [f32], last_end: &mut u64) -> bool {
+        let end = self.write_index.load(Ordering::Acquire);
+        if end == *last_end || !self.copy_window_at(target, end) {
+            return false;
+        }
+        *last_end = end;
+        true
+    }
+
+    fn copy_window_at(&self, target: &mut [f32], end: u64) -> bool {
         if end < target.len() as u64 {
             return false;
         }
@@ -177,6 +190,7 @@ impl SpectrumAnalyzer {
                 let mut pre_im = vec![0.0; resolution];
                 let mut post_re = vec![0.0; resolution];
                 let mut post_im = vec![0.0; resolution];
+                let mut last_processed_end = 0_u64;
                 let mut transient_pre = vec![0.0; TRANSIENT_FFT_SIZE];
                 let mut transient_post = vec![0.0; TRANSIENT_FFT_SIZE];
                 let mut transient_pre_re = vec![0.0; TRANSIENT_FFT_SIZE];
@@ -204,7 +218,11 @@ impl SpectrumAnalyzer {
                         post_peaks.fill(0.0);
                     }
 
-                    if capture.pre_eq.copy_latest(&mut pre_samples)
+                    let pre_end = capture.pre_eq.write_index.load(Ordering::Acquire);
+                    let post_end = capture.post_eq.write_index.load(Ordering::Acquire);
+                    if pre_end == post_end
+                        && pre_end != last_processed_end
+                        && capture.pre_eq.copy_latest_if_updated(&mut pre_samples, &mut last_processed_end)
                         && capture.post_eq.copy_latest(&mut post_samples)
                     {
                         let rate = capture.sample_rate.load(Ordering::Relaxed).max(8_000);
@@ -453,12 +471,15 @@ mod tests {
         use super::{SampleRing, RING_SIZE};
         let ring = SampleRing::default();
         let mut target = [0.0_f32; 4];
+        let mut last_end = 0;
         assert!(!ring.copy_latest(&mut target));
+        assert!(!ring.copy_latest_if_updated(&mut target, &mut last_end));
         for sample in 1..=4 {
             ring.push(sample as f32);
         }
-        assert!(ring.copy_latest(&mut target));
+        assert!(ring.copy_latest_if_updated(&mut target, &mut last_end));
         assert_eq!(target, [1.0, 2.0, 3.0, 4.0]);
+        assert!(!ring.copy_latest_if_updated(&mut target, &mut last_end));
         for sample in 5..=(RING_SIZE + 4) {
             ring.push(sample as f32);
         }
