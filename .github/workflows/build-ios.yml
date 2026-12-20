@@ -57,8 +57,13 @@ jobs:
 
       - name: Boot iOS Simulator
         run: |
-          DEVICE_ID="$(xcrun simctl list devices available | grep -m1 -E 'iPhone' | sed -E 's/.*\(([A-F0-9-]+)\).*/\1/')"
-          test -n "$DEVICE_ID"
+          DEVICE_ID="$(xcrun simctl list devices available | grep -m1 -E 'iPhone 14 Pro Max \\(' | sed -E 's/.*\(([A-F0-9-]+)\).*/\1/')"
+          if [ -z "$DEVICE_ID" ]; then
+            echo "iPhone 14 Pro Max simulator is unavailable on this runner." >&2
+            xcrun simctl list devices available
+            exit 1
+          fi
+          echo "Selected simulator: iPhone 14 Pro Max ($DEVICE_ID)"
           echo "IOS_SIMULATOR_ID=$DEVICE_ID" >> "$GITHUB_ENV"
           xcrun simctl boot "$DEVICE_ID" || true
           xcrun simctl bootstatus "$DEVICE_ID" -b
