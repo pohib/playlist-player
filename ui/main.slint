@@ -1512,9 +1512,9 @@ VerticalLayout {
                 clip: true;
                 animate height { duration: 190ms; easing: ease-out; }
                 animate opacity { duration: 150ms; easing: ease-out; }
-                background: @linear-gradient(125deg, root.theme_accent_soft, root.theme_surface_raised, root.theme_accent_soft);
+                background: root.appearance_choice == 2 ? @linear-gradient(125deg, #f8dfe8e8, #fff4f0e8, #e8def5e8) : @linear-gradient(125deg, #30223ee8, #211a35ed, #382341e8);
                 border-width: 1px;
-                border-color: root.theme_accent;
+                border-color: root.appearance_choice == 2 ? #e58bb4aa : #ffffff30;
                 border-radius: 22px;
                 VerticalLayout {
                 padding-left: 22px; padding-right: 22px; padding-top: 8px; padding-bottom: 7px;
@@ -1553,7 +1553,7 @@ VerticalLayout {
                         IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/up.svg"); quiet: true; clicked => { root.next_track(); } }
                     }
                     Rectangle {
-                        width: 150px; height: 30px;
+                        width: 226px; height: 30px;
                         background: root.theme_surface;
                         border-width: 1px; border-color: root.theme_border; border-radius: 10px;
                         clip: true;
@@ -2151,7 +2151,7 @@ VerticalLayout {
                         settings_done := GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Готово"; quiet: true; clicked => { root.settings_open = false; } }
                     }
                     Rectangle {
-                        height: 444px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;
+                        height: 532px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 16px;
                         VerticalLayout {
                             padding: 14px; spacing: 10px;
                             Text { text: "ОФОРМЛЕНИЕ"; color: root.theme_muted; font-size: 10px; font-weight: 750; }
@@ -2226,10 +2226,10 @@ VerticalLayout {
                                     Text { text: appearance_choice == 0 ? "Мятный" : appearance_choice == 1 ? "Рубин" : "Шафран"; color: root.theme_choice == 4 ? root.theme_text : root.theme_muted; font-size: 9px; horizontal-alignment: center; }
                                 }
                             }
-                            HorizontalLayout { height: 32px; spacing: 8px; Image { source: @image-url("icons/music.svg"); width: 16px; height: 16px; image-fit: contain; opacity: 0.82; } VerticalLayout { spacing: 1px; Text { text: "Анимация обложки"; color: root.theme_text; font-size: 11px; font-weight: 650; } Text { text: "Плавное движение обложки текущего трека"; color: root.theme_muted; font-size: 8px; } } Rectangle { horizontal-stretch: 1; background: transparent; } cover_animation_toggle := ThemeToggle { checked: root.cover_animation; accent: root.theme_accent; changed(value) => { root.cover_animation = value; root.preferences_changed(); } } }
-                            HorizontalLayout { height: 32px; spacing: 8px; Image { source: @image-url("icons/equalizer.svg"); width: 16px; height: 16px; image-fit: contain; opacity: 0.82; } VerticalLayout { spacing: 1px; Text { text: "Спектр в списке треков"; color: root.theme_text; font-size: 11px; font-weight: 650; } Text { text: "Визуализация уровня сигнала рядом с треками"; color: root.theme_muted; font-size: 8px; } } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_list; accent: root.theme_accent; changed(value) => { root.spectrum_list = value; root.preferences_changed(); } } }
-                            HorizontalLayout { height: 32px; spacing: 8px; Image { source: @image-url("icons/equalizer.svg"); width: 16px; height: 16px; image-fit: contain; opacity: 0.82; } VerticalLayout { spacing: 1px; Text { text: "Спектр в мини-плеере"; color: root.theme_text; font-size: 11px; font-weight: 650; } Text { text: "Компактная визуализация в панели воспроизведения"; color: root.theme_muted; font-size: 8px; } } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_mini; accent: root.theme_accent; changed(value) => { root.spectrum_mini = value; root.preferences_changed(); } } }
-                            HorizontalLayout { height: 32px; spacing: 8px; Image { source: @image-url("icons/equalizer.svg"); width: 16px; height: 16px; image-fit: contain; opacity: 0.82; } VerticalLayout { spacing: 1px; Text { text: "Спектр в полном плеере"; color: root.theme_text; font-size: 11px; font-weight: 650; } Text { text: "Расширенная визуализация в окне плеера"; color: root.theme_muted; font-size: 8px; } } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_full; accent: root.theme_accent; changed(value) => { root.spectrum_full = value; root.preferences_changed(); } } }
+                            HorizontalLayout { height: 52px; spacing: 10px; Image { source: @image-url("icons/music.svg"); width: 18px; height: 18px; image-fit: contain; opacity: 0.82; } VerticalLayout { spacing: 1px; Text { text: "Анимация обложки"; color: root.theme_text; font-size: 13px; font-weight: 650; } Text { text: "Плавное движение обложки текущего трека"; color: root.theme_muted; font-size: 10px; } } Rectangle { horizontal-stretch: 1; background: transparent; } cover_animation_toggle := ThemeToggle { checked: root.cover_animation; accent: root.theme_accent; changed(value) => { root.cover_animation = value; root.preferences_changed(); } } }
+                            HorizontalLayout { height: 52px; spacing: 10px; Image { source: @image-url("icons/equalizer.svg"); width: 18px; height: 18px; image-fit: contain; opacity: 0.82; } VerticalLayout { spacing: 1px; Text { text: "Спектр в списке треков"; color: root.theme_text; font-size: 13px; font-weight: 650; } Text { text: "Визуализация уровня сигнала рядом с треками"; color: root.theme_muted; font-size: 10px; } } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_list; accent: root.theme_accent; changed(value) => { root.spectrum_list = value; root.preferences_changed(); } } }
+                            HorizontalLayout { height: 52px; spacing: 10px; Image { source: @image-url("icons/equalizer.svg"); width: 18px; height: 18px; image-fit: contain; opacity: 0.82; } VerticalLayout { spacing: 1px; Text { text: "Спектр в мини-плеере"; color: root.theme_text; font-size: 13px; font-weight: 650; } Text { text: "Компактная визуализация в панели воспроизведения"; color: root.theme_muted; font-size: 10px; } } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_mini; accent: root.theme_accent; changed(value) => { root.spectrum_mini = value; root.preferences_changed(); } } }
+                            HorizontalLayout { height: 52px; spacing: 10px; Image { source: @image-url("icons/equalizer.svg"); width: 18px; height: 18px; image-fit: contain; opacity: 0.82; } VerticalLayout { spacing: 1px; Text { text: "Спектр в полном плеере"; color: root.theme_text; font-size: 13px; font-weight: 650; } Text { text: "Расширенная визуализация в окне плеера"; color: root.theme_muted; font-size: 10px; } } Rectangle { horizontal-stretch: 1; background: transparent; } ThemeToggle { checked: root.spectrum_full; accent: root.theme_accent; changed(value) => { root.spectrum_full = value; root.preferences_changed(); } } }
                         }
                     }
                     Rectangle {
@@ -2584,7 +2584,7 @@ VerticalLayout {
                 VerticalLayout {
                     padding: 20px; spacing: 12px;
                     HorizontalLayout {
-                        alignment: center; spacing: 8px;
+                        spacing: 8px;
                         queue_clear_button := GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Очистить"; quiet: true; clicked => { root.queue_clear(); } }
                         Rectangle { horizontal-stretch: 1; background: transparent; }
                         Text { text: "Очередь"; color: root.theme_text; font-size: 19px; font-weight: 800; vertical-alignment: center; }
@@ -2597,29 +2597,27 @@ VerticalLayout {
                         VerticalLayout {
                             spacing: 5px;
                             for item[i] in queue_items : Rectangle {
-                                height: 48px;
-                                background: item.is_current ? root.theme_accent_soft : root.theme_surface_raised;
-                                border-width: 1px; border-color: item.is_current ? root.theme_accent : root.theme_border; border-radius: 13px;
+                                height: 60px;
+                                background: item.is_current ? (root.appearance_choice == 2 ? #f4cbd7d9 : root.theme_accent_soft) : (root.appearance_choice == 2 ? #fff8f4cc : root.theme_surface_raised);
+                                border-width: 1px; border-color: item.is_current ? root.theme_accent : root.theme_border; border-radius: 14px;
                                 HorizontalLayout {
-                                    padding: 6px; spacing: 7px;
+                                    padding-left: 12px; padding-right: 12px; padding-top: 8px; padding-bottom: 8px;
+                                    spacing: 12px;
                                     Text { text: "⠿"; width: 13px; color: root.theme_muted; font-size: 15px; horizontal-alignment: center; vertical-alignment: center; }
                                     Rectangle {
-                                        width: 30px; height: 30px; border-radius: 8px;
+                                        width: 42px; height: 42px; border-radius: 10px;
                                         background: item.is_current ? root.theme_accent : root.theme_accent_soft;
                                         border-width: 1px; border-color: root.theme_border;
                                         Image { source: @image-url("icons/music.svg"); width: 17px; height: 17px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; opacity: 0.9; }
                                     }
                                     VerticalLayout {
-                                        alignment: center; spacing: 2px;
-                                        Text { text: item.title; color: root.theme_text; font-size: 11px; font-weight: 700; overflow: elide; }
-                                        Text { text: item.artist; color: root.theme_muted; font-size: 9px; overflow: elide; }
+                                        alignment: center; spacing: 3px;
+                                        Text { text: item.title; color: root.theme_text; font-size: 14px; font-weight: 700; overflow: elide; }
+                                        Text { text: item.artist; color: root.theme_muted; font-size: 12px; overflow: elide; }
                                     }
                                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                                    Text { text: item.duration; width: 38px; color: root.theme_muted; font-size: 10px; horizontal-alignment: right; vertical-alignment: center; }
-                                    if !item.is_current : IconButton { width: 24px; height: 24px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/play.svg"); quiet: true; clicked => { root.queue_select(i); } }
-                                    IconButton { width: 24px; height: 24px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/up.svg"); quiet: true; clicked => { root.queue_move(i, -1); } }
-                                    IconButton { width: 24px; height: 24px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/down.svg"); quiet: true; clicked => { root.queue_move(i, 1); } }
-                                    if !item.is_current : IconButton { width: 24px; height: 24px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/trash.svg"); quiet: true; clicked => { root.queue_remove(i); } }
+                                    Text { text: item.duration; width: 42px; color: root.theme_muted; font-size: 12px; horizontal-alignment: right; vertical-alignment: center; }
+                                    IconButton { width: 28px; height: 28px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/trash.svg"); quiet: true; clicked => { root.queue_remove(i); } }
                                 }
                             }
                         }
