@@ -51,6 +51,25 @@ checks["capture refuses mismatched viewport dimensions"] = (
     "Native capture size" in CAPTURE and "got.resize(ref.size" not in CAPTURE
 )
 checks["visual baselines are present"] = BASELINE.is_dir() and any(BASELINE.glob("*.png"))
+
+checks["light appearance keeps the Electron accent identity"] = (
+    "out property <color> accent_pink: appearance_choice == 1 ? #66D9E8 : #ff3d8c;" in SLINT
+    and "out property <color> accent_mint: appearance_choice == 1 ? #F07878 : #33d1a8;" in SLINT
+    and "#397F78" not in SLINT
+    and "#A47A2A" not in SLINT
+)
+checks["selection toolbar uses bounded icon actions instead of clipped text buttons"] = (
+    'label: root.selected_track_count == root.tracks.length ? "Снять всё" : "Выбрать всё";' in SLINT
+    and 'glyph: "▢";' in SLINT and 'glyph: "↑";' in SLINT
+    and 'glyph: "⌫";' in SLINT and 'glyph: "✓";' in SLINT
+    and 'label: "Перенос"; quiet: true; clicked => { root.open_track_transfer(true); }' not in SLINT
+)
+checks["offline download card retains a translucent appearance-aware glass surface"] = (
+    "background: @linear-gradient(125deg, root.theme_surface, root.theme_accent_soft, root.theme_surface_raised);" in SLINT
+    and "text: root.offline_downloaded_count + \" из \" + root.offline_total_count;" in SLINT
+    and "root.download_playlist();" in SLINT
+    and "root.remove_playlist_downloads(root.selected_playlist_id);" in SLINT
+)
 checks["equalizer response and draggable band nodes share the zero-dB baseline"] = (
     "y: parent.height * 0.5;" in SLINT
     and "0.53 - root.eq_band_gains" not in SLINT
