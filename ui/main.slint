@@ -368,17 +368,17 @@ export component AppWindow inherits Window {
     out property <color> theme_bg: appearance_choice == 0 ? #0a0a17 : appearance_choice == 1 ? (theme_choice == 0 ? #211B17 : theme_choice == 1 ? #17212A : theme_choice == 2 ? #21182D : theme_choice == 3 ? #202519 : #2A191D) : (theme_choice == 0 ? #F8EEF4 : theme_choice == 1 ? #EAF3EF : theme_choice == 2 ? #F1EDF8 : theme_choice == 3 ? #F8EDF1 : #F6F1E3);
     out property <color> theme_bg_bottom: appearance_choice == 0 ? #21123d : appearance_choice == 1 ? (theme_choice == 0 ? #35261E : theme_choice == 1 ? #1D3045 : theme_choice == 2 ? #30203F : theme_choice == 3 ? #313B21 : #3D222B) : (theme_choice == 0 ? #F0DDD3 : theme_choice == 1 ? #DCEBE5 : theme_choice == 2 ? #E4DDF1 : theme_choice == 3 ? #EEDCE4 : #EAE0C8);
     // Each appearance exposes its own five accent swatches. Classic keeps the legacy colors.
-        out property <color> accent_default: appearance_choice == 2 ? #D94B96 : #ff4d8f;
-    out property <color> accent_pink: appearance_choice == 0 ? #ff3d8c : appearance_choice == 1 ? #66D9E8 : #397F78;
-    out property <color> accent_violet: appearance_choice == 0 ? #9e5cff : appearance_choice == 1 ? #C69BFF : #7661B5;
-    out property <color> accent_blue: appearance_choice == 0 ? #3894ff : appearance_choice == 1 ? #D1E66B : #A84770;
-    out property <color> accent_mint: appearance_choice == 0 ? #33d1a8 : appearance_choice == 1 ? #F07878 : #A47A2A;
+        out property <color> accent_default: #ff4d8f;
+    out property <color> accent_pink: appearance_choice == 1 ? #66D9E8 : #ff3d8c;
+    out property <color> accent_violet: appearance_choice == 1 ? #C69BFF : #9e5cff;
+    out property <color> accent_blue: appearance_choice == 1 ? #D1E66B : #3894ff;
+    out property <color> accent_mint: appearance_choice == 1 ? #F07878 : #33d1a8;
     out property <color> theme_accent: theme_choice == 0 ? accent_default : theme_choice == 1 ? accent_pink : theme_choice == 2 ? accent_violet : theme_choice == 3 ? accent_blue : accent_mint;
-        out property <color> accent_default_secondary: appearance_choice == 2 ? #8055D9 : #7861ff;
-    out property <color> accent_pink_secondary: appearance_choice == 0 ? #c240db : appearance_choice == 1 ? #3D78C5 : #82B8A7;
-    out property <color> accent_violet_secondary: appearance_choice == 0 ? #594feb : appearance_choice == 1 ? #7548C8 : #B5A6D8;
-    out property <color> accent_blue_secondary: appearance_choice == 0 ? #38d1eb : appearance_choice == 1 ? #7FA43C : #D88CA8;
-    out property <color> accent_mint_secondary: appearance_choice == 0 ? #3da8f0 : appearance_choice == 1 ? #B52F55 : #D7B85D;
+        out property <color> accent_default_secondary: #7861ff;
+    out property <color> accent_pink_secondary: appearance_choice == 1 ? #3D78C5 : #c240db;
+    out property <color> accent_violet_secondary: appearance_choice == 1 ? #7548C8 : #594feb;
+    out property <color> accent_blue_secondary: appearance_choice == 1 ? #7FA43C : #38d1eb;
+    out property <color> accent_mint_secondary: appearance_choice == 1 ? #B52F55 : #3da8f0;
     out property <color> theme_accent_secondary: theme_choice == 0 ? accent_default_secondary : theme_choice == 1 ? accent_pink_secondary : theme_choice == 2 ? accent_violet_secondary : theme_choice == 3 ? accent_blue_secondary : accent_mint_secondary;
     out property <color> theme_accent_soft: appearance_choice == 0 ? (theme_choice == 0 ? #52243d : theme_choice == 1 ? #51243c : theme_choice == 2 ? #33224f : theme_choice == 3 ? #1d3550 : #1b4039) : appearance_choice == 1 ? (theme_choice == 0 ? #5C3828 : theme_choice == 1 ? #263F59 : theme_choice == 2 ? #3E2D5A : theme_choice == 3 ? #3E4927 : #54262F) : (theme_choice == 0 ? #F6DCEB : theme_choice == 1 ? #D7E9E3 : theme_choice == 2 ? #E4DEF1 : theme_choice == 3 ? #F0D9E2 : #EEE2BF);
     out property <color> theme_surface: appearance_choice == 2 ? (theme_choice == 0 ? #fffaf5e8 : theme_choice == 1 ? #f5fbf7e8 : theme_choice == 2 ? #faf7fde8 : theme_choice == 3 ? #fff6f8e8 : #fbf8eee8) : appearance_choice == 1 ? (theme_choice == 0 ? #2a2523e8 : theme_choice == 1 ? #242d33e8 : theme_choice == 2 ? #2b2634e8 : theme_choice == 3 ? #2b2e23e8 : #30262ae8) : #21182ddc;
@@ -1214,7 +1214,7 @@ export component AppWindow inherits Window {
                         if root.offline_total_count > 0 : Rectangle {
                             width: 100%;
                             height: 177px + (root.failed_downloads.length > 0 ? 76px : 0px);
-                            background: @linear-gradient(125deg, root.theme_accent_soft, root.theme_surface, root.theme_accent_secondary);
+                            background: @linear-gradient(125deg, root.theme_surface, root.theme_accent_soft, root.theme_surface_raised);
                             border-width: 1px;
                             border-color: root.theme_accent;
                             border-radius: 20px;
@@ -1274,7 +1274,7 @@ export component AppWindow inherits Window {
                                     height: 48px; spacing: 9px;
                                     Rectangle {
                                         horizontal-stretch: 1; height: 40px;
-                                        background: @linear-gradient(105deg, root.theme_accent_soft, root.theme_accent_soft, root.theme_surface_raised);
+                                        background: root.theme_surface_raised;
                                         border-width: 1px; border-color: root.theme_accent;
                                         border-radius: 12px;
                                         Text {
