@@ -15,6 +15,15 @@ class IOSPerformanceContractTests(unittest.TestCase):
         cls.equalizer = (SOURCES / "Equalizer.swift").read_text(encoding="utf-8")
         cls.theme = (SOURCES / "Theme.swift").read_text(encoding="utf-8")
         cls.thermal = (SOURCES / "ThermalPerformance.swift").read_text(encoding="utf-8")
+        cls.workflow = (ROOT / ".github/workflows/build-ios.yml").read_text(encoding="utf-8")
+
+
+    def test_ci_creates_and_runs_the_exact_iphone_14_pro_max_simulator(self):
+        self.assertIn('select(.name == "iPhone 14 Pro Max")', self.workflow)
+        self.assertIn('xcrun simctl create "iPhone 14 Pro Max CI"', self.workflow)
+        self.assertIn('platform=iOS Simulator,id=$IOS_SIMULATOR_ID', self.workflow)
+        self.assertNotIn("grep -F -m1 'iPhone 14 Pro Max ('", self.workflow)
+        self.assertEqual(self.workflow.count("run: brew install xcodegen"), 1)
 
     def test_local_audio_spectrum_tap_only_runs_during_playback(self):
         engine = self.playback.split("final class EngineBackend", 1)[1].split(
