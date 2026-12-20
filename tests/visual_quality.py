@@ -97,10 +97,17 @@ checks["equalizer close action does not overlap the heading"] = (
     and 'Text { text: "Готово"; color: root.theme_accent;' not in SLINT
     and 'TouchArea { width: 100%; height: 100%; clicked => { root.eq_open = false; } }' not in SLINT
 )
+eq_utility_row = re.search(
+    r'HorizontalLayout\s*\{\s*padding: 8px; spacing: 8px;(?P<row>.*?)\n\s*\}\n\s*\}',
+    SLINT,
+    re.S,
+)
+eq_utility_controls = eq_utility_row.group("row") if eq_utility_row else ""
 checks["equalizer utilities share a single horizontal action row"] = (
-    'label: "Сбросить EQ"' in SLINT
-    and 'label: "Импорт JSON"' in SLINT
-    and 'label: "Экспорт JSON"' in SLINT
+    bool(eq_utility_row)
+    and 'label: "Сбросить настройки"' in eq_utility_controls
+    and 'label: "Импорт JSON"' in eq_utility_controls
+    and 'label: "Экспорт JSON"' in eq_utility_controls
 )
 report = {"status": "passed" if all(checks.values()) else "failed",
           "checks": checks, "asset_count": len(assets), "svg_count": len(svg_assets),
