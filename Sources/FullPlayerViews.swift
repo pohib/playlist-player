@@ -16,7 +16,7 @@ private struct FullPlayerSeekBar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !player.isPlaying || scrubbing)) { timeline in
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !player.isPlaying || scrubbing)) { timeline in
                 GeometryReader { geometry in
                     let width = max(geometry.size.width, 1)
                     let duration = max(clock.duration, 1)
