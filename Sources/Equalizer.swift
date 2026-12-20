@@ -247,6 +247,11 @@ final class SpectrumAnalyzer {
     private var dbs: [Float]
     private var ref: Float = 40
     private var analyzedSampleRate: Double = 0
+    // Spectrum is a visual signal, not part of the audio output path. 30 Hz
+    // keeps the display fluid while avoiding a full FFT on every 2048-frame
+    // audio callback (typically 43-47 callbacks/second at common sample rates).
+    private var lastAnalysisTime: TimeInterval = 0
+    private let minimumAnalysisInterval: TimeInterval = 1.0 / 30.0
     private var frequencyBands: [(lower: Int, upper: Int, correction: Float)] = []
     private let bars: Int
 
@@ -262,10 +267,13 @@ final class SpectrumAnalyzer {
     deinit { vDSP_destroy_fftsetup(setup) }
 
     func analyze(_ buffer: AVAudioPCMBuffer) -> [Float]? {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastAnalysisTime >= minimumAnalysisInterval else { return nil }
         guard let data = buffer.floatChannelData?[0] else { return nil }
         let n = Self.n
         let count = min(Int(buffer.frameLength), n)
         guard count >= 256 else { return nil }
+        lastAnalysisTime = now
 
         vDSP_vclr(&windowed, 1, vDSP_Length(n))
         vDSP_vmul(data, 1, window, 1, &windowed, 1, vDSP_Length(count))
