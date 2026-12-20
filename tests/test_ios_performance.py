@@ -17,6 +17,30 @@ class IOSPerformanceContractTests(unittest.TestCase):
         cls.thermal = (SOURCES / "ThermalPerformance.swift").read_text(encoding="utf-8")
         cls.workflow = (ROOT / ".github/workflows/build-ios.yml").read_text(encoding="utf-8")
 
+
+    def test_equalizer_slider_updates_coalesce_persistence_without_delaying_audio(self):
+        model = self.equalizer.split("final class EqualizerModel", 1)[1].split(
+            "final class SpectrumModel", 1
+        )[0]
+        self.assertIn("didSet { apply(); scheduleSave() }", model)
+        self.assertIn("DispatchQueue.main.asyncAfter(deadline: .now() + 0.2", model)
+        self.assertIn("pendingSave?.cancel()", model)
+        self.assertIn("self?.flushPendingSave()", model)
+        self.assertIn("UIApplication.willResignActiveNotification", model)
+        # DSP parameter application remains immediate while disk-backed preferences are coalesced.
+        self.assertIn("unit.bands[i].gain = gains[i]", model)
+        self.assertNotIn("didSet { apply(); save() }", model)
+
+    def test_spectrum_fft_is_rate_limited_before_expensive_transform(self):
+        analyzer = self.equalizer.split("final class SpectrumAnalyzer", 1)[1].split(
+            "struct EqualizerView", 1
+        )[0]
+        self.assertIn("minimumAnalysisInterval: TimeInterval = 1.0 / 30.0", analyzer)
+        self.assertLess(
+            analyzer.index("guard now - lastAnalysisTime >= minimumAnalysisInterval else { return nil }"),
+            analyzer.index("vDSP_fft_zrip")
+        )
+
     def test_ci_creates_and_runs_the_exact_iphone_14_pro_max_simulator(self):
         self.assertIn('select(.name == "iPhone 14 Pro Max")', self.workflow)
         self.assertIn('xcrun simctl create "iPhone 14 Pro Max CI"', self.workflow)
