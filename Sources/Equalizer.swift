@@ -191,8 +191,7 @@ final class SpectrumModel: ObservableObject {
 
     @Published var bars: [Float] = Array(repeating: 0, count: SpectrumModel.barCount)
     @Published var peaks: [Float] = Array(repeating: 0, count: SpectrumModel.barCount)
-    @Published var history: [[Float]] = []
-    private let historyLimit = 72
+    private(set) var hasRealFrames = false
     private var previousBars = Array(repeating: Float.zero, count: SpectrumModel.barCount)
     private var lastUpdateTime = Date.timeIntervalSinceReferenceDate
     private var transitionDuration: TimeInterval = 1.0 / 60.0
@@ -207,10 +206,7 @@ final class SpectrumModel: ObservableObject {
         for i in 0..<new.count {
             peaks[i] = max(new[i], peaks[i] - 0.012)
         }
-        history.append(new)
-        if history.count > historyLimit {
-            history.removeFirst(history.count - historyLimit)
-        }
+        hasRealFrames = true
     }
 
     func interpolatedBar(at time: TimeInterval, index: Int) -> Float {
@@ -225,7 +221,7 @@ final class SpectrumModel: ObservableObject {
         bars = Array(repeating: 0, count: Self.barCount)
         previousBars = bars
         peaks = Array(repeating: 0, count: Self.barCount)
-        history.removeAll(keepingCapacity: true)
+        hasRealFrames = false
         lastUpdateTime = Date.timeIntervalSinceReferenceDate
         transitionDuration = 1.0 / 60.0
     }
