@@ -39,7 +39,7 @@ final class PlayerManager: ObservableObject {
         didSet {
             let normalized = min(1, max(0, volume))
             if normalized != volume { volume = normalized }
-            UserDefaults.standard.set(normalized, forKey: "player.volume")
+            scheduleVolumeSave()
             if !isAppleMusicActive { active.volume = Float(normalized) }
         }
     }
@@ -89,6 +89,8 @@ final class PlayerManager: ObservableObject {
     private var lastHistoryTick = Date()
     private var lastHistorySave = Date.distantPast
     private let listeningHistoryKey = "player.listeningHistory.v1"
+    private var pendingVolumeSave: DispatchWorkItem?
+    private var volumeSaveObserver: NSObjectProtocol?
 
     init() {
         let engine = EngineBackend(eq: EqualizerModel.shared, spectrum: SpectrumModel.shared)
@@ -121,8 +123,42 @@ final class PlayerManager: ObservableObject {
                   AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
             Task { @MainActor in self?.pauseNow() }
         }
+        volumeSaveObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.willResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.flushPendingVolumeSave()
+        }
         loadListeningHistory()
         setupRemoteCommands()
+    }
+
+    deinit {
+        pendingVolumeSave?.cancel()
+        if let volumeSaveObserver {
+            NotificationCenter.default.removeObserver(volumeSaveObserver)
+        }
+    }
+
+    /// Keep the audio mixer responsive during slider drags while coalescing
+    /// synchronous preference writes until the user settles on a volume.
+    private func scheduleVolumeSave() {
+        pendingVolumeSave?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.pendingVolumeSave = nil
+            UserDefaults.standard.set(self.volume, forKey: "player.volume")
+        }
+        pendingVolumeSave = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
+    }
+
+    private func flushPendingVolumeSave() {
+        guard pendingVolumeSave != nil else { return }
+        pendingVolumeSave?.cancel()
+        pendingVolumeSave = nil
+        UserDefaults.standard.set(volume, forKey: "player.volume")
     }
 
     
