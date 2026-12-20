@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / "ui"
 SLINT = (UI / "main.slint").read_text(encoding="utf-8")
 CAPTURE = (ROOT / "tests" / "capture_visuals.py").read_text(encoding="utf-8")
+MAIN_RS = (ROOT / "src" / "main.rs").read_text(encoding="utf-8")
 BASELINE = ROOT / "tests" / "visual-baseline"
 
 checks: dict[str, bool] = {}
@@ -46,6 +47,14 @@ checks["visual capture is manifest-driven"] = (
     and 'screenshot_manifest.get("appearanceStates"' in CAPTURE
     and '"missing_states"' in CAPTURE
     and '"missing_electron_files"' in CAPTURE
+)
+checks["playlist artwork fixture uses detail cover without hover controls"] = (
+    '"02-playlist-default.png"' in CAPTURE and "cover_box = (38, 109, 310, 381)" in CAPTURE
+)
+checks["playlist hero exposes track count, duration, and source metadata"] = (
+    "selected_playlist_metadata" in SLINT
+    and "window.set_selected_playlist_metadata(metadata.into())" in MAIN_RS
+    and '"sourceURL": "https://vk.com/music/playlist/visual"' in MAIN_RS
 )
 checks["capture refuses mismatched viewport dimensions"] = (
     "Native capture size" in CAPTURE and "got.resize(ref.size" not in CAPTURE
