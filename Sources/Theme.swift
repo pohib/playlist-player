@@ -210,6 +210,7 @@ enum AppPreferences {
 }
 
 struct AppBackground: View {
+    @EnvironmentObject private var thermalPolicy: ThermalPerformancePolicy
     // Observe the persisted theme directly so the background redraws when
     // the palette changes, including when this view is used as a background.
     @AppStorage("app.accentTheme") private var accentTheme = AccentTheme.systemDefault.rawValue
@@ -232,8 +233,15 @@ struct AppBackground: View {
         }
         .ignoresSafeArea()
         .onAppear {
-            guard !reduceMotion else { return }
+            guard !reduceMotion, !thermalPolicy.isConstrained else { return }
             withAnimation(.easeInOut(duration: 19).repeatForever(autoreverses: true)) { glowPhase = true }
+        }
+        .onChange(of: thermalPolicy.isConstrained) { _, constrained in
+            if constrained || reduceMotion {
+                glowPhase = false
+            } else {
+                withAnimation(.easeInOut(duration: 19).repeatForever(autoreverses: true)) { glowPhase = true }
+            }
         }
         .animation(.easeInOut(duration: 0.42), value: appearanceTheme)
     }
