@@ -51,6 +51,11 @@ checks["capture refuses mismatched viewport dimensions"] = (
     "Native capture size" in CAPTURE and "got.resize(ref.size" not in CAPTURE
 )
 checks["visual baselines are present"] = BASELINE.is_dir() and any(BASELINE.glob("*.png"))
+checks["equalizer response and draggable band nodes share the zero-dB baseline"] = (
+    "y: parent.height * 0.5;" in SLINT
+    and "0.53 - root.eq_band_gains" not in SLINT
+    and ' + " dB";' in SLINT
+)
 # The equalizer header must not use a full-width invisible hit target over
 # its title; all utility actions must remain in one aligned control row.
 checks["equalizer close action does not overlap the heading"] = (
