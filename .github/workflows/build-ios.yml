@@ -49,21 +49,47 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Boot iOS Simulator
+      - name: Boot iPhone 14 Pro Max Simulator
         run: |
-          DEVICE_ID="$(xcrun simctl list devices available | grep -F -m1 'iPhone 14 Pro Max (' | sed -E 's/.*\(([A-F0-9-]+)\).*/\1/')"
-          if [ -z "$DEVICE_ID" ]; then
-            echo "iPhone 14 Pro Max simulator is unavailable on this runner." >&2
-            xcrun simctl list devices available
+          set -euo pipefail
+
+          DEVICE_TYPE_ID="$(xcrun simctl list -j devicetypes | jq -r '
+            .devicetypes[]
+            | select(.name == "iPhone 14 Pro Max")
+            | .identifier
+            | select(. != null)
+          ' | head -n 1)"
+          if [ -z "$DEVICE_TYPE_ID" ]; then
+            echo "The iPhone 14 Pro Max simulator device type is not installed on this runner." >&2
+            xcrun simctl list devicetypes
             exit 1
           fi
-          echo "Selected simulator: iPhone 14 Pro Max ($DEVICE_ID)"
+
+          RUNTIME_ID="$(xcrun simctl list -j runtimes | jq -r '
+            [.runtimes[] | select(.isAvailable and (.name | startswith("iOS")))]
+            | sort_by(.version)
+            | last
+            | .identifier // empty
+          ')"
+          if [ -z "$RUNTIME_ID" ]; then
+            echo "No available iOS Simulator runtime was found." >&2
+            xcrun simctl list runtimes
+            exit 1
+          fi
+
+          DEVICE_ID="$(xcrun simctl list -j devices available | jq -r --arg type "$DEVICE_TYPE_ID" '
+            [.devices[][] | select(.deviceTypeIdentifier == $type)]
+            | first
+            | .udid // empty
+          ')"
+          if [ -z "$DEVICE_ID" ]; then
+            DEVICE_ID="$(xcrun simctl create "iPhone 14 Pro Max CI" "$DEVICE_TYPE_ID" "$RUNTIME_ID")"
+          fi
+
+          echo "Selected simulator: iPhone 14 Pro Max ($DEVICE_ID), runtime $RUNTIME_ID"
           echo "IOS_SIMULATOR_ID=$DEVICE_ID" >> "$GITHUB_ENV"
           xcrun simctl boot "$DEVICE_ID" || true
           xcrun simctl bootstatus "$DEVICE_ID" -b
