@@ -735,10 +735,10 @@ export component AppWindow inherits Window {
                     if root.selected_playlist_id == "" : Text { text: "Музыка"; color: root.theme_text; font-size: 22px; font-weight: 800; vertical-alignment: center; width: 110px; }
                     if root.selected_playlist_id != "" : HorizontalLayout {
                         spacing: 10px;
-                        IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_soft: root.theme_accent_soft; icon_image: @image-url("icons/back.svg"); quiet: true; clicked => { root.playlist_details_editing = false; root.back_to_library(); } }
+                        IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_soft: root.theme_accent_soft; glyph: "←"; quiet: true; clicked => { root.playlist_details_editing = false; root.back_to_library(); } }
                         Text { text: root.selected_playlist_title; width: 210px; color: root.theme_text; font-size: 18px; font-weight: 800; vertical-alignment: center; overflow: elide; }
                     }
-                    Rectangle { width: root.selected_playlist_id == "" ? 245px : 105px; background: transparent; }
+                    Rectangle { width: root.selected_playlist_id == "" ? 245px : 87px; background: transparent; }
                     Rectangle {
                         width: 440px; height: 40px;
                         background: @linear-gradient(135deg, #ffffff18, #ffffff09);
@@ -1794,24 +1794,16 @@ VerticalLayout {
                     GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Готово"; quiet: true; clicked => { root.eq_open = false; } }
                 }
                 Rectangle {
-                    height: 104px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px;
-                    VerticalLayout {
-                        padding: 8px; spacing: 6px;
-                        HorizontalLayout {
-                            Text { text: "Эквалайзер"; color: root.theme_text; font-size: 12px; font-weight: 650; vertical-alignment: center; }
-                            Rectangle { horizontal-stretch: 1; background: transparent; }
-                            Text { text: root.eq_enabled ? "Включён" : "Выключен"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
-                            ThemeToggle { checked: root.eq_enabled; accent: root.theme_accent; changed(value) => { root.eq_enabled = value; root.preferences_changed(); } }
-
-                        }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            Text { text: "16 независимых полос · realtime DSP"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
-                            Rectangle { horizontal-stretch: 1; background: transparent; }
-                            GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Сбросить EQ"; icon_image: @image-url("icons/repeat.svg"); danger: true; clicked => { root.eq_reset(); } }
-                            GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Импорт JSON"; quiet: true; clicked => { root.eq_import_json(); } }
-                            GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Экспорт JSON"; quiet: true; clicked => { root.eq_export_json(); } }
-                        }
+                    height: 62px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px;
+                    HorizontalLayout {
+                        padding: 8px; spacing: 8px;
+                        Image { source: @image-url("icons/equalizer.svg"); width: 18px; height: 18px; image-fit: contain; }
+                        Text { text: "Эквалайзер включён"; color: root.theme_text; font-size: 12px; font-weight: 650; vertical-alignment: center; }
+                        ThemeToggle { checked: root.eq_enabled; accent: root.theme_accent; changed(value) => { root.eq_enabled = value; root.preferences_changed(); } }
+                        Rectangle { horizontal-stretch: 1; background: transparent; }
+                                GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Сбросить настройки"; danger: true; clicked => { root.eq_reset(); } }
+                        GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Импорт JSON"; quiet: true; clicked => { root.eq_import_json(); } }
+                        GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Экспорт JSON"; quiet: true; clicked => { root.eq_export_json(); } }
                     }
                 }
 
