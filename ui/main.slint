@@ -1604,19 +1604,45 @@ VerticalLayout {
                 clip: true;
                 animate height { duration: 170ms; easing: ease-out; }
                 animate opacity { duration: 140ms; easing: ease-out; }
-                background: @linear-gradient(115deg, root.theme_surface_raised, root.theme_accent_soft, root.theme_surface_raised);
+                background: @linear-gradient(135deg, root.theme_surface_raised, root.theme_surface, root.theme_accent_soft);
                 border-width: 1px;
-                border-color: root.theme_accent;
-                border-radius: 20px;
+                border-color: root.theme_border;
+                border-radius: 18px;
                 HorizontalLayout {
-                    padding-left: 9px; padding-right: 9px; spacing: 4px;
-                    Text { text: root.selected_track_count + " выбрано"; color: root.theme_text; font-size: 10px; font-weight: 750; vertical-alignment: center; }
+                    padding-left: 10px; padding-right: 10px; spacing: 7px;
+                    GlassButton {
+                        compact: true; width: 108px;
+                        appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent;
+                        label: root.selected_track_count == root.tracks.length ? "Снять всё" : "Выбрать всё";
+                        quiet: true;
+                        clicked => { root.select_all_tracks(); }
+                    }
+                    VerticalLayout {
+                        alignment: center; spacing: 1px;
+                        Text { text: root.selected_track_count; color: root.theme_text; font-size: 13px; font-weight: 800; vertical-alignment: center; }
+                        Text { text: "выбрано"; color: root.theme_muted; font-size: 8px; vertical-alignment: center; }
+                    }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                    GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: root.selected_track_count == root.tracks.length ? "Снять" : "Все"; quiet: true; clicked => { root.select_all_tracks(); } }
-                    if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Копия"; quiet: true; clicked => { root.open_track_transfer(false); } }
-                    if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Перенос"; quiet: true; clicked => { root.open_track_transfer(true); } }
-                    if root.selected_track_count > 0 : GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Удалить"; danger: true; quiet: true; clicked => { root.delete_selected_tracks(); } }
-                    GlassButton { compact: true; appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Готово"; clicked => { root.track_selection_mode = false; root.selected_track_count = 0; root.toggle_track_selection("__clear__"); } }
+                    if root.selected_track_count > 0 : IconButton {
+                        width: 34px; height: 34px; glyph: "▢";
+                        appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; quiet: true;
+                        clicked => { root.open_track_transfer(false); }
+                    }
+                    if root.selected_track_count > 0 : IconButton {
+                        width: 34px; height: 34px; glyph: "↑";
+                        appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; quiet: true;
+                        clicked => { root.open_track_transfer(true); }
+                    }
+                    if root.selected_track_count > 0 : IconButton {
+                        width: 34px; height: 34px; glyph: "⌫";
+                        appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; quiet: true;
+                        clicked => { root.delete_selected_tracks(); }
+                    }
+                    IconButton {
+                        width: 34px; height: 34px; glyph: "✓"; active: true;
+                        appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; quiet: true;
+                        clicked => { root.track_selection_mode = false; root.selected_track_count = 0; root.toggle_track_selection("__clear__"); }
+                    }
                 }
             }
 
