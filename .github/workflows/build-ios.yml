@@ -28,6 +28,50 @@ permissions:
   contents: write
 
 jobs:
+  ios-performance:
+    name: iOS performance and simulator build
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Run iOS performance regression contracts
+        run: |
+          python3 -m unittest tests.test_ios_performance
+          python3 -m unittest tests.test_release
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build iOS Simulator app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project PlaylistPlayer.xcodeproj \
+            -scheme PlaylistPlayer \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build-simulator \
+            CODE_SIGNING_ALLOWED=NO \
+            build | tee ios-performance-build.log
+
+      - name: Upload simulator build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-performance-build-log
+          path: ios-performance-build.log
+          if-no-files-found: ignore
+
   release:
     if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip release]')
     runs-on: macos-26
