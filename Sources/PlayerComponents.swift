@@ -202,11 +202,12 @@ struct DownloadPanel: View {
 }
 
 private struct AnimatedTrackGradientText: View {
+    @EnvironmentObject private var thermalPolicy: ThermalPerformancePolicy
     let value: String
     let font: Font
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 12.0)) { timeline in
+        TimelineView(.animation(minimumInterval: thermalPolicy.titleInterval)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
             let shift = (sin(time * 0.9) + 1) / 2
             Text(value)
