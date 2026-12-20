@@ -64,6 +64,12 @@ checks["selection toolbar uses bounded icon actions instead of clipped text butt
     and 'glyph: "⌫";' in SLINT and 'glyph: "✓";' in SLINT
     and 'label: "Перенос"; quiet: true; clicked => { root.open_track_transfer(true); }' not in SLINT
 )
+checks["track context menu remains compact and avoids per-action card clutter"] = (
+    "width: 256px; height: 408px;" in SLINT
+    and "height: 32px;" in SLINT
+    and "border-width: 0px;" in SLINT
+    and "root.theme_text;" in SLINT
+)
 checks["offline download card retains a translucent appearance-aware glass surface"] = (
     "background: @linear-gradient(125deg, root.theme_surface, root.theme_accent_soft, root.theme_surface_raised);" in SLINT
     and "text: root.offline_downloaded_count + \" из \" + root.offline_total_count;" in SLINT
