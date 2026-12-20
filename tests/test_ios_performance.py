@@ -33,7 +33,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertNotIn("didSet { apply(); save() }", model)
 
     def test_volume_slider_keeps_audio_live_and_coalesces_preference_writes(self):
-        manager = self.player_manager.split("@MainActor\\nfinal class PlayerManager", 1)[1]
+        manager = self.player_manager.split("final class PlayerManager", 1)[1]
         volume = manager.split("@Published var volume:", 1)[1].split("@Published private(set) var volumeAvailable", 1)[0]
         self.assertIn("scheduleVolumeSave()", volume)
         self.assertIn("active.volume = Float(normalized)", volume)
