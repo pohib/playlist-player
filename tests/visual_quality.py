@@ -51,6 +51,18 @@ checks["capture refuses mismatched viewport dimensions"] = (
     "Native capture size" in CAPTURE and "got.resize(ref.size" not in CAPTURE
 )
 checks["visual baselines are present"] = BASELINE.is_dir() and any(BASELINE.glob("*.png"))
+# The equalizer header must not use a full-width invisible hit target over
+# its title; all utility actions must remain in one aligned control row.
+checks["equalizer close action does not overlap the heading"] = (
+    'label: "Готово"; quiet: true; clicked => { root.eq_open = false; }' in SLINT
+    and 'Text { text: "Готово"; color: root.theme_accent;' not in SLINT
+    and 'TouchArea { width: 100%; height: 100%; clicked => { root.eq_open = false; } }' not in SLINT
+)
+checks["equalizer utilities share a single horizontal action row"] = (
+    'label: "Сбросить EQ"' in SLINT
+    and 'label: "Импорт JSON"' in SLINT
+    and 'label: "Экспорт JSON"' in SLINT
+)
 report = {"status": "passed" if all(checks.values()) else "failed",
           "checks": checks, "asset_count": len(assets), "svg_count": len(svg_assets),
           "errors": errors}
