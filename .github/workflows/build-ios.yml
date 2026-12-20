@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - "Sources/**"
+      - "Tests/**"
       - "project.yml"
       - "Info.plist"
       - "CHANGELOG.md"
@@ -29,7 +30,7 @@ permissions:
 
 jobs:
   ios-performance:
-    name: iOS performance and simulator build
+    name: iOS performance and simulator measurements
     runs-on: macos-26
     steps:
       - name: Checkout
@@ -40,7 +41,7 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Run iOS performance regression contracts
+      - name: Run source-level performance regression contracts
         run: |
           python3 -m unittest tests.test_ios_performance
           python3 -m unittest tests.test_release
@@ -51,7 +52,45 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build iOS Simulator app
+      - name: Boot iOS Simulator
+        run: |
+          DEVICE_ID="$(xcrun simctl list devices available | grep -m1 -E 'iPhone' | sed -E 's/.*\(([A-F0-9-]+)\).*/\1/')"
+          test -n "$DEVICE_ID"
+          echo "IOS_SIMULATOR_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE_ID" || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+
+      - name: Build and run XCTest performance measurements
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project PlaylistPlayer.xcodeproj \
+            -scheme PlaylistPlayer \
+            -destination "platform=iOS Simulator,id=$IOS_SIMULATOR_ID" \
+            -derivedDataPath build-performance \
+            -resultBundlePath ios-performance.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            test | tee ios-performance-test.log
+
+      - name: Export XCTest performance report
+        if: always()
+        run: |
+          if [ -d ios-performance.xcresult ]; then
+            xcrun xcresulttool get test-results summary --path ios-performance.xcresult --format json > ios-performance-summary.json || true
+            xcrun xcresulttool get test-results tests --path ios-performance.xcresult --format json > ios-performance-tests.json || true
+            xcrun xcresulttool get test-results metrics --path ios-performance.xcresult --format json > ios-performance-metrics.json || true
+          fi
+          {
+            echo "# iOS Simulator performance run"
+            echo
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Simulator: $IOS_SIMULATOR_ID"
+            echo "- XCTest result bundle contains launch, CPU, memory and sustained-idle measurements."
+            echo "- Simulator measurements do not represent physical-device thermal or battery behavior."
+          } > ios-performance-report.md
+
+      - name: Build generic iOS Simulator app
+        if: always()
         run: |
           set -o pipefail
           xcodebuild \
@@ -64,13 +103,21 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build | tee ios-performance-build.log
 
-      - name: Upload simulator build log
+      - name: Upload complete iOS performance measurements
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-performance-build-log
-          path: ios-performance-build.log
-          if-no-files-found: ignore
+          name: ios-performance-results
+          path: |
+            ios-performance.xcresult
+            ios-performance-summary.json
+            ios-performance-tests.json
+            ios-performance-metrics.json
+            ios-performance-report.md
+            ios-performance-test.log
+            ios-performance-build.log
+          if-no-files-found: warn
+          retention-days: 30
 
   release:
     if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip release]')
@@ -201,7 +248,7 @@ jobs:
               }],
               "news": []
           }
-          Path("altstore-source.json").write_text(json.dumps(source, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          Path("altstore-source.json").write_text(json.dumps(source, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
           PY
 
       - name: Prepare release body
@@ -239,8 +286,6 @@ jobs:
         if: steps.prepare.outputs.should_release == 'true'
         run: |
           git fetch origin --tags
-          # Pin the stable tag to the exact commit that was built and released.
-          # Never move it to a newer main tip that this workflow did not build.
           git tag -f ios-latest "$GITHUB_SHA"
           git push origin refs/tags/ios-latest --force
 
