@@ -189,8 +189,8 @@ final class SpectrumModel: ObservableObject {
     static let shared = SpectrumModel()
     static let barCount = 40
 
-    @Published var bars: [Float] = Array(repeating: 0, count: SpectrumModel.barCount)
-    @Published var peaks: [Float] = Array(repeating: 0, count: SpectrumModel.barCount)
+    private(set) var bars: [Float] = Array(repeating: 0, count: SpectrumModel.barCount)
+    private(set) var peaks: [Float] = Array(repeating: 0, count: SpectrumModel.barCount)
     private(set) var hasRealFrames = false
     private var previousBars = Array(repeating: Float.zero, count: SpectrumModel.barCount)
     private var lastUpdateTime = Date.timeIntervalSinceReferenceDate
