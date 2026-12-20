@@ -127,6 +127,12 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("private var dbs: [Float]", self.equalizer)
         self.assertNotIn("var dbs = [Float](repeating: -120, count: bars)", self.equalizer)
 
+    def test_now_playing_remote_artwork_reuses_downsampled_shared_cache(self):
+        artwork = self.player_manager.split("private func loadArtwork(for track: Track)", 1)[1]
+        self.assertIn("LocalImageCache.loadRemoteImage(at: url, targetSize: 600)", artwork)
+        self.assertNotIn("UIImage(data: result.0)", artwork)
+        self.assertNotIn("URLSession.shared.data(from: url)", artwork)
+
     def test_remote_track_artwork_is_downsampled_and_cached(self):
         self.assertIn("CGImageSourceCreateWithData(data as CFData, nil)", self.theme)
         self.assertIn("kCGImageSourceThumbnailMaxPixelSize: maxPixelSize", self.theme)
