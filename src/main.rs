@@ -1796,6 +1796,7 @@ fn run_app() -> anyhow::Result<()> {
             vec![json!({
                 "id": "visual-playlist",
                 "title": "Тестовый VK",
+                "sourceURL": "https://vk.com/music/playlist/visual",
                 // Match Electron's provider artwork instead of synthesizing a
                 // four-cover mosaic for a playlist that has one canonical cover.
                 "customCover": std::env::var("PLAYLIST_PLAYER_VISUAL_COVER_0").unwrap_or_default(),
