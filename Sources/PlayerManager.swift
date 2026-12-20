@@ -721,9 +721,11 @@ final class PlayerManager: ObservableObject {
             if image == nil, let localURL = AudioPaths.coverURL(for: track) {
                 image = await LocalImageCache.loadImage(at: localURL, targetSize: 600)
             }
-            if image == nil, let value = track.coverURL, let url = URL(string: value),
-               let result = try? await URLSession.shared.data(from: url) {
-                image = UIImage(data: result.0)
+            if image == nil, let value = track.coverURL, let url = URL(string: value) {
+                // Reuse the shared downsampling/cache path used by TrackCover.
+                // This avoids decoding full-resolution remote artwork just to
+                // publish a bounded-size Now Playing thumbnail.
+                image = await LocalImageCache.loadRemoteImage(at: url, targetSize: 600)
             }
 
             guard let self, self.currentTrack?.id == track.id, let image else { return }
