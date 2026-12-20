@@ -1103,9 +1103,9 @@ export component AppWindow inherits Window {
                     if selected_playlist_id != "" : VerticalLayout {
                         // Give the playlist hero and offline panel the same deliberate
                         // breathing room as the library cards; avoid a cramped stack.
-                        spacing: 52px;
+                        spacing: 26px;
                         HorizontalLayout {
-                            spacing: 32px;
+                            spacing: 50px;
                             alignment: start;
                             Rectangle {
                                 width: 272px;
@@ -1131,7 +1131,6 @@ export component AppWindow inherits Window {
                             }
                             VerticalLayout {
                                 alignment: start;
-                                padding-top: 28px;
                                 spacing: 12px;
                                 Text { text: root.selected_playlist_syncable ? "ИМПОРТИРОВАННЫЙ ПЛЕЙЛИСТ" : "ПЛЕЙЛИСТ"; color: root.theme_accent; font-size: 10px; font-weight: 750; letter-spacing: 1px; }
                                 Text {
@@ -1216,13 +1215,13 @@ export component AppWindow inherits Window {
 
                         if root.offline_total_count > 0 : Rectangle {
                             width: 100%;
-                            height: 192px + (root.failed_downloads.length > 0 ? 76px : 0px);
+                            height: 176px + (root.failed_downloads.length > 0 ? 84px : 0px);
                             background: @linear-gradient(125deg, root.theme_surface, root.theme_accent_soft, root.theme_surface_raised);
                             border-width: 1px;
                             border-color: root.theme_accent;
-                            border-radius: 20px;
+                            border-radius: 22px;
                             VerticalLayout {
-                                padding-top: 22px; padding-bottom: 14px;
+                                padding-top: 22px; padding-bottom: 22px;
                                 padding-left: 26px; padding-right: 26px;
                                 spacing: 8px;
                                 HorizontalLayout {
@@ -1275,7 +1274,7 @@ export component AppWindow inherits Window {
                                 }
                                 Rectangle { height: 0px; background: transparent; }
                                 HorizontalLayout {
-                                    height: 48px; spacing: 9px;
+                                    height: 48px; spacing: 12px;
                                     Rectangle {
                                         horizontal-stretch: 1; height: 40px;
                                         background: root.theme_surface_raised;
@@ -1294,16 +1293,19 @@ export component AppWindow inherits Window {
                                         }
                                     }
                                     if root.failed_downloads.length > 0 : GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                                        horizontal-stretch: 1; height: 48px;
                                         accent: root.theme_accent; label: "Повторить ошибки"; quiet: true;
                                         clicked => { root.download_playlist(); }
                                     }
                                     if root.playlist_download_in_progress : GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                                        horizontal-stretch: 1; height: 48px;
                                         accent: root.theme_accent; label: "Отменить"; danger: true; quiet: true;
                                         clicked => { root.cancel_playlist_download(); }
                                     }
                                     if !root.playlist_download_in_progress
                                         && root.offline_downloaded_count < root.offline_total_count
                                         && root.failed_downloads.length == 0 : GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                                        horizontal-stretch: 1; height: 48px;
                                         accent: root.theme_accent; label: "Скачать плейлист"; quiet: true;
                                         clicked => { root.download_playlist(); }
                                     }
