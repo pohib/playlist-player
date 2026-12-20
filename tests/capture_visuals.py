@@ -114,11 +114,12 @@ def wait_for_server(port: int, process: subprocess.Popen[str]) -> str | None:
 
 def extract_visual_fixtures(reference: Path, output_dir: Path) -> dict[str, Path]:
     """Reuse the exact Electron artwork so diffs measure layout, not unrelated cover art."""
-    image = Image.open(reference).convert("RGB")
-    # CI Electron captures are 1240×820 (not the older 1500×1000 design
-    # canvas). Crop against the actual screenshot geometry so fixture art is
-    # never sampled from surrounding UI or enlarged from the 45px mini-cover.
-    cover_box = (52, 176, 296, 420)
+    # Use the playlist-detail cover, not the library tile: the latter carries
+    # a hover play affordance that is not present on the actual hero artwork.
+    playlist_reference = reference.parent / "02-playlist-default.png"
+    image = Image.open(playlist_reference).convert("RGB")
+    # Exact 272×272 cover bounds in the 1240×820 Electron detail screenshot.
+    cover_box = (38, 109, 310, 381)
     cover = image.crop(cover_box)
     track_reference = reference.parent / "04-full-player-default.png"
     track_image = Image.open(track_reference).convert("RGB")
