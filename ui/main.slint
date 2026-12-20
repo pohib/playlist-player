@@ -1753,11 +1753,10 @@ VerticalLayout {
                 HorizontalLayout {
                     Text { text: "Параметрический эквалайзер"; color: root.theme_text; font-size: 19px; font-weight: 750; }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
-                    Text { text: "Готово"; color: root.theme_accent; font-size: 12px; }
-                    TouchArea { width: 100%; height: 100%; clicked => { root.eq_open = false; } }
+                    GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Готово"; quiet: true; clicked => { root.eq_open = false; } }
                 }
                 Rectangle {
-                    height: 88px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px;
+                    height: 104px; background: root.theme_surface_raised; border-width: 1px; border-color: root.theme_border; border-radius: 14px;
                     VerticalLayout {
                         padding: 8px; spacing: 6px;
                         HorizontalLayout {
@@ -1772,11 +1771,8 @@ VerticalLayout {
                             Text { text: "16 независимых полос · realtime DSP"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
                             GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Сбросить EQ"; icon_image: @image-url("icons/repeat.svg"); danger: true; clicked => { root.eq_reset(); } }
-                        HorizontalLayout {
-                            spacing: 8px;
                             GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Импорт JSON"; quiet: true; clicked => { root.eq_import_json(); } }
                             GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; label: "Экспорт JSON"; quiet: true; clicked => { root.eq_export_json(); } }
-                        }
                         }
                     }
                 }
