@@ -453,6 +453,7 @@ struct TrackCover: View {
 
 struct AnimatedTrackCover: View {
     @EnvironmentObject private var player: PlayerManager
+    @EnvironmentObject private var thermalPolicy: ThermalPerformancePolicy
     @AppStorage("app.coverAnimation.enabled") private var animationEnabled = true
     let track: Track?
     let size: CGFloat
@@ -460,7 +461,7 @@ struct AnimatedTrackCover: View {
     private var isAnimating: Bool { animationEnabled && player.isPlaying }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: !isAnimating)) { context in
+        TimelineView(.animation(minimumInterval: thermalPolicy.coverInterval, paused: !isAnimating)) { context in
             let elapsed = context.date.timeIntervalSinceReferenceDate
             let phase = isAnimating ? (elapsed.truncatingRemainder(dividingBy: 3.6) / 3.6) : 0
             let pulse = isAnimating ? 1 + 0.008 * sin(elapsed * 2 * .pi / 5.2) : 1
