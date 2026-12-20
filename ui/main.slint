@@ -1114,6 +1114,7 @@ export component AppWindow inherits Window {
                                 border-width: 1px;
                                 border-color: root.theme_border;
                                 border-radius: 22px;
+                                clip: true;
                                 if selected_playlist_cover.width > 0 : Image {
                                     source: selected_playlist_cover;
                                     image-fit: cover;
@@ -1585,9 +1586,10 @@ VerticalLayout {
                     }
                 }
                 HorizontalLayout {
-                    height: 20px; spacing: 9px; alignment: center;
+                    width: 100%; height: 20px; spacing: 9px; alignment: center;
                     Text { text: root.playback_position_label; color: root.theme_muted; font-size: 9px; vertical-alignment: center; }
                     Slider {
+                        width: 100%;
                         horizontal-stretch: 1;
                         minimum: 0; maximum: 1;
                         value: root.playback_progress;
