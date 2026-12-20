@@ -14,6 +14,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
         cls.full_player = (SOURCES / "FullPlayerViews.swift").read_text(encoding="utf-8")
         cls.equalizer = (SOURCES / "Equalizer.swift").read_text(encoding="utf-8")
         cls.theme = (SOURCES / "Theme.swift").read_text(encoding="utf-8")
+        cls.thermal = (SOURCES / "ThermalPerformance.swift").read_text(encoding="utf-8")
 
     def test_local_audio_spectrum_tap_only_runs_during_playback(self):
         engine = self.playback.split("final class EngineBackend", 1)[1].split(
@@ -63,6 +64,25 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("kCGImageSourceThumbnailMaxPixelSize: maxPixelSize", self.theme)
         self.assertIn("CachedRemoteImage(url: url, targetSize: size)", self.theme)
         self.assertNotIn("AsyncImage(url: url)", self.theme)
+
+    def test_thermal_policy_reduces_decorative_refresh_work_only_under_pressure(self):
+        self.assertIn("ProcessInfo.thermalStateDidChangeNotification", self.thermal)
+        self.assertIn("case .serious:", self.thermal)
+        self.assertIn("case .critical:", self.thermal)
+        self.assertIn("var isConstrained: Bool", self.thermal)
+        self.assertIn("thermalPolicy.seekBarInterval", self.full_player)
+        self.assertIn("thermalPolicy.spectrumInterval", self.components)
+        self.assertIn("thermalPolicy.coverInterval", self.theme)
+        self.assertIn("thermalPolicy.titleInterval", self.components)
+        self.assertIn("if constrained || reduceMotion", self.theme)
+
+    def test_thermal_policy_does_not_change_audio_engine_or_spectrum_tap(self):
+        engine = self.playback.split("final class EngineBackend", 1)[1].split(
+            "private final class StreamSpectrumTapContext", 1
+        )[0]
+        self.assertIn("installSpectrumTap()", engine)
+        self.assertIn("removeSpectrumTap()", engine)
+        self.assertNotIn("thermalPolicy", self.playback)
 
     def test_playback_clock_updates_are_isolated_from_player_layouts(self):
         full_view = self.full_player.split("struct FullPlayerView: View", 1)[1].split("struct SleepTimerSheet: View", 1)[0]
