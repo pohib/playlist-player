@@ -10,6 +10,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.playback = (SOURCES / "Playback.swift").read_text(encoding="utf-8")
+        cls.player_manager = (SOURCES / "PlayerManager.swift").read_text(encoding="utf-8")
         cls.components = (SOURCES / "PlayerComponents.swift").read_text(encoding="utf-8")
         cls.full_player = (SOURCES / "FullPlayerViews.swift").read_text(encoding="utf-8")
         cls.equalizer = (SOURCES / "Equalizer.swift").read_text(encoding="utf-8")
@@ -30,6 +31,17 @@ class IOSPerformanceContractTests(unittest.TestCase):
         # DSP parameter application remains immediate while disk-backed preferences are coalesced.
         self.assertIn("unit.bands[i].gain = gains[i]", model)
         self.assertNotIn("didSet { apply(); save() }", model)
+
+    def test_volume_slider_keeps_audio_live_and_coalesces_preference_writes(self):
+        manager = self.player_manager.split("@MainActor\\nfinal class PlayerManager", 1)[1]
+        volume = manager.split("@Published var volume:", 1)[1].split("@Published private(set) var volumeAvailable", 1)[0]
+        self.assertIn("scheduleVolumeSave()", volume)
+        self.assertIn("active.volume = Float(normalized)", volume)
+        self.assertNotIn("UserDefaults.standard.set(normalized, forKey: \\"player.volume\\")", volume)
+        self.assertIn("DispatchQueue.main.asyncAfter(deadline: .now() + 0.2", manager)
+        self.assertIn("pendingVolumeSave?.cancel()", manager)
+        self.assertIn("UIApplication.willResignActiveNotification", manager)
+        self.assertIn("flushPendingVolumeSave()", manager)
 
     def test_spectrum_fft_is_rate_limited_before_expensive_transform(self):
         analyzer = self.equalizer.split("final class SpectrumAnalyzer", 1)[1].split(
