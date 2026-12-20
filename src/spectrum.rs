@@ -222,7 +222,9 @@ impl SpectrumAnalyzer {
                     let post_end = capture.post_eq.write_index.load(Ordering::Acquire);
                     if pre_end == post_end
                         && pre_end != last_processed_end
-                        && capture.pre_eq.copy_latest_if_updated(&mut pre_samples, &mut last_processed_end)
+                        && capture
+                            .pre_eq
+                            .copy_latest_if_updated(&mut pre_samples, &mut last_processed_end)
                         && capture.post_eq.copy_latest(&mut post_samples)
                     {
                         let rate = capture.sample_rate.load(Ordering::Relaxed).max(8_000);
