@@ -48,6 +48,18 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertNotIn("history.append", spectrum)
         self.assertIn("spectrum.hasRealFrames", self.components)
 
+
+    def test_spectrum_frames_do_not_broadcast_redundant_swiftui_updates(self):
+        spectrum = self.equalizer.split("final class SpectrumModel", 1)[1].split(
+            "final class SpectrumAnalyzer", 1
+        )[0]
+        self.assertIn("private(set) var bars:", spectrum)
+        self.assertIn("private(set) var peaks:", spectrum)
+        self.assertNotIn("@Published var bars:", spectrum)
+        self.assertNotIn("@Published var peaks:", spectrum)
+        self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval", self.components)
+        self.assertIn("let spectrum = SpectrumModel.shared", self.components)
+
     def test_spectrum_canvas_uses_a_bounded_frame_rate(self):
         self.assertIn("minimumInterval: thermalPolicy.spectrumInterval, paused: !isActive", self.components)
         self.assertNotIn("minimumInterval: 1.0 / 60.0", self.components)
