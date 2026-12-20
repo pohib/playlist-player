@@ -110,9 +110,6 @@ jobs:
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
 
-      - name: Run focused visual quality checks
-        run: python tests/visual_quality.py
-
       - name: Audit native styling and responsive geometry against Electron
         env:
           ELECTRON_STYLE_PATH: electron-reference/renderer/style.css
@@ -157,6 +154,9 @@ jobs:
             --baseline-dir tests/visual-baseline `
             --electron-dir electron-reference/artifacts/electron-reference `
             --output-dir artifacts/rust-visual
+
+      - name: Run focused visual quality checks
+        run: python tests/visual_quality.py
 
       - name: Analyze Slint runtime diagnostics
         if: always()
