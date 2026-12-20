@@ -1414,21 +1414,21 @@ export component AppWindow inherits Window {
                             width: 100%;
 VerticalLayout {
                                 
-                                spacing: 5px;
+                                spacing: 4px;
                                 for track[i] in tracks : Rectangle {
                                     height: 76px;
                                     background: track.is_selected ? root.theme_accent_soft : root.selected_track_id == track.id ? root.theme_accent_soft : #ffffff0a;
                                     border-width: 1px;
                                     border-color: track.is_selected ? root.theme_accent : root.selected_track_id == track.id ? root.theme_accent : root.theme_border;
-                                    border-radius: 14px;
+                                    border-radius: 15px;
                                     HorizontalLayout {
-                                        padding-left: 14px; padding-right: 14px; padding-top: 10px; padding-bottom: 10px;
-                                        spacing: 12px;
+                                        padding-left: 18px; padding-right: 18px; padding-top: 13px; padding-bottom: 13px;
+                                        spacing: 11px;
                                         Text { text: (i + 1) + ""; color: #858091; font-size: 11px; width: 28px; vertical-alignment: center; horizontal-alignment: center; }
                                          if root.track_selection_mode : IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/check.svg"); quiet: true; clicked => { root.toggle_track_selection(track.id); } }
                                         Rectangle {
-                                            width: 52px;
-                                            height: 52px;
+                                            width: 48px;
+                                            height: 48px;
                                             background: root.theme_surface_raised;
                                             border-width: 1px;
                                             border-color: root.theme_border;
@@ -1439,7 +1439,7 @@ VerticalLayout {
                                         VerticalLayout {
                                             alignment: center;
                                             spacing: 4px;
-                                            Text { text: track.title; color: root.theme_text; font-size: 16px; font-weight: 600; }
+                                            Text { text: track.title; color: root.theme_text; font-size: 15px; font-weight: 600; }
                                             Text { text: track.artist; color: root.theme_muted; font-size: 13px; }
                                             if root.spectrum_list && root.selected_track_id == track.id : Rectangle {
                                                 width: 150px; height: 10px; background: transparent;
