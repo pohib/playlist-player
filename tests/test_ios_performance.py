@@ -143,9 +143,9 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("MPNowPlayingInfoPropertyDefaultPlaybackRate", refresh)
         self.assertIn("nowPlayingCenter.nowPlayingInfo = info", refresh)
         self.assertNotIn("MPRemoteCommandCenter.shared()", refresh)
-        self.assertNotIn("nowPlayingCenter.playbackState = isPlaying ? .playing : .paused", refresh.replace(
-            "nowPlayingCenter.playbackState = isPlaying ? .playing : .paused", ""
-        ))
+        self.assertNotIn("MPMediaItemPropertyTitle", refresh)
+        self.assertNotIn("MPMediaItemPropertyArtist", refresh)
+        self.assertIn("nowPlayingCenter.playbackState = isPlaying ? .playing : .paused", refresh)
 
     def test_remote_track_artwork_is_downsampled_and_cached(self):
         self.assertIn("CGImageSourceCreateWithData(data as CFData, nil)", self.theme)
