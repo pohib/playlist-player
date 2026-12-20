@@ -31,7 +31,7 @@ final class ThermalPerformancePolicy: ObservableObject {
         switch thermalState {
         case .critical: 1.0 / 12.0
         case .serious: 1.0 / 20.0
-        case .fair: 1.0 / 24.0
+        case .fair: 1.0 / 30.0
         default: 1.0 / 30.0
         }
     }
@@ -40,7 +40,7 @@ final class ThermalPerformancePolicy: ObservableObject {
         switch thermalState {
         case .critical: 1.0 / 10.0
         case .serious: 1.0 / 15.0
-        case .fair: 1.0 / 18.0
+        case .fair: 1.0 / 24.0
         default: 1.0 / 24.0
         }
     }
@@ -49,7 +49,7 @@ final class ThermalPerformancePolicy: ObservableObject {
         switch thermalState {
         case .critical: 1.0 / 8.0
         case .serious: 1.0 / 10.0
-        case .fair: 1.0 / 12.0
+        case .fair: 1.0 / 15.0
         default: 1.0 / 15.0
         }
     }
@@ -58,13 +58,9 @@ final class ThermalPerformancePolicy: ObservableObject {
         switch thermalState {
         case .critical: 1.0 / 6.0
         case .serious: 1.0 / 8.0
-        case .fair: 1.0 / 10.0
+        case .fair: 1.0 / 12.0
         default: 1.0 / 12.0
         }
-    }
-
-    var isElevated: Bool {
-        thermalState == .fair || thermalState == .serious || thermalState == .critical
     }
 
     var isConstrained: Bool {
