@@ -72,7 +72,7 @@ checks["track context menu remains compact and avoids per-action card clutter"] 
 )
 checks["offline download card retains a translucent appearance-aware glass surface"] = (
     "background: @linear-gradient(125deg, root.theme_surface, root.theme_accent_soft, root.theme_surface_raised);" in SLINT
-    and "text: root.offline_downloaded_count + \" из \" + root.offline_total_count;" in SLINT
+    and 'text: "Скачано " + root.offline_downloaded_count + " из " + root.offline_total_count;' in SLINT
     and "root.download_playlist();" in SLINT
     and "root.remove_playlist_downloads(root.selected_playlist_id);" in SLINT
 )
