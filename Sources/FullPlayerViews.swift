@@ -104,7 +104,6 @@ private struct FullPlayerStatusLine: View {
 struct FullPlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var player: PlayerManager
-    @EnvironmentObject private var thermalPolicy: ThermalPerformancePolicy
     @AppStorage("app.spectrum.full.enabled") private var spectrumEnabled = true
     @EnvironmentObject var library: LibraryStore
     @State private var showQueue = false
@@ -393,8 +392,8 @@ struct FullPlayerView: View {
             ZStack(alignment: .bottom) {
                 AppBackground()
                 TrackCover(track: player.currentTrack, size: 520, corner: 0)
-                    .blur(radius: thermalPolicy.isElevated ? 28 : 72)
-                    .opacity(thermalPolicy.isElevated ? 0.22 : 0.32)
+                    .blur(radius: 72)
+                    .opacity(0.32)
                 VStack(spacing: 0) {
                     Spacer()
                     if spectrumEnabled {
