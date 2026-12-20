@@ -81,13 +81,14 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("case .serious:", self.thermal)
         self.assertIn("case .critical:", self.thermal)
         self.assertIn("case .fair:", self.thermal)
-        self.assertIn("var isElevated: Bool", self.thermal)
-        self.assertIn(".blur(radius: thermalPolicy.isElevated ? 28 : 72)", self.full_player)
+        self.assertIn("case .fair: 1.0 / 30.0", self.thermal)
         self.assertIn("var isConstrained: Bool", self.thermal)
         self.assertIn("thermalPolicy.seekBarInterval", self.full_player)
         self.assertIn("thermalPolicy.spectrumInterval", self.components)
         self.assertIn("thermalPolicy.coverInterval", self.theme)
         self.assertIn("thermalPolicy.titleInterval", self.components)
+        self.assertIn(".blur(radius: 72)", self.full_player)
+        self.assertIn(".opacity(0.32)", self.full_player)
         self.assertIn("if constrained || reduceMotion", self.theme)
 
     def test_thermal_policy_does_not_change_audio_engine_or_spectrum_tap(self):
