@@ -1689,31 +1689,31 @@ VerticalLayout {
                     text: "Действия с треком";
                     color: #fffaff; font-size: 12px; font-weight: 750;
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                    accent: root.theme_accent; theme_text: #fffaff; label: "Играть следующим";
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
+                    accent: root.theme_accent; label: "Играть следующим";
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
                         root.queue_add_selected(true);
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                    accent: root.theme_accent; theme_text: #fffaff; label: "В конец очереди"; quiet: true;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
+                    accent: root.theme_accent; label: "В конец очереди"; quiet: true;
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
                         root.queue_add_selected(false);
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                    accent: root.theme_accent; theme_text: #fffaff; label: "В избранное"; quiet: true;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
+                    accent: root.theme_accent; label: "В избранное"; quiet: true;
                     clicked => {
                         root.toggle_favorite(root.context_menu_track_id);
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                    accent: root.theme_accent; theme_text: #fffaff; label: "Скопировать в плейлист"; quiet: true;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
+                    accent: root.theme_accent; label: "Скопировать в плейлист"; quiet: true;
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
                         root.track_editor_open = true;
@@ -1721,8 +1721,8 @@ VerticalLayout {
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                    accent: root.theme_accent; theme_text: #fffaff; label: "Переместить в плейлист"; quiet: true;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
+                    accent: root.theme_accent; label: "Переместить в плейлист"; quiet: true;
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
                         root.track_editor_open = true;
@@ -1730,16 +1730,16 @@ VerticalLayout {
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                    accent: root.theme_accent; theme_text: #fffaff; label: "Изменить название"; quiet: true;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
+                    accent: root.theme_accent; label: "Изменить название"; quiet: true;
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
                         root.track_editor_open = true;
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                    accent: root.theme_accent; theme_text: #fffaff; label: "Заменить / привязать звук"; quiet: true;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
+                    accent: root.theme_accent; label: "Заменить / привязать звук"; quiet: true;
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
                         root.vk_link_url = "";
@@ -1747,31 +1747,31 @@ VerticalLayout {
                         root.open_vk_link_dialog();
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                    accent: root.theme_accent; theme_text: #fffaff; label: "Удалить загрузку"; quiet: true;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
+                    accent: root.theme_accent; label: "Удалить загрузку"; quiet: true;
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
                         root.remove_selected_track_download();
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                    accent: root.theme_accent; theme_text: #fffaff; label: "Открыть источник"; quiet: true;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
+                    accent: root.theme_accent; label: "Открыть источник"; quiet: true;
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
                         root.open_selected_track_source();
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                    accent: root.theme_accent; theme_text: #fffaff; label: "Удалить из плейлиста"; danger: true; quiet: true;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
+                    accent: root.theme_accent; label: "Удалить из плейлиста"; danger: true; quiet: true;
                     clicked => {
                         root.delete_track(root.context_menu_track_id);
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
-                    accent: root.theme_accent; theme_text: #fffaff; label: "Закрыть"; quiet: true;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
+                    accent: root.theme_accent; label: "Закрыть"; quiet: true;
                     clicked => { root.track_context_menu_open = false; }
                 }
             }
