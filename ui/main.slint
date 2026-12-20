@@ -277,6 +277,7 @@ export component AppWindow inherits Window {
     in property <string> weekly_track_count_text: "0 запусков";
     in-out property <[YandexPlaylistInfo]> yandex_playlists: [];
     in-out property <string> selected_playlist_title: "";
+    in-out property <string> selected_playlist_metadata: "";
     in-out property <string> selected_playlist_id: "";
     in-out property <string> new_playlist_title: "";
     in-out property <string> rename_playlist_title: "";
@@ -1141,7 +1142,7 @@ export component AppWindow inherits Window {
                                     overflow: elide;
                                 }
                                 Text {
-                                    text: (tracks.length == 1 ? "1 трек" : tracks.length + " треков") + (root.selected_playlist_syncable ? " · VK" : "");
+                                    text: root.selected_playlist_metadata == "" ? (tracks.length == 1 ? "1 трек" : tracks.length + " треков") : root.selected_playlist_metadata;
                                     color: root.theme_muted;
                                     font-size: 14px;
                                 }
