@@ -37,8 +37,18 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("pcm.frameLength = analysisChunkFrames", self.playback)
 
     def test_spectrum_canvas_uses_a_bounded_frame_rate(self):
-        self.assertIn("minimumInterval: 1.0 / 30.0, paused: !isActive", self.components)
-        self.assertNotIn("minimumInterval: 1.0 / 60.0, paused: !isActive", self.components)
+        self.assertIn("minimumInterval: 1.0 / 24.0, paused: !isActive", self.components)
+        self.assertNotIn("minimumInterval: 1.0 / 60.0", self.components)
+
+    def test_full_player_seek_bar_does_not_render_at_display_refresh_rate(self):
+        self.assertIn("minimumInterval: 1.0 / 30.0, paused: !player.isPlaying || scrubbing", self.full_player)
+        self.assertNotIn("minimumInterval: 1.0 / 60.0", self.full_player)
+
+    def test_animated_artwork_and_typography_use_bounded_refresh_rates(self):
+        theme = (SOURCES / "Theme.swift").read_text(encoding="utf-8")
+        self.assertIn("minimumInterval: 1.0 / 15.0, paused: !isAnimating", theme)
+        self.assertIn("minimumInterval: 1.0 / 12.0", self.components)
+        self.assertNotIn("minimumInterval: 1.0 / 60.0", theme)
 
     def test_full_player_backdrop_uses_a_smaller_decoded_cover(self):
         self.assertIn("TrackCover(track: player.currentTrack, size: 520, corner: 0)", self.full_player)
