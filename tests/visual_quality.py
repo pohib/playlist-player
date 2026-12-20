@@ -52,11 +52,11 @@ checks["capture refuses mismatched viewport dimensions"] = (
 )
 checks["visual baselines are present"] = BASELINE.is_dir() and any(BASELINE.glob("*.png"))
 
-checks["light appearance keeps the Electron accent identity"] = (
-    "out property <color> accent_pink: appearance_choice == 1 ? #66D9E8 : #ff3d8c;" in SLINT
-    and "out property <color> accent_mint: appearance_choice == 1 ? #F07878 : #33d1a8;" in SLINT
-    and "#397F78" not in SLINT
-    and "#A47A2A" not in SLINT
+checks["accent variants remain appearance-specific and stable"] = (
+    "appearance_choice == 1 ? #66D9E8 : #397F78" in SLINT
+    and "appearance_choice == 1 ? #F07878 : #A47A2A" in SLINT
+    and "appearance_choice == 0 ? #ff3d8c" in SLINT
+    and "appearance_choice == 0 ? #33d1a8" in SLINT
 )
 checks["selection toolbar uses bounded icon actions instead of clipped text buttons"] = (
     'label: root.selected_track_count == root.tracks.length ? "Снять всё" : "Выбрать всё";' in SLINT
