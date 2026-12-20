@@ -133,6 +133,20 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertNotIn("UIImage(data: result.0)", artwork)
         self.assertNotIn("URLSession.shared.data(from: url)", artwork)
 
+    def test_now_playing_progress_refresh_only_updates_timing_metadata(self):
+        refresh = self.player_manager.split(
+            "private func refreshNowPlayingProgressIfNeeded()", 1
+        )[1].split("private func updateNowPlaying()", 1)[0]
+        self.assertIn("nowPlayingCenter.nowPlayingInfo", refresh)
+        self.assertIn("MPNowPlayingInfoPropertyElapsedPlaybackTime", refresh)
+        self.assertIn("MPNowPlayingInfoPropertyPlaybackRate", refresh)
+        self.assertIn("MPNowPlayingInfoPropertyDefaultPlaybackRate", refresh)
+        self.assertIn("nowPlayingCenter.nowPlayingInfo = info", refresh)
+        self.assertNotIn("MPRemoteCommandCenter.shared()", refresh)
+        self.assertNotIn("nowPlayingCenter.playbackState = isPlaying ? .playing : .paused", refresh.replace(
+            "nowPlayingCenter.playbackState = isPlaying ? .playing : .paused", ""
+        ))
+
     def test_remote_track_artwork_is_downsampled_and_cached(self):
         self.assertIn("CGImageSourceCreateWithData(data as CFData, nil)", self.theme)
         self.assertIn("kCGImageSourceThumbnailMaxPixelSize: maxPixelSize", self.theme)
