@@ -116,13 +116,18 @@ checks["empty library content is centered across the full content width"] = (
 )
 checks["playlist hero is vertically balanced with reference spacing"] = (
     "spacing: 52px;" in SLINT
-    and "alignment: center;\\n                                spacing: 12px;" in SLINT
+    and "alignment: center;\n                                spacing: 12px;" in SLINT
     and 'height: 44px; label: "Играть";' in SLINT
     and 'height: 44px; label: "Перемешать";' in SLINT
 )
 checks["idle offline panel presents one full-width download action"] = (
     "if root.failed_downloads.length > 0 || root.playlist_download_in_progress || root.offline_downloaded_count >= root.offline_total_count : Rectangle {" in SLINT
     and 'label: "Скачать плейлист"; quiet: true;' in SLINT
+)
+checks["mini-player content fills the row and anchors artwork to the left inset"] = (
+    "width: 100%; height: 75px;" in SLINT
+    and "spacing: 14px;" in SLINT
+    and "alignment: start;" in SLINT
 )
 checks["full player uses an inset artwork frame and separated utility rows"] = (
     "min(558px, root.height" in SLINT
