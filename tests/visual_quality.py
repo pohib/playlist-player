@@ -109,6 +109,27 @@ checks["equalizer utilities share a single horizontal action row"] = (
     and 'label: "Импорт JSON"' in eq_utility_controls
     and 'label: "Экспорт JSON"' in eq_utility_controls
 )
+# High-impact layout regressions found by the Electron/Rust screenshot audit.
+checks["empty library content is centered across the full content width"] = (
+    "width: 100%; height: 520px;" in SLINT
+    and SLINT.count("HorizontalLayout { width: 100%; alignment: center;") >= 5
+)
+checks["playlist hero is vertically balanced with reference spacing"] = (
+    "spacing: 52px;" in SLINT
+    and "alignment: center;\\n                                spacing: 12px;" in SLINT
+    and 'height: 44px; label: "Играть";' in SLINT
+    and 'height: 44px; label: "Перемешать";' in SLINT
+)
+checks["idle offline panel presents one full-width download action"] = (
+    "if root.failed_downloads.length > 0 || root.playlist_download_in_progress || root.offline_downloaded_count >= root.offline_total_count : Rectangle {" in SLINT
+    and 'label: "Скачать плейлист"; quiet: true;' in SLINT
+)
+checks["full player uses an inset artwork frame and separated utility rows"] = (
+    "min(558px, root.height" in SLINT
+    and "x: 22px; y: 22px; width: parent.width - 44px;" in SLINT
+    and "alignment: start; padding-top: 70px; spacing: 22px;" in SLINT
+    and 'label: "EQ"; icon_image: @image-url("icons/equalizer.svg");' in SLINT
+)
 report = {"status": "passed" if all(checks.values()) else "failed",
           "checks": checks, "asset_count": len(assets), "svg_count": len(svg_assets),
           "errors": errors}
