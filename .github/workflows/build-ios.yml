@@ -43,8 +43,11 @@ jobs:
 
       - name: Run source-level performance regression contracts
         run: |
-          python3 -m unittest tests.test_ios_performance
-          python3 -m unittest tests.test_release
+          python3 -m unittest discover -s tests -p 'test_ios_performance.py'
+          python3 -m unittest discover -s tests -p 'test_release.py'
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -136,8 +139,8 @@ jobs:
 
       - name: Test release versioning
         run: |
-          python3 -m unittest tests.test_release
-          python3 -m unittest tests.test_ios_performance
+          python3 -m unittest discover -s tests -p 'test_release.py'
+          python3 -m unittest discover -s tests -p 'test_ios_performance.py'
 
       - name: Prepare semantic version and changelog
         id: prepare
