@@ -37,7 +37,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
         volume = manager.split("@Published var volume:", 1)[1].split("@Published private(set) var volumeAvailable", 1)[0]
         self.assertIn("scheduleVolumeSave()", volume)
         self.assertIn("active.volume = Float(normalized)", volume)
-        self.assertNotIn("UserDefaults.standard.set(normalized, forKey: \\"player.volume\\")", volume)
+        self.assertNotIn('UserDefaults.standard.set(normalized, forKey: "player.volume")', volume)
         self.assertIn("DispatchQueue.main.asyncAfter(deadline: .now() + 0.2", manager)
         self.assertIn("pendingVolumeSave?.cancel()", manager)
         self.assertIn("UIApplication.willResignActiveNotification", manager)
