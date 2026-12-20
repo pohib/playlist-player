@@ -678,7 +678,27 @@ final class PlayerManager: ObservableObject {
         guard currentTrack != nil else { return }
         let now = Date()
         guard now.timeIntervalSince(lastNowPlayingUpdate) >= 1 else { return }
-        updateNowPlaying()
+
+        let nowPlayingCenter = MPNowPlayingInfoCenter.default()
+        guard var info = nowPlayingCenter.nowPlayingInfo else {
+            updateNowPlaying()
+            return
+        }
+
+        // Metadata, artwork and remote-command availability only change on
+        // track/state transitions. Refresh the time fields without rebuilding
+        // the complete dictionary or touching MPRemoteCommandCenter each tick.
+        let duration = clock.duration.isFinite ? max(0, clock.duration) : 0
+        let elapsed = clock.currentTime.isFinite
+            ? min(max(0, clock.currentTime), duration > 0 ? duration : .greatestFiniteMagnitude)
+            : 0
+        let effectiveRate = isAppleMusicActive ? 1.0 : Double(playbackRate)
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = elapsed
+        info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? effectiveRate : 0.0
+        info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = effectiveRate
+        nowPlayingCenter.nowPlayingInfo = info
+        nowPlayingCenter.playbackState = isPlaying ? .playing : .paused
+        lastNowPlayingUpdate = now
     }
 
     private func updateNowPlaying() {
