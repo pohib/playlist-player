@@ -206,7 +206,7 @@ private struct AnimatedTrackGradientText: View {
     let font: Font
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 12.0)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
             let shift = (sin(time * 0.9) + 1) / 2
             Text(value)
