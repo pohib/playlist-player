@@ -124,6 +124,12 @@ checks["idle offline panel presents one full-width download action"] = (
     "if root.failed_downloads.length > 0 || root.playlist_download_in_progress || root.offline_downloaded_count >= root.offline_total_count : Rectangle {" in SLINT
     and 'label: "Скачать плейлист"; quiet: true;' in SLINT
 )
+checks["EQ graph has symmetric labels with zero aligned to its center line"] = (
+    "for row in [0, 1, 2, 3, 4, 5, 6] : Rectangle" in SLINT
+    and "for row in [0, 1, 2, 3, 4, 5, 6] : Text" in SLINT
+    and '(root.eq_scale - row * root.eq_scale / 3).to-fixed(0) + " dB"' in SLINT
+    and "y: parent.height * 0.5;" in SLINT
+)
 checks["mini-player content fills the row and anchors artwork to the left inset"] = (
     "width: 100%; height: 75px;" in SLINT
     and "spacing: 14px;" in SLINT
