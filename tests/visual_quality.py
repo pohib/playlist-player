@@ -90,6 +90,11 @@ checks["equalizer response and draggable band nodes share the zero-dB baseline"]
     and "0.53 - root.eq_band_gains" not in SLINT
     and ' + " dB";' in SLINT
 )
+checks["icon buttons select image and glyph rendering without relying on unloaded image dimensions"] = (
+    "if root.glyph == \"\" : Image {" in SLINT
+    and "if root.glyph != \"\" : Text {" in SLINT
+    and "if root.icon_image.width > 0 : Image {" not in SLINT
+)
 checks["playlist track list uses a compact header and consistent row rhythm"] = (
     "height: 36px;" in SLINT
     and "height: 72px;" in SLINT
