@@ -81,6 +81,7 @@ checks["track context menu remains compact and avoids per-action card clutter"] 
 )
 checks["offline download card retains a translucent appearance-aware glass surface"] = (
     "background: @linear-gradient(125deg, root.theme_surface, root.theme_accent_soft, root.theme_surface_raised);" in SLINT
+    and "root.appearance_choice == 2 ? #e58bb4aa : #ffffff24" in SLINT
     and 'text: "Скачано " + root.offline_downloaded_count + " из " + root.offline_total_count;' in SLINT
     and "root.download_playlist();" in SLINT
     and "root.remove_playlist_downloads(root.selected_playlist_id);" in SLINT
@@ -97,7 +98,8 @@ checks["icon buttons select image and glyph rendering without relying on unloade
 )
 checks["playlist track list uses a compact header and consistent row rhythm"] = (
     "height: 36px;" in SLINT
-    and "height: 72px;" in SLINT
+    and "height: 76px;" in SLINT
+    and "animate background { duration: 150ms; easing: ease-out; }" in SLINT
     and "Rectangle { height: 10px; background: transparent; }" in SLINT
 )
 
