@@ -1233,7 +1233,7 @@ export component AppWindow inherits Window {
                             height: 192px + (root.failed_downloads.length > 0 ? 86px : 0px);
                             background: @linear-gradient(125deg, root.theme_surface, root.theme_accent_soft, root.theme_surface_raised);
                             border-width: 1px;
-                            border-color: root.theme_accent;
+                            border-color: root.appearance_choice == 2 ? #e58bb4aa : #ffffff24;
                             border-radius: 22px;
                             VerticalLayout {
                                 padding-top: 22px; padding-bottom: 22px;
@@ -1440,10 +1440,12 @@ VerticalLayout {
                                 spacing: 6px;
                                 for track[i] in tracks : Rectangle {
                                     height: 72px;
-                                    background: track.is_selected ? root.theme_accent_soft : root.selected_track_id == track.id ? root.theme_accent_soft : #ffffff0a;
+                                    background: track.is_selected ? root.theme_accent_soft : root.selected_track_id == track.id ? root.theme_accent_soft : root.theme_surface;
                                     border-width: 1px;
                                     border-color: track.is_selected ? root.theme_accent : root.selected_track_id == track.id ? root.theme_accent : root.theme_border;
                                     border-radius: 15px;
+                                    animate background { duration: 150ms; easing: ease-out; }
+                                    animate border-color { duration: 150ms; easing: ease-out; }
                                     HorizontalLayout {
                                         padding-left: 18px; padding-right: 18px; padding-top: 13px; padding-bottom: 13px;
                                         spacing: 11px;
