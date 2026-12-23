@@ -74,7 +74,8 @@ checks["selection toolbar uses bounded icon actions instead of clipped text butt
     and 'label: "Перенос"; quiet: true; clicked => { root.open_track_transfer(true); }' not in SLINT
 )
 checks["track context menu remains compact and avoids per-action card clutter"] = (
-    "width: 256px; height: 408px;" in SLINT
+    "width: 264px; height: 432px;" in SLINT
+    and "padding: 10px; spacing: 2px;" in SLINT
     and "height: 32px;" in SLINT
     and "border-width: 0px;" in SLINT
     and "root.theme_text;" in SLINT
@@ -99,8 +100,20 @@ checks["icon buttons select image and glyph rendering without relying on unloade
 checks["playlist track list uses a compact header and consistent row rhythm"] = (
     "height: 36px;" in SLINT
     and "height: 76px;" in SLINT
+    and "padding-top: 12px; padding-bottom: 12px;" in SLINT
     and "animate background { duration: 150ms; easing: ease-out; }" in SLINT
     and "Rectangle { height: 10px; background: transparent; }" in SLINT
+)
+
+checks["track rows have enough height for the artwork and vertical padding without clipping"] = (
+    "height: 76px;" in SLINT
+    and "padding-top: 12px; padding-bottom: 12px;" in SLINT
+    and "width: 48px;" in SLINT and "height: 48px;" in SLINT
+)
+checks["track context menu fits all eleven actions with an explicit vertical budget"] = (
+    "width: 264px; height: 432px;" in SLINT
+    and SLINT.count("MenuActionButton {") >= 11
+    and "padding: 10px; spacing: 2px;" in SLINT
 )
 
 # The equalizer header must not use a full-width invisible hit target over
