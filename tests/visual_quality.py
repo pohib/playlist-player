@@ -90,6 +90,12 @@ checks["equalizer response and draggable band nodes share the zero-dB baseline"]
     and "0.53 - root.eq_band_gains" not in SLINT
     and ' + " dB";' in SLINT
 )
+checks["playlist track list uses a compact header and consistent row rhythm"] = (
+    "height: 36px;" in SLINT
+    and "height: 72px;" in SLINT
+    and "Rectangle { height: 10px; background: transparent; }" in SLINT
+)
+
 # The equalizer header must not use a full-width invisible hit target over
 # its title; all utility actions must remain in one aligned control row.
 checks["equalizer close action does not overlap the heading"] = (
@@ -114,14 +120,17 @@ checks["empty library content is centered across the full content width"] = (
     "width: 100%; height: 520px;" in SLINT
     and SLINT.count("HorizontalLayout { width: 100%; alignment: center;") >= 5
 )
-checks["playlist hero is vertically balanced with reference spacing"] = (
-    "spacing: 52px;" in SLINT
-    and "alignment: center;\n                                spacing: 12px;" in SLINT
+checks["playlist hero follows the reference top alignment and explicit section rhythm"] = (
+    "spacing: 0px;" in SLINT
+    and "alignment: start;\n                                padding-top: 30px;\n                                spacing: 10px;" in SLINT
+    and "Rectangle { height: 52px; background: transparent; }" in SLINT
+    and "Rectangle { height: 26px; background: transparent; }" in SLINT
     and 'height: 44px; label: "Играть";' in SLINT
     and 'height: 44px; label: "Перемешать";' in SLINT
 )
 checks["idle offline panel presents one full-width download action"] = (
     "if root.failed_downloads.length > 0 || root.playlist_download_in_progress || root.offline_downloaded_count >= root.offline_total_count : Rectangle {" in SLINT
+    and 'max-width: 100%; height: 48px;' in SLINT
     and 'label: "Скачать плейлист"; quiet: true;' in SLINT
 )
 checks["EQ graph has symmetric labels with zero aligned to its center line"] = (
