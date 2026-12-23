@@ -174,14 +174,14 @@ component IconButton inherits Rectangle {
     border-radius: 14px;
     animate background { duration: 140ms; easing: ease-out; }
     animate border-color { duration: 140ms; easing: ease-out; }
-    if root.icon_image.width > 0 : Image {
+    if root.glyph == "" : Image {
         source: root.icon_image;
         width: 18px; height: 18px;
         image-fit: contain;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
-    if root.icon_image.width == 0 : Text {
+    if root.glyph != "" : Text {
         text: root.glyph;
         color: active ? root.accent : root.theme_text;
         font-family: "Segoe UI Symbol";
