@@ -17,7 +17,9 @@ permissions:
 
 concurrency:
   group: rust-pc-port-windows-build
-  cancel-in-progress: true
+  # Preserve an active validation run when another small batch lands; queue
+  # the newer commit instead of cancelling screenshot capture and test jobs.
+  cancel-in-progress: false
 
 jobs:
   visual-parity:
