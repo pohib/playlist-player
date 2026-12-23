@@ -1439,7 +1439,7 @@ VerticalLayout {
                                 
                                 spacing: 6px;
                                 for track[i] in tracks : Rectangle {
-                                    height: 72px;
+                                    height: 76px;
                                     background: track.is_selected ? root.theme_accent_soft : root.selected_track_id == track.id ? root.theme_accent_soft : root.theme_surface;
                                     border-width: 1px;
                                     border-color: track.is_selected ? root.theme_accent : root.selected_track_id == track.id ? root.theme_accent : root.theme_border;
@@ -1447,7 +1447,7 @@ VerticalLayout {
                                     animate background { duration: 150ms; easing: ease-out; }
                                     animate border-color { duration: 150ms; easing: ease-out; }
                                     HorizontalLayout {
-                                        padding-left: 18px; padding-right: 18px; padding-top: 13px; padding-bottom: 13px;
+                                        padding-left: 18px; padding-right: 18px; padding-top: 12px; padding-bottom: 12px;
                                         spacing: 11px;
                                         Text { text: (i + 1) + ""; color: #858091; font-size: 11px; width: 28px; vertical-alignment: center; horizontal-alignment: center; }
                                          if root.track_selection_mode : IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/check.svg"); quiet: true; clicked => { root.toggle_track_selection(track.id); } }
@@ -1701,11 +1701,11 @@ VerticalLayout {
             // a tall modal over the playlist content.
             x: 8px;
             y: 8px;
-            width: 256px; height: 408px;
+            width: 264px; height: 432px;
             background: @linear-gradient(155deg, #34283fef, #1b1729f5);
             border-width: 1px; border-color: #ffffff30; border-radius: 16px;
             VerticalLayout {
-                padding: 9px; spacing: 3px;
+                padding: 10px; spacing: 2px;
                 Text {
                     text: "Действия с треком";
                     color: #fffaff; font-size: 12px; font-weight: 750;
