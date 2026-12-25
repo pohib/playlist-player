@@ -115,6 +115,7 @@ component GlassButton inherits Rectangle {
 component MenuActionButton inherits Rectangle {
     in property <string> label: "";
     in property <color> accent: #ff4d8f;
+    in property <color> accent_secondary: #7861ff;
     in property <bool> danger: false;
     in property <bool> quiet: false;
     in property <int> appearance_choice: 0;
@@ -153,6 +154,7 @@ component IconButton inherits Rectangle {
     in property <string> glyph: "";
     in property <image> icon_image;
     in property <color> accent: #ff4d8f;
+    in property <color> accent_secondary: #7861ff;
     in property <color> accent_soft: #52243d;
     in property <bool> active: false;
     in property <bool> quiet: false;
@@ -197,7 +199,7 @@ component IconButton inherits Rectangle {
 component GlassLineEdit inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder-text: "";
-    in property <length> font-size: 13px;
+    in property <length> font-size: 14px;
     in property <bool> framed: true;
     in property <int> appearance_choice: 0;
     in property <color> text-color: #fffaff;

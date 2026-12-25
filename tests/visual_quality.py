@@ -132,6 +132,43 @@ checks["track context menu fits all eleven actions with an explicit vertical bud
     and "padding: 10px; spacing: 2px;" in SLINT
 )
 
+
+# Shared controls are audited as components, not by broad source-wide substring matches.
+glass_button = SLINT.split("component GlassButton inherits Rectangle {", 1)[1].split("component MenuActionButton inherits Rectangle {", 1)[0]
+menu_button = SLINT.split("component MenuActionButton inherits Rectangle {", 1)[1].split("component IconButton inherits Rectangle {", 1)[0]
+icon_button = SLINT.split("component IconButton inherits Rectangle {", 1)[1].split("component GlassLineEdit inherits Rectangle {", 1)[0]
+line_edit = SLINT.split("component GlassLineEdit inherits Rectangle {", 1)[1].split("component ThemeToggle inherits Rectangle {", 1)[0]
+checks["primary and quiet buttons use readable Electron-scale pill geometry"] = (
+    "height: compact ? 34px : 42px;" in glass_button
+    and "border-radius: 999px;" in glass_button
+    and "font-size: compact ? 12px : 14px;" in glass_button
+    and "alignment: center;" in glass_button
+    and "vertical-alignment: center;" in glass_button
+    and "@linear-gradient(135deg, root.accent, root.accent_secondary)" in glass_button
+)
+checks["icon actions use 36px targets with centered 20px artwork and 12px corners"] = (
+    "width: 36px;" in icon_button and "height: 36px;" in icon_button
+    and "border-radius: 12px;" in icon_button
+    and "width: 20px; height: 20px;" in icon_button
+    and "horizontal-alignment: center;" in icon_button
+    and "vertical-alignment: center;" in icon_button
+)
+checks["context menu actions use 34px rows and readable 14px labels"] = (
+    "height: 34px;" in menu_button and "font-size: 14px;" in menu_button
+    and "vertical-alignment: center;" in menu_button
+    and "width: 272px; height: 456px;" in SLINT
+)
+checks["search and text inputs use a 40px baseline and 14px default text"] = (
+    "in property <length> font-size: 14px;" in line_edit and "height: 40px;" in line_edit
+)
+checks["native UI uses Segoe UI Variable Display typography"] = (
+    'font-family: "Segoe UI Variable";' not in SLINT
+    and 'font-family: "Segoe UI Variable Display";' in SLINT
+)
+checks["small native labels do not fall below the 9px floor"] = (
+    "font-size: 8px;" not in SLINT and "font-size: 7px;" not in SLINT
+)
+
 # The equalizer header must not use a full-width invisible hit target over
 # its title; all utility actions must remain in one aligned control row.
 checks["equalizer close action does not overlap the heading"] = (
