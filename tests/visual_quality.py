@@ -60,6 +60,14 @@ checks["capture refuses mismatched viewport dimensions"] = (
     "Native capture size" in CAPTURE and "got.resize(ref.size" not in CAPTURE
 )
 checks["visual baselines are present"] = BASELINE.is_dir() and any(BASELINE.glob("*.png"))
+checks["settings dialog inset and first section align with Electron geometry"] = (
+    "padding: 21px; spacing: 16px;" in SLINT
+    and "width: parent.width < 700px ? parent.width - 32px : 680px;" in SLINT
+)
+checks["offline completion and download actions share a consistent 48px control height"] = (
+    "horizontal-stretch: 1; height: 48px;" in SLINT
+    and "horizontal-stretch: 1; height: 40px;" not in SLINT
+)
 
 checks["accent variants remain appearance-specific and stable"] = (
     "appearance_choice == 1 ? #66D9E8 : #397F78" in SLINT

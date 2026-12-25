@@ -1290,7 +1290,7 @@ export component AppWindow inherits Window {
                                 HorizontalLayout {
                                     height: 48px; spacing: 12px;
                                     if root.failed_downloads.length > 0 || root.playlist_download_in_progress || root.offline_downloaded_count >= root.offline_total_count : Rectangle {
-                                        horizontal-stretch: 1; height: 40px;
+                                        horizontal-stretch: 1; height: 48px;
                                         background: root.theme_surface_raised;
                                         border-width: 1px; border-color: root.theme_accent;
                                         border-radius: 12px;
@@ -2154,7 +2154,7 @@ VerticalLayout {
                 background: root.appearance_choice == 2 ? #fff2eef0 : root.theme_surface; border-width: 1px; border-color: root.appearance_choice == 2 ? #d98a7280 : root.theme_border; border-radius: 24px;
                 ScrollView {
                     width: 100%; height: 100%; VerticalLayout {
-                                         padding: 18px; spacing: 10px;
+                                         padding: 21px; spacing: 16px;
                     settings_header := HorizontalLayout {
                         Rectangle { horizontal-stretch: 1; background: transparent; }
                         Text { text: "Настройки"; color: root.theme_text; font-size: 17px; font-weight: 800; horizontal-alignment: center; }
