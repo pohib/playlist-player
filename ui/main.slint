@@ -88,7 +88,6 @@ component GlassButton inherits Rectangle {
             ? (root.appearance_choice == 2 ? #6a566a55 : #ffffff28)
             : #ffffff55;
     border-radius: 999px;
-    backdrop-blur: quiet ? 14px : 7px;
     drop-shadow-blur: quiet ? 12px : 18px;
     drop-shadow-color: #00000066;
     drop-shadow-offset-y: 5px;
@@ -139,7 +138,6 @@ component MenuActionButton inherits Rectangle {
     border-width: 1px;
     border-color: menu_hit_area.has-hover ? #ffffff20 : #ffffff00;
     border-radius: 10px;
-    backdrop-blur: 10px;
     animate background { duration: 130ms; easing: ease-out; }
     animate border-color { duration: 130ms; easing: ease-out; }
     Text {
@@ -177,7 +175,6 @@ component IconButton inherits Rectangle {
     border-width: 1px;
     border-color: active ? root.accent : (root.appearance_choice == 2 ? #6a566a48 : #ffffff28);
     border-radius: 13px;
-    backdrop-blur: 12px;
     drop-shadow-blur: active ? 14px : 9px;
     drop-shadow-color: #00000055;
     drop-shadow-offset-y: 3px;
@@ -217,7 +214,6 @@ component GlassLineEdit inherits Rectangle {
     border-width: root.framed ? 1px : 0px;
     border-color: root.appearance_choice == 2 ? #6a566a55 : #ffffff25;
     border-radius: 13px;
-    backdrop-blur: root.framed ? 18px : 0px;
     drop-shadow-blur: root.framed ? 12px : 0px;
     drop-shadow-color: #00000045;
     drop-shadow-offset-y: 3px;
@@ -733,10 +729,8 @@ export component AppWindow inherits Window {
             Rectangle {
                 height: 62px;
                 background: @linear-gradient(180deg, #171426d9, #100e1b9c);
-                border-width: 0px;
-                border-bottom-width: 1px;
-                border-bottom-color: #ffffff20;
-                backdrop-blur: 22px;
+                border-width: 1px;
+                border-color: #ffffff20;
                 drop-shadow-blur: 18px;
                 drop-shadow-color: #00000055;
                 drop-shadow-offset-y: 5px;
