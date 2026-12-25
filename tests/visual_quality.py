@@ -92,11 +92,18 @@ checks["equalizer response and draggable band nodes share the zero-dB baseline"]
     and "0.53 - root.eq_band_gains" not in SLINT
     and ' + " dB";' in SLINT
 )
-checks["icon buttons select image and glyph rendering without relying on unloaded image dimensions"] = (
-    "if root.glyph == \"\" : Image {" in SLINT
-    and "if root.glyph != \"\" : Text {" in SLINT
-    and "if root.icon_image.width > 0 : Image {" not in SLINT
+icon_button = re.search(
+    r"component IconButton inherits Rectangle \\{(?P<body>.*?)\\n\\}",
+    SLINT,
+    re.S,
 )
+icon_button_source = icon_button.group("body") if icon_button else ""
+checks["icon buttons select image and glyph rendering without relying on unloaded image dimensions"] = (
+    'if root.glyph == "" : Image {' in icon_button_source
+    and 'if root.glyph != "" : Text {' in icon_button_source
+    and 'if root.icon_image.width > 0 : Image {' not in icon_button_source
+)
+
 checks["playlist track list uses a compact header and consistent row rhythm"] = (
     "height: 36px;" in SLINT
     and "height: 76px;" in SLINT
@@ -149,10 +156,13 @@ checks["playlist hero follows the reference top alignment and explicit section r
     and 'height: 44px; label: "Перемешать";' in SLINT
 )
 checks["idle offline panel presents one full-width download action"] = (
-    "if root.failed_downloads.length > 0 || root.playlist_download_in_progress || root.offline_downloaded_count >= root.offline_total_count : Rectangle {" in SLINT
-    and 'max-width: 100%; height: 48px;' in SLINT
+    "if !root.playlist_download_in_progress" in SLINT
+    and "&& root.offline_downloaded_count < root.offline_total_count" in SLINT
+    and "&& root.failed_downloads.length == 0 : GlassButton {" in SLINT
+    and "horizontal-stretch: 1; height: 48px;" in SLINT
     and 'label: "Скачать плейлист"; quiet: true;' in SLINT
 )
+
 checks["EQ graph has symmetric labels with zero aligned to its center line"] = (
     "for row in [0, 1, 2, 3, 4, 5, 6] : Rectangle" in SLINT
     and "for row in [0, 1, 2, 3, 4, 5, 6] : Text" in SLINT
