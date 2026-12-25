@@ -150,6 +150,9 @@ checks["icon actions use 36px targets with centered 20px artwork and 12px corner
     "width: 36px;" in icon_button and "height: 36px;" in icon_button
     and "border-radius: 12px;" in icon_button
     and "width: 20px; height: 20px;" in icon_button
+    and "x: (parent.width - self.width) / 2;" in icon_button
+    and "y: (parent.height - self.height) / 2;" in icon_button
+    and "x: 0px; y: 0px; width: 100%; height: 100%;" in icon_button
     and "horizontal-alignment: center;" in icon_button
     and "vertical-alignment: center;" in icon_button
 )

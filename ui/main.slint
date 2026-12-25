@@ -89,6 +89,7 @@ component GlassButton inherits Rectangle {
     animate background { duration: 150ms; easing: ease-out; }
     animate border-color { duration: 150ms; easing: ease-out; }
     HorizontalLayout {
+        width: 100%; height: 100%;
         alignment: center;
         padding-left: compact ? 12px : 17px; padding-right: compact ? 12px : 17px; spacing: 8px;
         if root.icon_image.width > 0 : Image {
@@ -179,12 +180,15 @@ component IconButton inherits Rectangle {
     animate border-color { duration: 140ms; easing: ease-out; }
     if root.glyph == "" : Image {
         source: root.icon_image;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
         width: 20px; height: 20px;
         image-fit: contain;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
     if root.glyph != "" : Text {
+        x: 0px; y: 0px; width: 100%; height: 100%;
         text: root.glyph;
         color: active ? root.accent : root.theme_text;
         font-family: "Segoe UI Symbol";
