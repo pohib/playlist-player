@@ -732,8 +732,14 @@ export component AppWindow inherits Window {
 
             Rectangle {
                 height: 62px;
-                background: @linear-gradient(180deg, #11101f9c, #100e1b70);
+                background: @linear-gradient(180deg, #171426d9, #100e1b9c);
                 border-width: 0px;
+                border-bottom-width: 1px;
+                border-bottom-color: #ffffff20;
+                backdrop-blur: 22px;
+                drop-shadow-blur: 18px;
+                drop-shadow-color: #00000055;
+                drop-shadow-offset-y: 5px;
                 HorizontalLayout {
                     padding-left: 18px;
                     padding-right: 16px;
