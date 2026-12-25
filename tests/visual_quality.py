@@ -138,31 +138,39 @@ glass_button = SLINT.split("component GlassButton inherits Rectangle {", 1)[1].s
 menu_button = SLINT.split("component MenuActionButton inherits Rectangle {", 1)[1].split("component IconButton inherits Rectangle {", 1)[0]
 icon_button = SLINT.split("component IconButton inherits Rectangle {", 1)[1].split("component GlassLineEdit inherits Rectangle {", 1)[0]
 line_edit = SLINT.split("component GlassLineEdit inherits Rectangle {", 1)[1].split("component ThemeToggle inherits Rectangle {", 1)[0]
-checks["primary and quiet buttons use readable Electron-scale pill geometry"] = (
-    "height: compact ? 34px : 42px;" in glass_button
+checks["primary and quiet buttons use centered 44px pill geometry with depth"] = (
+    "height: compact ? 36px : 44px;" in glass_button
     and "border-radius: 999px;" in glass_button
-    and "font-size: compact ? 12px : 14px;" in glass_button
-    and "width: 100%; height: 100%;" in glass_button
-    and "alignment: center;" in glass_button
+    and "font-size: compact ? 13px : 15px;" in glass_button
+    and "x: 0px; y: 0px; width: 100%; height: 100%;" in glass_button
+    and "horizontal-alignment: center;" in glass_button
     and "vertical-alignment: center;" in glass_button
+    and "drop-shadow-blur: quiet ? 12px : 18px;" in glass_button
+    and "backdrop-blur: quiet ? 14px : 7px;" in glass_button
     and "@linear-gradient(135deg, root.accent, root.accent_secondary)" in glass_button
 )
-checks["icon actions use 36px targets with centered 20px artwork and 12px corners"] = (
-    "width: 36px;" in icon_button and "height: 36px;" in icon_button
-    and "border-radius: 12px;" in icon_button
-    and "width: 20px; height: 20px;" in icon_button
-    and "x: 8px; y: 8px;" in icon_button
+checks["icon actions use centered 38px targets with glass and depth"] = (
+    "width: 38px; height: 38px;" in icon_button
+    and "border-radius: 13px;" in icon_button
+    and "width: 24px; height: 24px;" in icon_button
+    and "x: 7px; y: 7px;" in icon_button
     and "x: 0px; y: 0px; width: 100%; height: 100%;" in icon_button
     and "horizontal-alignment: center;" in icon_button
     and "vertical-alignment: center;" in icon_button
+    and "backdrop-blur: 12px;" in icon_button
+    and "drop-shadow-blur: active ? 14px : 9px;" in icon_button
 )
-checks["context menu actions use 34px rows and readable 14px labels"] = (
-    "height: 34px;" in menu_button and "font-size: 14px;" in menu_button
+checks["context menu actions use 36px glass rows and readable 14px labels"] = (
+    "height: 36px;" in menu_button and "font-size: 14px;" in menu_button
     and "vertical-alignment: center;" in menu_button
+    and "backdrop-blur: 10px;" in menu_button
+    and "menu_hit_area.has-hover" in menu_button
     and "width: 272px; height: 456px;" in SLINT
 )
-checks["search and text inputs use a 40px baseline and 14px default text"] = (
-    "in property <length> font-size: 14px;" in line_edit and "height: 40px;" in line_edit
+checks["search and text inputs use a 42px glass baseline and 14px default text"] = (
+    "in property <length> font-size: 14px;" in line_edit and "height: 42px;" in line_edit
+    and "backdrop-blur: root.framed ? 18px : 0px;" in line_edit
+    and "drop-shadow-blur: root.framed ? 12px : 0px;" in line_edit
 )
 checks["native UI uses Segoe UI Variable Display typography"] = (
     'font-family: "Segoe UI Variable";' not in SLINT
