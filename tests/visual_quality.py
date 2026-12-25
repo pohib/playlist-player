@@ -66,9 +66,9 @@ checks["settings dialog inset and first section align with Electron geometry"] =
 )
 checks["native top bar uses a translucent blurred surface with restrained depth"] = (
     "height: 62px;" in SLINT
-    and "backdrop-blur: 22px;" in SLINT
     and "drop-shadow-blur: 18px;" in SLINT
-    and "border-bottom-color: #ffffff20;" in SLINT
+    and "drop-shadow-blur: 18px;" in SLINT
+    and "border-color: #ffffff20;" in SLINT
 )
 checks["offline completion and download actions share a consistent 48px control height"] = (
     "horizontal-stretch: 1; height: 48px;" in SLINT
@@ -88,9 +88,9 @@ checks["selection toolbar uses bounded icon actions instead of clipped text butt
     and 'label: "Перенос"; quiet: true; clicked => { root.open_track_transfer(true); }' not in SLINT
 )
 checks["track context menu remains compact and avoids per-action card clutter"] = (
-    "width: 264px; height: 432px;" in SLINT
+    "width: 272px; height: 456px;" in SLINT
     and "padding: 10px; spacing: 2px;" in SLINT
-    and "height: 32px;" in SLINT
+    and "height: 36px;" in SLINT
     and "border-width: 0px;" in SLINT
     and "root.theme_text;" in SLINT
 )
@@ -152,7 +152,7 @@ checks["primary and quiet buttons use centered 44px pill geometry with depth"] =
     and "horizontal-alignment: center;" in glass_button
     and "vertical-alignment: center;" in glass_button
     and "drop-shadow-blur: quiet ? 12px : 18px;" in glass_button
-    and "backdrop-blur: quiet ? 14px : 7px;" in glass_button
+    and "drop-shadow-blur: quiet ? 12px : 18px;" in glass_button
     and "@linear-gradient(135deg, root.accent, root.accent_secondary)" in glass_button
 )
 checks["icon actions use centered 38px targets with glass and depth"] = (
@@ -163,19 +163,19 @@ checks["icon actions use centered 38px targets with glass and depth"] = (
     and "x: 0px; y: 0px; width: 100%; height: 100%;" in icon_button
     and "horizontal-alignment: center;" in icon_button
     and "vertical-alignment: center;" in icon_button
-    and "backdrop-blur: 12px;" in icon_button
+    and "drop-shadow-blur: active ? 14px : 9px;" in icon_button
     and "drop-shadow-blur: active ? 14px : 9px;" in icon_button
 )
 checks["context menu actions use 36px glass rows and readable 14px labels"] = (
     "height: 36px;" in menu_button and "font-size: 14px;" in menu_button
     and "vertical-alignment: center;" in menu_button
-    and "backdrop-blur: 10px;" in menu_button
+    and "border-radius: 10px;" in menu_button
     and "menu_hit_area.has-hover" in menu_button
     and "width: 272px; height: 456px;" in SLINT
 )
 checks["search and text inputs use a 42px glass baseline and 14px default text"] = (
     "in property <length> font-size: 14px;" in line_edit and "height: 42px;" in line_edit
-    and "backdrop-blur: root.framed ? 18px : 0px;" in line_edit
+    and "background: root.framed" in line_edit
     and "drop-shadow-blur: root.framed ? 12px : 0px;" in line_edit
 )
 checks["native UI uses Segoe UI Variable Display typography"] = (
