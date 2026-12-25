@@ -142,6 +142,7 @@ checks["primary and quiet buttons use readable Electron-scale pill geometry"] = 
     "height: compact ? 34px : 42px;" in glass_button
     and "border-radius: 999px;" in glass_button
     and "font-size: compact ? 12px : 14px;" in glass_button
+    and "width: 100%; height: 100%;" in glass_button
     and "alignment: center;" in glass_button
     and "vertical-alignment: center;" in glass_button
     and "@linear-gradient(135deg, root.accent, root.accent_secondary)" in glass_button
