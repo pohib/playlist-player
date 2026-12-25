@@ -9,7 +9,7 @@ permissions:
 
 concurrency:
   group: electron-reference-screenshots
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   capture-electron-reference:
