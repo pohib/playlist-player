@@ -128,35 +128,33 @@ component MenuActionButton inherits Rectangle {
     in property <int> appearance_choice: 0;
     in property <color> theme_text: #fffaff;
     callback clicked();
-    width: 100%;
-    height: 34px;
-    background: danger ? #e94d6b24 : #ffffff00;
-    border-width: 0px;
-    border-color: transparent;
-    border-radius: 8px;
-    animate background { duration: 120ms; easing: ease-out; }
+    width: 100%; height: 36px;
+    background: menu_hit_area.pressed
+        ? #ffffff22
+        : root.danger
+            ? #e94d6b30
+            : menu_hit_area.has-hover
+                ? #ffffff16
+                : #ffffff05;
+    border-width: 1px;
+    border-color: menu_hit_area.has-hover ? #ffffff20 : #ffffff00;
+    border-radius: 10px;
+    backdrop-blur: 10px;
+    animate background { duration: 130ms; easing: ease-out; }
+    animate border-color { duration: 130ms; easing: ease-out; }
     Text {
-        x: 12px;
-        width: max(parent.width - 24px, 0px);
-        height: 100%;
+        x: 13px; width: max(parent.width - 26px, 0px); height: 100%;
         text: root.label;
         color: root.danger
             ? (root.appearance_choice == 2 ? #b64d5a : #ff8298)
             : root.theme_text;
         font-family: "Segoe UI Variable Display";
-        font-size: 14px;
-        font-weight: 600;
-        vertical-alignment: center;
-        horizontal-alignment: left;
+        font-size: 14px; font-weight: 600; letter-spacing: 0.05px;
+        vertical-alignment: center; horizontal-alignment: left;
         overflow: elide;
     }
-    TouchArea {
-        width: 100%;
-        height: 100%;
-        clicked => { root.clicked(); }
-    }
+    menu_hit_area := TouchArea { width: 100%; height: 100%; clicked => { root.clicked(); } }
 }
-
 component IconButton inherits Rectangle {
     in property <string> glyph: "";
     in property <image> icon_image;
@@ -211,49 +209,40 @@ component GlassLineEdit inherits Rectangle {
     in property <color> text-color: #fffaff;
     in property <color> muted-color: #aaa4b4;
     callback edited(string);
-    width: 100%;
-    height: 40px;
-    min-width: 0px;
+    width: 100%; height: 42px; min-width: 0px;
     clip: true;
     background: root.framed
-        ? (root.appearance_choice == 2 ? #fffdf9b8 : #ffffff0b)
+        ? (root.appearance_choice == 2 ? #fffdf9c8 : @linear-gradient(135deg, #ffffff16, #ffffff09))
         : transparent;
     border-width: root.framed ? 1px : 0px;
-    border-color: root.appearance_choice == 2 ? #6a566a38 : #ffffff16;
-    border-radius: 12px;
+    border-color: root.appearance_choice == 2 ? #6a566a55 : #ffffff25;
+    border-radius: 13px;
+    backdrop-blur: root.framed ? 18px : 0px;
+    drop-shadow-blur: root.framed ? 12px : 0px;
+    drop-shadow-color: #00000045;
+    drop-shadow-offset-y: 3px;
+    animate border-color { duration: 150ms; easing: ease-out; }
 
     Text {
-        x: 12px;
-        width: max(parent.width - 24px, 0px);
-        height: 100%;
-        text: root.placeholder-text;
-        color: root.muted-color;
-        font-family: "Segoe UI Variable Display";
-        font-size: root.font-size;
-        vertical-alignment: center;
-        overflow: elide;
+        x: 13px; width: max(parent.width - 26px, 0px); height: 100%;
+        text: root.placeholder-text; color: root.muted-color;
+        font-family: "Segoe UI Variable Display"; font-size: root.font-size;
+        vertical-alignment: center; overflow: elide;
         visible: root.text == "" && !input.has-focus;
     }
     input := TextInput {
-        x: 12px;
-        width: max(parent.width - 24px, 0px);
-        height: 100%;
-        text <=> root.text;
-        color: root.text-color;
+        x: 13px; width: max(parent.width - 26px, 0px); height: 100%;
+        text <=> root.text; color: root.text-color;
         font-family: "Segoe UI Variable Display";
-        font-size: root.font-size;
-        font-weight: 500;
-        vertical-alignment: center;
-        single-line: true;
+        font-size: root.font-size; font-weight: 550;
+        vertical-alignment: center; single-line: true;
         selection-background-color: #ff4d8f88;
         selection-foreground-color: #fffaff;
         edited => { root.edited(self.text); }
     }
-
     public function request-focus() { input.focus(); }
     public function select-all() { input.select-all(); }
 }
-
 component ThemeToggle inherits Rectangle {
     in property <bool> checked: false;
     in property <color> accent: #ff4d8f;
