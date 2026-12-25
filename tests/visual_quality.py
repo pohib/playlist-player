@@ -92,12 +92,13 @@ checks["equalizer response and draggable band nodes share the zero-dB baseline"]
     and "0.53 - root.eq_band_gains" not in SLINT
     and ' + " dB";' in SLINT
 )
-icon_button = re.search(
-    r"component IconButton inherits Rectangle \\{(?P<body>.*?)\\n\\}",
-    SLINT,
-    re.S,
+icon_button_source = (
+    SLINT.split("component IconButton inherits Rectangle {", 1)[1]
+    .split("component GlassLineEdit inherits Rectangle {", 1)[0]
+    if "component IconButton inherits Rectangle {" in SLINT
+    and "component GlassLineEdit inherits Rectangle {" in SLINT
+    else ""
 )
-icon_button_source = icon_button.group("body") if icon_button else ""
 checks["icon buttons select image and glyph rendering without relying on unloaded image dimensions"] = (
     'if root.glyph == "" : Image {' in icon_button_source
     and 'if root.glyph != "" : Text {' in icon_button_source
