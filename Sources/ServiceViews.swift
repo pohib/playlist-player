@@ -788,7 +788,7 @@ struct AppSettingsView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
             }
-            .background { AppBackground() }
+            .background { AppBackground(animatesAmbientGlow: false) }
             .tint(Theme.accentA)
             .textFieldStyle(GlassTextFieldStyle())
             .navigationTitle("Настройки")
