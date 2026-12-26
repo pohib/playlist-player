@@ -130,8 +130,11 @@ class IOSPerformanceContractTests(unittest.TestCase):
         graph = self.equalizer.split("private var graphCard", 1)[1].split("private func drawSpectrum", 1)[0]
         spectrum = self.equalizer.split("private func drawSpectrum", 1)[1].split("private func drawEQCurve", 1)[0]
         curve = self.equalizer.split("private func drawEQCurve", 1)[1].split("private var bandSelector", 1)[0]
+        self.assertIn("drawGrid(ctx, size)", graph)
         self.assertIn("drawSpectrum(ctx, size, at:", graph)
         self.assertIn("drawEQCurve(ctx, size)", graph)
+        self.assertLess(graph.index("drawGrid(ctx, size)"), graph.index("TimelineView("))
+        self.assertLess(graph.index("TimelineView("), graph.index("drawEQCurve(ctx, size)"))
         self.assertNotIn("func response(", spectrum)
         self.assertNotIn("addFilter(.blur", spectrum)
         self.assertIn("func response(", curve)
