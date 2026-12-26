@@ -143,7 +143,7 @@ final class EngineBackend: PlaybackBackend {
         guard !spectrumTapInstalled else { return }
         let analyzer = self.analyzer
         let sink = self.spectrum
-        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 2048, format: nil) { buffer, _ in
+        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 512, format: nil) { buffer, _ in
             guard let bars = analyzer.analyze(buffer) else { return }
             DispatchQueue.main.async { sink.push(bars) }
         }
@@ -201,7 +201,7 @@ private final class StreamSpectrumTapContext {
     private var format: AVAudioFormat?
     private var pcmBuffer: AVAudioPCMBuffer?
     private var bufferCapacities: [UInt32] = []
-    private let analysisChunkFrames: AVAudioFrameCount = 2048
+    private let analysisChunkFrames: AVAudioFrameCount = 512
     private var accumulatedFrames = 0
 
     init(spectrum: SpectrumModel) {
