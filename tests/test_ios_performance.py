@@ -181,12 +181,12 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("barsPath.addRoundedRect(", spectrum)
         self.assertIn("peaksPath.addRoundedRect(", spectrum)
         self.assertEqual(spectrum.count("ctx.fill("), 2)
-        self.assertIn("spectrum.interpolatedBar(at: time, index: i)", spectrum)
+        self.assertIn("spectrum.interpolatedBar(at: time, index: i, progress: interpolationProgress)", spectrum)
 
     def test_spectrum_canvases_refresh_independently_of_audio_frame_publication(self):
         self.assertIn("minimumInterval: thermalPolicy.spectrumInterval(preferredFPS: spectrumRefreshRate), paused: !isActive", self.components)
         self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval(preferredFPS: spectrumRefreshRate), paused: !player.isPlaying))", self.equalizer)
-        self.assertIn("spectrum.interpolatedBar(at: time, index: i)", self.equalizer)
+        self.assertIn("spectrum.interpolatedBar(at: time, index: i, progress: interpolationProgress)", self.equalizer)
         self.assertNotIn("@Published var bars:", self.equalizer)
         self.assertIn("default: 1.0 / 60.0", self.thermal)
 
