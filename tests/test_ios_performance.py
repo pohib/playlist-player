@@ -172,7 +172,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("thermalPolicy.titleInterval", self.components)
         self.assertIn(".blur(radius: 72)", self.full_player)
         self.assertIn(".opacity(0.32)", self.full_player)
-        self.assertIn("if constrained || reduceMotion", self.theme)
+        self.assertIn("if !animatesAmbientGlow || constrained || reduceMotion", self.theme)
 
     def test_thermal_policy_does_not_change_audio_engine_or_spectrum_tap(self):
         engine = self.playback.split("final class EngineBackend", 1)[1].split(
