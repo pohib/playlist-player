@@ -211,6 +211,8 @@ enum AppPreferences {
 
 struct AppBackground: View {
     @EnvironmentObject private var thermalPolicy: ThermalPerformancePolicy
+    /// Retains the same ambient lighting while disabling continuous backdrop animation on scroll-heavy screens.
+    var animatesAmbientGlow: Bool = true
     // Observe the persisted theme directly so the background redraws when
     // the palette changes, including when this view is used as a background.
     @AppStorage("app.accentTheme") private var accentTheme = AccentTheme.systemDefault.rawValue
@@ -233,11 +235,11 @@ struct AppBackground: View {
         }
         .ignoresSafeArea()
         .onAppear {
-            guard !reduceMotion, !thermalPolicy.isConstrained else { return }
+            guard animatesAmbientGlow, !reduceMotion, !thermalPolicy.isConstrained else { return }
             withAnimation(.easeInOut(duration: 19).repeatForever(autoreverses: true)) { glowPhase = true }
         }
         .onChange(of: thermalPolicy.isConstrained) { _, constrained in
-            if constrained || reduceMotion {
+            if !animatesAmbientGlow || constrained || reduceMotion {
                 glowPhase = false
             } else {
                 withAnimation(.easeInOut(duration: 19).repeatForever(autoreverses: true)) { glowPhase = true }
