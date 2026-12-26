@@ -106,8 +106,11 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval", self.components)
         self.assertIn("let spectrum = SpectrumModel.shared", self.components)
 
-    def test_spectrum_canvas_uses_a_bounded_frame_rate(self):
+    def test_spectrum_canvases_refresh_independently_of_audio_frame_publication(self):
         self.assertIn("minimumInterval: thermalPolicy.spectrumInterval, paused: !isActive", self.components)
+        self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval))", self.equalizer)
+        self.assertIn("spectrum.interpolatedBar(at: time, index: i)", self.equalizer)
+        self.assertNotIn("@Published var bars:", self.equalizer)
         self.assertNotIn("minimumInterval: 1.0 / 60.0", self.components)
 
     def test_full_player_seek_bar_does_not_render_at_display_refresh_rate(self):
@@ -155,10 +158,13 @@ class IOSPerformanceContractTests(unittest.TestCase):
 
     def test_thermal_policy_reduces_decorative_refresh_work_only_under_pressure(self):
         self.assertIn("ProcessInfo.thermalStateDidChangeNotification", self.thermal)
+        self.assertIn("var animatesAmbientGlow: Bool = true", (SOURCES / "Theme.swift").read_text(encoding="utf-8"))
+        self.assertIn("AppBackground(animatesAmbientGlow: false)", (SOURCES / "ServiceViews.swift").read_text(encoding="utf-8"))
         self.assertIn("case .serious:", self.thermal)
         self.assertIn("case .critical:", self.thermal)
         self.assertIn("case .fair:", self.thermal)
-        self.assertIn("case .fair: 1.0 / 30.0", self.thermal)
+        self.assertIn("case .fair: 1.0 / 45.0", self.thermal)
+        self.assertIn("default: 1.0 / 60.0", self.thermal)
         self.assertIn("var isConstrained: Bool", self.thermal)
         self.assertIn("thermalPolicy.seekBarInterval", self.full_player)
         self.assertIn("thermalPolicy.spectrumInterval", self.components)
