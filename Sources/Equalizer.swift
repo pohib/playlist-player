@@ -289,7 +289,7 @@ final class SpectrumAnalyzer {
     private var historyWriteIndex = 0
     private var historyCount = 0
     private var lastAnalysisTime: TimeInterval = 0
-    private let minimumAnalysisInterval: TimeInterval = 1.0 / 60.0
+    private let minimumAnalysisInterval: TimeInterval = 1.0 / 100.0
     private var frequencyBands: [(lower: Int, upper: Int, correction: Float)] = []
     private let bars: Int
 
