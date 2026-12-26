@@ -91,7 +91,7 @@ context_menu_source = SLINT.split("if track_context_menu_open : Rectangle {", 1)
     "if eq_open : Rectangle {", 1
 )[0]
 checks["track context menu remains compact and avoids per-action card clutter"] = (
-    "width: 272px; height: 456px;" in context_menu_source
+    "width: 288px; height: 456px;" in context_menu_source
     and "padding: 10px; spacing: 2px;" in context_menu_source
     and context_menu_source.count("MenuActionButton {") == 11
     and "border-radius: 16px;" in context_menu_source
@@ -138,7 +138,7 @@ checks["track rows have enough height for the artwork and vertical padding witho
 glass_button = SLINT.split("component GlassButton inherits Rectangle {", 1)[1].split("component MenuActionButton inherits Rectangle {", 1)[0]
 menu_button = SLINT.split("component MenuActionButton inherits Rectangle {", 1)[1].split("component IconButton inherits Rectangle {", 1)[0]
 checks["track context menu fits all eleven actions with an explicit vertical budget"] = (
-    "width: 272px; height: 456px;" in context_menu_source
+    "width: 288px; height: 456px;" in context_menu_source
     and context_menu_source.count("MenuActionButton {") == 11
     and "height: 36px;" in menu_button
     and "padding: 10px; spacing: 2px;" in context_menu_source
@@ -150,7 +150,7 @@ line_edit = SLINT.split("component GlassLineEdit inherits Rectangle {", 1)[1].sp
 checks["primary and quiet buttons use centered 44px pill geometry with depth"] = (
     "height: compact ? 36px : 44px;" in glass_button
     and "border-radius: 999px;" in glass_button
-    and "font-size: compact ? 13px : 15px;" in glass_button
+    and "font-size: root.compact ? 13px : 15px;" in glass_button
     and "x: 0px; y: 0px; width: 100%; height: 100%;" in glass_button
     and "horizontal-alignment: center;" in glass_button
     and "vertical-alignment: center;" in glass_button
@@ -174,7 +174,7 @@ checks["context menu actions use 36px glass rows and readable 14px labels"] = (
     and "vertical-alignment: center;" in menu_button
     and "border-radius: 10px;" in menu_button
     and "menu_hit_area.has-hover" in menu_button
-    and "width: 272px; height: 456px;" in SLINT
+    and "width: 288px; height: 456px;" in SLINT
 )
 checks["search and text inputs use a 42px glass baseline and 14px default text"] = (
     "in property <length> font-size: 14px;" in line_edit and "height: 42px;" in line_edit
