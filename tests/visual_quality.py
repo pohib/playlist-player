@@ -87,12 +87,14 @@ checks["selection toolbar uses bounded icon actions instead of clipped text butt
     and 'glyph: "⌫";' in SLINT and 'glyph: "✓";' in SLINT
     and 'label: "Перенос"; quiet: true; clicked => { root.open_track_transfer(true); }' not in SLINT
 )
+context_menu_source = SLINT.split("if track_context_menu_open : Rectangle {", 1)[1].split(
+    "if eq_open : Rectangle {", 1
+)[0]
 checks["track context menu remains compact and avoids per-action card clutter"] = (
-    "width: 272px; height: 456px;" in SLINT
-    and "padding: 10px; spacing: 2px;" in SLINT
-    and "height: 36px;" in SLINT
-    and "border-width: 0px;" in SLINT
-    and "root.theme_text;" in SLINT
+    "width: 272px; height: 456px;" in context_menu_source
+    and "padding: 10px; spacing: 2px;" in context_menu_source
+    and context_menu_source.count("MenuActionButton {") == 11
+    and "border-radius: 16px;" in context_menu_source
 )
 checks["offline download card retains a translucent appearance-aware glass surface"] = (
     "background: @linear-gradient(125deg, root.theme_surface, root.theme_accent_soft, root.theme_surface_raised);" in SLINT
@@ -133,9 +135,10 @@ checks["track rows have enough height for the artwork and vertical padding witho
     and "width: 48px;" in SLINT and "height: 48px;" in SLINT
 )
 checks["track context menu fits all eleven actions with an explicit vertical budget"] = (
-    "width: 264px; height: 432px;" in SLINT
-    and SLINT.count("MenuActionButton {") >= 11
-    and "padding: 10px; spacing: 2px;" in SLINT
+    "width: 272px; height: 456px;" in context_menu_source
+    and context_menu_source.count("MenuActionButton {") == 11
+    and "height: 36px;" in menu_button
+    and "padding: 10px; spacing: 2px;" in context_menu_source
 )
 
 
