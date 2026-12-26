@@ -47,7 +47,9 @@ class IOSPerformanceContractTests(unittest.TestCase):
         analyzer = self.equalizer.split("final class SpectrumAnalyzer", 1)[1].split(
             "struct EqualizerView", 1
         )[0]
-        self.assertIn("minimumAnalysisInterval: TimeInterval = 1.0 / 30.0", analyzer)
+        self.assertIn("minimumAnalysisInterval: TimeInterval = 1.0 / 100.0", analyzer)
+        self.assertIn("appendSamples(data, count: count)", analyzer)
+        self.assertIn("historyCount == n", analyzer)
         self.assertLess(
             analyzer.index("guard now - lastAnalysisTime >= minimumAnalysisInterval else { return nil }"),
             analyzer.index("vDSP_fft_zrip")
@@ -68,7 +70,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
             "private final class StreamSpectrumTapContext", 1
         )[0]
         self.assertIn("private var spectrumTapInstalled = false", engine)
-        self.assertIn("bufferSize: 2048", engine)
+        self.assertIn("bufferSize: 512", engine)
         pause = engine.split("func pause()", 1)[1].split("func seek(", 1)[0]
         stop = engine.split("func stop()", 1)[1].split("private func prepareGraph", 1)[0]
         self.assertIn("engine.pause()", pause)
@@ -78,7 +80,9 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("installSpectrumTap()", engine.split("func play()", 1)[1].split("func pause()", 1)[0])
 
     def test_stream_spectrum_accumulates_a_full_fft_window(self):
-        self.assertIn("analysisChunkFrames: AVAudioFrameCount = 2048", self.playback)
+        self.assertIn("analysisChunkFrames: AVAudioFrameCount = 512", self.playback)
+        self.assertIn("private static let n = 2048", self.equalizer)
+        self.assertIn("private var sampleHistory = [Float](repeating: 0, count: SpectrumAnalyzer.n)", self.equalizer)
         self.assertIn("private var accumulatedFrames = 0", self.playback)
         self.assertIn("accumulatedFrames += count", self.playback)
         self.assertIn("guard accumulatedFrames == chunkFrames else { continue }", self.playback)
