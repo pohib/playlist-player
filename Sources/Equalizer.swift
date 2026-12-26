@@ -277,9 +277,16 @@ final class SpectrumModel: ObservableObject {
         hasRealFrames = true
     }
 
+    func interpolationProgress(at time: TimeInterval) -> Float {
+        Float(min(max((time - lastUpdateTime) / transitionDuration, 0), 1))
+    }
+
     func interpolatedBar(at time: TimeInterval, index: Int) -> Float {
+        interpolatedBar(at: time, index: index, progress: interpolationProgress(at: time))
+    }
+
+    func interpolatedBar(at time: TimeInterval, index: Int, progress: Float) -> Float {
         guard bars.indices.contains(index), previousBars.indices.contains(index) else { return 0 }
-        let progress = Float(min(max((time - lastUpdateTime) / transitionDuration, 0), 1))
         let previous = previousBars[index]
         let current = bars[index]
         return previous + (current - previous) * progress
@@ -623,11 +630,12 @@ struct EqualizerView: View {
         let barShading = GraphicsContext.Shading.linearGradient(
             Gradient(colors: [Theme.accentB.opacity(0.15), Theme.accentA.opacity(0.65)]),
             startPoint: CGPoint(x: 0, y: plotBottom), endPoint: CGPoint(x: 0, y: top))
+        let interpolationProgress = spectrum.interpolationProgress(at: time)
         var barsPath = Path()
         var peaksPath = Path()
 
         for i in 0..<n {
-            let value = spectrum.interpolatedBar(at: time, index: i)
+            let value = spectrum.interpolatedBar(at: time, index: i, progress: interpolationProgress)
             let h = max(1.5, plotHeight * CGFloat(value))
             let xx = insetX + CGFloat(i) * (w + gap)
             barsPath.addRoundedRect(

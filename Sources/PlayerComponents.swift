@@ -390,10 +390,11 @@ struct SpectrumAnalyzerBackground: View {
                 
                 let spectrum = SpectrumModel.shared
                 let hasRealFrames = spectrum.hasRealFrames
+                let interpolationProgress = hasRealFrames ? spectrum.interpolationProgress(at: phase) : 0
                 var barsPath = Path()
 
                 for index in 0..<count {
-                    let measured = CGFloat(spectrum.interpolatedBar(at: phase, index: index))
+                    let measured = CGFloat(spectrum.interpolatedBar(at: phase, index: index, progress: interpolationProgress))
                     let level = hasRealFrames ? max(0.035, measured) : fallbackLevel(index: index, phase: phase)
                     let barHeight = max(3, size.height * min(0.96, level * 1.08))
                     let x = CGFloat(index) * (barWidth + gap)
