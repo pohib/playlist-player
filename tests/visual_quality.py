@@ -240,11 +240,35 @@ checks["mini-player content fills the row and anchors artwork to the left inset"
     and "spacing: 14px;" in SLINT
     and "alignment: start;" in SLINT
 )
-checks["full player uses an inset artwork frame and separated utility rows"] = (
-    "min(558px, root.height" in SLINT
-    and "x: 22px; y: 22px; width: parent.width - 44px;" in SLINT
-    and "alignment: start; padding-top: 70px; spacing: 22px;" in SLINT
+checks["full player uses a centered compact stage and balanced vertical hierarchy"] = (
+    "width: min(560px, root.width - 48px);" in SLINT
+    and "min(340px, root.height - (root.spectrum_full ? 600px : 470px))" in SLINT
+    and "font-size: 25px;" in SLINT
+    and 'glyph: "⏮";' in SLINT and 'glyph: "⏭";' in SLINT
     and 'label: "EQ"; icon_image: @image-url("icons/equalizer.svg");' in SLINT
+)
+checks["glass button icon and label are centered as a single group"] = (
+    "alignment: center; spacing: 8px;" in glass_button
+    and "max-width: parent.width - (root.icon_image.width > 0 ? 44px : 20px);" in glass_button
+    and "x: compact ? 13px : 17px;" not in glass_button
+)
+checks["track context menu follows the selected appearance palette"] = (
+    "root.appearance_choice == 2" in context_menu_source
+    and "root.theme_text" in context_menu_source
+    and "drop-shadow-blur: 24px;" in context_menu_source
+)
+checks["offline completion action uses a theme-aware glass accent surface"] = (
+    "root.offline_downloaded_count >= root.offline_total_count && root.failed_downloads.length == 0" in SLINT
+    and "border-radius: 999px;" in SLINT
+    and '"✓ Всё скачано"' in SLINT
+)
+checks["mini-player transport uses semantic previous and next icons"] = (
+    'glyph: "⏮"' in SLINT and 'glyph: "⏭"' in SLINT
+)
+checks["equalizer analysis controls have enough vertical room for their hit targets"] = (
+    "height: 82px; spacing: 6px;" in SLINT
+    and "height: 38px;" in SLINT
+    and 'compact: true; label: "±6"' in SLINT
 )
 report = {"status": "passed" if all(checks.values()) else "failed",
           "checks": checks, "asset_count": len(assets), "svg_count": len(svg_assets),

@@ -1,0 +1,41 @@
+# Rust PC full visual audit — CI run 1294
+
+Reference: Electron `pc-port`; native target: `rust-pc-port`; viewport: 1240×820.
+All 86 reference captures were present and all 86 native counterparts were captured. The audit covers all accent colors, appearance variants, playlist edit, offline states, queue, and both player surfaces.
+
+## Confirmed discrepancies before the current batch
+
+1. **Shared buttons were not optically centered.** The icon was pinned to a fixed left inset while the label occupied and centered across the full button width. That made icon+label compositions drift despite the label itself being centered. This affected empty-library actions, playlist actions, settings, EQ, modal actions, and the full player.
+2. **Full-player composition diverged from Electron.** Rust used a 558px artwork stage with a wide two-column layout, a 31px title, and controls pushed into a narrow right column. Electron uses a centered compact stage and a single vertical hierarchy. Rust's large artwork dominated the viewport and detached the transport cluster.
+3. **Transport icon semantics were wrong.** The next-track action used an upward arrow; the previous action used a generic back arrow.
+4. **Light appearance was not respected by the track context menu.** Its panel and action labels were hard-coded to dark-mode colors.
+5. **Offline completion was visually underweighted.** The completion status used a flat raised surface despite being the primary state of the card.
+6. **EQ analysis controls were vertically clipped.** Their parent allocated 28px rows while shared buttons were 44px tall.
+
+## Screenshot evidence from run 1294
+
+Default-accent mean RGB deltas (not geometry error):
+- Playlist: 16.61; track list 15.94; mini-player region 19.13.
+- Mini-player state: 17.20; mini-player region 22.39.
+- Full player: 11.10.
+- EQ: 18.00; EQ region 20.58.
+- Settings: 17.26; settings panel region 28.00.
+- Playlist edit: 30.01.
+- Offline panel: 35.16.
+- Track context menu: 24.27.
+- Queue: 15.74.
+
+Large edit/offline/menu deltas include differences in fixture state and surfaces; they are retained as review priorities rather than treated as pure geometry measurements.
+
+## Implemented in this visual batch
+
+- Shared button content now lays out as a centered icon+label group.
+- Full player rebuilt as a centered vertical composition with a bounded 340px artwork stage, balanced metadata, a dedicated transport card, volume row, and one utility row. Expanded spectrum reduces the art budget.
+- Previous/next controls use semantic transport glyphs.
+- Track context menu surface and labels follow the active appearance palette.
+- Offline completion uses a theme-aware accent surface and pill geometry.
+- EQ scale/analysis rows have enough height for their interactive controls.
+
+## Validation
+
+New source contracts assert shared-control centering, light/dark context menu, full-player composition, semantic transport, offline-complete treatment, and EQ row geometry. A fresh capture from the next CI run is required before claiming post-change pixel metrics improved.
