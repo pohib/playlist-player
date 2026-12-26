@@ -568,6 +568,7 @@ struct EqualizerView: View {
     private var graphCard: some View {
         GeometryReader { geo in
             ZStack {
+                Canvas { ctx, size in drawGrid(ctx, size) }
                 TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval, paused: !player.isPlaying)) { timeline in
                     Canvas { ctx, size in
                         drawSpectrum(ctx, size, at: timeline.date.timeIntervalSinceReferenceDate)
@@ -634,10 +635,9 @@ struct EqualizerView: View {
         
     }
 
-    private func drawEQCurve(_ ctx: GraphicsContext, _ size: CGSize) {
+    private func drawGrid(_ ctx: GraphicsContext, _ size: CGSize) {
         var ctx = ctx
         let plotBottom = size.height - bottom
-        let accent = Gradient(colors: [Theme.accentA, Theme.accentB])
 
         
         for g in [-12, -6, 0, 6, 12] {
@@ -662,6 +662,11 @@ struct EqualizerView: View {
         }
 
         
+    private func drawEQCurve(_ ctx: GraphicsContext, _ size: CGSize) {
+        var ctx = ctx
+        let plotBottom = size.height - bottom
+        let accent = Gradient(colors: [Theme.accentA, Theme.accentB])
+
         func response(_ frequency: Double, only band: Int? = nil) -> Float {
             let logF = log2(frequency)
             var total: Float = 0
@@ -753,8 +758,7 @@ struct EqualizerView: View {
         ctx.fill(Path(roundedRect: CGRect(x: tipX, y: tipY, width: tipW, height: tipH), cornerRadius: 11),
                  with: .color(Color.black.opacity(0.65)))
         ctx.draw(Text(tip).font(.system(size: 11, weight: .bold)).foregroundColor(.white),
-                 at: CGPoint(x: tipX + tipW / 2, y: tipY + tipH / 2))
-    }
+                 at: CGPoint(x: tipX + tipW / 2, y: tipY + tipH / 2))    }
 
     private var bandSelector: some View {
         HStack(spacing: 8) {
