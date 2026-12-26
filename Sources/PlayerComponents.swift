@@ -417,17 +417,39 @@ struct SpectrumAnalyzerBackground: View {
 
 private struct MiniPlayerProgress: View {
     @EnvironmentObject private var clock: PlaybackClock
+    @EnvironmentObject private var player: PlayerManager
+    @EnvironmentObject private var thermalPolicy: ThermalPerformancePolicy
+    @State private var playbackAnchorTime = 0.0
+    @State private var playbackAnchorDate = Date()
 
     var body: some View {
-        GeometryReader { geometry in
-            let progress = clock.duration > 0 ? min(1, clock.currentTime / clock.duration) : 0
-            Capsule().fill(Color.white.opacity(0.10))
-            Capsule().fill(Theme.accentGradient)
-                .frame(width: geometry.size.width * progress, height: 3)
+        TimelineView(.animation(minimumInterval: thermalPolicy.seekBarInterval, paused: !player.isPlaying)) { timeline in
+            GeometryReader { geometry in
+                let elapsed = max(0, timeline.date.timeIntervalSince(playbackAnchorDate))
+                let smoothTime = player.isPlaying
+                    ? playbackAnchorTime + elapsed * Double(player.playbackRate)
+                    : clock.currentTime
+                let progress = clock.duration > 0 ? min(1, max(0, smoothTime / clock.duration)) : 0
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.10))
+                    Capsule().fill(Theme.accentGradient)
+                        .frame(width: geometry.size.width * progress, height: 3)
+                }
+            }
         }
         .frame(height: 3)
         .padding(.horizontal, 14)
         .padding(.bottom, 8)
+        .onAppear { syncPlaybackAnchor(to: clock.currentTime) }
+        .onChange(of: clock.currentTime) { _, value in syncPlaybackAnchor(to: value) }
+        .onChange(of: player.isPlaying) { _, _ in syncPlaybackAnchor(to: clock.currentTime) }
+        .onChange(of: player.playbackRate) { _, _ in syncPlaybackAnchor(to: clock.currentTime) }
+        .onChange(of: player.currentTrack?.id) { _, _ in syncPlaybackAnchor(to: clock.currentTime) }
+    }
+
+    private func syncPlaybackAnchor(to time: Double) {
+        playbackAnchorTime = max(0, time)
+        playbackAnchorDate = Date()
     }
 }
 

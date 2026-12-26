@@ -271,6 +271,21 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("removeSpectrumTap()", engine)
         self.assertNotIn("thermalPolicy", self.playback)
 
+    def test_playback_clock_uses_half_second_samples_with_interpolated_seek_bars(self):
+        self.assertIn("isPlaying ? 0.5 : 1.0", self.player_manager)
+        self.assertNotIn("isPlaying ? 0.25 : 1.0", self.player_manager)
+        mini = self.components.split("private struct MiniPlayerProgress", 1)[1].split(
+            "struct MiniPlayer: View", 1
+        )[0]
+        self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.seekBarInterval, paused: !player.isPlaying))", mini)
+        self.assertIn("playbackAnchorTime + elapsed * Double(player.playbackRate)", mini)
+        self.assertIn("onChange(of: clock.currentTime)", mini)
+        self.assertIn("onChange(of: player.playbackRate)", mini)
+        full = self.full_player.split("private struct FullPlayerSeekBar", 1)[1].split(
+            "struct FullPlayerView: View", 1
+        )[0]
+        self.assertIn("playbackAnchorTime + elapsed", full)
+
     def test_playback_clock_updates_are_isolated_from_player_layouts(self):
         full_view = self.full_player.split("struct FullPlayerView: View", 1)[1].split("struct SleepTimerSheet: View", 1)[0]
         self.assertNotIn("@EnvironmentObject var clock: PlaybackClock", full_view)

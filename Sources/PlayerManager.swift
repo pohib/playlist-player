@@ -572,11 +572,11 @@ final class PlayerManager: ObservableObject {
         }.prefix(8).map { $0 }
     }
 
-    /// Keep playback progress responsive while avoiding four main-run-loop wakeups per
-    /// second when paused or idle. The UI seek bar interpolates between clock samples.
+    /// Publish coarse playback-clock samples; both seek bars interpolate between
+    /// them on their own display timelines, so audio timing does not need 4 Hz UI ticks.
     private func rescheduleTickTimer() {
         timer?.invalidate()
-        let interval: TimeInterval = isPlaying ? 0.25 : 1.0
+        let interval: TimeInterval = isPlaying ? 0.5 : 1.0
         let nextTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
