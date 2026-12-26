@@ -125,6 +125,17 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertNotIn("history.append", spectrum)
         self.assertIn("spectrum.hasRealFrames", self.components)
 
+    def test_spectrum_decay_is_time_based_and_independent_of_playback_clock_frequency(self):
+        spectrum = self.equalizer.split("final class SpectrumModel", 1)[1].split(
+            "final class SpectrumAnalyzer", 1
+        )[0]
+        self.assertIn("private var lastDecayTime = Date.timeIntervalSinceReferenceDate", spectrum)
+        self.assertIn("lastDecayTime = now", spectrum)
+        self.assertIn("let decaySteps = Float(elapsed / 0.25)", spectrum)
+        self.assertIn("let barMultiplier = powf(0.8, decaySteps)", spectrum)
+        self.assertIn("let peakDecay = 0.03 * decaySteps", spectrum)
+        self.assertNotIn("bars[index] * 0.8", spectrum)
+
     def test_spectrum_frames_do_not_broadcast_redundant_swiftui_updates(self):
         spectrum = self.equalizer.split("final class SpectrumModel", 1)[1].split(
             "final class SpectrumAnalyzer", 1

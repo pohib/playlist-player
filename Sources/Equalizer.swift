@@ -230,6 +230,7 @@ final class SpectrumModel: ObservableObject {
     private(set) var hasRealFrames = false
     private var previousBars = Array(repeating: Float.zero, count: SpectrumModel.barCount)
     private var lastUpdateTime = Date.timeIntervalSinceReferenceDate
+    private var lastDecayTime = Date.timeIntervalSinceReferenceDate
     private var transitionDuration: TimeInterval = 1.0 / 60.0
     private let pendingLock = NSLock()
     private var pendingFrame: [Float]?
@@ -269,6 +270,7 @@ final class SpectrumModel: ObservableObject {
         }
         transitionDuration = min(max(elapsed, 1.0 / 120.0), 1.0 / 6.0)
         lastUpdateTime = now
+        lastDecayTime = now
         bars = new
         let peakDecay = Float(elapsed * 0.27)
         for i in 0..<new.count {
@@ -298,13 +300,22 @@ final class SpectrumModel: ObservableObject {
         peaks = Array(repeating: 0, count: Self.barCount)
         hasRealFrames = false
         lastUpdateTime = Date.timeIntervalSinceReferenceDate
+        lastDecayTime = lastUpdateTime
         transitionDuration = 1.0 / 60.0
     }
 
     func decay() {
+        let now = Date.timeIntervalSinceReferenceDate
+        let elapsed = min(max(now - lastDecayTime, 0), 1.0)
+        lastDecayTime = now
+        // Preserve the original 4 Hz visual decay curve when the playback clock
+        // is sampled less often, rather than slowing spectrum tails with the timer.
+        let decaySteps = Float(elapsed / 0.25)
+        let barMultiplier = powf(0.8, decaySteps)
+        let peakDecay = 0.03 * decaySteps
         for index in bars.indices {
-            bars[index] = bars[index] < 0.01 ? 0 : bars[index] * 0.8
-            peaks[index] = peaks[index] < 0.01 ? 0 : peaks[index] - 0.03
+            bars[index] = bars[index] < 0.01 ? 0 : bars[index] * barMultiplier
+            peaks[index] = peaks[index] < peakDecay ? 0 : peaks[index] - peakDecay
         }
     }
 }
