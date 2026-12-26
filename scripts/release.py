@@ -77,6 +77,8 @@ def app_code_changed() -> bool:
 def localize_subject(subject: str, prefix: str, category_hint: str | None = None) -> str:
     """Translate user-facing changes; omit internal or unknown noise instead of inventing notes."""
     normalized = re.sub(r"\s+", " ", subject).strip()
+    normalized = re.sub(r"\s*\[skip release\]\s*$", "", normalized, flags=re.IGNORECASE)
+    normalized = re.sub(r"\bno-release\b", "", normalized, flags=re.IGNORECASE).strip()
     if not re.search(r"[A-Za-z]", normalized):
         return normalized
 
@@ -131,6 +133,18 @@ def localize_subject(subject: str, prefix: str, category_hint: str | None = None
             "Обновление времени воспроизведения изолировано от основного интерфейса плеера, чтобы не перерисовывать обложку и элементы управления на каждом тике.",
         "downsample and cache remote track artwork":
             "Удалённые обложки уменьшаются до фактического размера отображения и повторно используются из кэша, снижая расход памяти при прокрутке библиотеки.",
+        "downsample blur compositing for large artwork backdrops":
+            "Оптимизированы размытые подложки обложек: изображения уменьшаются до размытия, снижая нагрузку на графический процессор.",
+        "keep adaptive animations smooth under thermal pressure":
+            "Сохранена плавность анимаций с адаптивным ограничением частоты обновления при тепловой нагрузке.",
+        "add selectable 120 hz spectrum rendering and restore ios ci releases":
+            "Добавлена настройка плавности спектра до 120 FPS; восстановлен штатный выпуск iOS-релизов.",
+        "batch equalizer spectrum drawing for 120 hz rendering":
+            "Оптимизирован рендеринг эквалайзера: столбцы спектра и пиковые маркеры объединены в пакетные команды.",
+        "remove release suppression markers from ios versioning":
+            "Убраны скрытые флаги, блокировавшие выпуск релизов при изменениях приложения.",
+        "reuse spectrum interpolation progress across 120 hz frames":
+            "Снижена вычислительная нагрузка при интерполяции спектра на каждом кадре.",
     }
     if key in exact:
         return exact[key]

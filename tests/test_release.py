@@ -99,6 +99,18 @@ class ReleaseVersionTests(unittest.TestCase):
             "уменьшаются до фактического размера",
             localize_subject("perf(ios): downsample and cache remote track artwork", "perf").lower(),
         )
+        self.assertIn(
+            "120 fps",
+            localize_subject("Add selectable 120 Hz spectrum rendering and restore iOS CI releases", "").lower(),
+        )
+        self.assertIn(
+            "пакетные команды",
+            localize_subject("Batch equalizer spectrum drawing for 120 Hz rendering", "").lower(),
+        )
+        self.assertIn(
+            "размытые подложки",
+            localize_subject("Downsample blur compositing for large artwork backdrops [skip release]", "").lower(),
+        )
 
     def test_changelog_deduplicates_repeated_entries(self):
         notes = changelog_section("1.5.6", [
