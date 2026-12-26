@@ -95,6 +95,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("private(set) var hasRealFrames = false", spectrum)
         self.assertIn("hasRealFrames = true", spectrum)
         self.assertIn("hasRealFrames = false", spectrum)
+        self.assertIn("let peakDecay = Float(elapsed * 0.27)", spectrum)
         self.assertNotIn("@Published var history", spectrum)
         self.assertNotIn("history.append", spectrum)
         self.assertIn("spectrum.hasRealFrames", self.components)
