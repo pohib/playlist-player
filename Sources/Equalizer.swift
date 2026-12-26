@@ -262,8 +262,11 @@ final class SpectrumModel: ObservableObject {
     func push(_ new: [Float]) {
         guard new.count == Self.barCount else { return }
         let now = Date.timeIntervalSinceReferenceDate
-        previousBars = bars
         let elapsed = min(max(now - lastUpdateTime, 0), 1.0 / 6.0)
+        let progress = Float(min(max((now - lastUpdateTime) / transitionDuration, 0), 1))
+        for index in bars.indices {
+            previousBars[index] += (bars[index] - previousBars[index]) * progress
+        }
         transitionDuration = min(max(elapsed, 1.0 / 120.0), 1.0 / 6.0)
         lastUpdateTime = now
         bars = new
