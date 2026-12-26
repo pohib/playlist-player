@@ -660,8 +660,8 @@ struct EqualizerView: View {
             ctx.stroke(line, with: .color(Color.white.opacity(selected == i ? 0.22 : 0.06)),
                        style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
         }
+    }
 
-        
     private func drawEQCurve(_ ctx: GraphicsContext, _ size: CGSize) {
         var ctx = ctx
         let plotBottom = size.height - bottom
