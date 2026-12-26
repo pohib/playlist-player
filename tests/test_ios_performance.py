@@ -175,6 +175,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.coverInterval", cover)
         self.assertLess(cover.index("TrackCover(track: track, size: size)"), cover.index("TimelineView("))
         self.assertIn(".repeatForever(autoreverses: true)", cover)
+        self.assertIn(".scaleEffect(isAnimating ? (pulseActive ? 1.008 : 0.992) : 1)", cover)
         self.assertIn("default: 1.0 / 60.0", self.thermal)
 
     def test_full_player_backdrop_uses_a_downsampled_cover(self):
