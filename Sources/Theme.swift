@@ -327,16 +327,32 @@ enum LocalImageCache {
         return cache
     }()
 
+    /// Release decoded artwork promptly when iOS sends a memory-pressure warning.
+    /// Disk-backed originals remain untouched and can be downsampled again on demand.
+    private static let memoryWarningObserver: NSObjectProtocol = NotificationCenter.default.addObserver(
+        forName: UIApplication.didReceiveMemoryWarningNotification,
+        object: nil,
+        queue: .main
+    ) { _ in
+        cache.removeAllObjects()
+    }
+
+    private static func prepareCache() {
+        _ = memoryWarningObserver
+    }
+
     private static func cacheKey(for url: URL, maxPixelSize: Int) -> NSString {
         "\(url.absoluteString)#\(maxPixelSize)" as NSString
     }
 
     static func cachedImage(at url: URL, targetSize: CGFloat) -> UIImage? {
+        prepareCache()
         let maxPixelSize = max(1, Int((targetSize * 3).rounded(.up)))
         return cache.object(forKey: cacheKey(for: url, maxPixelSize: maxPixelSize))
     }
 
     static func loadImage(at url: URL, targetSize: CGFloat) async -> UIImage? {
+        prepareCache()
         let maxPixelSize = max(1, Int((targetSize * 3).rounded(.up)))
         let key = cacheKey(for: url, maxPixelSize: maxPixelSize)
         if let cached = cache.object(forKey: key) { return cached }
@@ -363,6 +379,7 @@ enum LocalImageCache {
     }
 
     static func loadRemoteImage(at url: URL, targetSize: CGFloat) async -> UIImage? {
+        prepareCache()
         let maxPixelSize = max(1, Int((targetSize * 3).rounded(.up)))
         let key = cacheKey(for: url, maxPixelSize: maxPixelSize)
         if let cached = cache.object(forKey: key) { return cached }

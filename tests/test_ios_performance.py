@@ -264,6 +264,14 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertNotIn("MPMediaItemPropertyArtist", refresh)
         self.assertIn("nowPlayingCenter.playbackState = isPlaying ? .playing : .paused", refresh)
 
+    def test_decoded_artwork_cache_is_purged_on_ios_memory_warning(self):
+        cache = self.theme.split("enum LocalImageCache", 1)[1].split("private struct CachedLocalImage", 1)[0]
+        self.assertIn("UIApplication.didReceiveMemoryWarningNotification", cache)
+        self.assertIn("cache.removeAllObjects()", cache)
+        self.assertIn("private static func prepareCache()", cache)
+        self.assertIn("prepareCache()", cache)
+        self.assertIn("Disk-backed originals remain untouched", cache)
+
     def test_remote_track_artwork_is_downsampled_and_cached(self):
         self.assertIn("CGImageSourceCreateWithData(data as CFData, nil)", self.theme)
         self.assertIn("kCGImageSourceThumbnailMaxPixelSize: maxPixelSize", self.theme)
