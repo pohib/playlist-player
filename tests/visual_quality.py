@@ -202,11 +202,20 @@ eq_utility_row = re.search(
     re.S,
 )
 eq_utility_controls = eq_utility_row.group("row") if eq_utility_row else ""
-checks["equalizer utilities share a single horizontal action row"] = (
+checks["equalizer primary band actions are visible beside the enable toggle"] = (
     bool(eq_utility_row)
+    and 'label: "＋ Добавить точку"' in eq_utility_controls
+    and 'label: "Удалить выбранную"' in eq_utility_controls
     and 'label: "Сбросить настройки"' in eq_utility_controls
-    and 'label: "Импорт JSON"' in eq_utility_controls
-    and 'label: "Экспорт JSON"' in eq_utility_controls
+)
+checks["equalizer JSON import and export remain available in the advanced actions row"] = (
+    'label: "Импорт JSON"' in SLINT
+    and 'label: "Экспорт JSON"' in SLINT
+    and 'Text { text: "JSON";' in SLINT
+)
+checks["equalizer primary actions appear before the response graph"] = (
+    SLINT.index('label: "＋ Добавить точку"') < SLINT.index("eq_graph := Rectangle")
+    and SLINT.index('label: "Удалить выбранную"') < SLINT.index("eq_graph := Rectangle")
 )
 # High-impact layout regressions found by the Electron/Rust screenshot audit.
 checks["empty library content is centered across the full content width"] = (

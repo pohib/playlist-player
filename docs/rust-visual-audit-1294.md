@@ -60,3 +60,6 @@ The mini-player transport was still laid out in a single left-to-right flow afte
 
 
 - The first fresh full-player capture showed the vertical redesign diverged too far from the reference (regional MAE rose to 32.3). Reverted to the reference two-column geometry and kept the useful refinements: smaller readable title, centered controls, proper previous/next symbols, deeper glass surfaces, and compact utility buttons. This restores the original artwork scale and overall visual balance.
+
+
+- The EQ screenshot revealed a discoverability/geometry mismatch: Rust placed the primary “Добавить точку” and “Удалить выбранную” actions below the graph, while Electron exposes them beside the enable toggle. Moved both primary actions next to the toggle and kept reset beside them; JSON import/export moved into a dedicated advanced row below the preset actions. Low-cut/high-cut, copy/paste, and selected-band reset remain in the band tools row. This preserves all callbacks while bringing the main EQ workflow above the fold.

@@ -1828,10 +1828,10 @@ VerticalLayout {
                         Image { source: @image-url("icons/equalizer.svg"); width: 18px; height: 18px; image-fit: contain; }
                         Text { text: "Эквалайзер включён"; color: root.theme_text; font-size: 13px; font-weight: 650; vertical-alignment: center; }
                         ThemeToggle { checked: root.eq_enabled; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; changed(value) => { root.eq_enabled = value; root.preferences_changed(); } }
+                        GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "＋ Добавить точку"; quiet: true; clicked => { root.eq_add_band(); } }
+                        GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Удалить выбранную"; danger: true; quiet: true; clicked => { root.eq_remove_band(root.eq_selected_band); } }
                         Rectangle { horizontal-stretch: 1; background: transparent; }
-                                GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Сбросить настройки"; danger: true; clicked => { root.eq_reset(); } }
-                        GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Импорт JSON"; quiet: true; clicked => { root.eq_import_json(); } }
-                        GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Экспорт JSON"; quiet: true; clicked => { root.eq_export_json(); } }
+                        GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Сбросить настройки"; danger: true; clicked => { root.eq_reset(); } }
                     }
                 }
 
@@ -1996,13 +1996,11 @@ VerticalLayout {
                 HorizontalLayout {
                     spacing: 8px;
                     Text { text: "ПОЛОСЫ · " + root.eq_active_band_count; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
-                    GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "＋ Добавить точку"; quiet: true; clicked => { root.eq_add_band(); } }
                     GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Low-cut"; quiet: true; clicked => { root.eq_add_low_cut(); } }
                     GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "High-cut"; quiet: true; clicked => { root.eq_add_high_cut(); } }
                     GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Копировать"; quiet: true; clicked => { root.eq_copy_band(); } }
                     GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Вставить"; quiet: true; clicked => { root.eq_paste_band(); } }
                     GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Сбросить точку"; quiet: true; clicked => { root.eq_reset_selected_band(); } }
-                    GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Удалить выбранную"; danger: true; quiet: true; clicked => { root.eq_remove_band(root.eq_selected_band); } }
                 }
                 HorizontalLayout {
                     spacing: 8px;                    Text { text: "ПРЕСЕТЫ"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
@@ -2014,6 +2012,12 @@ VerticalLayout {
                     GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Поп"; quiet: true; clicked => { root.eq_apply_preset(5); } }
                     GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Электроника"; quiet: true; clicked => { root.eq_apply_preset(6); } }
                     GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Классика"; quiet: true; clicked => { root.eq_apply_preset(7); } }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text { text: "JSON"; color: root.theme_muted; font-size: 10px; vertical-alignment: center; }
+                    GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Импорт JSON"; quiet: true; clicked => { root.eq_import_json(); } }
+                    GlassButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Экспорт JSON"; quiet: true; clicked => { root.eq_export_json(); } }
                 }
                 HorizontalLayout {
                     spacing: 8px;
