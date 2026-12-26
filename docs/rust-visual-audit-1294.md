@@ -8,7 +8,7 @@ All 86 reference captures were present and all 86 native counterparts were captu
 1. **Shared buttons were not optically centered.** The icon was pinned to a fixed left inset while the label occupied and centered across the full button width. That made icon+label compositions drift despite the label itself being centered. This affected empty-library actions, playlist actions, settings, EQ, modal actions, and the full player.
 2. **Full-player composition diverged from Electron.** Rust used a 558px artwork stage with a wide two-column layout, a 31px title, and controls pushed into a narrow right column. Electron uses a centered compact stage and a single vertical hierarchy. Rust's large artwork dominated the viewport and detached the transport cluster.
 3. **Transport icon semantics were wrong.** The next-track action used an upward arrow; the previous action used a generic back arrow.
-4. **Light appearance was not respected by the track context menu.** Its panel and action labels were hard-coded to dark-mode colors.
+4. **The context menu needed explicit contrast treatment.** Electron keeps a dark floating glass surface even in light appearance; Rust had begun inheriting the light page's dark text color for that surface. The correct target is dark glass with consistently white labels.
 5. **Offline completion was visually underweighted.** The completion status used a flat raised surface despite being the primary state of the card.
 6. **EQ analysis controls were vertically clipped.** Their parent allocated 28px rows while shared buttons were 44px tall.
 
@@ -32,7 +32,7 @@ Large edit/offline/menu deltas include differences in fixture state and surfaces
 - Shared button content now lays out as a centered icon+label group.
 - Full player rebuilt as a centered vertical composition with a bounded 340px artwork stage, balanced metadata, a dedicated transport card, volume row, and one utility row. Expanded spectrum reduces the art budget.
 - Previous/next controls use semantic transport glyphs.
-- Track context menu surface and labels follow the active appearance palette.
+- Track context menu retains dark glass and high-contrast white labels across appearances.
 - Offline completion uses a theme-aware accent surface and pill geometry.
 - EQ scale/analysis rows have enough height for their interactive controls.
 
