@@ -101,6 +101,8 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("hasRealFrames = true", spectrum)
         self.assertIn("hasRealFrames = false", spectrum)
         self.assertIn("let peakDecay = Float(elapsed * 0.27)", spectrum)
+        self.assertIn("let progress = Float(min(max((now - lastUpdateTime) / transitionDuration, 0), 1))", spectrum)
+        self.assertIn("previousBars[index] += (bars[index] - previousBars[index]) * progress", spectrum)
         self.assertIn("func enqueue(_ new: [Float])", spectrum)
         self.assertIn("pendingFrame = new", spectrum)
         self.assertIn("guard !deliveryScheduled else", spectrum)
