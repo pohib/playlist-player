@@ -283,11 +283,13 @@ final class SpectrumAnalyzer {
     private var dbs: [Float]
     private var ref: Float = 40
     private var analyzedSampleRate: Double = 0
-    // Spectrum is a visual signal, not part of the audio output path. 30 Hz
-    // keeps the display fluid while avoiding a full FFT on every 2048-frame
-    // audio callback (typically 43-47 callbacks/second at common sample rates).
+    // A rolling 2048-sample window lets 512-frame audio callbacks overlap by 75%,
+    // producing fresh spectral data at up to 60 Hz without increasing FFT size.
+    private var sampleHistory = [Float](repeating: 0, count: SpectrumAnalyzer.n)
+    private var historyWriteIndex = 0
+    private var historyCount = 0
     private var lastAnalysisTime: TimeInterval = 0
-    private let minimumAnalysisInterval: TimeInterval = 1.0 / 30.0
+    private let minimumAnalysisInterval: TimeInterval = 1.0 / 60.0
     private var frequencyBands: [(lower: Int, upper: Int, correction: Float)] = []
     private let bars: Int
 
@@ -302,17 +304,81 @@ final class SpectrumAnalyzer {
 
     deinit { vDSP_destroy_fftsetup(setup) }
 
+    private func appendSamples(_ source: UnsafePointer<Float>, count: Int) {
+        let n = Self.n
+        if count >= n {
+            sampleHistory.withUnsafeMutableBufferPointer { destination in
+                destination.baseAddress!.update(from: source.advanced(by: count - n), count: n)
+            }
+            historyWriteIndex = 0
+            historyCount = n
+            return
+        }
+
+        let firstCount = min(count, n - historyWriteIndex)
+        sampleHistory.withUnsafeMutableBufferPointer { destination in
+            destination.baseAddress!.advanced(by: historyWriteIndex).update(from: source, count: firstCount)
+            if firstCount < count {
+                destination.baseAddress!.update(from: source.advanced(by: firstCount), count: count - firstCount)
+            }
+        }
+        historyWriteIndex = (historyWriteIndex + count) % n
+        historyCount = min(n, historyCount + count)
+    }
+
     func analyze(_ buffer: AVAudioPCMBuffer) -> [Float]? {
-        let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastAnalysisTime >= minimumAnalysisInterval else { return nil }
         guard let data = buffer.floatChannelData?[0] else { return nil }
         let n = Self.n
         let count = min(Int(buffer.frameLength), n)
-        guard count >= 256 else { return nil }
+        guard count > 0 else { return nil }
+
+        if buffer.format.sampleRate != analyzedSampleRate {
+            let sr = Float(buffer.format.sampleRate)
+            let binHz = sr / Float(n)
+            let fMin: Float = 30
+            let fMax = min(16000, sr / 2 - 1)
+            frequencyBands = (0..<bars).map { band in
+                let f0 = fMin * powf(fMax / fMin, Float(band) / Float(bars))
+                let f1 = fMin * powf(fMax / fMin, Float(band + 1) / Float(bars))
+                let lower = max(1, Int(f0 / binHz))
+                let upper = max(lower, min(n / 2 - 1, Int(f1 / binHz)))
+                let correction = 3 * log2f(sqrtf(f0 * f1) / 1000)
+                return (lower: lower, upper: upper, correction: correction)
+            }
+            analyzedSampleRate = buffer.format.sampleRate
+            historyWriteIndex = 0
+            historyCount = 0
+            sampleHistory = [Float](repeating: 0, count: n)
+        }
+
+        appendSamples(data, count: count)
+        guard historyCount == n else { return nil }
+
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastAnalysisTime >= minimumAnalysisInterval else { return nil }
         lastAnalysisTime = now
 
-        vDSP_vclr(&windowed, 1, vDSP_Length(n))
-        vDSP_vmul(data, 1, window, 1, &windowed, 1, vDSP_Length(count))
+        let firstCount = n - historyWriteIndex
+        sampleHistory.withUnsafeBufferPointer { history in
+            window.withUnsafeBufferPointer { window in
+                windowed.withUnsafeMutableBufferPointer { destination in
+                    vDSP_vmul(
+                        history.baseAddress!.advanced(by: historyWriteIndex), 1,
+                        window.baseAddress!, 1,
+                        destination.baseAddress!, 1,
+                        vDSP_Length(firstCount)
+                    )
+                    if historyWriteIndex > 0 {
+                        vDSP_vmul(
+                            history.baseAddress!, 1,
+                            window.baseAddress!.advanced(by: firstCount), 1,
+                            destination.baseAddress!.advanced(by: firstCount), 1,
+                            vDSP_Length(historyWriteIndex)
+                        )
+                    }
+                }
+            }
+        }
 
         real.withUnsafeMutableBufferPointer { rp in
             imag.withUnsafeMutableBufferPointer { ip in
@@ -327,22 +393,6 @@ final class SpectrumAnalyzer {
                     vDSP_zvmags(&split, 1, mp.baseAddress!, 1, vDSP_Length(n / 2))
                 }
             }
-        }
-
-        if buffer.format.sampleRate != analyzedSampleRate {
-            let sr = Float(buffer.format.sampleRate)
-            let binHz = sr / Float(n)
-            let fMin: Float = 30
-            let fMax: Float = min(16000, sr / 2 - 1)
-            frequencyBands = (0..<bars).map { band in
-                let f0 = fMin * powf(fMax / fMin, Float(band) / Float(bars))
-                let f1 = fMin * powf(fMax / fMin, Float(band + 1) / Float(bars))
-                let lower = max(1, Int(f0 / binHz))
-                let upper = max(lower, min(n / 2 - 1, Int(f1 / binHz)))
-                let correction = 3 * log2f(sqrtf(f0 * f1) / 1000)
-                return (lower: lower, upper: upper, correction: correction)
-            }
-            analyzedSampleRate = buffer.format.sampleRate
         }
 
         for (band, range) in frequencyBands.enumerated() {
