@@ -284,7 +284,7 @@ final class SpectrumAnalyzer {
     private var ref: Float = 40
     private var analyzedSampleRate: Double = 0
     // A rolling 2048-sample window lets 512-frame audio callbacks overlap by 75%,
-    // producing fresh spectral data at up to 60 Hz without increasing FFT size.
+    // producing fresh spectral data near the audio callback cadence without increasing FFT size.
     private var sampleHistory = [Float](repeating: 0, count: SpectrumAnalyzer.n)
     private var historyWriteIndex = 0
     private var historyCount = 0
