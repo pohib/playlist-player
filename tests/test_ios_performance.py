@@ -155,7 +155,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
     def test_playlist_detail_backdrop_decodes_a_smaller_cover(self):
         detail = (SOURCES / "PlaylistDetailViews.swift").read_text(encoding="utf-8")
         self.assertIn(".frame(width: 230, height: 230)", detail)
-        self.assertIn(".scaleEffect(2)", detail)
+        self.assertLess(detail.index(".blur(radius: 35)"), detail.index(".scaleEffect(2)"))
         self.assertIn(".frame(width: 460, height: 460)", detail)
 
     def test_spectrum_canvases_refresh_independently_of_audio_frame_publication(self):
@@ -182,7 +182,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
 
     def test_full_player_backdrop_uses_a_downsampled_cover(self):
         self.assertIn("TrackCover(track: player.currentTrack, size: 260, corner: 0)", self.full_player)
-        self.assertIn(".scaleEffect(2)", self.full_player)
+        self.assertLess(self.full_player.index(".blur(radius: 36)"), self.full_player.index(".scaleEffect(2)"))
         self.assertIn(".frame(width: 520, height: 520)", self.full_player)
         self.assertNotIn("TrackCover(track: player.currentTrack, size: 700, corner: 0)", self.full_player)
 
