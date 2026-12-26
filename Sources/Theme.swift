@@ -539,7 +539,7 @@ struct AnimatedTrackCover: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: size * 0.14, style: .continuous))
             // A compositor-driven pulse replaces per-frame SwiftUI scale updates.
-            .scaleEffect(isAnimating && pulseActive ? 1.008 : 1)
+            .scaleEffect(isAnimating ? (pulseActive ? 1.008 : 0.992) : 1)
             .animation(
                 isAnimating
                     ? .easeInOut(duration: 2.6).repeatForever(autoreverses: true)
