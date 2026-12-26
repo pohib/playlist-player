@@ -41,8 +41,8 @@ final class ThermalPerformancePolicy: ObservableObject {
         switch thermalState {
         case .critical: 1.0 / 20.0
         case .serious: 1.0 / 30.0
-        case .fair: 1.0 / 45.0
-        default: 1.0 / 60.0
+        case .fair: 1.0 / 60.0
+        default: 1.0 / 120.0
         }
     }
 
