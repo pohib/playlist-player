@@ -134,6 +134,9 @@ checks["track rows have enough height for the artwork and vertical padding witho
     and "padding-top: 12px; padding-bottom: 12px;" in SLINT
     and "width: 48px;" in SLINT and "height: 48px;" in SLINT
 )
+# Shared controls are audited as components, not by broad source-wide substring matches.
+glass_button = SLINT.split("component GlassButton inherits Rectangle {", 1)[1].split("component MenuActionButton inherits Rectangle {", 1)[0]
+menu_button = SLINT.split("component MenuActionButton inherits Rectangle {", 1)[1].split("component IconButton inherits Rectangle {", 1)[0]
 checks["track context menu fits all eleven actions with an explicit vertical budget"] = (
     "width: 272px; height: 456px;" in context_menu_source
     and context_menu_source.count("MenuActionButton {") == 11
@@ -142,9 +145,6 @@ checks["track context menu fits all eleven actions with an explicit vertical bud
 )
 
 
-# Shared controls are audited as components, not by broad source-wide substring matches.
-glass_button = SLINT.split("component GlassButton inherits Rectangle {", 1)[1].split("component MenuActionButton inherits Rectangle {", 1)[0]
-menu_button = SLINT.split("component MenuActionButton inherits Rectangle {", 1)[1].split("component IconButton inherits Rectangle {", 1)[0]
 icon_button = SLINT.split("component IconButton inherits Rectangle {", 1)[1].split("component GlassLineEdit inherits Rectangle {", 1)[0]
 line_edit = SLINT.split("component GlassLineEdit inherits Rectangle {", 1)[1].split("component ThemeToggle inherits Rectangle {", 1)[0]
 checks["primary and quiet buttons use centered 44px pill geometry with depth"] = (
