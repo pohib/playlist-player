@@ -537,7 +537,7 @@ struct EqualizerView: View {
     }
 
     private var graphCard: some View {
-        TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval)) { timeline in
+        TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval, paused: !player.isPlaying)) { timeline in
             GeometryReader { geo in
                 Canvas { ctx, size in
                     drawGraph(ctx, size, at: timeline.date.timeIntervalSinceReferenceDate)
