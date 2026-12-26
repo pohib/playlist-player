@@ -240,6 +240,12 @@ checks["mini-player content fills the row and anchors artwork to the left inset"
     and "spacing: 14px;" in SLINT
     and "alignment: start;" in SLINT
 )
+checks["mini-player transport is centered independently of metadata and right-side tools"] = (
+    "width: 160px; height: 56px; alignment: center; spacing: 9px;" in SLINT
+    and "horizontal-stretch: 1; height: 75px; alignment: end; spacing: 6px;" in SLINT
+    and "horizontal-stretch: 1; height: 75px; spacing: 14px; alignment: start;" in SLINT
+    and "if root.width > 900px : Slider" in SLINT
+)
 checks["full player uses a centered compact stage and balanced vertical hierarchy"] = (
     "width: min(560px, root.width - 48px);" in SLINT
     and "min(340px, root.height - (root.spectrum_full ? 600px : 470px))" in SLINT

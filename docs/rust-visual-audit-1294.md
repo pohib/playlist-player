@@ -39,3 +39,8 @@ Large edit/offline/menu deltas include differences in fixture state and surfaces
 ## Validation
 
 New source contracts assert shared-control centering, light/dark context menu, full-player composition, semantic transport, offline-complete treatment, and EQ row geometry. A fresh capture from the next CI run is required before claiming post-change pixel metrics improved.
+
+
+## Additional mini-player geometry finding
+
+The mini-player transport was still laid out in a single left-to-right flow after metadata. The metadata width, spectrum width, utility buttons, and volume slider therefore shifted the previous/play/next cluster away from the actual window center. The row now uses three equal-stretch lanes: left artwork/metadata, a fixed-width 160px transport lane, and right-side spectrum/tools/volume. The volume slider collapses to its icon on narrower windows so the centered lane remains stable. The capture test now asserts this three-lane geometry.
