@@ -125,6 +125,16 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertNotIn("history.append", spectrum)
         self.assertIn("spectrum.hasRealFrames", self.components)
 
+    def test_equalizer_drawing_uses_immutable_graphics_contexts(self):
+        self.assertNotIn("var ctx = ctx", self.equalizer)
+        self.assertEqual(self.equalizer.count("let ctx = ctx"), 3)
+
+    def test_full_player_uses_modern_on_change_closures(self):
+        self.assertNotIn(".onChange(of: clock.currentTime) { newValue in", self.full_player)
+        self.assertNotIn(".onChange(of: customHours) { customHours", self.full_player)
+        self.assertNotIn(".onChange(of: customMinutes) { customMinutes", self.full_player)
+        self.assertIn(".onChange(of: clock.currentTime) { _, newValue in", self.full_player)
+
     def test_spectrum_decay_is_time_based_and_independent_of_playback_clock_frequency(self):
         spectrum = self.equalizer.split("final class SpectrumModel", 1)[1].split(
             "final class SpectrumAnalyzer", 1

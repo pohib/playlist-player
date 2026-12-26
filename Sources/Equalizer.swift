@@ -630,7 +630,7 @@ struct EqualizerView: View {
     }
 
     private func drawSpectrum(_ ctx: GraphicsContext, _ size: CGSize, at time: TimeInterval) {
-        var ctx = ctx
+        let ctx = ctx
         let plotBottom = size.height - bottom
         let plotHeight = size.height - top - bottom
 
@@ -668,7 +668,7 @@ struct EqualizerView: View {
     }
 
     private func drawGrid(_ ctx: GraphicsContext, _ size: CGSize) {
-        var ctx = ctx
+        let ctx = ctx
         let plotBottom = size.height - bottom
 
         
@@ -695,7 +695,7 @@ struct EqualizerView: View {
     }
 
     private func drawEQCurve(_ ctx: GraphicsContext, _ size: CGSize) {
-        var ctx = ctx
+        let ctx = ctx
         let plotBottom = size.height - bottom
         let accent = Gradient(colors: [Theme.accentA, Theme.accentB])
 

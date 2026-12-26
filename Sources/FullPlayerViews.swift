@@ -62,7 +62,7 @@ private struct FullPlayerSeekBar: View {
                 playbackAnchorTime = clock.currentTime
                 playbackAnchorDate = Date()
             }
-            .onChange(of: clock.currentTime) { newValue in
+            .onChange(of: clock.currentTime) { _, newValue in
                 guard !scrubbing else { return }
                 playbackAnchorTime = newValue
                 playbackAnchorDate = Date()
@@ -541,7 +541,7 @@ struct SleepTimerSheet: View {
                                 .frame(maxWidth: .infinity)
                                 .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
                                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.accentA.opacity(0.35), lineWidth: 1))
-                                .onChange(of: customHours) { customHours = normalizedDigits($0, limit: 2) }
+                                .onChange(of: customHours) { _, newValue in customHours = normalizedDigits(newValue, limit: 2) }
                         }
                         Text(":").font(.title2.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 20)
                         VStack(alignment: .leading, spacing: 6) {
@@ -555,7 +555,7 @@ struct SleepTimerSheet: View {
                                 .frame(maxWidth: .infinity)
                                 .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
                                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.accentA.opacity(0.35), lineWidth: 1))
-                                .onChange(of: customMinutes) { customMinutes = normalizedDigits($0, limit: 2) }
+                                .onChange(of: customMinutes) { _, newValue in customMinutes = normalizedDigits(newValue, limit: 2) }
                         }
                     }
                     Text("Введите длительность от 00:01 до 99:59.")

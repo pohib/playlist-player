@@ -128,7 +128,9 @@ final class PlayerManager: ObservableObject {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.flushPendingVolumeSave()
+            Task { @MainActor in
+                self?.flushPendingVolumeSave()
+            }
         }
         loadListeningHistory()
         setupRemoteCommands()
