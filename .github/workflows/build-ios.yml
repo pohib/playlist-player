@@ -1,9 +1,5 @@
 name: Build iOS and publish release
 
-concurrency:
-  group: ios-main
-  cancel-in-progress: true
-
 on:
   push:
     branches: [main]
@@ -31,6 +27,9 @@ permissions:
 jobs:
   ios-performance:
     name: iOS performance and simulator measurements
+    concurrency:
+      group: ios-main
+      cancel-in-progress: true
     runs-on: macos-26
     steps:
       - name: Checkout
