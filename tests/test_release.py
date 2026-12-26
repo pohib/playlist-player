@@ -41,6 +41,14 @@ class ReleaseVersionTests(unittest.TestCase):
             ):
                 self.assertEqual(classify(Commit(subject, ""))[0], "patch")
 
+    def test_application_changes_are_not_suppressed_by_release_skip_markers(self):
+        with patch("scripts.release.app_code_changed", return_value=True):
+            for subject in (
+                "perf(ios): optimize spectrum rendering [skip release]",
+                "fix(player): repair playback no-release",
+            ):
+                self.assertEqual(classify(Commit(subject, ""))[0], "patch")
+
     def test_explicit_bump_levels(self):
         self.assertEqual(classify(Commit("bump:minor", ""))[0], "minor")
         self.assertEqual(classify(Commit("feat: add major player feature", "bump:minor"))[0], "minor")

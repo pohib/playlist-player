@@ -152,9 +152,6 @@ def localize_subject(subject: str, prefix: str, category_hint: str | None = None
 def classify(commit: Commit) -> tuple[str | None, str, str]:
     text = (commit.subject + "\n" + commit.body).strip()
     lowered = text.lower()
-    if "[skip release]" in lowered or "no-release" in lowered:
-        return None, "Changed", ""
-
     explicit = re.search(r"\bbump\s*:\s*(major|minor|patch)\b", lowered)
     bump_commit = bool(re.match(r"^bump(?:\s|$)", commit.subject.lower()))
     breaking = re.search(r"(?im)^BREAKING CHANGE:", commit.body) or bool(
