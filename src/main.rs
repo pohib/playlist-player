@@ -40,6 +40,25 @@ fn format_duration(seconds: u64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
+fn show_notification(
+    window: &AppWindow,
+    timer: &slint::Timer,
+    title: &str,
+    message: &str,
+    kind: i32,
+) {
+    window.set_notification_title(title.into());
+    window.set_notification_message(message.into());
+    window.set_notification_kind(kind);
+    window.set_notification_visible(true);
+    let weak = window.as_weak();
+    timer.start(slint::TimerMode::SingleShot, Duration::from_secs(5), move || {
+        if let Some(window) = weak.upgrade() {
+            window.set_notification_visible(false);
+        }
+    });
+}
+
 fn cached_cover_image(path: &str) -> slint::Image {
     let path = PathBuf::from(path);
     COVER_CACHE.with(|cache| {
@@ -3051,6 +3070,8 @@ fn run_app() -> anyhow::Result<()> {
     let drop_sender = dropped_files_tx.clone();
     let folder_sender_for_drop = folder_tx.clone();
     let mut drop_listener_installed = false;
+    let notification_timer = Rc::new(slint::Timer::default());
+    let notification_timer_for_import = Rc::clone(&notification_timer);
     let import_result_timer = slint::Timer::default();
     import_result_timer.start(
         slint::TimerMode::Repeated,
@@ -3388,6 +3409,14 @@ fn run_app() -> anyhow::Result<()> {
                             format!("Загрузка завершена: сохранено {saved}, ошибок {failed}. {first_error}")
                         };
                         window.set_library_status(status.into());
+                        let (notification_title, notification_message, notification_kind) = if report.cancelled {
+                            ("Загрузка остановлена", format!("Сохранено {saved} треков · ошибок {failed}"), 1)
+                        } else if failed == 0 {
+                            ("Плейлист готов офлайн", format!("Сохранено {saved} треков для воспроизведения без сети"), 0)
+                        } else {
+                            ("Не все треки загружены", format!("Сохранено {saved} · ошибок {failed}: {}", first_error.chars().take(96).collect::<String>()), 2)
+                        };
+                        show_notification(&window, &notification_timer_for_import, notification_title, &notification_message, notification_kind);
                         window.set_playlist_download_in_progress(false);
                         window.set_playlist_download_progress(if report.cancelled { 0.0 } else { 1.0 });
                         playlist_download_cancellation_for_timer.borrow_mut().take();
@@ -3861,6 +3890,11 @@ fn run_app() -> anyhow::Result<()> {
             .into(),
         );
         window.set_playback_duration_label(if has_active_player { "0:40" } else { "0:00" }.into());
+        if offline_failed_capture {
+            show_notification(&window, &notification_timer, "Не все треки доступны", "Часть файлов не удалось сохранить офлайн", 2);
+        } else if offline_complete_capture && !track_context_menu_capture {
+            show_notification(&window, &notification_timer, "Плейлист готов офлайн", "Все треки сохранены и доступны без сети", 0);
+        }
         if offline_failed_capture || (offline_complete_capture && !track_context_menu_capture) {
             // Keep the mini-player populated without showing a selected row or
             // the track editor inside the offline-progress reference state.
@@ -5460,6 +5494,7 @@ fn run_app() -> anyhow::Result<()> {
         let data_dir = data_dir.clone();
         let download_root = data_dir.join("downloads");
         let weak = window.as_weak();
+        let notification_timer_for_remove = Rc::clone(&notification_timer);
         window.on_remove_playlist_downloads(move |playlist_id| {
             let playlist_id = playlist_id.to_string();
             let Some(window) = weak.upgrade() else {
@@ -5538,6 +5573,7 @@ fn run_app() -> anyhow::Result<()> {
                     format!("Офлайн-копии удалены: файлов {removed}, треков обновлено {cleared}")
                         .into(),
                 );
+                show_notification(&window, &notification_timer_for_remove, "Офлайн-копии удалены", &format!("Файлов {removed} · треков обновлено {cleared}"), 0);
             } else {
                 window.set_library_status(
                     format!(
@@ -5546,6 +5582,7 @@ fn run_app() -> anyhow::Result<()> {
                     )
                     .into(),
                 );
+                show_notification(&window, &notification_timer_for_remove, "Ошибка очистки", &format!("Удалено файлов: {removed} · ошибок: {}", cleanup_errors.len()), 2);
             }
         });
     }

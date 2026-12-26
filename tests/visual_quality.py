@@ -258,10 +258,19 @@ checks["glass button icon and label are centered as a single group"] = (
     and "max-width: parent.width - (root.icon_image.width > 0 ? 44px : 20px);" in glass_button
     and "x: compact ? 13px : 17px;" not in glass_button
 )
-checks["track context menu follows the selected appearance palette"] = (
-    "root.appearance_choice == 2" in context_menu_source
-    and "root.theme_text" in context_menu_source
+checks["track context menu keeps readable high-contrast dark glass in every palette"] = (
+    "background: @linear-gradient(155deg, #34283ff2, #1b1729f7);" in context_menu_source
+    and "color: #fffaff;" in context_menu_source
     and "drop-shadow-blur: 24px;" in context_menu_source
+)
+checks["offline download and cleanup expose timed glass notifications"] = (
+    "in-out property <bool> notification_visible: false;" in SLINT
+    and "if notification_visible : Rectangle" in SLINT
+    and "notification_kind == 0" in SLINT
+    and "fn show_notification(" in MAIN_RS
+    and "TimerMode::SingleShot" in MAIN_RS
+    and "Плейлист готов офлайн" in MAIN_RS
+    and "notification_timer_for_import" in MAIN_RS
 )
 checks["offline completion action uses a theme-aware glass accent surface"] = (
     "root.offline_downloaded_count >= root.offline_total_count && root.failed_downloads.length == 0" in SLINT

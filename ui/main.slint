@@ -284,6 +284,10 @@ export component AppWindow inherits Window {
     in-out property <string> selected_track_title: "";
     in-out property <string> selected_track_artist: "";
     in-out property <string> library_status: "";
+    in-out property <bool> notification_visible: false;
+    in-out property <string> notification_title: "";
+    in-out property <string> notification_message: "";
+    in-out property <int> notification_kind: 0;
     in property <image> selected_playlist_cover;
     in-out property <image> selected_track_cover;
     in-out property <bool> ambient_phase: false;
@@ -1707,20 +1711,18 @@ VerticalLayout {
             x: 8px;
             y: 8px;
             width: 288px; height: 456px;
-            background: root.appearance_choice == 2
-                ? @linear-gradient(155deg, #fffdf9f5, #f1e8f1f2)
-                : @linear-gradient(155deg, #34283ff2, #1b1729f7);
+            background: @linear-gradient(155deg, #34283ff2, #1b1729f7);
             border-width: 1px;
-            border-color: root.appearance_choice == 2 ? #8c718b55 : #ffffff30;
+            border-color: #ffffff30;
             border-radius: 18px;
             drop-shadow-blur: 24px; drop-shadow-color: #00000055; drop-shadow-offset-y: 10px;
             VerticalLayout {
                 padding: 10px; spacing: 2px;
                 Text {
                     text: "Действия с треком";
-                    color: root.theme_text; font-size: 14px; font-weight: 750;
+                    color: #fffaff; font-size: 14px; font-weight: 750;
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
                     accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Играть следующим";
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
@@ -1728,7 +1730,7 @@ VerticalLayout {
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
                     accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "В конец очереди"; quiet: true;
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
@@ -1736,14 +1738,14 @@ VerticalLayout {
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
                     accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "В избранное"; quiet: true;
                     clicked => {
                         root.toggle_favorite(root.context_menu_track_id);
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
                     accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Скопировать в плейлист"; quiet: true;
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
@@ -1752,7 +1754,7 @@ VerticalLayout {
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
                     accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Переместить в плейлист"; quiet: true;
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
@@ -1761,7 +1763,7 @@ VerticalLayout {
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
                     accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Изменить название"; quiet: true;
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
@@ -1769,7 +1771,7 @@ VerticalLayout {
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
                     accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Заменить / привязать звук"; quiet: true;
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
@@ -1778,7 +1780,7 @@ VerticalLayout {
                         root.open_vk_link_dialog();
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
                     accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Удалить загрузку"; quiet: true;
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
@@ -1786,7 +1788,7 @@ VerticalLayout {
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
                     accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Открыть источник"; quiet: true;
                     clicked => {
                         root.selected_track_id = root.context_menu_track_id;
@@ -1794,14 +1796,14 @@ VerticalLayout {
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
                     accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Удалить из плейлиста"; danger: true; quiet: true;
                     clicked => {
                         root.delete_track(root.context_menu_track_id);
                         root.track_context_menu_open = false;
                     }
                 }
-                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text;
+                MenuActionButton { appearance_choice: root.appearance_choice; theme_text: #fffaff;
                     accent: root.theme_accent; accent_secondary: root.theme_accent_secondary; label: "Закрыть"; quiet: true;
                     clicked => { root.track_context_menu_open = false; }
                 }
@@ -2639,7 +2641,7 @@ VerticalLayout {
                                     }
                                     Rectangle { horizontal-stretch: 1; background: transparent; }
                                     Text { text: item.duration; width: 42px; color: root.theme_muted; font-size: 13px; horizontal-alignment: right; vertical-alignment: center; }
-                                    IconButton { width: 28px; height: 28px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/trash.svg"); quiet: true; clicked => { root.queue_remove(i); } }
+                                    IconButton { width: 28px; height: 28px; appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/close.svg"); quiet: true; clicked => { root.queue_remove(i); } }
                                 }
                             }
                         }
@@ -2951,6 +2953,37 @@ VerticalLayout {
                             }
                         }
                     }
+                }
+            }
+        }
+ 
+        if notification_visible : Rectangle {
+            x: root.width - min(360px, root.width - 32px) - 16px;
+            y: 16px; width: min(360px, root.width - 32px); height: 88px;
+            background: @linear-gradient(145deg, #30283df5, #171421f8);
+            border-width: 1px; border-color: root.notification_kind == 0 ? #70cba577 : root.notification_kind == 1 ? #e8b66d88 : #e17a8c88;
+            border-radius: 18px; clip: true;
+            drop-shadow-blur: 24px; drop-shadow-color: #00000066; drop-shadow-offset-y: 10px;
+            HorizontalLayout {
+                padding: 12px; spacing: 11px;
+                Rectangle {
+                    width: 38px; height: 38px; border-radius: 12px;
+                    background: root.notification_kind == 0 ? #2e9a6a : root.notification_kind == 1 ? #b87932 : #b94d66;
+                    Text {
+                        text: root.notification_kind == 0 ? "✓" : root.notification_kind == 1 ? "!" : "×";
+                        color: #ffffff; font-size: 19px; font-weight: 850;
+                        horizontal-alignment: center; vertical-alignment: center;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1; alignment: center; spacing: 3px;
+                    Text { text: root.notification_title; color: #fffaff; font-size: 14px; font-weight: 800; overflow: elide; }
+                    Text { text: root.notification_message; color: #d7d0df; font-size: 12px; overflow: elide; }
+                }
+                IconButton {
+                    width: 28px; height: 28px; appearance_choice: 0; theme_text: #fffaff;
+                    glyph: "×"; quiet: true;
+                    clicked => { root.notification_visible = false; }
                 }
             }
         }
