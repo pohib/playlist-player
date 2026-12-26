@@ -54,3 +54,6 @@ The mini-player transport was still laid out in a single left-to-right flow afte
 
 
 - Queue rows previously showed the same generic music-note tile for every item, while Electron uses each track's actual artwork. Extended the native queue row model with a cached cover image and now render the real track cover with the music-note fallback only when no artwork exists.
+
+
+- The library screenshots exposed an empty 27px badge on every ordinary playlist cover: the badge rectangle was always drawn even when neither the favorite nor pinned icon was present. It is now conditional on `is_favorites || is_pinned`, removing the unexplained dark dot while preserving favorite/pin badges.

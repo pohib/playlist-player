@@ -240,6 +240,10 @@ checks["mini-player content fills the row and anchors artwork to the left inset"
     and "spacing: 14px;" in SLINT
     and "alignment: start;" in SLINT
 )
+checks["playlist cover badge is hidden unless the playlist is pinned or favorited"] = (
+    "if playlist.is_favorites || playlist.is_pinned : Rectangle" in SLINT
+    and "if !playlist.is_favorites && playlist.is_pinned : Image" in SLINT
+)
 checks["mini-player transport is centered independently of metadata and right-side tools"] = (
     "width: 160px; height: 56px; alignment: center; spacing: 9px;" in SLINT
     and "horizontal-stretch: 1; height: 75px; alignment: end; spacing: 6px;" in SLINT

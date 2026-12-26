@@ -1077,15 +1077,10 @@ export component AppWindow inherits Window {
                                                     width: 54px; height: 54px; image-fit: contain;
                                                     horizontal-alignment: center; vertical-alignment: center;
                                                 }
-                                                Rectangle {
-                                                    x: 8px;
-                                                    y: 8px;
-                                                    width: 27px;
-                                                    height: 27px;
+                                                if playlist.is_favorites || playlist.is_pinned : Rectangle {
+                                                    x: 8px; y: 8px; width: 27px; height: 27px;
                                                     background: #171321cc;
-                                                    border-width: 1px;
-                                                    border-color: root.theme_border;
-                                                    border-radius: 99px;
+                                                    border-width: 1px; border-color: root.theme_border; border-radius: 99px;
                                                     if playlist.is_favorites : Image { source: @image-url("icons/heart.svg"); width: 14px; height: 14px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
                                                     if !playlist.is_favorites && playlist.is_pinned : Image { source: @image-url("icons/pin.svg"); width: 14px; height: 14px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; }
                                                 }
