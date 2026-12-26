@@ -51,3 +51,6 @@ The mini-player transport was still laid out in a single left-to-right flow afte
 - The offline completion state had no native toast surface at all, while Electron displays a timed completion notification. Added a reusable dark-glass toast with success/warning/error states, five-second auto-dismiss, manual close, and real triggers for playlist-download completion/failure and offline-cache cleanup. The screenshot fixture now raises the matching completion/error state so the capture does not silently omit this UI.
 - Queue row removal now uses a close affordance rather than a trash-can icon, matching the non-destructive queue semantics.
 - Rechecked the track context menu against the Electron reference: it is intentionally a dark floating glass surface even in the light appearance. The native version retains that visual language but uses consistently white high-contrast labels instead of inheriting the light page's dark text color (which would be unreadable on the dark surface).
+
+
+- Queue rows previously showed the same generic music-note tile for every item, while Electron uses each track's actual artwork. Extended the native queue row model with a cached cover image and now render the real track cover with the music-note fallback only when no artwork exists.

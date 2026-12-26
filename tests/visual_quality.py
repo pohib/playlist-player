@@ -263,6 +263,12 @@ checks["track context menu keeps readable high-contrast dark glass in every pale
     and "color: #fffaff;" in context_menu_source
     and "drop-shadow-blur: 24px;" in context_menu_source
 )
+checks["queue rows reuse actual track artwork instead of generic placeholders"] = (
+    "cover: image," in SLINT
+    and "if item.cover.width > 0 : Image" in SLINT
+    and "map(cached_cover_image)" in MAIN_RS
+    and "item.cover" in SLINT
+)
 checks["offline download and cleanup expose timed glass notifications"] = (
     "in-out property <bool> notification_visible: false;" in SLINT
     and "if notification_visible : Rectangle" in SLINT

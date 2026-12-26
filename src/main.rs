@@ -755,6 +755,13 @@ fn refresh_queue_view(window: &AppWindow, library: &Library, queue: &PlaybackQue
                     .unwrap_or("Неизвестный исполнитель")
                     .into(),
                 duration: duration.into(),
+                cover: metadata
+                    .and_then(|track| {
+                        track.get("customCoverPath").or_else(|| track.get("coverPath"))
+                    })
+                    .and_then(serde_json::Value::as_str)
+                    .map(cached_cover_image)
+                    .unwrap_or_default(),
                 is_current: current_index == Some(index),
             }
         })

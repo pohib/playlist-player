@@ -57,6 +57,7 @@ export struct QueueItemInfo {
     title: string,
     artist: string,
     duration: string,
+    cover: image,
     is_current: bool,
 }
 
@@ -2632,7 +2633,13 @@ VerticalLayout {
                                         width: 42px; height: 42px; border-radius: 10px;
                                         background: item.is_current ? root.theme_accent : root.theme_accent_soft;
                                         border-width: 1px; border-color: root.theme_border;
-                                        Image { source: @image-url("icons/music.svg"); width: 17px; height: 17px; image-fit: contain; horizontal-alignment: center; vertical-alignment: center; opacity: 0.9; }
+                                        if item.cover.width > 0 : Image {
+                                            source: item.cover; image-fit: cover; width: 100%; height: 100%;
+                                        }
+                                        if item.cover.width == 0 : Image {
+                                            source: @image-url("icons/music.svg"); width: 17px; height: 17px;
+                                            image-fit: contain; horizontal-alignment: center; vertical-alignment: center; opacity: 0.9;
+                                        }
                                     }
                                     VerticalLayout {
                                         alignment: center; spacing: 3px;
