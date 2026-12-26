@@ -250,11 +250,12 @@ checks["mini-player transport is centered independently of metadata and right-si
     and "horizontal-stretch: 1; height: 75px; spacing: 14px; alignment: start;" in SLINT
     and "if root.width > 900px : Slider" in SLINT
 )
-checks["full player uses a centered compact stage and balanced vertical hierarchy"] = (
-    "width: min(560px, root.width - 48px);" in SLINT
-    and "min(420px, root.height - (root.spectrum_full ? 600px : 420px))" in SLINT
+checks["full player preserves Electron's two-column geometry with refined controls"] = (
+    "width: min(558px, root.height - (root.spectrum_full ? 360px : 250px));" in SLINT
+    and "width: 42%; alignment: start; padding-top: 70px;" in SLINT
     and "font-size: 25px;" in SLINT
     and 'glyph: "⏮";' in SLINT and 'glyph: "⏭";' in SLINT
+    and "drop-shadow-blur: 28px;" in SLINT
     and 'label: "EQ"; icon_image: @image-url("icons/equalizer.svg");' in SLINT
 )
 checks["glass button icon and label are centered as a single group"] = (
