@@ -364,6 +364,7 @@ struct EqualizerView: View {
     @EnvironmentObject var eq: EqualizerModel
     @EnvironmentObject var spectrum: SpectrumModel
     @EnvironmentObject var player: PlayerManager
+    @EnvironmentObject private var thermalPolicy: ThermalPerformancePolicy
     @Environment(\.dismiss) private var dismiss
     @State private var selected = 2
     @State private var dragging = false
@@ -484,30 +485,32 @@ struct EqualizerView: View {
     }
 
     private var graphCard: some View {
-        GeometryReader { geo in
-            Canvas { ctx, size in
-                drawGraph(ctx, size)
-            }
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { v in
-                        let size = geo.size
-                        if !dragging {
-                            dragging = true
-                            let xs = (0..<5).map { x(for: Double(eq.frequencies[$0]), width: size.width) }
-                            selected = xs.enumerated()
-                                .min(by: { abs($0.element - v.startLocation.x) < abs($1.element - v.startLocation.x) })?.offset ?? selected
-                            Theme.haptic(.soft)
+        TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval)) { timeline in
+            GeometryReader { geo in
+                Canvas { ctx, size in
+                    drawGraph(ctx, size, at: timeline.date.timeIntervalSinceReferenceDate)
+                }
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { v in
+                            let size = geo.size
+                            if !dragging {
+                                dragging = true
+                                let xs = (0..<5).map { x(for: Double(eq.frequencies[$0]), width: size.width) }
+                                selected = xs.enumerated()
+                                    .min(by: { abs($0.element - v.startLocation.x) < abs($1.element - v.startLocation.x) })?.offset ?? selected
+                                Theme.haptic(.soft)
+                            }
+                            let g = gain(forY: v.location.y, height: size.height)
+                            let step = Int((g * 2).rounded())
+                            if step != lastStep { lastStep = step; Theme.haptic(.rigid) }
+                            eq.setGain(selected, value: g)
+                            eq.setFrequency(selected, value: frequency(forX: v.location.x, width: size.width))
                         }
-                        let g = gain(forY: v.location.y, height: size.height)
-                        let step = Int((g * 2).rounded())
-                        if step != lastStep { lastStep = step; Theme.haptic(.rigid) }
-                        eq.setGain(selected, value: g)
-                        eq.setFrequency(selected, value: frequency(forX: v.location.x, width: size.width))
-                    }
-                    .onEnded { _ in dragging = false }
-            )
+                        .onEnded { _ in dragging = false }
+                )
+            }
         }
         .frame(height: 310)
         .background(
@@ -518,7 +521,7 @@ struct EqualizerView: View {
         .opacity(eq.enabled ? 1 : 0.45)
     }
 
-    private func drawGraph(_ ctx: GraphicsContext, _ size: CGSize) {
+    private func drawGraph(_ ctx: GraphicsContext, _ size: CGSize, at time: TimeInterval) {
         var ctx = ctx
         let plotBottom = size.height - bottom
         let plotHeight = size.height - top - bottom
@@ -554,8 +557,9 @@ struct EqualizerView: View {
         let barShading = GraphicsContext.Shading.linearGradient(
             Gradient(colors: [Theme.accentB.opacity(0.15), Theme.accentA.opacity(0.65)]),
             startPoint: CGPoint(x: 0, y: plotBottom), endPoint: CGPoint(x: 0, y: top))
-        for (i, v) in spectrum.bars.enumerated() {
-            let h = max(1.5, plotHeight * CGFloat(v))
+        for i in 0..<n {
+            let value = spectrum.interpolatedBar(at: time, index: i)
+            let h = max(1.5, plotHeight * CGFloat(value))
             let xx = insetX + CGFloat(i) * (w + gap)
             ctx.fill(Path(roundedRect: CGRect(x: xx, y: plotBottom - h, width: w, height: h), cornerRadius: w / 2),
                      with: barShading)
