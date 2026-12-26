@@ -31,9 +31,9 @@ final class ThermalPerformancePolicy: ObservableObject {
     /// Thermal pressure gradually reduces decorative refresh work, never audio.
     var seekBarInterval: TimeInterval {
         switch thermalState {
-        case .critical: 1.0 / 20.0
-        case .serious: 1.0 / 30.0
-        case .fair: 1.0 / 45.0
+        case .critical: 1.0 / 30.0
+        case .serious: 1.0 / 45.0
+        case .fair: 1.0 / 60.0
         default: 1.0 / 60.0
         }
     }
@@ -41,27 +41,27 @@ final class ThermalPerformancePolicy: ObservableObject {
     /// Visual interpolation is cheap; FFT input is deliberately sampled less often.
     var spectrumInterval: TimeInterval {
         switch thermalState {
-        case .critical: 1.0 / 20.0
-        case .serious: 1.0 / 30.0
-        case .fair: 1.0 / 45.0
+        case .critical: 1.0 / 30.0
+        case .serious: 1.0 / 45.0
+        case .fair: 1.0 / 60.0
         default: 1.0 / 60.0
         }
     }
 
     var coverInterval: TimeInterval {
         switch thermalState {
-        case .critical: 1.0 / 20.0
-        case .serious: 1.0 / 30.0
-        case .fair: 1.0 / 45.0
+        case .critical: 1.0 / 30.0
+        case .serious: 1.0 / 45.0
+        case .fair: 1.0 / 60.0
         default: 1.0 / 60.0
         }
     }
 
     var titleInterval: TimeInterval {
         switch thermalState {
-        case .critical: 1.0 / 20.0
-        case .serious: 1.0 / 30.0
-        case .fair: 1.0 / 45.0
+        case .critical: 1.0 / 30.0
+        case .serious: 1.0 / 45.0
+        case .fair: 1.0 / 60.0
         default: 1.0 / 60.0
         }
     }
