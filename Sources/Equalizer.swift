@@ -321,7 +321,7 @@ final class SpectrumAnalyzer {
     private var historyWriteIndex = 0
     private var historyCount = 0
     private var lastAnalysisTime = ProcessInfo.processInfo.systemUptime
-    // Audio callbacks arrive more often than needed for a smooth 60 Hz display.
+    // Audio callbacks arrive more often than needed for a smooth 120 Hz display.
     // Analyze at 45 Hz and interpolate on the UI timeline to avoid needless FFT heat.
     private let minimumAnalysisInterval: TimeInterval = 1.0 / 45.0
     private var frequencyBands: [(lower: Int, upper: Int, correction: Float)] = []
@@ -623,21 +623,29 @@ struct EqualizerView: View {
         let barShading = GraphicsContext.Shading.linearGradient(
             Gradient(colors: [Theme.accentB.opacity(0.15), Theme.accentA.opacity(0.65)]),
             startPoint: CGPoint(x: 0, y: plotBottom), endPoint: CGPoint(x: 0, y: top))
+        var barsPath = Path()
+        var peaksPath = Path()
+
         for i in 0..<n {
             let value = spectrum.interpolatedBar(at: time, index: i)
             let h = max(1.5, plotHeight * CGFloat(value))
             let xx = insetX + CGFloat(i) * (w + gap)
-            ctx.fill(Path(roundedRect: CGRect(x: xx, y: plotBottom - h, width: w, height: h), cornerRadius: w / 2),
-                     with: barShading)
+            barsPath.addRoundedRect(
+                in: CGRect(x: xx, y: plotBottom - h, width: w, height: h),
+                cornerSize: CGSize(width: w / 2, height: w / 2)
+            )
             if i < spectrum.peaks.count, spectrum.peaks[i] > 0.03 {
                 let py = plotBottom - plotHeight * CGFloat(spectrum.peaks[i])
-                ctx.fill(Path(roundedRect: CGRect(x: xx, y: py - 2, width: w, height: 2), cornerRadius: 1),
-                         with: .color(Color.white.opacity(0.7)))
+                peaksPath.addRoundedRect(
+                    in: CGRect(x: xx, y: py - 2, width: w, height: 2),
+                    cornerSize: CGSize(width: 1, height: 1)
+                )
             }
         }
 
-        
-        
+        // Batch all bars and peak caps into two Core Graphics draw calls per frame.
+        ctx.fill(barsPath, with: barShading)
+        ctx.fill(peaksPath, with: .color(Color.white.opacity(0.7)))
     }
 
     private func drawGrid(_ ctx: GraphicsContext, _ size: CGSize) {

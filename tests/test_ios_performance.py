@@ -169,6 +169,17 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertLess(detail.index(".blur(radius: 35)"), detail.index(".scaleEffect(2)"))
         self.assertIn(".frame(width: 460, height: 460)", detail)
 
+    def test_eq_spectrum_batches_bars_and_peaks_into_two_canvas_draw_calls(self):
+        spectrum = self.equalizer.split("private func drawSpectrum", 1)[1].split(
+            "private func drawGrid", 1
+        )[0]
+        self.assertIn("var barsPath = Path()", spectrum)
+        self.assertIn("var peaksPath = Path()", spectrum)
+        self.assertIn("barsPath.addRoundedRect(", spectrum)
+        self.assertIn("peaksPath.addRoundedRect(", spectrum)
+        self.assertEqual(spectrum.count("ctx.fill("), 2)
+        self.assertIn("spectrum.interpolatedBar(at: time, index: i)", spectrum)
+
     def test_spectrum_canvases_refresh_independently_of_audio_frame_publication(self):
         self.assertIn("minimumInterval: thermalPolicy.spectrumInterval(preferredFPS: spectrumRefreshRate), paused: !isActive", self.components)
         self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval(preferredFPS: spectrumRefreshRate), paused: !player.isPlaying))", self.equalizer)
