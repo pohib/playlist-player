@@ -757,7 +757,9 @@ fn refresh_queue_view(window: &AppWindow, library: &Library, queue: &PlaybackQue
                 duration: duration.into(),
                 cover: metadata
                     .and_then(|track| {
-                        track.get("customCoverPath").or_else(|| track.get("coverPath"))
+                        track
+                            .get("customCoverPath")
+                            .or_else(|| track.get("coverPath"))
                     })
                     .and_then(serde_json::Value::as_str)
                     .map(cached_cover_image)
@@ -5637,7 +5639,10 @@ fn run_app() -> anyhow::Result<()> {
                     &window,
                     &notification_timer_for_remove,
                     "Ошибка очистки",
-                    &format!("Удалено файлов: {removed} · ошибок: {}", cleanup_errors.len()),
+                    &format!(
+                        "Удалено файлов: {removed} · ошибок: {}",
+                        cleanup_errors.len()
+                    ),
                     2,
                 );
             }
