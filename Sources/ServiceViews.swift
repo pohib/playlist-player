@@ -660,7 +660,7 @@ private struct SettingsGlassCard<Content: View>: View {
         .padding(16)
         .background {
             RoundedRectangle(cornerRadius: 19, style: .continuous)
-                 .fill(Theme.surface.opacity(0.94))
+                .fill(Theme.surface.opacity(0.94))
                 .overlay {
                     RoundedRectangle(cornerRadius: 19, style: .continuous)
                         .fill(
@@ -671,13 +671,13 @@ private struct SettingsGlassCard<Content: View>: View {
                             )
                         )
                 }
+                .shadow(color: Theme.accentB.opacity(0.08), radius: 9, y: 4)
         }
         .overlay {
             RoundedRectangle(cornerRadius: 19, style: .continuous)
                 .stroke(Color.white.opacity(0.10), lineWidth: 0.8)
                 .allowsHitTesting(false)
         }
-        .shadow(color: Theme.accentB.opacity(0.08), radius: 9, y: 4)
     }
 }
 
