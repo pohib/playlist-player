@@ -111,6 +111,16 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval", self.components)
         self.assertIn("let spectrum = SpectrumModel.shared", self.components)
 
+    def test_settings_scroll_keeps_ambient_and_card_compositing_static(self):
+        settings = (SOURCES / "ServiceViews.swift").read_text(encoding="utf-8")
+        card = settings.split("private struct SettingsGlassCard", 1)[1].split(
+            "private struct PlaybackSettingsCard", 1
+        )[0]
+        self.assertIn("AppBackground(animatesAmbientGlow: false)", settings)
+        self.assertIn(".shadow(color: Theme.accentB.opacity(0.08), radius: 9, y: 4)", card)
+        self.assertLess(card.index(".shadow(color:"), card.index("\n        }\n        .overlay"))
+        self.assertNotIn("\n        .shadow(color:", card)
+
     def test_spectrum_canvases_refresh_independently_of_audio_frame_publication(self):
         self.assertIn("minimumInterval: thermalPolicy.spectrumInterval, paused: !isActive", self.components)
         self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval))", self.equalizer)
