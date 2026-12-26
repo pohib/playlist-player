@@ -252,7 +252,7 @@ checks["mini-player transport is centered independently of metadata and right-si
 )
 checks["full player uses a centered compact stage and balanced vertical hierarchy"] = (
     "width: min(560px, root.width - 48px);" in SLINT
-    and "min(340px, root.height - (root.spectrum_full ? 600px : 470px))" in SLINT
+    and "min(420px, root.height - (root.spectrum_full ? 600px : 420px))" in SLINT
     and "font-size: 25px;" in SLINT
     and 'glyph: "⏮";' in SLINT and 'glyph: "⏭";' in SLINT
     and 'label: "EQ"; icon_image: @image-url("icons/equalizer.svg");' in SLINT

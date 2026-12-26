@@ -30,7 +30,7 @@ Large edit/offline/menu deltas include differences in fixture state and surfaces
 ## Implemented in this visual batch
 
 - Shared button content now lays out as a centered icon+label group.
-- Full player rebuilt as a centered vertical composition with a bounded 340px artwork stage, balanced metadata, a dedicated transport card, volume row, and one utility row. Expanded spectrum reduces the art budget.
+- Full player rebuilt as a centered vertical composition with a bounded 400px artwork stage, balanced metadata, a dedicated transport card, volume row, and one utility row. Expanded spectrum reduces the art budget.
 - Previous/next controls use semantic transport glyphs.
 - Track context menu retains dark glass and high-contrast white labels across appearances.
 - Offline completion uses a theme-aware accent surface and pill geometry.
@@ -57,3 +57,6 @@ The mini-player transport was still laid out in a single left-to-right flow afte
 
 
 - The library screenshots exposed an empty 27px badge on every ordinary playlist cover: the badge rectangle was always drawn even when neither the favorite nor pinned icon was present. It is now conditional on `is_favorites || is_pinned`, removing the unexplained dark dot while preserving favorite/pin badges.
+
+
+- The first fresh full-player capture showed the new centered composition was clean but the artwork had become too small relative to Electron. Increased the standard artwork stage to 400px at the 820px reference viewport (up to 420px on taller windows); when the expanded spectrum is open, it still yields height to the spectrum. This preserves the vertical hierarchy without making the cover feel secondary.
