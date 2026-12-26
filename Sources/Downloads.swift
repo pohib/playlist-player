@@ -1,5 +1,5 @@
 import Foundation
-import AVFoundation
+@preconcurrency import AVFoundation
 
 enum FileDownloader {
     static func download(_ url: URL, to dest: URL) async throws {

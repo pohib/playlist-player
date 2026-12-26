@@ -6,6 +6,7 @@ import AudioToolbox
 
 
 
+@MainActor
 protocol PlaybackBackend: AnyObject {
     var onEnded: (() -> Void)? { get set }
     var onFailed: ((String) -> Void)? { get set }
@@ -20,6 +21,7 @@ protocol PlaybackBackend: AnyObject {
     func stop()
 }
 
+@MainActor
 final class EngineBackend: PlaybackBackend {
     var onEnded: (() -> Void)?
     var onFailed: ((String) -> Void)?
@@ -354,6 +356,7 @@ private enum StreamSpectrumTap {
     }
 }
 
+@MainActor
 final class StreamBackend: PlaybackBackend {
     var onEnded: (() -> Void)?
     var onFailed: ((String) -> Void)?
@@ -397,16 +400,25 @@ final class StreamBackend: PlaybackBackend {
         duration = 0
         if let o = endObserver { NotificationCenter.default.removeObserver(o) }
         endObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
-            self?.onEnded?()
+            forName: .AVPlayerItemDidPlayToEndTime,
+            object: item,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.onEnded?()
+            }
         }
         statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             let status = item.status
             let message = item.error?.localizedDescription ?? "ошибка воспроизведения"
             let seconds = item.duration.seconds
-            DispatchQueue.main.async {
-                if status == .readyToPlay, seconds.isFinite, seconds > 0 { self?.duration = seconds }
-                if status == .failed { self?.onFailed?(message) }
+            Task { @MainActor in
+                if status == .readyToPlay, seconds.isFinite, seconds > 0 {
+                    self?.duration = seconds
+                }
+                if status == .failed {
+                    self?.onFailed?(message)
+                }
             }
         }
 
