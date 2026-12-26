@@ -57,6 +57,9 @@ class IOSPerformanceContractTests(unittest.TestCase):
 
     def test_ci_creates_and_runs_the_exact_iphone_14_pro_max_simulator(self):
         self.assertIn('select(.name == "iPhone 14 Pro Max")', self.workflow)
+        self.assertIn("group: ios-performance-${{ github.sha }}", self.workflow)
+        self.assertIn("group: ios-release-main", self.workflow)
+        self.assertIn("cancel-in-progress: false", self.workflow)
         self.assertIn('xcrun simctl create "iPhone 14 Pro Max CI"', self.workflow)
         self.assertIn('platform=iOS Simulator,id=$IOS_SIMULATOR_ID', self.workflow)
         self.assertNotIn("grep -F -m1 'iPhone 14 Pro Max ('", self.workflow)
