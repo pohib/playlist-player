@@ -48,6 +48,8 @@ class IOSPerformanceContractTests(unittest.TestCase):
             "struct EqualizerView", 1
         )[0]
         self.assertIn("minimumAnalysisInterval: TimeInterval = 1.0 / 45.0", analyzer)
+        self.assertIn("let analysisElapsed = min(max(now - lastAnalysisTime, 0), 0.2)", analyzer)
+        self.assertIn("ref - Float(analysisElapsed * 15)", analyzer)
         self.assertIn("appendSamples(data, count: count)", analyzer)
         self.assertIn("historyCount == n", analyzer)
         self.assertLess(

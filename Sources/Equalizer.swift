@@ -317,7 +317,7 @@ final class SpectrumAnalyzer {
     private var sampleHistory = [Float](repeating: 0, count: SpectrumAnalyzer.n)
     private var historyWriteIndex = 0
     private var historyCount = 0
-    private var lastAnalysisTime: TimeInterval = 0
+    private var lastAnalysisTime = ProcessInfo.processInfo.systemUptime
     // Audio callbacks arrive more often than needed for a smooth 60 Hz display.
     // Analyze at 45 Hz and interpolate on the UI timeline to avoid needless FFT heat.
     private let minimumAnalysisInterval: TimeInterval = 1.0 / 45.0
@@ -387,6 +387,7 @@ final class SpectrumAnalyzer {
 
         let now = ProcessInfo.processInfo.systemUptime
         guard now - lastAnalysisTime >= minimumAnalysisInterval else { return nil }
+        let analysisElapsed = min(max(now - lastAnalysisTime, 0), 0.2)
         lastAnalysisTime = now
 
         let firstCount = n - historyWriteIndex
@@ -434,7 +435,7 @@ final class SpectrumAnalyzer {
             dbs[band] = 10 * log10f(max(peak, 1e-12)) + range.correction
         }
         let frameMax = dbs.max() ?? -120
-        ref = max(frameMax, ref - 0.15, 10)
+        ref = max(frameMax, ref - Float(analysisElapsed * 15), 10)
         return dbs.map { min(1, max(0, ($0 - (ref - 50)) / 50)) }
     }
 }
