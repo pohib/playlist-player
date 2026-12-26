@@ -123,7 +123,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
 
     def test_spectrum_canvases_refresh_independently_of_audio_frame_publication(self):
         self.assertIn("minimumInterval: thermalPolicy.spectrumInterval, paused: !isActive", self.components)
-        self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval))", self.equalizer)
+        self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval, paused: !player.isPlaying))", self.equalizer)
         self.assertIn("spectrum.interpolatedBar(at: time, index: i)", self.equalizer)
         self.assertNotIn("@Published var bars:", self.equalizer)
         self.assertNotIn("minimumInterval: 1.0 / 60.0", self.components)
