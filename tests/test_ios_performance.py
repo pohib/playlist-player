@@ -257,7 +257,9 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("thermalPolicy.spectrumInterval", self.components)
         self.assertIn("thermalPolicy.coverInterval", self.theme)
         self.assertIn("thermalPolicy.titleInterval", self.components)
-        self.assertIn(".blur(radius: 72)", self.full_player)
+        self.assertIn(".blur(radius: 36)", self.full_player)
+        self.assertLess(self.full_player.index(".blur(radius: 36)"), self.full_player.index(".scaleEffect(2)"))
+        self.assertNotIn(".blur(radius: 72)", self.full_player)
         self.assertIn(".opacity(0.32)", self.full_player)
         self.assertIn("if !animatesAmbientGlow || constrained || reduceMotion", self.theme)
 
