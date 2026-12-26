@@ -236,11 +236,13 @@ final class SpectrumModel: ObservableObject {
         guard new.count == Self.barCount else { return }
         let now = Date.timeIntervalSinceReferenceDate
         previousBars = bars
-        transitionDuration = min(max(now - lastUpdateTime, 1.0 / 120.0), 1.0 / 6.0)
+        let elapsed = min(max(now - lastUpdateTime, 0), 1.0 / 6.0)
+        transitionDuration = min(max(elapsed, 1.0 / 120.0), 1.0 / 6.0)
         lastUpdateTime = now
         bars = new
+        let peakDecay = Float(elapsed * 0.27)
         for i in 0..<new.count {
-            peaks[i] = max(new[i], peaks[i] - 0.012)
+            peaks[i] = max(new[i], peaks[i] - peakDecay)
         }
         hasRealFrames = true
     }
