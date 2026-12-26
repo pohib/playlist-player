@@ -231,6 +231,33 @@ final class SpectrumModel: ObservableObject {
     private var previousBars = Array(repeating: Float.zero, count: SpectrumModel.barCount)
     private var lastUpdateTime = Date.timeIntervalSinceReferenceDate
     private var transitionDuration: TimeInterval = 1.0 / 60.0
+    private let pendingLock = NSLock()
+    private var pendingFrame: [Float]?
+    private var deliveryScheduled = false
+
+    /// Coalesce audio-thread publications so a busy main thread never builds a
+    /// queue of obsolete spectrum frames. Only the newest measurement is useful.
+    func enqueue(_ new: [Float]) {
+        guard new.count == Self.barCount else { return }
+        pendingLock.lock()
+        pendingFrame = new
+        guard !deliveryScheduled else {
+            pendingLock.unlock()
+            return
+        }
+        deliveryScheduled = true
+        pendingLock.unlock()
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.pendingLock.lock()
+            let latest = self.pendingFrame
+            self.pendingFrame = nil
+            self.deliveryScheduled = false
+            self.pendingLock.unlock()
+            if let latest { self.push(latest) }
+        }
+    }
 
     func push(_ new: [Float]) {
         guard new.count == Self.barCount else { return }
@@ -291,7 +318,9 @@ final class SpectrumAnalyzer {
     private var historyWriteIndex = 0
     private var historyCount = 0
     private var lastAnalysisTime: TimeInterval = 0
-    private let minimumAnalysisInterval: TimeInterval = 1.0 / 100.0
+    // Audio callbacks arrive more often than needed for a smooth 60 Hz display.
+    // Analyze at 45 Hz and interpolate on the UI timeline to avoid needless FFT heat.
+    private let minimumAnalysisInterval: TimeInterval = 1.0 / 45.0
     private var frequencyBands: [(lower: Int, upper: Int, correction: Float)] = []
     private let bars: Int
 

@@ -145,7 +145,7 @@ final class EngineBackend: PlaybackBackend {
         let sink = self.spectrum
         engine.mainMixerNode.installTap(onBus: 0, bufferSize: 512, format: nil) { buffer, _ in
             guard let bars = analyzer.analyze(buffer) else { return }
-            DispatchQueue.main.async { sink.push(bars) }
+            sink.enqueue(bars)
         }
         spectrumTapInstalled = true
     }
@@ -283,9 +283,7 @@ private final class StreamSpectrumTapContext {
 
             pcm.frameLength = analysisChunkFrames
             if let values = analyzer.analyze(pcm) {
-                DispatchQueue.main.async { [weak spectrum = self.spectrum] in
-                    spectrum?.push(values)
-                }
+                spectrum?.enqueue(values)
             }
             accumulatedFrames = 0
             for index in 0..<destination.count {

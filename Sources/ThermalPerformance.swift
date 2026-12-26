@@ -27,40 +27,42 @@ final class ThermalPerformancePolicy: ObservableObject {
         }
     }
 
+    /// Keep continuous UI motion at a stable 60 Hz on healthy devices.
+    /// Thermal pressure gradually reduces decorative refresh work, never audio.
     var seekBarInterval: TimeInterval {
         switch thermalState {
-        case .critical: 1.0 / 12.0
-        case .serious: 1.0 / 20.0
-        case .fair: 1.0 / 30.0
-        default: 1.0 / 30.0
+        case .critical: 1.0 / 20.0
+        case .serious: 1.0 / 30.0
+        case .fair: 1.0 / 45.0
+        default: 1.0 / 60.0
         }
     }
 
-    /// TimelineView interpolates between audio frames independently of FFT cadence.
+    /// Visual interpolation is cheap; FFT input is deliberately sampled less often.
     var spectrumInterval: TimeInterval {
         switch thermalState {
         case .critical: 1.0 / 20.0
         case .serious: 1.0 / 30.0
-        case .fair: 1.0 / 60.0
-        default: 1.0 / 120.0
+        case .fair: 1.0 / 45.0
+        default: 1.0 / 60.0
         }
     }
 
     var coverInterval: TimeInterval {
         switch thermalState {
-        case .critical: 1.0 / 8.0
-        case .serious: 1.0 / 10.0
-        case .fair: 1.0 / 15.0
-        default: 1.0 / 15.0
+        case .critical: 1.0 / 20.0
+        case .serious: 1.0 / 30.0
+        case .fair: 1.0 / 45.0
+        default: 1.0 / 60.0
         }
     }
 
     var titleInterval: TimeInterval {
         switch thermalState {
-        case .critical: 1.0 / 6.0
-        case .serious: 1.0 / 8.0
-        case .fair: 1.0 / 12.0
-        default: 1.0 / 12.0
+        case .critical: 1.0 / 20.0
+        case .serious: 1.0 / 30.0
+        case .fair: 1.0 / 45.0
+        default: 1.0 / 60.0
         }
     }
 

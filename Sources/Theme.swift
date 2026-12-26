@@ -465,20 +465,21 @@ struct AnimatedTrackCover: View {
     @EnvironmentObject private var player: PlayerManager
     @EnvironmentObject private var thermalPolicy: ThermalPerformancePolicy
     @AppStorage("app.coverAnimation.enabled") private var animationEnabled = true
+    @State private var pulseActive = false
     let track: Track?
     let size: CGFloat
 
     private var isAnimating: Bool { animationEnabled && player.isPlaying }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: thermalPolicy.coverInterval, paused: !isAnimating)) { context in
-            let elapsed = context.date.timeIntervalSinceReferenceDate
-            let phase = isAnimating ? (elapsed.truncatingRemainder(dividingBy: 3.6) / 3.6) : 0
-            let pulse = isAnimating ? 1 + 0.008 * sin(elapsed * 2 * .pi / 5.2) : 1
-
-            TrackCover(track: track, size: size)
-                .overlay {
+        TrackCover(track: track, size: size)
+            // The moving highlight is the only TimelineView subtree. Album art,
+            // clipping, border and shadow remain static between playback changes.
+            .overlay {
+                TimelineView(.animation(minimumInterval: thermalPolicy.coverInterval, paused: !isAnimating)) { context in
                     GeometryReader { geometry in
+                        let elapsed = context.date.timeIntervalSinceReferenceDate
+                        let phase = isAnimating ? (elapsed.truncatingRemainder(dividingBy: 3.6) / 3.6) : 0
                         let bandWidth = size * 0.72
                         let travelDistance = geometry.size.width + bandWidth
                         let offsetX = -bandWidth + phase * travelDistance
@@ -495,27 +496,35 @@ struct AnimatedTrackCover: View {
                             endPoint: .trailing
                         )
                         .frame(width: bandWidth, height: geometry.size.height)
-                        .blur(radius: max(7, size * 0.035))
+                        .blur(radius: max(5, size * 0.025))
                         .offset(x: offsetX)
                     }
                     .clipped()
-                    .blendMode(.screen)
                 }
-                .overlay {
-                    RoundedRectangle(cornerRadius: size * 0.14, style: .continuous)
-                        .stroke(Theme.accentGradient.opacity(isAnimating ? 0.58 : 0.10),
-                                lineWidth: isAnimating ? 1.8 : 1)
-                        .shadow(color: Theme.accentA.opacity(isAnimating ? 0.38 : 0),
-                                radius: isAnimating ? max(5, size * 0.075) : 0)
-                }
-                .clipShape(RoundedRectangle(cornerRadius: size * 0.14, style: .continuous))
-                .scaleEffect(pulse)
-                .shadow(color: Theme.accentA.opacity(isAnimating ? 0.28 : 0.08),
-                        radius: isAnimating ? max(9, size * 0.11) : 6, y: isAnimating ? 5 : 2)
-                .frame(width: size, height: size)
-        }
-        .frame(width: size, height: size)
-        .accessibilityLabel("Обложка\(isAnimating ? ", анимация включена" : "")")
+                .blendMode(.screen)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: size * 0.14, style: .continuous)
+                    .stroke(Theme.accentGradient.opacity(isAnimating ? 0.58 : 0.10),
+                            lineWidth: isAnimating ? 1.8 : 1)
+                    .shadow(color: Theme.accentA.opacity(isAnimating ? 0.38 : 0),
+                            radius: isAnimating ? max(5, size * 0.075) : 0)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.14, style: .continuous))
+            // A compositor-driven pulse replaces per-frame SwiftUI scale updates.
+            .scaleEffect(isAnimating && pulseActive ? 1.008 : 1)
+            .animation(
+                isAnimating
+                    ? .easeInOut(duration: 2.6).repeatForever(autoreverses: true)
+                    : .easeOut(duration: 0.18),
+                value: pulseActive
+            )
+            .shadow(color: Theme.accentA.opacity(isAnimating ? 0.28 : 0.08),
+                    radius: isAnimating ? max(9, size * 0.11) : 6, y: isAnimating ? 5 : 2)
+            .frame(width: size, height: size)
+            .onAppear { pulseActive = isAnimating }
+            .onChange(of: isAnimating) { _, active in pulseActive = active }
+            .accessibilityLabel("Обложка\(isAnimating ? ", анимация включена" : "")")
     }
 }
 

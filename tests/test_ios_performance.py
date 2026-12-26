@@ -47,7 +47,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
         analyzer = self.equalizer.split("final class SpectrumAnalyzer", 1)[1].split(
             "struct EqualizerView", 1
         )[0]
-        self.assertIn("minimumAnalysisInterval: TimeInterval = 1.0 / 100.0", analyzer)
+        self.assertIn("minimumAnalysisInterval: TimeInterval = 1.0 / 45.0", analyzer)
         self.assertIn("appendSamples(data, count: count)", analyzer)
         self.assertIn("historyCount == n", analyzer)
         self.assertLess(
@@ -96,6 +96,10 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("hasRealFrames = true", spectrum)
         self.assertIn("hasRealFrames = false", spectrum)
         self.assertIn("let peakDecay = Float(elapsed * 0.27)", spectrum)
+        self.assertIn("func enqueue(_ new: [Float])", spectrum)
+        self.assertIn("pendingFrame = new", spectrum)
+        self.assertIn("guard !deliveryScheduled else", spectrum)
+        self.assertIn("self.push(latest)", spectrum)
         self.assertNotIn("@Published var history", spectrum)
         self.assertNotIn("history.append", spectrum)
         self.assertIn("spectrum.hasRealFrames", self.components)
@@ -126,16 +130,21 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval, paused: !player.isPlaying))", self.equalizer)
         self.assertIn("spectrum.interpolatedBar(at: time, index: i)", self.equalizer)
         self.assertNotIn("@Published var bars:", self.equalizer)
-        self.assertNotIn("minimumInterval: 1.0 / 60.0", self.components)
+        self.assertIn("default: 1.0 / 60.0", self.thermal)
 
     def test_full_player_seek_bar_does_not_render_at_display_refresh_rate(self):
         self.assertIn("minimumInterval: thermalPolicy.seekBarInterval, paused: !player.isPlaying || scrubbing", self.full_player)
-        self.assertNotIn("minimumInterval: 1.0 / 60.0", self.full_player)
+        self.assertIn("default: 1.0 / 60.0", self.thermal)
 
     def test_animated_artwork_and_typography_use_bounded_refresh_rates(self):
         self.assertIn("minimumInterval: thermalPolicy.coverInterval, paused: !isAnimating", self.theme)
         self.assertIn("minimumInterval: thermalPolicy.titleInterval", self.components)
-        self.assertNotIn("minimumInterval: 1.0 / 60.0", self.theme)
+        cover = self.theme.split("struct AnimatedTrackCover", 1)[1].split("struct PlaylistCover", 1)[0]
+        self.assertIn("TrackCover(track: track, size: size)", cover)
+        self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.coverInterval", cover)
+        self.assertLess(cover.index("TrackCover(track: track, size: size)"), cover.index("TimelineView("))
+        self.assertIn(".repeatForever(autoreverses: true)", cover)
+        self.assertIn("default: 1.0 / 60.0", self.thermal)
 
     def test_full_player_backdrop_uses_a_smaller_decoded_cover(self):
         self.assertIn("TrackCover(track: player.currentTrack, size: 520, corner: 0)", self.full_player)
@@ -178,8 +187,8 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("case .serious:", self.thermal)
         self.assertIn("case .critical:", self.thermal)
         self.assertIn("case .fair:", self.thermal)
-        self.assertIn("case .fair: 1.0 / 60.0", self.thermal)
-        self.assertIn("default: 1.0 / 120.0", self.thermal)
+        self.assertIn("case .fair: 1.0 / 45.0", self.thermal)
+        self.assertIn("default: 1.0 / 60.0", self.thermal)
         self.assertIn("var isConstrained: Bool", self.thermal)
         self.assertIn("thermalPolicy.seekBarInterval", self.full_player)
         self.assertIn("thermalPolicy.spectrumInterval", self.components)
