@@ -36,12 +36,13 @@ final class ThermalPerformancePolicy: ObservableObject {
         }
     }
 
+    /// TimelineView interpolates between audio frames independently of FFT cadence.
     var spectrumInterval: TimeInterval {
         switch thermalState {
-        case .critical: 1.0 / 10.0
-        case .serious: 1.0 / 15.0
-        case .fair: 1.0 / 24.0
-        default: 1.0 / 24.0
+        case .critical: 1.0 / 20.0
+        case .serious: 1.0 / 30.0
+        case .fair: 1.0 / 45.0
+        default: 1.0 / 60.0
         }
     }
 
