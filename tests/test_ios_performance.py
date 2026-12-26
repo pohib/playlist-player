@@ -126,9 +126,9 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("spectrum.hasRealFrames", self.components)
 
     def test_playback_backends_isolate_avfoundation_callbacks_on_main_actor(self):
-        self.assertIn("@MainActor\\nprotocol PlaybackBackend", self.playback)
-        self.assertIn("@MainActor\\nfinal class EngineBackend", self.playback)
-        self.assertIn("@MainActor\\nfinal class StreamBackend", self.playback)
+        self.assertIn("@MainActor\nprotocol PlaybackBackend", self.playback)
+        self.assertIn("@MainActor\nfinal class EngineBackend", self.playback)
+        self.assertIn("@MainActor\nfinal class StreamBackend", self.playback)
         self.assertGreaterEqual(self.playback.count("Task { @MainActor in"), 2)
         downloads = (SOURCES / "Downloads.swift").read_text(encoding="utf-8")
         self.assertIn("@preconcurrency import AVFoundation", downloads)
