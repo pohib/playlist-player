@@ -223,15 +223,42 @@ struct AppBackground: View {
     var body: some View {
         ZStack {
             LinearGradient(colors: [Theme.bgTop, Theme.bgBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Circle().fill(Theme.ambientGlowA.opacity(Theme.isLight ? 0.18 : 0.22))
-                .frame(width: 370, height: 370).blur(radius: 105)
-                .offset(x: glowPhase ? -85 : -145, y: glowPhase ? -235 : -285)
-            Circle().fill(Theme.ambientGlowB.opacity(Theme.isLight ? 0.13 : 0.16))
-                .frame(width: 350, height: 350).blur(radius: 110)
-                .offset(x: glowPhase ? 170 : 115, y: glowPhase ? 270 : 330)
-            Circle().fill(Color(red: 0.72, green: 0.59, blue: 0.67).opacity(Theme.isLight ? 0.10 : 0.055))
-                .frame(width: 260, height: 260).blur(radius: 90)
-                .offset(x: glowPhase ? 20 : -30, y: glowPhase ? 20 : -20)
+            Circle().fill(
+                RadialGradient(
+                    colors: [
+                        Theme.ambientGlowA.opacity(Theme.isLight ? 0.18 : 0.22),
+                        Theme.ambientGlowA.opacity(Theme.isLight ? 0.11 : 0.14),
+                        .clear
+                    ],
+                    center: .center, startRadius: 0, endRadius: 290
+                )
+            )
+            .frame(width: 580, height: 580)
+            .offset(x: glowPhase ? -85 : -145, y: glowPhase ? -235 : -285)
+            Circle().fill(
+                RadialGradient(
+                    colors: [
+                        Theme.ambientGlowB.opacity(Theme.isLight ? 0.13 : 0.16),
+                        Theme.ambientGlowB.opacity(Theme.isLight ? 0.08 : 0.10),
+                        .clear
+                    ],
+                    center: .center, startRadius: 0, endRadius: 285
+                )
+            )
+            .frame(width: 570, height: 570)
+            .offset(x: glowPhase ? 170 : 115, y: glowPhase ? 270 : 330)
+            Circle().fill(
+                RadialGradient(
+                    colors: [
+                        Color(red: 0.72, green: 0.59, blue: 0.67).opacity(Theme.isLight ? 0.10 : 0.055),
+                        Color(red: 0.72, green: 0.59, blue: 0.67).opacity(Theme.isLight ? 0.055 : 0.03),
+                        .clear
+                    ],
+                    center: .center, startRadius: 0, endRadius: 220
+                )
+            )
+            .frame(width: 440, height: 440)
+            .offset(x: glowPhase ? 20 : -30, y: glowPhase ? 20 : -20)
         }
         .ignoresSafeArea()
         .onAppear {

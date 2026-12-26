@@ -82,6 +82,8 @@ struct PlaylistDetailView: View {
             ZStack(alignment: .top) {
                 AppBackground()
                 PlaylistCover(playlist: playlist)
+                    .frame(width: 230, height: 230)
+                    .scaleEffect(2)
                     .frame(width: 460, height: 460)
                     .blur(radius: 70)
                     .opacity(0.38)

@@ -788,6 +788,7 @@ struct AppSettingsView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
             }
+            .accessibilityIdentifier("settings.scroll")
             .background { AppBackground(animatesAmbientGlow: false) }
             .tint(Theme.accentA)
             .textFieldStyle(GlassTextFieldStyle())

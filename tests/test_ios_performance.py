@@ -117,6 +117,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
 
     def test_settings_scroll_keeps_ambient_and_card_compositing_static(self):
         settings = (SOURCES / "ServiceViews.swift").read_text(encoding="utf-8")
+        self.assertIn('accessibilityIdentifier("settings.scroll")', settings)
         card = settings.split("private struct SettingsGlassCard", 1)[1].split(
             "private struct PlaybackSettingsCard", 1
         )[0]
@@ -125,6 +126,28 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertLess(card.index(".shadow(color:"), card.index("\n        }\n        .overlay"))
         self.assertNotIn("\n        .shadow(color:", card)
 
+    def test_eq_static_curve_is_not_recomputed_on_every_spectrum_frame(self):
+        graph = self.equalizer.split("private var graphCard", 1)[1].split("private func drawSpectrum", 1)[0]
+        spectrum = self.equalizer.split("private func drawSpectrum", 1)[1].split("private func drawEQCurve", 1)[0]
+        curve = self.equalizer.split("private func drawEQCurve", 1)[1].split("private var bandSelector", 1)[0]
+        self.assertIn("drawSpectrum(ctx, size, at:", graph)
+        self.assertIn("drawEQCurve(ctx, size)", graph)
+        self.assertNotIn("func response(", spectrum)
+        self.assertNotIn("addFilter(.blur", spectrum)
+        self.assertIn("func response(", curve)
+        self.assertIn("ctx.drawLayer", curve)
+
+    def test_app_background_uses_radial_glows_without_live_blur_filters(self):
+        background = self.theme.split("struct AppBackground", 1)[1].split("struct GradientButtonStyle", 1)[0]
+        self.assertIn("RadialGradient(", background)
+        self.assertNotIn(".blur(", background)
+
+    def test_playlist_detail_backdrop_decodes_a_smaller_cover(self):
+        detail = (SOURCES / "PlaylistDetailViews.swift").read_text(encoding="utf-8")
+        self.assertIn(".frame(width: 230, height: 230)", detail)
+        self.assertIn(".scaleEffect(2)", detail)
+        self.assertIn(".frame(width: 460, height: 460)", detail)
+
     def test_spectrum_canvases_refresh_independently_of_audio_frame_publication(self):
         self.assertIn("minimumInterval: thermalPolicy.spectrumInterval, paused: !isActive", self.components)
         self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval, paused: !player.isPlaying))", self.equalizer)
@@ -132,7 +155,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertNotIn("@Published var bars:", self.equalizer)
         self.assertIn("default: 1.0 / 60.0", self.thermal)
 
-    def test_full_player_seek_bar_does_not_render_at_display_refresh_rate(self):
+    def test_full_player_seek_bar_uses_adaptive_smooth_refresh(self):
         self.assertIn("minimumInterval: thermalPolicy.seekBarInterval, paused: !player.isPlaying || scrubbing", self.full_player)
         self.assertIn("default: 1.0 / 60.0", self.thermal)
 
@@ -146,8 +169,10 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn(".repeatForever(autoreverses: true)", cover)
         self.assertIn("default: 1.0 / 60.0", self.thermal)
 
-    def test_full_player_backdrop_uses_a_smaller_decoded_cover(self):
-        self.assertIn("TrackCover(track: player.currentTrack, size: 520, corner: 0)", self.full_player)
+    def test_full_player_backdrop_uses_a_downsampled_cover(self):
+        self.assertIn("TrackCover(track: player.currentTrack, size: 260, corner: 0)", self.full_player)
+        self.assertIn(".scaleEffect(2)", self.full_player)
+        self.assertIn(".frame(width: 520, height: 520)", self.full_player)
         self.assertNotIn("TrackCover(track: player.currentTrack, size: 700, corner: 0)", self.full_player)
 
     def test_fft_band_scratch_storage_is_reused(self):

@@ -47,6 +47,35 @@ final class IOSPerformanceUITests: XCTestCase {
         app.terminate()
     }
 
+    func testSettingsScrollingCPUAndMemory() {
+        let app = makeApp()
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
+
+        let settingsButton = app.buttons["Настройки"]
+        XCTAssertTrue(settingsButton.waitForExistence(timeout: 10))
+        settingsButton.tap()
+
+        let settingsScroll = app.scrollViews["settings.scroll"]
+        XCTAssertTrue(settingsScroll.waitForExistence(timeout: 10))
+
+        let metrics: [XCTMetric] = [
+            XCTCPUMetric(),
+            XCTMemoryMetric(),
+            XCTClockMetric()
+        ]
+        let options = XCTMeasureOptions()
+        options.iterationCount = 2
+
+        measure(metrics: metrics, options: options) {
+            settingsScroll.swipeUp()
+            settingsScroll.swipeUp()
+            settingsScroll.swipeDown()
+            settingsScroll.swipeDown()
+        }
+        app.terminate()
+    }
+
     func testRepeatedForegroundBackgroundTransitions() {
         let app = makeApp()
         let metrics: [XCTMetric] = [

@@ -391,7 +391,9 @@ struct FullPlayerView: View {
         .background {
             ZStack(alignment: .bottom) {
                 AppBackground()
-                TrackCover(track: player.currentTrack, size: 520, corner: 0)
+                TrackCover(track: player.currentTrack, size: 260, corner: 0)
+                    .scaleEffect(2)
+                    .frame(width: 520, height: 520)
                     .blur(radius: 72)
                     .opacity(0.32)
                 VStack(spacing: 0) {

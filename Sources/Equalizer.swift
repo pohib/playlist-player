@@ -566,12 +566,16 @@ struct EqualizerView: View {
     }
 
     private var graphCard: some View {
-        TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval, paused: !player.isPlaying)) { timeline in
-            GeometryReader { geo in
-                Canvas { ctx, size in
-                    drawGraph(ctx, size, at: timeline.date.timeIntervalSinceReferenceDate)
+        GeometryReader { geo in
+            ZStack {
+                TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval, paused: !player.isPlaying)) { timeline in
+                    Canvas { ctx, size in
+                        drawSpectrum(ctx, size, at: timeline.date.timeIntervalSinceReferenceDate)
+                    }
                 }
-                .contentShape(Rectangle())
+                Canvas { ctx, size in drawEQCurve(ctx, size) }
+            }
+            .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { v in
@@ -591,7 +595,6 @@ struct EqualizerView: View {
                         }
                         .onEnded { _ in dragging = false }
                 )
-            }
         }
         .frame(height: 310)
         .background(
@@ -602,7 +605,35 @@ struct EqualizerView: View {
         .opacity(eq.enabled ? 1 : 0.45)
     }
 
-    private func drawGraph(_ ctx: GraphicsContext, _ size: CGSize, at time: TimeInterval) {
+    private func drawSpectrum(_ ctx: GraphicsContext, _ size: CGSize, at time: TimeInterval) {
+        let plotBottom = size.height - bottom
+        let plotHeight = size.height - top - bottom
+
+        let n = max(spectrum.bars.count, 1)
+        let gap: CGFloat = 2
+        let span = size.width - insetX * 2
+        let w = (span - gap * CGFloat(n - 1)) / CGFloat(n)
+        let barShading = GraphicsContext.Shading.linearGradient(
+            Gradient(colors: [Theme.accentB.opacity(0.15), Theme.accentA.opacity(0.65)]),
+            startPoint: CGPoint(x: 0, y: plotBottom), endPoint: CGPoint(x: 0, y: top))
+        for i in 0..<n {
+            let value = spectrum.interpolatedBar(at: time, index: i)
+            let h = max(1.5, plotHeight * CGFloat(value))
+            let xx = insetX + CGFloat(i) * (w + gap)
+            ctx.fill(Path(roundedRect: CGRect(x: xx, y: plotBottom - h, width: w, height: h), cornerRadius: w / 2),
+                     with: barShading)
+            if i < spectrum.peaks.count, spectrum.peaks[i] > 0.03 {
+                let py = plotBottom - plotHeight * CGFloat(spectrum.peaks[i])
+                ctx.fill(Path(roundedRect: CGRect(x: xx, y: py - 2, width: w, height: 2), cornerRadius: 1),
+                         with: .color(Color.white.opacity(0.7)))
+            }
+        }
+
+        
+        
+    }
+
+    private func drawEQCurve(_ ctx: GraphicsContext, _ size: CGSize) {
         var ctx = ctx
         let plotBottom = size.height - bottom
         let plotHeight = size.height - top - bottom
@@ -630,28 +661,6 @@ struct EqualizerView: View {
                        style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
         }
 
-        
-        let n = max(spectrum.bars.count, 1)
-        let gap: CGFloat = 2
-        let span = size.width - insetX * 2
-        let w = (span - gap * CGFloat(n - 1)) / CGFloat(n)
-        let barShading = GraphicsContext.Shading.linearGradient(
-            Gradient(colors: [Theme.accentB.opacity(0.15), Theme.accentA.opacity(0.65)]),
-            startPoint: CGPoint(x: 0, y: plotBottom), endPoint: CGPoint(x: 0, y: top))
-        for i in 0..<n {
-            let value = spectrum.interpolatedBar(at: time, index: i)
-            let h = max(1.5, plotHeight * CGFloat(value))
-            let xx = insetX + CGFloat(i) * (w + gap)
-            ctx.fill(Path(roundedRect: CGRect(x: xx, y: plotBottom - h, width: w, height: h), cornerRadius: w / 2),
-                     with: barShading)
-            if i < spectrum.peaks.count, spectrum.peaks[i] > 0.03 {
-                let py = plotBottom - plotHeight * CGFloat(spectrum.peaks[i])
-                ctx.fill(Path(roundedRect: CGRect(x: xx, y: py - 2, width: w, height: 2), cornerRadius: 1),
-                         with: .color(Color.white.opacity(0.7)))
-            }
-        }
-
-        
         
         func response(_ frequency: Double, only band: Int? = nil) -> Float {
             let logF = log2(frequency)
@@ -746,8 +755,6 @@ struct EqualizerView: View {
         ctx.draw(Text(tip).font(.system(size: 11, weight: .bold)).foregroundColor(.white),
                  at: CGPoint(x: tipX + tipW / 2, y: tipY + tipH / 2))
     }
-
-    
 
     private var bandSelector: some View {
         HStack(spacing: 8) {
