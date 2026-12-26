@@ -38,14 +38,22 @@ final class ThermalPerformancePolicy: ObservableObject {
         }
     }
 
-    /// Visual interpolation is cheap; FFT input is deliberately sampled less often.
-    var spectrumInterval: TimeInterval {
+    /// Spectrum drawing can target ProMotion's 120 Hz independently of FFT cadence.
+    /// Thermal pressure caps only presentation refresh; audio analysis and playback remain untouched.
+    func spectrumInterval(preferredFPS: Int = 120) -> TimeInterval {
+        let requestedFPS = min(120, max(30, preferredFPS))
+        let thermalMaximum: Int
         switch thermalState {
-        case .critical: 1.0 / 30.0
-        case .serious: 1.0 / 45.0
-        case .fair: 1.0 / 60.0
-        default: 1.0 / 60.0
+        case .critical: thermalMaximum = 30
+        case .serious: thermalMaximum = 60
+        default: thermalMaximum = 120
         }
+        return 1.0 / Double(min(requestedFPS, thermalMaximum))
+    }
+
+    var spectrumInterval: TimeInterval {
+        let storedFPS = UserDefaults.standard.object(forKey: "app.spectrum.refreshRate") as? Int ?? 120
+        return spectrumInterval(preferredFPS: storedFPS)
     }
 
     var coverInterval: TimeInterval {

@@ -1,8 +1,8 @@
 name: Build iOS and publish release
 
 concurrency:
-  group: ios-performance-${{ github.sha }}
-  cancel-in-progress: false
+  group: ios-main
+  cancel-in-progress: true
 
 on:
   push:
@@ -155,7 +155,7 @@ jobs:
           retention-days: 30
 
   release:
-    if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip release]')
+    if: github.ref == 'refs/heads/main'
     concurrency:
       group: ios-release-main
       cancel-in-progress: false

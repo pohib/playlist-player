@@ -368,6 +368,7 @@ struct TrackRow: View {
 
 struct SpectrumAnalyzerBackground: View {
     @EnvironmentObject private var thermalPolicy: ThermalPerformancePolicy
+    @AppStorage("app.spectrum.refreshRate") private var spectrumRefreshRate = 120
     let isActive: Bool
 
     private func fallbackLevel(index: Int, phase: Double) -> CGFloat {
@@ -379,7 +380,7 @@ struct SpectrumAnalyzerBackground: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval, paused: !isActive)) { timeline in
+        TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval(preferredFPS: spectrumRefreshRate), paused: !isActive)) { timeline in
             Canvas { context, size in
                 guard size.width > 0, size.height > 0 else { return }
                 let count = SpectrumModel.barCount

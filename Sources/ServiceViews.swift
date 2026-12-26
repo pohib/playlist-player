@@ -714,6 +714,7 @@ private struct ResetSettingsCard: View {
     @AppStorage("app.spectrum.mini.enabled") private var miniSpectrumEnabled = false
     @AppStorage("app.spectrum.playlist.enabled") private var playlistSpectrumEnabled = false
     @AppStorage("app.spectrum.full.enabled") private var fullSpectrumEnabled = true
+    @AppStorage("app.spectrum.refreshRate") private var spectrumRefreshRate = 120
     @AppStorage("app.listening.recent.enabled") private var showRecentListening = false
     @AppStorage("app.listening.stats.enabled") private var showListeningStats = false
 
@@ -728,6 +729,7 @@ private struct ResetSettingsCard: View {
                 miniSpectrumEnabled = false
                 playlistSpectrumEnabled = false
                 fullSpectrumEnabled = true
+                spectrumRefreshRate = 120
                 showRecentListening = false
                 showListeningStats = false
                 player.playbackRate = 1
@@ -747,6 +749,7 @@ struct AppSettingsView: View {
     @AppStorage("app.spectrum.mini.enabled") private var miniSpectrumEnabled = false
     @AppStorage("app.spectrum.playlist.enabled") private var playlistSpectrumEnabled = false
     @AppStorage("app.spectrum.full.enabled") private var fullSpectrumEnabled = true
+    @AppStorage("app.spectrum.refreshRate") private var spectrumRefreshRate = 120
     @AppStorage("app.listening.recent.enabled") private var showRecentListening = false
     @AppStorage("app.listening.stats.enabled") private var showListeningStats = false
     @State private var isSigningIn = false
@@ -1141,7 +1144,13 @@ struct AppSettingsView: View {
                         Toggle(isOn: $fullSpectrumEnabled) {
                             Label("Спектр в полном плеере", systemImage: "slider.horizontal.3")
                         }
-                        Text("Выбирай, где показывать анимированный спектр. Чтобы отключить его везде, выключи все три пункта. По умолчанию он включён только в полном плеере.")
+                        Picker("Плавность спектра", selection: $spectrumRefreshRate) {
+                            ForEach([30, 60, 90, 120], id: \.self) { fps in
+                                Text("\(fps) FPS").tag(fps)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        Text("На ProMotion-дисплеях доступно до 120 FPS. Частота автоматически ограничивается возможностями экрана и тепловым состоянием устройства. FFT-анализ работает отдельно от частоты отрисовки.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }

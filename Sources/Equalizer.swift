@@ -450,6 +450,7 @@ struct EqualizerView: View {
     @EnvironmentObject var spectrum: SpectrumModel
     @EnvironmentObject var player: PlayerManager
     @EnvironmentObject private var thermalPolicy: ThermalPerformancePolicy
+    @AppStorage("app.spectrum.refreshRate") private var spectrumRefreshRate = 120
     @Environment(\.dismiss) private var dismiss
     @State private var selected = 2
     @State private var dragging = false
@@ -573,7 +574,7 @@ struct EqualizerView: View {
         GeometryReader { geo in
             ZStack {
                 Canvas { ctx, size in drawGrid(ctx, size) }
-                TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval, paused: !player.isPlaying)) { timeline in
+                TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval(preferredFPS: spectrumRefreshRate), paused: !player.isPlaying)) { timeline in
                     Canvas { ctx, size in
                         drawSpectrum(ctx, size, at: timeline.date.timeIntervalSinceReferenceDate)
                     }

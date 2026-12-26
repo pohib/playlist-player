@@ -59,9 +59,10 @@ class IOSPerformanceContractTests(unittest.TestCase):
 
     def test_ci_creates_and_runs_the_exact_iphone_14_pro_max_simulator(self):
         self.assertIn('select(.name == "iPhone 14 Pro Max")', self.workflow)
-        self.assertIn("group: ios-performance-${{ github.sha }}", self.workflow)
+        self.assertIn("group: ios-main", self.workflow)
         self.assertIn("group: ios-release-main", self.workflow)
-        self.assertIn("cancel-in-progress: false", self.workflow)
+        self.assertIn("cancel-in-progress: true", self.workflow)
+        self.assertNotIn("[skip release]", self.workflow)
         self.assertIn('xcrun simctl create "iPhone 14 Pro Max CI"', self.workflow)
         self.assertIn('platform=iOS Simulator,id=$IOS_SIMULATOR_ID', self.workflow)
         self.assertNotIn("grep -F -m1 'iPhone 14 Pro Max ('", self.workflow)
@@ -69,6 +70,16 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertEqual(self.workflow.count("brew install xcodegen"), 2)
         self.assertIn("id: generate-xcode-project", self.workflow)
         self.assertIn("steps.generate-xcode-project.outcome == 'success'", self.workflow)
+
+    def test_spectrum_refresh_rate_is_selectable_up_to_120fps_and_thermal_capped(self):
+        self.assertIn('@AppStorage("app.spectrum.refreshRate") private var spectrumRefreshRate = 120', (SOURCES / "ServiceViews.swift").read_text(encoding="utf-8"))
+        self.assertIn('ForEach([30, 60, 90, 120]', (SOURCES / "ServiceViews.swift").read_text(encoding="utf-8"))
+        self.assertIn('spectrumInterval(preferredFPS: spectrumRefreshRate)', self.components)
+        self.assertIn('spectrumInterval(preferredFPS: spectrumRefreshRate)', self.equalizer)
+        self.assertIn('case .critical: thermalMaximum = 30', self.thermal)
+        self.assertIn('case .serious: thermalMaximum = 60', self.thermal)
+        self.assertIn('default: thermalMaximum = 120', self.thermal)
+        self.assertIn('spectrumRefreshRate = 120', (SOURCES / "ServiceViews.swift").read_text(encoding="utf-8"))
 
     def test_local_audio_spectrum_tap_only_runs_during_playback(self):
         engine = self.playback.split("final class EngineBackend", 1)[1].split(
@@ -119,7 +130,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("private(set) var peaks:", spectrum)
         self.assertNotIn("@Published var bars:", spectrum)
         self.assertNotIn("@Published var peaks:", spectrum)
-        self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval", self.components)
+        self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval(preferredFPS: spectrumRefreshRate)", self.components)
         self.assertIn("let spectrum = SpectrumModel.shared", self.components)
 
     def test_settings_scroll_keeps_ambient_and_card_compositing_static(self):
@@ -159,7 +170,7 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn(".frame(width: 460, height: 460)", detail)
 
     def test_spectrum_canvases_refresh_independently_of_audio_frame_publication(self):
-        self.assertIn("minimumInterval: thermalPolicy.spectrumInterval, paused: !isActive", self.components)
+        self.assertIn("minimumInterval: thermalPolicy.spectrumInterval(preferredFPS: spectrumRefreshRate), paused: !isActive", self.components)
         self.assertIn("TimelineView(.animation(minimumInterval: thermalPolicy.spectrumInterval, paused: !player.isPlaying))", self.equalizer)
         self.assertIn("spectrum.interpolatedBar(at: time, index: i)", self.equalizer)
         self.assertNotIn("@Published var bars:", self.equalizer)
