@@ -319,6 +319,42 @@ extension View {
 
 
 
+/// Coalesces simultaneous requests for the same remote artwork so playlist rows,
+/// mini-player and full-player never download/decode the same image in parallel.
+private actor RemoteArtworkRequestPool {
+    static let shared = RemoteArtworkRequestPool()
+    private var requests: [String: Task<UIImage?, Never>] = [:]
+
+    func image(for url: URL, maxPixelSize: Int) async -> UIImage? {
+        let key = "\(url.absoluteString)#\(maxPixelSize)"
+        if let existing = requests[key] {
+            return await existing.value
+        }
+
+        let request = Task.detached(priority: .utility) {
+            guard let (data, _) = try? await URLSession.shared.data(from: url),
+                  !Task.isCancelled,
+                  let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+                return nil as UIImage?
+            }
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+            ]
+            guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+                return nil as UIImage?
+            }
+            return UIImage(cgImage: image)
+        }
+        requests[key] = request
+        let image = await request.value
+        requests[key] = nil
+        return image
+    }
+}
+
 enum LocalImageCache {
     private static let cache: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
@@ -384,23 +420,8 @@ enum LocalImageCache {
         let key = cacheKey(for: url, maxPixelSize: maxPixelSize)
         if let cached = cache.object(forKey: key) { return cached }
 
-        guard let (data, _) = try? await URLSession.shared.data(from: url),
-              !Task.isCancelled else { return nil }
-        let loaded = await Task.detached(priority: .utility) {
-            guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
-                return nil as UIImage?
-            }
-            let options: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceShouldCacheImmediately: true,
-                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
-            ]
-            guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
-                return nil as UIImage?
-            }
-            return UIImage(cgImage: image)
-        }.value
+        let loaded = await RemoteArtworkRequestPool.shared.image(for: url, maxPixelSize: maxPixelSize)
+        guard !Task.isCancelled else { return nil }
 
         if let loaded {
             let cost = loaded.cgImage.map { $0.bytesPerRow * $0.height } ?? 0

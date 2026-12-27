@@ -272,6 +272,17 @@ class IOSPerformanceContractTests(unittest.TestCase):
         self.assertIn("prepareCache()", cache)
         self.assertIn("Disk-backed originals remain untouched", cache)
 
+    def test_simultaneous_remote_artwork_requests_are_coalesced(self):
+        pool = self.theme.split("private actor RemoteArtworkRequestPool", 1)[1].split(
+            "enum LocalImageCache", 1
+        )[0]
+        self.assertIn("private var requests: [String: Task<UIImage?, Never>]", pool)
+        self.assertIn("if let existing = requests[key]", pool)
+        self.assertIn("requests[key] = request", pool)
+        self.assertIn("requests[key] = nil", pool)
+        self.assertIn("RemoteArtworkRequestPool.shared.image(for: url, maxPixelSize: maxPixelSize)", self.theme)
+        self.assertNotIn("URLSession.shared.data(from: url)", self.theme.split("func loadRemoteImage", 1)[1].split("}", 1)[0])
+
     def test_remote_track_artwork_is_downsampled_and_cached(self):
         self.assertIn("CGImageSourceCreateWithData(data as CFData, nil)", self.theme)
         self.assertIn("kCGImageSourceThumbnailMaxPixelSize: maxPixelSize", self.theme)
