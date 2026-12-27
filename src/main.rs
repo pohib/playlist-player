@@ -2141,8 +2141,10 @@ fn run_app() -> anyhow::Result<()> {
                     playlist_player_native::spectrum::benchmark_fft(16, 32_768),
                 );
                 const FFT_BENCHMARK_ITERATIONS: usize = 32;
-                const FFT_BENCHMARK_BATCH_ITERATIONS: usize = 128;
-                const FFT_BENCHMARK_SAMPLES: usize = 5;
+                // Longer independent batches reduce Windows scheduler noise while
+                // preserving a stable, comparable per-32-transform metric.
+                const FFT_BENCHMARK_BATCH_ITERATIONS: usize = 512;
+                const FFT_BENCHMARK_SAMPLES: usize = 7;
                 let mut fft_samples_ms = [0.0_f64; FFT_BENCHMARK_SAMPLES];
                 for sample in &mut fft_samples_ms {
                     *sample = playlist_player_native::spectrum::benchmark_fft(
@@ -2173,6 +2175,7 @@ fn run_app() -> anyhow::Result<()> {
                     "eqResponseAndPhaseFourIterationsMs": eq_benchmark_ms,
                     "fft32768ThirtyTwoIterationsMs": fft_benchmark_ms,
                     "fftBenchmarkIterations": FFT_BENCHMARK_ITERATIONS,
+                    "fftBenchmarkBatchIterations": FFT_BENCHMARK_BATCH_ITERATIONS,
                     "fftBenchmarkSamples": FFT_BENCHMARK_SAMPLES,
                     "processWorkingSetBytes": working_set_bytes,
                     "measurement": "Slint event-loop timer intervals; not a GPU presentation timestamp"
