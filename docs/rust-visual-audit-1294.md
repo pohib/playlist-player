@@ -63,3 +63,17 @@ The mini-player transport was still laid out in a single left-to-right flow afte
 
 
 - The EQ screenshot revealed a discoverability/geometry mismatch: Rust placed the primary “Добавить точку” and “Удалить выбранную” actions below the graph, while Electron exposes them beside the enable toggle. Moved both primary actions next to the toggle and kept reset beside them; JSON import/export moved into a dedicated advanced row below the preset actions. Low-cut/high-cut, copy/paste, and selected-band reset remain in the band tools row. This preserves all callbacks while bringing the main EQ workflow above the fold.
+
+
+## CI 1308 full-screen audit and geometry package
+
+The complete paired artifact set contains 12 comparable states plus the Rust-only playlist manager. All comparable captures use 1240×820. Default-state MAE / pixels with Δ>24: empty 13.44 / 8.75%; playlist 16.62 / 8.15%; mini-player 17.42 / 9.59%; full player 11.33 / 6.90%; equalizer 18.00 / 11.02%; library 9.70 / 4.09%; add menu 11.12 / 5.10%; settings 17.20 / 12.42%; playlist edit 27.59 / 31.96%; offline panel 32.73 / 34.90%; track context menu 32.22 / 28.47%; queue classic 15.78 / 9.72%. Settings variants and queue graphite/light variants were also captured separately. Rust-only playlist manager has no Electron counterpart and is excluded from parity scoring.
+
+The paired images show that Rust's offline card was full-content-width and taller than Electron's centered 640px panel. Rust playlist rows were taller than Electron's 68px intrinsic rhythm, reducing visible list area. Queue rows were also oversized (60px versus Electron's compact 40px artwork and 9px vertical padding).
+
+Applied as one coordinated geometry pass:
+- centered the offline card at 640px max width; reduced default height from 192px to 160px, vertical padding from 22px to 16px, inner gaps, action height, and surrounding spacers while preserving retry/cancel/delete and failure details;
+- reduced playlist row height to 68px, cover to 46px, and row padding to 9px/14px; kept all row actions, selection, and spectrum bindings intact;
+- reduced queue sheet width to 660px and row height to 54px with 38px covers and smaller title metadata.
+
+These changes target layout density and visible content, not feature removal. Full-player and library geometry were left untouched because their parity scores were among the strongest.

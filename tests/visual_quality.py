@@ -23,6 +23,23 @@ errors: list[str] = []
 assets = sorted(set(re.findall(r'@image-url\("([^"]+)"\)', SLINT)))
 missing = [name for name in assets if not (UI / name).is_file()]
 checks["all Slint image references resolve"] = bool(assets) and not missing
+
+# Geometry guardrails grounded in the Electron desktop stylesheet.
+checks["offline panel follows centered Electron 640px geometry"] = (
+    "width: min(parent.width, 640px);" in SLINT
+    and "height: 160px + (root.failed_downloads.length > 0 ? 86px : 0px);" in SLINT
+)
+checks["playlist track rows use compact desktop rhythm"] = (
+    "height: 68px;" in SLINT
+    and "width: 46px;" in SLINT
+    and "padding-left: 14px; padding-right: 14px; padding-top: 9px; padding-bottom: 9px;" in SLINT
+)
+checks["queue rows match Electron list density"] = (
+    "height: 54px;" in SLINT
+    and "width: 38px; height: 38px; border-radius: 9px;" in SLINT
+    and "width: parent.width < 700px ? parent.width - 28px : 660px;" in SLINT
+)
+
 if missing:
     errors.append(f"Missing Slint assets: {missing}")
 

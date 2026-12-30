@@ -1228,18 +1228,19 @@ export component AppWindow inherits Window {
                             Rectangle { horizontal-stretch: 1; background: transparent; }
                         }
 
-                        Rectangle { height: 52px; background: transparent; }
+                        Rectangle { height: 18px; background: transparent; }
 
                         if root.offline_total_count > 0 : Rectangle {
-                            width: 100%;
-                            height: 192px + (root.failed_downloads.length > 0 ? 86px : 0px);
+                            x: (parent.width - self.width) / 2;
+                            width: min(parent.width, 640px);
+                            height: 160px + (root.failed_downloads.length > 0 ? 86px : 0px);
                             background: @linear-gradient(125deg, root.theme_surface, root.theme_accent_soft, root.theme_surface_raised);
                             border-width: 1px;
                             border-color: root.appearance_choice == 2 ? #e58bb4aa : #ffffff24;
                             border-radius: 22px;
                             VerticalLayout {
-                                padding-top: 22px; padding-bottom: 22px;
-                                padding-left: 26px; padding-right: 26px;
+                                padding-top: 16px; padding-bottom: 16px;
+                                padding-left: 16px; padding-right: 16px;
                                 spacing: 0px;
                                 HorizontalLayout {
                                     height: 46px;
@@ -1278,7 +1279,7 @@ export component AppWindow inherits Window {
                                         }
                                     }
                                 }
-                                Rectangle { height: 30px; background: transparent; }
+                                Rectangle { height: 14px; background: transparent; }
                                 Rectangle {
                                     width: 100%; height: 8px;
                                     background: #ffffff18; border-radius: 99px;
@@ -1291,7 +1292,7 @@ export component AppWindow inherits Window {
                                 }
                                 Rectangle { height: 14px; background: transparent; }
                                 HorizontalLayout {
-                                    height: 48px; spacing: 12px;
+                                    height: 42px; spacing: 10px;
                                     if root.failed_downloads.length > 0 || root.playlist_download_in_progress || root.offline_downloaded_count >= root.offline_total_count : Rectangle {
                                         horizontal-stretch: 1; height: 48px;
                                         background: root.offline_downloaded_count >= root.offline_total_count && root.failed_downloads.length == 0
@@ -1363,7 +1364,7 @@ export component AppWindow inherits Window {
                             }
                         }
 
-                        Rectangle { height: 26px; background: transparent; }
+                        Rectangle { height: 18px; background: transparent; }
 
                         HorizontalLayout {
                             height: 36px;
@@ -1443,7 +1444,7 @@ VerticalLayout {
                                 
                                 spacing: 6px;
                                 for track[i] in tracks : Rectangle {
-                                    height: 76px;
+                                    height: 68px;
                                     background: track.is_selected ? root.theme_accent_soft : root.selected_track_id == track.id ? root.theme_accent_soft : root.theme_surface;
                                     border-width: 1px;
                                     border-color: track.is_selected ? root.theme_accent : root.selected_track_id == track.id ? root.theme_accent : root.theme_border;
@@ -1451,13 +1452,13 @@ VerticalLayout {
                                     animate background { duration: 150ms; easing: ease-out; }
                                     animate border-color { duration: 150ms; easing: ease-out; }
                                     HorizontalLayout {
-                                        padding-left: 18px; padding-right: 18px; padding-top: 12px; padding-bottom: 12px;
+                                        padding-left: 14px; padding-right: 14px; padding-top: 9px; padding-bottom: 9px;
                                         spacing: 11px;
                                         Text { text: (i + 1) + ""; color: #858091; font-size: 12px; width: 28px; vertical-alignment: center; horizontal-alignment: center; }
                                          if root.track_selection_mode : IconButton { appearance_choice: root.appearance_choice; theme_text: root.theme_text; icon_image: @image-url("icons/check.svg"); quiet: true; clicked => { root.toggle_track_selection(track.id); } }
                                         Rectangle {
-                                            width: 48px;
-                                            height: 48px;
+                                            width: 46px;
+                                            height: 46px;
                                             background: root.theme_surface_raised;
                                             border-width: 1px;
                                             border-color: root.theme_border;
@@ -2601,7 +2602,7 @@ VerticalLayout {
             x: 0px; y: 0px; width: 100%; height: 100%;
             background: root.appearance_choice == 2 ? #241c29c8 : #000000c4;
             Rectangle {
-                width: parent.width < 700px ? parent.width - 28px : 680px;
+                width: parent.width < 700px ? parent.width - 28px : 660px;
                 height: parent.height - 24px;
                 x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
                 background: root.appearance_choice == 2 ? @linear-gradient(135deg, #fff5f0f2, #f1e0eaf2) : @linear-gradient(135deg, root.theme_surface_raised, root.theme_surface); border-width: 1px; border-color: root.appearance_choice == 2 ? #d98a7280 : root.theme_border; border-radius: 22px;
@@ -2621,15 +2622,15 @@ VerticalLayout {
                         VerticalLayout {
                             spacing: 5px;
                             for item[i] in queue_items : Rectangle {
-                                height: 60px;
+                                height: 54px;
                                 background: item.is_current ? (root.appearance_choice == 2 ? #f4cbd7d9 : root.theme_accent_soft) : (root.appearance_choice == 2 ? #fff8f4cc : root.theme_surface_raised);
                                 border-width: 1px; border-color: item.is_current ? root.theme_accent : root.theme_border; border-radius: 14px;
                                 HorizontalLayout {
-                                    padding-left: 12px; padding-right: 12px; padding-top: 8px; padding-bottom: 8px;
+                                    padding-left: 10px; padding-right: 10px; padding-top: 6px; padding-bottom: 6px;
                                     spacing: 12px;
                                     Text { text: "⠿"; width: 13px; color: root.theme_muted; font-size: 16px; horizontal-alignment: center; vertical-alignment: center; }
                                     Rectangle {
-                                        width: 42px; height: 42px; border-radius: 10px;
+                                        width: 38px; height: 38px; border-radius: 9px;
                                         background: item.is_current ? root.theme_accent : root.theme_accent_soft;
                                         border-width: 1px; border-color: root.theme_border;
                                         if item.cover.width > 0 : Image {
@@ -2642,8 +2643,8 @@ VerticalLayout {
                                     }
                                     VerticalLayout {
                                         alignment: center; spacing: 3px;
-                                        Text { text: item.title; color: root.theme_text; font-size: 15px; font-weight: 700; overflow: elide; }
-                                        Text { text: item.artist; color: root.theme_muted; font-size: 13px; overflow: elide; }
+                                        Text { text: item.title; color: root.theme_text; font-size: 14px; font-weight: 700; overflow: elide; }
+                                        Text { text: item.artist; color: root.theme_muted; font-size: 12px; overflow: elide; }
                                     }
                                     Rectangle { horizontal-stretch: 1; background: transparent; }
                                     Text { text: item.duration; width: 42px; color: root.theme_muted; font-size: 13px; horizontal-alignment: right; vertical-alignment: center; }
