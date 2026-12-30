@@ -127,7 +127,7 @@ component MenuActionButton inherits Rectangle {
     in property <int> appearance_choice: 0;
     in property <color> theme_text: #fffaff;
     callback clicked();
-    width: 100%; height: 36px;
+    width: 100%; height: 34px;
     background: root.appearance_choice == 2
         ? (menu_hit_area.pressed ? #eadde8 : root.danger ? #f5dfe5 : menu_hit_area.has-hover ? #eee4ed : #ffffff88)
         : (menu_hit_area.pressed ? #ffffff28 : root.danger ? #e94d6b30 : menu_hit_area.has-hover ? #ffffff16 : #ffffff05);
@@ -1707,14 +1707,14 @@ VerticalLayout {
             // a tall modal over the playlist content.
             x: 8px;
             y: 8px;
-            width: 288px; height: 456px;
-            background: @linear-gradient(155deg, #34283ff2, #1b1729f7);
+            width: 276px; height: 440px;
+            background: @linear-gradient(145deg, #3b2b4cf5, #21182ff7);
             border-width: 1px;
-            border-color: #ffffff30;
-            border-radius: 16px;
-            drop-shadow-blur: 24px; drop-shadow-color: #00000055; drop-shadow-offset-y: 10px;
+            border-color: #ffffff3d;
+            border-radius: 18px;
+            drop-shadow-blur: 32px; drop-shadow-color: #00000070; drop-shadow-offset-y: 12px;
             VerticalLayout {
-                padding: 10px; spacing: 2px;
+                padding: 9px; spacing: 1px;
                 Text {
                     text: "Действия с треком";
                     color: #fffaff; font-size: 14px; font-weight: 750;
